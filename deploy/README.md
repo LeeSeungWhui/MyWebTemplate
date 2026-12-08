@@ -37,6 +37,7 @@ Core와 API가 동일 SAN 인증서를 공유하면 HTTP/2 클라이언트가 �
    ```sql
    BEGIN;
    ALTER SCHEMA public RENAME TO public_v1_archive;
+   REVOKE ALL ON SCHEMA public_v1_archive FROM PUBLIC;
    CREATE SCHEMA public AUTHORIZATION myweb_migrator;
 
    REVOKE CONNECT, TEMPORARY ON DATABASE mywebtemplate FROM PUBLIC;
@@ -50,10 +51,14 @@ Core와 API가 동일 SAN 인증서를 공유하면 HTTP/2 클라이언트가 �
        GRANT USAGE, SELECT ON SEQUENCES TO myweb_app;
    COMMIT;
 
-   SELECT has_schema_privilege('myweb_app', 'public', 'CREATE') AS app_can_create;
+   SELECT has_schema_privilege('myweb_app', 'public', 'CREATE') AS app_can_create_public,
+          has_schema_privilege('myweb_app', 'public_v1_archive', 'CREATE') AS app_can_create_archive,
+          has_schema_privilege('myweb_app', 'public_v1_archive', 'USAGE') AS app_can_use_archive;
    ```
 
-   `app_can_create`가 `false`가 아니면 마이그레이션이나 서비스 기동으로 넘어가지 않는다. API·세션 INI에는 DDL 불가 `myweb_app`의 `[DATABASE]`만 두고 `[DATABASE_MIGRATOR]`와 그 자격은 제공하지 않는다. 두 env의 `MYWEB_ALLOW_NON_TEST_DB` 값은 승인된 운영 연결에서만 `1`로 둔다. `backend/lib/Config.py`의 가드는 non-`_test` **연결 허용** 여부를 검사하며, 이 값은 DDL 권한을 부여하지 않는다. 전역 env나 로컬 테스트에는 설정하지 않는다. 상시 API·세션 unit의 샌드박스에서 Alembic 디렉터리와 seed 진입점은 접근할 수 없다.
+   `PUBLIC` 권한 회수만으로 기존 역할에 직접 부여된 권한이나 역할 상속으로 받은 권한은 없어지지 않는다. 아카이브 소유자가 운영 앱 역할이 아닌지 확인하고, 기존 ACL을 복구용으로 보존한 뒤 필요 시 소유자 외 역할의 직접·상속 권한도 승인 범위에서 회수한다. 회수 후 검증 쿼리를 다시 실행한다. `app_can_create_public`, `app_can_create_archive`, `app_can_use_archive` 세 값이 **모두 `false`**가 아니면 마이그레이션이나 서비스 기동으로 넘어가지 않는다.
+
+   API·세션 INI에는 DDL 불가 `myweb_app`의 `[DATABASE]`만 두고 `[DATABASE_MIGRATOR]`와 그 자격은 제공하지 않는다. 두 env의 `MYWEB_ALLOW_NON_TEST_DB` 값은 승인된 운영 연결에서만 `1`로 둔다. `backend/lib/Config.py`의 가드는 non-`_test` **연결 허용** 여부를 검사하며, 이 값은 DDL 권한을 부여하지 않는다. 전역 env나 로컬 테스트에는 설정하지 않는다. 상시 API·세션 unit의 샌드박스에서 Alembic 디렉터리와 seed 진입점은 접근할 수 없다.
 3. **다섯 unit(web, api, session, showcase, migrator) 모두 정확히 `APP_ENV=prod`**를 쓴다. `production`은 금지한다. Core는 정확히 `'prod'`일 때만 운영 환경 설정을 엄격하게 검증한다. 외부 `EnvironmentFile`은 쉘 스크립트가 아니다. `MYWEB_INTERNAL_HOP_KEYS_JSON` 같은 JSON은 값 전체를 **작은따옴표**로 감싼다(형태: `'{"키 식별자":"키 값"}'`). 이렇게 해야 바깥 따옴표만 제거되고 JSON 내부의 큰따옴표가 보존된다. 템플릿 치환 표기는 다음과 같으며, 생성된 파일과 실제 값은 저장소 밖에 둔다.
 
    ```ini

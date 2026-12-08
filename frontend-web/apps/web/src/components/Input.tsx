@@ -56,8 +56,8 @@ function Input({
           const { code, key } = event;
           const { isComposing, keyCode } = event.nativeEvent;
           if ((key === 'Process' || key === 'Enter') && (isComposing || keyCode === 229)) {
-            if (key === 'Process' && code === 'Enter') {
-              // ibus-hangul emits Process/229 Enter, compositionend, then forwarded Enter/13.
+            if (code === 'Enter') {
+              // IME Enter arrives as Process/229 on Linux/Windows or Enter/229 on macOS Chrome.
               imeEnterPendingRef.current = true;
             }
             if (key === 'Enter') event.preventDefault();

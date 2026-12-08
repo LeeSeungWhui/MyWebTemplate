@@ -21,6 +21,10 @@ code_paths:
   - deploy/**
   - scripts/cli/**
   - output/prove/**
+  - frontend-web/apps/web/src/components/Input.tsx
+  - frontend-web/apps/showcase/src/components/Input.tsx
+  - frontend-web/apps/web/tests/coreComponents.test.tsx
+  - frontend-web/apps/showcase/tests/inputIme.test.tsx
 entrypoints:
   - https://web.localhost:4443/
   - https://web.localhost:4443/login
@@ -258,6 +262,7 @@ nginx -t -p "${DEPLOY_QA_ROOT:?}/" -c nginx.conf &&
 - 2026-12-07: 승인 후 클린 v2 초기화·신규 Argon2id 계정·앱 서비스와 전용 Showcase TLS 동시 오픈으로 확정했다.
 - 2026-12-08: 사용자 결정으로 Redis/Valkey를 전면 제거하고 PostgreSQL 17 단일 스토어로 통합함에 따라 운영 컷오버 서비스 구성을 5종 → **4종 앱 서비스(`4000/4001/4002/4010`) + 호스트 PostgreSQL 17(`5432`)**로 확정했다.
 - 2026-12-08: `BE-PLATFORM-003` Check R2 `P2-A` 사용자 결정 — 라이브 `mywebtemplate` DB의 `PUBLIC` `CONNECT/TEMPORARY`(`Tc`) 권한 하드닝(`REVOKE CONNECT, TEMPORARY ON DATABASE mywebtemplate FROM PUBLIC` + 실제 운영 역할 명시 `GRANT`)은 Stage 4 Cutover(`TC-PROVE-004`) 직전 운영 DB 전환 절차에 포함해 적용한다.
+- 2026-12-09: 로컬 네이티브 X11 `ibus-hangul` Prove에서 확인한 한국어 IME 조합 중 `Enter` 조기 제출 결함을 수정하고, Linux `ibus-hangul`·Windows(`Process/229`) 및 macOS Chrome(`Enter/229`) 모두에서 조합 중 `Enter`로 발생한 `compositionend` 직후 `80ms` 이내 포워드 `Enter/13`만 1회 차단(`performance.now()` 기준, X11 `event.timeStamp` 역전 대응)하되 일반 `insertText`·스페이스 확정 뒤 `Enter`와 두 번째 `Enter`는 허용하도록 Core·Showcase 양 앱 `Input.tsx`를 동일 정책으로 통합했다. `deploy/README.md`의 운영 DB 전환 SQL에도 `public_v1_archive`의 `PUBLIC` 권한 회수와 `myweb_app`의 `public`/`public_v1_archive` 권한 3종 `false` 검증을 반영했다.
 
 ## 18. 관련 문서
 

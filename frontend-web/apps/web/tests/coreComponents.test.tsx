@@ -225,6 +225,22 @@ test('Input blocks only the commit Enter when the X11 key timestamp precedes com
   ).toBe(false);
 });
 
+test('Input blocks only the forwarded Enter after macOS Chrome IME Enter/229', () => {
+  render(<Input id="task" label="업무" value="한글" onValueChange={vi.fn()} />);
+  const input = node<HTMLInputElement>('#task');
+  input.focus();
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  const imeEnter = press(input, 'Enter', { code: 'Enter', isComposing: true, keyCode: 229 });
+  expect(imeEnter.defaultPrevented).toBe(true);
+  endComposition(input, 1000);
+
+  const enter = { code: 'Enter', keyCode: 13 };
+  clock.mockReturnValue(1005);
+  expect(press(input, 'Enter', enter).defaultPrevented).toBe(true);
+  clock.mockReturnValue(1006);
+  expect(press(input, 'Enter', enter).defaultPrevented).toBe(false);
+});
+
 test.each([
   { elapsed: 0, blocked: true },
   { elapsed: 79, blocked: true },
