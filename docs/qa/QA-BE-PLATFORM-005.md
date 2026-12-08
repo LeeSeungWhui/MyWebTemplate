@@ -5,7 +5,7 @@ unit_id: BE-PLATFORM-005
 type: qa_scenario
 domain: backend
 name: QA Scenario for BE-PLATFORM-005
-status: set
+status: executed
 owner: myweb-template
 updated_at: 2026-12-08
 links:
@@ -25,10 +25,10 @@ links:
 
 | row_id | AC | tc_id | run_mode | execution_mode | verification_expectation | initial_status |
 | --- | --- | --- | --- | --- | --- | --- |
-| <a id="ac-01"></a>V2-012-AC-01-go-smoke-command | AC-01 | TC-BEASYNC-010 | go-smoke | command | AC-01: 새 클론에서 `validate_project_adapter.py --policy-only`, `qa_case_sync_pst.py .`, `hwi-rule-gate --all --fail-on-warn`이 0/0/0이고, 활성 체크아웃 re-pin 후 `doc_sync_check_pst.py .` 및 `validate_project_adapter.py`가 0/0/0이다. | NOT_RUN |
-| <a id="ac-02"></a>V2-012-AC-02-go-smoke-command | AC-02 | TC-BEASYNC-010, TC-ROUTE-001, TC-ROUTE-002 | go-smoke | command | AC-02: CI가 Web·Showcase 각각의 프로덕션 build/tsgo 및 manifest·3파일/importProtection 근거, codegen TS 6·Compiler·rule-gate와 BE Python 3.14/3.15·Alembic·PostgreSQL 17 게이트를 모두 검증한다. 두 앱 각각 web-quality, web-test, web-compiler-check (@myweb/web run compiler:check); showcase-quality, showcase-test, showcase-compiler-check (@myweb/showcase run compiler:check) 및 단일 프로필 `rule_gate --all --fail-on-warn` 통과. V2-011부터 apps/web·apps/showcase 모두의 스캔 파일/건수와 50개 TSTART 자동·수동 원장을 기록한다. 경고·오류·blocked 0; 한 앱 누락이나 --changed not_run은 PASS가 아니다. | NOT_RUN |
-| <a id="ac-03"></a>V2-012-AC-03-go-smoke-command | AC-03 | TC-BEASYNC-010 | go-smoke | command | AC-03: 새 임시 클론 + 빈 테스트 PG 17(`mywebtemplate_test`) 환경에서 frozen install → `alembic upgrade head` → `/readyz` → 로그인 → 목록 조회가 skip 0으로 재현된다. | NOT_RUN |
-| <a id="ac-04"></a>V2-012-AC-04-go-smoke-command | AC-04 | TC-BEASYNC-010 | go-smoke | command | AC-04: `git ls-files` 감사 결과 시크릿/실설정(`frontend-web/config_prod.ini`, `backend/config.ini`, `.env*`) 추적 0건 및 `.git/info/exclude` 제거 후 의도치 않은 비추적 파일 0건이다. 이 클린 클론/추적 감사는 유지한다. V2-013은 별도로 스테이징 전 deploy/** 작업 트리 내용까지 직접 검사하며 두 증거는 서로 대체하지 않는다. | NOT_RUN |
+| <a id="ac-01"></a>V2-012-AC-01-go-smoke-command | AC-01 | TC-BEASYNC-010 | go-smoke | command | AC-01: 새 클론에서 `validate_project_adapter.py --policy-only`, `qa_case_sync_pst.py .`, `hwi-rule-gate --all --fail-on-warn`이 0/0/0이고, 활성 체크아웃 re-pin 후 `doc_sync_check_pst.py .` 및 `validate_project_adapter.py`가 0/0/0이다. | PASS |
+| <a id="ac-02"></a>V2-012-AC-02-go-smoke-command | AC-02 | TC-BEASYNC-010, TC-ROUTE-001, TC-ROUTE-002 | go-smoke | command | AC-02: CI가 Web·Showcase 각각의 프로덕션 build/tsgo 및 manifest·3파일/importProtection 근거, codegen TS 6·Compiler·rule-gate와 BE Python 3.14/3.15·Alembic·PostgreSQL 17 게이트를 모두 검증한다. 두 앱 각각 web-quality, web-test, web-compiler-check (@myweb/web run compiler:check); showcase-quality, showcase-test, showcase-compiler-check (@myweb/showcase run compiler:check) 및 단일 프로필 `rule_gate --all --fail-on-warn` 통과. V2-011부터 apps/web·apps/showcase 모두의 스캔 파일/건수와 50개 TSTART 자동·수동 원장을 기록한다. 경고·오류·blocked 0; 한 앱 누락이나 --changed not_run은 PASS가 아니다. | PASS |
+| <a id="ac-03"></a>V2-012-AC-03-go-smoke-command | AC-03 | TC-BEASYNC-010 | go-smoke | command | AC-03: 새 임시 클론 + 빈 테스트 PG 17(`mywebtemplate_test`) 환경에서 frozen install → `alembic upgrade head` → `/readyz` → 로그인 → 목록 조회가 skip 0으로 재현된다. | PASS |
+| <a id="ac-04"></a>V2-012-AC-04-go-smoke-command | AC-04 | TC-BEASYNC-010 | go-smoke | command | AC-04: `git ls-files` 감사 결과 시크릿/실설정(`frontend-web/config_prod.ini`, `backend/config.ini`, `.env*`) 추적 0건 및 `.git/info/exclude` 제거 후 의도치 않은 비추적 파일 0건이다. 이 클린 클론/추적 감사는 유지한다. V2-013은 별도로 스테이징 전 deploy/** 작업 트리 내용까지 직접 검사하며 두 증거는 서로 대체하지 않는다. | PASS |
 | BE-PLATFORM-005-PROVE-1 | 위 AC 전체 | TC-BEASYNC-010, TC-ROUTE-001, TC-ROUTE-002 | full-run | command | 새 클론 + 빈 `mywebtemplate_test` (PostgreSQL 17) + frozen install + 전 게이트 0/0/0 + 시크릿 추적 0건 재현 증거. | NOT_RUN |
 
 ## 재현 절차와 증거

@@ -233,3 +233,4 @@ test-tools/
 !/scripts/cli/doc_sync_check_pst.py
 !/scripts/cli/qa_case_sync_pst.py
 !/scripts/cli/seed_demo_user.py
+!/scripts/cli/render_deploy_qa.py

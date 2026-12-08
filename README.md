@@ -90,7 +90,7 @@ pnpm -C frontend-web --filter @myweb/api-codegen run verify-generated
 
 GitHub-hosted `ubuntu-latest`에는 `~/.omp/agent/skills`가 없으므로 `hwi-rule-gate`와 `validate_project_adapter.py`는 `not_applicable_hosted_runner`다. hwiServer 로컬 Go/Check/Prove 또는 `HWI_REQUIRE_HOST_HARNESS=1` 러너의 HWI 검사가 정본 차단 게이트이며, 필수 스크립트가 없으면 실패한다.
 
-`doc_sync_check_pst.py`와 `validate_project_adapter.py --completion`은 `verified_source_revision == HEAD`를 요구한다. `HEAD`가 바뀌는 커밋 직후 메인이 활성 체크아웃의 Completion·Go-Check Queue·Row Closure Matrix 3개 `docs/set/READY-SET-*.md`를 현재 HEAD·소스 스냅샷으로 re-pin하고 두 검사를 실행한다. Git 문서가 유일 정본이다. 외부 scratch 생성기를 쓰거나 HEAD를 다시 바꾸는 단독 re-pin 커밋을 만들지 않는다.
+`doc_sync_check_pst.py`와 `validate_project_adapter.py --completion`은 `verified_source_revision == HEAD`를 요구한다. `HEAD`가 바뀌는 커밋 직후 메인이 활성 체크아웃의 Completion·Go-Check Queue·Row Closure Matrix 3개 `docs/set/READY-SET-*.md`를 현재 HEAD·소스 스냅샷으로 re-pin하고 두 검사를 실행한다. Re-pin은 frontmatter의 `verified_source_*`와 날짜 키(`source_verified_at`/`updated_at`)만 갱신하고, 본문의 `archive/v1-next` SHA 등 기록은 변경하지 않는다. Git 문서가 유일 정본이다. 외부 scratch 생성기를 쓰거나 HEAD를 다시 바꾸는 단독 re-pin 커밋을 만들지 않는다.
 
 ### 4. 기동 및 로그인·목록 확인
 

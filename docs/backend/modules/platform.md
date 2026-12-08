@@ -4,13 +4,13 @@ type: module
 domain: backend
 name: Backend v2 Runtime, Async DB/Alembic, DTO & Clean Reproducibility
 spec_status: set
-build_status: planned
-verification_status: ready_for_go_check
+build_status: implemented
+verification_status: check_passed
 priority: P0
 source_of_truth: mixed
 owner: myweb-template
-updated_at: 2026-12-07
-last_verified_at: 2026-12-07
+updated_at: 2026-12-08
+last_verified_at: 2026-12-08
 required_rules:
   - docs/common-rules.md
   - docs/hwi-work-profile.md

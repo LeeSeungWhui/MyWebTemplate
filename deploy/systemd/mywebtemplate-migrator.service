@@ -1,0 +1,25 @@
+[Unit]
+Description=MyWebTemplate one-shot migration and demo seed (manual only)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=${MIGRATOR_OS_USER}
+Group=${MIGRATOR_OS_GROUP}
+WorkingDirectory=${BACKEND_DIR}
+EnvironmentFile=${ENV_FILE_MIGRATOR}
+Environment=MYWEB_ALLOW_NON_TEST_DB=1 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=${BACKEND_PYTHON} -m alembic upgrade head
+ExecStart=${BACKEND_PYTHON} -m alembic check
+ExecStart=${BACKEND_PYTHON} ${SEED_SCRIPT} --email ${MYWEB_DEMO_EMAIL} --name ${MYWEB_DEMO_NAME}
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=${MIGRATOR_LOG_DIR}
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+NoExecPaths=/tmp /var/tmp /dev/shm

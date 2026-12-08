@@ -46,6 +46,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -60,7 +61,13 @@ function node<T extends HTMLElement>(query: string): T {
 function click(element: HTMLElement): void {
   act(() => element.click());
 }
-function press(element: HTMLElement, key: string, composing = false, keyCode = 0): KeyboardEvent {
+function press(
+  element: HTMLElement,
+  key: string,
+  composing = false,
+  keyCode = 0,
+  timeStamp?: number,
+): KeyboardEvent {
   const event = new KeyboardEvent('keydown', {
     key,
     keyCode,
@@ -68,7 +75,15 @@ function press(element: HTMLElement, key: string, composing = false, keyCode = 0
     bubbles: true,
     cancelable: true,
   });
+  if (timeStamp !== undefined) Object.defineProperty(event, 'timeStamp', { value: timeStamp });
   act(() => element.dispatchEvent(event));
+  return event;
+}
+
+function endComposition(input: HTMLInputElement, timeStamp: number): CompositionEvent {
+  const event = new CompositionEvent('compositionend', { bubbles: true, data: '한글' });
+  Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+  act(() => input.dispatchEvent(event));
   return event;
 }
 
@@ -174,6 +189,46 @@ test('all six inputs bind across rerenders, expose labels and preserve Korean co
   click(node('#switch'));
   expect(node('output').textContent).toBe('한글|한글\n두 줄|42.5|B|true|true');
   expect(node<HTMLInputElement>('[role="switch"]').checked).toBe(true);
+});
+
+test('Input blocks only the commit Enter when the X11 key timestamp precedes compositionend', () => {
+  const onCompositionEnd = vi.fn();
+  render(
+    <Input
+      id="task"
+      label="업무"
+      value="한글"
+      onValueChange={vi.fn()}
+      onCompositionEnd={onCompositionEnd}
+    />,
+  );
+  const input = node<HTMLInputElement>('#task');
+  input.focus();
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(38042.5);
+  const compositionEnd = endComposition(input, 38042.4);
+
+  expect(onCompositionEnd).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ nativeEvent: compositionEnd }),
+  );
+  clock.mockReturnValue(38042.9);
+  expect(press(input, 'Enter', false, 13, 38038.2).defaultPrevented).toBe(true);
+  clock.mockReturnValue(38043.9);
+  expect(press(input, 'Enter', false, 13, 38043.8).defaultPrevented).toBe(false);
+});
+
+test.each([
+  { elapsed: 0, blocked: true },
+  { elapsed: 79, blocked: true },
+  { elapsed: 80, blocked: false },
+])('Input applies the IME grace window at $elapsed ms', ({ elapsed, blocked }) => {
+  render(<Input id="task" label="업무" value="한글" onValueChange={vi.fn()} />);
+  const input = node<HTMLInputElement>('#task');
+  input.focus();
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  endComposition(input, 1000);
+
+  clock.mockReturnValue(1000 + elapsed);
+  expect(press(input, 'Enter', false, 13, 1000).defaultPrevented).toBe(blocked);
 });
 
 test('Button prevents disabled submission and delegates enabled submission', () => {

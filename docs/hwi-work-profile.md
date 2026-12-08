@@ -268,7 +268,7 @@ All commands run after `source ./env.sh` in the same shell.
 
 GitHub-hosted `ubuntu-latest`는 호스트 전용 `~/.omp/agent/skills`를 포함하지 않는다. 그 환경에서 `hwi-rule-gate`와 `validate_project_adapter.py`는 `not_applicable_hosted_runner`이며 PASS가 아니다. hwiServer 로컬 Go/Check/Prove 또는 `HWI_REQUIRE_HOST_HARNESS=1`이 설정된 러너의 HWI 검사가 정본 차단 게이트다. 해당 러너에서는 필요한 스크립트가 없으면 검사가 실패한다.
 
-**Ready-Set re-pin (메인 소유):** `doc_sync_check_pst.py`와 `validate_project_adapter.py --completion`은 기록된 `verified_source_revision`이 현재 `HEAD`와 일치해야 통과한다. `HEAD`를 바꾸는 커밋을 만든 직후 활성 체크아웃에서 Git의 `docs/set/READY-SET-*.md` 중 활성 Completion, Go-Check Queue, Row Closure Matrix 3개 파일에 현재 `HEAD`와 `frontend-web` + `backend` 스냅샷을 함께 re-pin한 뒤 두 검사를 실행한다. Git 문서가 유일 정본이며 외부 scratch 생성기는 사용하지 않는다. re-pin 변경은 활성 체크아웃에 두고 단독 re-pin 커밋은 만들지 않는다(커밋 자체가 `HEAD`를 또 바꾼다). 클린 클론에서는 `--policy-only`를 사용하며 활성 체크아웃의 완료 검사를 대체하지 않는다.
+**Ready-Set re-pin (메인 소유):** `doc_sync_check_pst.py`와 `validate_project_adapter.py --completion`은 기록된 `verified_source_revision`이 현재 `HEAD`와 일치해야 통과한다. `HEAD`를 바꾸는 커밋을 만든 직후 활성 체크아웃에서 Git의 `docs/set/READY-SET-*.md` 중 활성 Completion, Go-Check Queue, Row Closure Matrix 3개 파일에 현재 `HEAD`와 `frontend-web` + `backend` 스냅샷을 함께 re-pin한 뒤 두 검사를 실행한다. Re-pin은 frontmatter의 `verified_source_*`와 날짜 키(`source_verified_at`/`updated_at`)만 갱신하고, 본문의 `archive/v1-next` SHA 등 기록은 변경하지 않는다. Git 문서가 유일 정본이며 외부 scratch 생성기는 사용하지 않는다. re-pin 변경은 활성 체크아웃에 두고 단독 re-pin 커밋은 만들지 않는다(커밋 자체가 `HEAD`를 또 바꾼다). 클린 클론에서는 `--policy-only`를 사용하며 활성 체크아웃의 완료 검사를 대체하지 않는다.
 
 ## 7. Approval Policy
 

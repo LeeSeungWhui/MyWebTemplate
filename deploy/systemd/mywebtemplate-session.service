@@ -1,0 +1,31 @@
+[Unit]
+Description=MyWebTemplate private BFF session store (loopback 4002)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=myweb
+Group=myweb
+WorkingDirectory=${BACKEND_DIR}
+EnvironmentFile=${ENV_FILE_SESSION}
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=${BACKEND_PYTHON} -m internal.session_router --host 127.0.0.1 --workers ${MYWEB_SESSION_WORKERS}
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=${SESSION_LOG_DIR}
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+InaccessiblePaths=-/bin/sh -/bin/bash -/usr/bin/wget -/usr/bin/curl -/usr/bin/crontab -/usr/bin/systemctl -/usr/bin/nohup -/usr/bin/nc -/usr/bin/ncat -/usr/bin/socat
+InaccessiblePaths=-${BACKEND_DIR}/alembic -${SEED_SCRIPT}
+NoExecPaths=/tmp /var/tmp /dev/shm
+
+[Install]
+WantedBy=multi-user.target

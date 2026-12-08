@@ -1,0 +1,30 @@
+[Unit]
+Description=MyWebTemplate standalone Showcase (Nitro, loopback 4010)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=myweb
+Group=myweb
+WorkingDirectory=${SHOWCASE_DIR}
+EnvironmentFile=${ENV_FILE_SHOWCASE}
+ExecStart=/usr/bin/env NITRO_HOST=127.0.0.1 NITRO_PORT=4010 ${NODE_BIN} dist/prod/nitro/server/index.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=read-only
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+IPAddressDeny=any
+IPAddressAllow=localhost
+InaccessiblePaths=-/bin/sh -/bin/bash -/usr/bin/wget -/usr/bin/curl -/usr/bin/crontab -/usr/bin/systemctl -/usr/bin/nohup -/usr/bin/nc -/usr/bin/ncat -/usr/bin/socat
+NoExecPaths=/tmp /var/tmp /dev/shm
+
+[Install]
+WantedBy=multi-user.target

@@ -5,13 +5,13 @@ domain: backend
 name: VCS Tracking, CI Matrix, HWI Sync & Clean-Checkout Reproducibility
 status: set
 spec_status: set
-build_status: planned
-verification_status: ready_for_go_check
+build_status: implemented
+verification_status: check_passed
 priority: P0
 source_of_truth: docs
 owner: myweb-template
-updated_at: 2026-12-07
-last_verified_at: 2026-12-07
+updated_at: 2026-12-08
+last_verified_at: 2026-12-08
 required_rules:
   - docs/common-rules.md
   - docs/hwi-work-profile.md
@@ -87,12 +87,21 @@ links:
 ## 8. 관련 코드 경로
 
 - `.gitignore`
+- `frontend-web/.gitignore`
 - `env.sh`
-- `.github/workflows/**`
+- `pyproject.toml`
+- `.github/workflows/**` (`backend.yml`, `frontend-web.yml`)
 - `scripts/cli/doc_sync_check_pst.py`
 - `scripts/cli/qa_case_sync_pst.py`
+- `scripts/cli/seed_demo_user.py`
 - `backend/config.example.ini`
-- `README.md`
+- `backend/run.sh`
+- `backend/tests/test_bff_session_store.py`
+- `docs/hwi-work-profile.md`
+- `frontend-web/apps/showcase/src/components/EasyEditor.tsx`
+- `frontend-web/apps/showcase/src/components/PdfViewer.tsx`
+- `frontend-web/apps/showcase/tests/components.test.tsx`
+- `README.md` (삭제된 `backend/requirements.txt` 제거 완료)
 
 ## 9. 우선 검토할 기존 자산
 
@@ -153,6 +162,7 @@ source ./env.sh && python3 scripts/cli/qa_case_sync_pst.py . && /home/hwi/.hwi/r
 - 2026-12-08: `BE-PLATFORM-002` Check R2 인계(P2-5)로 clean-clone CI의 `config.test.ini` (`port = 4101`) 생성·`config.example.ini` quickstart 정렬 및 `backend/run.sh` (`uv run` 래퍼) 실실행/SIGTERM 검증을 본 Unit에서 완결.
 - 2026-12-08: `BE-PLATFORM-003` Check R2/R3 인계 — `.github/workflows/backend.yml`의 단일 `postgres` superuser 구성(`:18,:22,:30,:60`)을 `myweb_migrator`/`myweb_app` 역할 분리 + default ACL + `[DATABASE_MIGRATOR]` + `reset → alembic upgrade head` + Python 3.14/3.15 매트릭스로 개편(정비 전 부분 푸시 시 `conftest.py` `UsageError` 즉시 실패 확정). `.git/info/exclude:2`로 미추적 중인 `scripts/cli/seed_demo_user.py` 추적 복구 및 `ruff`/`ty` 범위 편입, `config.example.ini`에 `[DATABASE_MIGRATOR]` 예시 추가. (R2 `P2-B` 3건 및 PG 17 실측은 `BE-PLATFORM-003` R3에서 선행 해소 완료, 라이브 `P2-A` 하드닝은 Stage 4 Cutover 직전 적용 확정.)
 - 2026-12-08: `BE-AUTH-004` (`V2-006`) Check R2 메모 — `backend/config.example.ini`의 PostgreSQL 기본값 및 `[DATABASE_MIGRATOR]` 예시는 `V2-006` R2에서 선행 반영 완료. 본 Unit에서는 clean-clone quickstart 기준 최종 일치 여부 및 `MYWEB_STATE_TAG_SECRET` 문서·CI env 정합성까지 검증한다.
+- 2026-12-08: `V2-012` (`BE-PLATFORM-005`) Go + R1/R2 독립 Check 완료(`output/review/20261208-v2-012-be-platform-005-check-review.md`, R2 `CONDITIONAL_PASS` P0 0 / P1 0 / P2 3; `N-1` `READY-SET-COMPLETION:98` `archive/v1-next` SHA 복원 및 `N-3` 본문 §8 동기화 즉시 완료, `N-2` `seed_demo_user.py` `resolveRuntimeMode(config)` 정렬 및 re-pin frontmatter-only 문구는 `V2-013` Go 선행 보강으로 인계). 로컬 커밋 `1f36327` (`git push` 없음), `actionlint` v1.7.12 오류 0, Python 3.14.5·3.15.2 각각 766/766 PASS(skip 0, warn 0), 클린 클론 + 활성 체크아웃 re-pin 전 게이트 0/0/0 확인.
 
 ## 18. 관련 문서
 

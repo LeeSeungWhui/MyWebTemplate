@@ -5,8 +5,10 @@
  * 설명: 레이블과 오류를 연결하는 공용 제어 입력
  */
 
-import type { ComponentPropsWithRef } from 'react';
+import { type ComponentPropsWithRef, useRef } from 'react';
 import { FieldFrame, fieldDescription } from './FieldFrame';
+
+const COMPOSITION_ENTER_GRACE_MS = 80;
 
 type InputProps = ComponentPropsWithRef<'input'> & {
   onChange?: never;
@@ -17,17 +19,20 @@ type InputProps = ComponentPropsWithRef<'input'> & {
   onValueChange: (value: string) => void;
 };
 
-/** @description 조합 중 Enter 제출을 막는 레이블·오류 연결 제어 입력 */
+/** @description 한글 조합 중과 직후의 Enter 제출을 막는 레이블·오류 연결 제어 입력 */
 function Input({
   id,
   label,
   value,
   error,
   onValueChange,
+  onCompositionEnd,
   onKeyDown,
   className,
   ...props
 }: InputProps) {
+  const compositionEndAtRef = useRef(-Infinity);
+
   return (
     <FieldFrame id={id} label={label} error={error}>
       <input
@@ -38,9 +43,21 @@ function Input({
         className={`min-h-11 w-full min-w-0 rounded-md border border-control bg-surface px-3 py-2 text-content aria-invalid:border-danger ${className ?? ''}`}
         value={value}
         onChange={(event) => onValueChange(event.currentTarget.value)}
+        onCompositionEnd={(event) => {
+          compositionEndAtRef.current = performance.now();
+          onCompositionEnd?.(event);
+        }}
         onKeyDown={(event) => {
-          const { isComposing, keyCode } = event.nativeEvent;
-          if (event.key === 'Enter' && (isComposing || keyCode === 229)) event.preventDefault();
+          if (event.key === 'Enter') {
+            const { isComposing, keyCode } = event.nativeEvent;
+            // X11 can timestamp the commit Enter before compositionend; use handler time.
+            const elapsed = performance.now() - compositionEndAtRef.current;
+            const justCommitted = elapsed >= 0 && elapsed < COMPOSITION_ENTER_GRACE_MS;
+            if (isComposing || keyCode === 229 || justCommitted) {
+              event.preventDefault();
+              compositionEndAtRef.current = -Infinity;
+            }
+          }
           onKeyDown?.(event);
         }}
       />

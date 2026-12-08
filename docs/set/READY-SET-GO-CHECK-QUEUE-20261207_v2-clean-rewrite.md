@@ -6,13 +6,13 @@ stage: ready-set
 status: active
 implementation_ready: true
 profile_id: myweb-hwi-work-profile
-verified_source_revision: fcbccb0c3d374c83b5facb6e8394618363f1ae58
+verified_source_revision: 1f36327e62078f18f8f28fa7ed45a716eb28a128
 verified_source_revisions:
-  frontend-web: git:fcbccb0c3d374c83b5facb6e8394618363f1ae58
-  backend: git:fcbccb0c3d374c83b5facb6e8394618363f1ae58
-verified_source_fingerprint: 10722a3d2a907eef54150a720ffe7a2b091ef64d29f94ec02ba4c0677a57a7e4
+  frontend-web: git:1f36327e62078f18f8f28fa7ed45a716eb28a128
+  backend: git:1f36327e62078f18f8f28fa7ed45a716eb28a128
+verified_source_fingerprint: c5d130c54ca6a57caf676b909a9c6973560bfaf11445687e60d2945820b69d2a
 verified_source_worktree: clean
-updated_at: 2026-12-07
+updated_at: 2026-12-08
 ---
 
 # Ready-Set Go-Check Queue: MyWebTemplate v2

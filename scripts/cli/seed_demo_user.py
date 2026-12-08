@@ -35,20 +35,15 @@ def resolveQueryDir(config: ConfigParser) -> str:
     return os.path.join(BACKEND_DIR, queryDirRaw)
 
 
-async def runSeed(args: argparse.Namespace) -> int:
+async def runSeed(args: argparse.Namespace, config: ConfigParser) -> int:
     """
     설명: Alembic이 제공한 스키마에만 데모 사용자 DML을 실행한다.
     """
     from db.target import configuredDatabaseUrl
     from lib import Database as DB
-    from lib.Config import loadConfig
     from lib.Database import DatabaseManager, loadQueries, setQueryConfig
     from service import AuthService
 
-    configPath = os.getenv("BACKEND_CONFIG")
-    if not configPath:
-        raise RuntimeError("Set BACKEND_CONFIG before seeding.")
-    config = loadConfig(configPath)
     dbUrl = configuredDatabaseUrl(config["DATABASE"])
     queryDir = resolveQueryDir(config)
     setQueryConfig(queryDir, False, 150)
@@ -91,18 +86,18 @@ def buildParser() -> argparse.ArgumentParser:
     return parser
 
 
-def resolvePassword(args: argparse.Namespace) -> str:
-    """Prefer an explicit CLI source to MYWEB_DEMO_PASSWORD; defaults are non-production only."""
-    production = os.getenv("APP_ENV", "").strip().lower() == "prod"
+def resolvePassword(args: argparse.Namespace, runtimeMode: str) -> str:
+    """Prefer explicit password sources; only known non-production modes allow the built-in password."""
+    allowDefault = runtimeMode in {"TEST", "CI", "DEV"}
     if args.password_stdin:
         password = sys.stdin.readline().removesuffix("\n").removesuffix("\r")
     elif args.password is not None:
         password = args.password
     else:
         password = os.getenv("MYWEB_DEMO_PASSWORD")
-        if password is None and not production:
+        if password is None and allowDefault:
             password = DEFAULT_DEMO_PASSWORD
-    if not password or (production and password == DEFAULT_DEMO_PASSWORD):
+    if not password or (not allowDefault and password == DEFAULT_DEMO_PASSWORD):
         raise ValueError("A non-empty password is required; production also rejects the built-in demo password.")
     return password
 
@@ -115,17 +110,22 @@ def main() -> int:
     """
     parser = buildParser()
     args = parser.parse_args()
-    try:
-        args.password = resolvePassword(args)
-    except ValueError as exc:
-        parser.error(str(exc))
-
     from asyncpg import PostgresError
+    from lib.Config import loadConfig, resolveRuntimeMode
     from lib.ServiceError import ServiceError
     from sqlalchemy.exc import SQLAlchemyError
 
     try:
-        return asyncio.run(runSeed(args))
+        configPath = os.getenv("BACKEND_CONFIG")
+        if not configPath:
+            raise RuntimeError("Set BACKEND_CONFIG before seeding.")
+        config = loadConfig(configPath)
+        try:
+            args.password = resolvePassword(args, resolveRuntimeMode(config))
+        except ValueError as exc:
+            parser.error(str(exc))
+
+        return asyncio.run(runSeed(args, config))
     except (ConfigError, KeyError, OSError, PostgresError, RuntimeError, ServiceError, SQLAlchemyError, ValueError) as exc:
         print(f"seed_demo_user: failed: {type(exc).__name__}", file=sys.stderr)
         return 1

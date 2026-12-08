@@ -60,7 +60,7 @@ Starlette 독립 major jump, 운영 DB 변경, shared rule-gate baseline 대량 
 `docs/common-rules.md`, `docs/hwi-work-profile.md`, `docs/architecture/framework-version-decision.md`.
 
 ## 8. 관련 코드 경로
-`backend/lib/**`, `backend/query/**`, `backend/server.py`, `backend/requirements.txt`.
+`backend/lib/**`, `backend/query/**`, `backend/server.py`, `backend/pyproject.toml`, `backend/uv.lock` (v1 `backend/requirements.txt`는 `BE-PLATFORM-005`에서 퇴역 삭제).
 
 ## 9. 우선 검토할 기존 자산
 `docs_old/backend/units/BE-PLATFORM-*.md`, backend tests, requirements.

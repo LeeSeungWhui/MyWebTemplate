@@ -97,7 +97,7 @@ Async engine/pool(lifespan 관리), 트랜잭션당 단일 `AsyncConnection`/`As
 
 ## 8. 관련 코드 경로
 
-- `backend/pyproject.toml`, `backend/uv.lock`, `backend/requirements.txt`, `backend/ty-baseline.json`
+- `backend/pyproject.toml`, `backend/uv.lock`, `backend/ty-baseline.json` (v1 `backend/requirements.txt`는 `BE-PLATFORM-005`에서 퇴역 삭제)
 - `backend/alembic.ini`
 - `backend/alembic/**`
 - `backend/db/**` (`metadata.py`, `target.py`, `reset_test_schema.py`)
