@@ -272,6 +272,33 @@ test.each([
   expect(press(input, 'Enter', { code: 'Enter', keyCode: 13 }).defaultPrevented).toBe(false);
 });
 
+test.each([
+  { keyCode: 13, released: true },
+  { keyCode: 13, released: false },
+  { keyCode: 229, released: true },
+])('Input allows search after Enter/$keyCode (keyup: $released)', ({ keyCode, released }) => {
+  const onKeyUp = vi.fn();
+  render(<Input id="task" label="업무" value="한글" onValueChange={vi.fn()} onKeyUp={onKeyUp} />);
+  const input = node<HTMLInputElement>('#task');
+  input.focus();
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  const enter = { code: 'Enter', keyCode: 13 };
+  const composingEnter = press(input, 'Enter', { ...enter, keyCode, isComposing: true });
+  expect(composingEnter.defaultPrevented).toBe(true);
+
+  if (released) {
+    const keyup = new KeyboardEvent('keyup', { ...enter, key: 'Enter', bubbles: true });
+    act(() => input.dispatchEvent(keyup));
+    expect(onKeyUp).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ nativeEvent: keyup }),
+    );
+  }
+
+  endComposition(input, 1000);
+  clock.mockReturnValue(1005);
+  expect(press(input, 'Enter', enter).defaultPrevented).toBe(false);
+});
+
 test('Button prevents disabled submission and delegates enabled submission', () => {
   const submit = vi.fn((event) => event.preventDefault());
   render(

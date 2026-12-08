@@ -28,6 +28,7 @@ function Input({
   onValueChange,
   onCompositionEnd,
   onKeyDown,
+  onKeyUp,
   className,
   ...props
 }: InputProps) {
@@ -56,8 +57,8 @@ function Input({
           const { code, key } = event;
           const { isComposing, keyCode } = event.nativeEvent;
           if ((key === 'Process' || key === 'Enter') && (isComposing || keyCode === 229)) {
-            if (code === 'Enter') {
-              // IME Enter arrives as Process/229 on Linux/Windows or Enter/229 on macOS Chrome.
+            if (code === 'Enter' && keyCode === 229) {
+              // Linux/Windows (Process/229) and macOS Chrome (Enter/229) emit 229 before compositionend.
               imeEnterPendingRef.current = true;
             }
             if (key === 'Enter') event.preventDefault();
@@ -72,6 +73,12 @@ function Input({
             }
           }
           onKeyDown?.(event);
+        }}
+        onKeyUp={(event) => {
+          if (event.code === 'Enter') {
+            imeEnterPendingRef.current = false;
+          }
+          onKeyUp?.(event);
         }}
       />
     </FieldFrame>

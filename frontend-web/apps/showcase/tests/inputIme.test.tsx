@@ -28,6 +28,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function renderInput(): HTMLInputElement {
+  act(() => root.render(<Input id="task" label="업무" value="한글" onValueChange={vi.fn()} />));
+  const input = container.querySelector('input');
+  if (!input) throw new Error('Missing rendered Input');
+  input.focus();
+  return input;
+}
+
 function press(input: HTMLInputElement, init: KeyboardEventInit): boolean {
   const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
   act(() => input.dispatchEvent(event));
@@ -38,10 +46,7 @@ test.each([
   { platform: 'Linux', key: 'Process', initialBlocked: false },
   { platform: 'macOS Chrome', key: 'Enter', initialBlocked: true },
 ])('blocks only the forwarded IME Enter on $platform', ({ key, initialBlocked }) => {
-  act(() => root.render(<Input id="task" label="업무" value="한글" onValueChange={vi.fn()} />));
-  const input = container.querySelector('input');
-  if (!input) throw new Error('Missing rendered Input');
-  input.focus();
+  const input = renderInput();
   const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
 
   const blocked = press(input, { key, code: 'Enter', isComposing: true, keyCode: 229 });
@@ -52,5 +57,19 @@ test.each([
   clock.mockReturnValue(1005);
   expect(press(input, enter)).toBe(true);
   clock.mockReturnValue(1006);
+  expect(press(input, enter)).toBe(false);
+});
+
+test.each([13, 229])('allows search after releasing Enter/%i before compositionend', (keyCode) => {
+  const input = renderInput();
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  const enter = { key: 'Enter', code: 'Enter', keyCode: 13 };
+  expect(press(input, { ...enter, keyCode, isComposing: true })).toBe(true);
+
+  act(() => {
+    input.dispatchEvent(new KeyboardEvent('keyup', { ...enter, bubbles: true }));
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+  });
+  clock.mockReturnValue(1005);
   expect(press(input, enter)).toBe(false);
 });
