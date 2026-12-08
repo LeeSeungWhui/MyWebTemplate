@@ -1,90 +1,143 @@
 # MyWebTemplate
 
-## 🚀 이게 뭐야?
-웹이랑 앱 개발할 때 매번 삽질하기 싫어서 만든 개발 템플릿이다. React, React Native, FastAPI 조합으로 웹이든 앱이든 빠르게 개발할 수 있게 만들었다.
+MyWebTemplate v2는 웹 서비스의 로그인, 대시보드, 업무 목록과 UI 컴포넌트를 제공하는 스타터다.
 
-## 🎯 왜 만들었어?
-- 프로젝트 시작할 때마다 똑같은 셋업 하기 귀찮았음
-- 자주 쓰는 컴포넌트 매번 새로 만들기 싫었음
-- 웹/앱 둘 다 개발할 때 백엔드 코드 재사용하고 싶었음
-- 나만의 완벽한 개발 환경을 만들고 싶었음
+| 경로 | 역할 |
+| --- | --- |
+| `frontend-web/apps/web` | Core: TanStack Start, Vite 8, React 19.3 + React Compiler, Tailwind v4, Valtio, TypeScript 7 |
+| `frontend-web/apps/showcase` | 별도 호스트의 UI·CRUD 데모. 로컬 픽스처만 사용하며 Core 세션·API·DB와 연결하지 않음 |
+| `frontend-web/packages/api-codegen` | OpenAPI에서 Core SDK를 생성. TypeScript 6은 이 패키지에만 격리 |
+| `backend` | `uv`, Python 3.15(3.14 호환), FastAPI async, SQLAlchemy 2.1 + `asyncpg`, Alembic, PostgreSQL 17 단일 스토어 |
+| `frontend-app` | Web + Backend 확정 이후 포팅 예정. 현재 빌드·CI 대상 아님 |
 
-## 🏗 구조
-project-root/
-├── backend/ # FastAPI로 만든 백엔드
-├── frontend-web/ # Next.js 웹(App Router)
-├── frontend-app/ # React Native 앱
-└── docs/ # 문서들
+Next.js v1은 `archive/v1-next` 태그로 보존한다. v2는 Next.js, SQLite 또는 Redis에 의존하지 않는다.
 
-## ✨ 이런거 만들어놨어
-### 웹
-- 자주 쓰는 UI 컴포넌트들 (버튼, 폼, 모달 등)
-- 편한 상태관리 (EasyObj/EasyList)
-- Tailwind로 깔끔한 UI
-- 모바일에서도 잘 보이게
+## 새 체크아웃 Quickstart (로컬 격리 환경)
 
-### 앱
-- 네이티브 기능들 다 쓸 수 있음
-- iOS/Android 둘 다 돌아감
-- 앱스러운 UX
-- 웹이랑 비슷한 스타일링 (NativeWind)
+Linux에 Bash, Git, Node 26, `uv`, PostgreSQL 17(`psql` 포함), `curl`, `ss`를 준비한다. 운영 DB나 이미 쓰는 테스트 DB 대신 **이 체크아웃 전용 빈 PostgreSQL 인스턴스**에서만 실행한다. API·Core·Showcase는 각각 4101·4100·4110의 loopback에 바인딩한다.
 
-### 백엔드
-- REST API
-- DB 맘대로 바꿔서 쓸 수 있음
-- 보안 신경 썼음
-- 최적화 해놨음
+### 1. 잠금 파일로 설치
 
-## 🛠 뭘로 만들었어?
-- **웹**: Next.js(App Router) + React + Tailwind
-- **앱**: React Native + NativeWind
-- **백엔드**: FastAPI + SQLAlchemy
-- **DB**: SQLite 기본 (MySQL, PostgreSQL, Oracle도 가능)
+```bash
+git clone <repository-url>
+cd MyWebTemplate
+source ./env.sh
+export PYTHONDONTWRITEBYTECODE=1
+npm install --global pnpm@11.5.1  # 이미 있으면 생략
+pnpm -C frontend-web install --frozen-lockfile
+(cd backend && uv sync --locked)
+```
 
-## 🔥 이런게 좋아
-1. **한방에 다 됨**
-   - 백엔드 하나로 웹/앱 다 돌아감
-   - 코드 재사용 잘 됨
-   - API 규격 통일
+### 2. 테스트 DB와 역할 준비
 
-2. **개발하기 편함**
-   - 자동완성 잘 됨
-   - 타입 안전함
-   - 빠르게 돌아감
+전용 PG 17 인스턴스의 `postgres` DB에 관리자로 접속해 아래를 한 번 실행한다. 두 역할의 암호는 `\password` 프롬프트에서 서로 다르게 입력한다.
 
-3. **실무급으로 만듦**
-   - 보안 신경 씀
-   - 성능 좋음
-   - 나중에 확장하기 좋음
+```sql
+CREATE ROLE myweb_migrator LOGIN;
+CREATE ROLE myweb_app LOGIN;
+\password myweb_migrator
+\password myweb_app
+CREATE DATABASE mywebtemplate_test OWNER myweb_migrator;
+\connect mywebtemplate_test
+ALTER DATABASE mywebtemplate_test SET timezone TO 'Asia/Seoul';
+REVOKE ALL ON DATABASE mywebtemplate_test FROM PUBLIC;
+GRANT CONNECT ON DATABASE mywebtemplate_test TO myweb_app;
+ALTER SCHEMA public OWNER TO myweb_migrator;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO myweb_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE myweb_migrator IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO myweb_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE myweb_migrator IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO myweb_app;
+```
 
-## 📚 어떤 컴포넌트 있어?
-- 온갖 종류의 버튼들
-- 폼 요소들 (입력창, 선택상자, 체크박스 등)
-- 모달/알림창
-- 로딩/진행바
-- 테이블 (정렬/필터/페이징 다 됨)
-- 차트
-- 파일 업로드
-- 기타 등등
+아래 명령은 DB 접속 정보를 담을 로컬 파일을 만든다.
 
-## 🔒 보안은?
-- JWT 인증
-- CORS
-- XSS 방지
-- SQL 인젝션 방지
-- API 요청 검증
+```bash
+install -m 600 backend/config.example.ini backend/config.test.ini
+```
 
-## 🚦 지금 상태는?
-열심히 만드는 중. 하나씩 기능 추가하고 있음.
+`backend/config.test.ini`의 `[DATABASE]`와 `[DATABASE_MIGRATOR]`에 같은 loopback 주소/포트, `mywebtemplate_test`, 각 역할의 암호를 넣는다. `[SERVER]`는 `port = 4101`, `backendHost = http://127.0.0.1:4101`, `runtime = TEST`, `disable_transaction_routes = false`로 바꾼다. `[AUTH] secret_key`에는 별도로 만든 무작위 JWT 서명 키를 설정한다. 이 파일은 커밋하지 않는다.
+`[DATABASE] query_watch`는 백엔드 CI와 같은 조건으로 검증하려면 `false`로 설정한다.
 
-## 🎯 앞으로 뭐 할거야?
-1. **1단계**: 기본적인거 다 만들기
-2. **2단계**: 앱 쪽도 만들기
-3. **3단계**: 성능 개선하고 테스트하기
-4. **4단계**: 문서랑 예제 정리
+다음은 같은 셸에서 테스트용 키를 생성하는 예다. 운영 자격증명을 재사용하지 않는다.
 
-## 💡 결론
-매번 삽질하기 싫어서 시작한 프로젝트인데, 이거 하나로 웹이든 앱이든 바로 개발 들어갈 수 있게 만드는게 목표다. 계속 발전시켜서 나만의 최강 개발 템플릿으로 만들 예정!
+```bash
+export BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1
+export LOG_DIR="$(mktemp -d)"
+export MYWEB_INTERNAL_HOP_KID=local MYWEB_SESSION_AEAD_KID=local
+MYWEB_STATE_TAG_SECRET=$(python3 -c 'from secrets import token_urlsafe; print(token_urlsafe(32))')
+MYWEB_INTERNAL_HOP_KEYS_JSON=$(python3 -c 'import json, secrets; print(json.dumps({"local": secrets.token_urlsafe(32)}))')
+MYWEB_SESSION_AEAD_KEY=$(python3 -c 'from secrets import token_urlsafe; print(token_urlsafe(32))')
+export MYWEB_STATE_TAG_SECRET MYWEB_INTERNAL_HOP_KEYS_JSON MYWEB_SESSION_AEAD_KEY
+```
 
-데모 계정 정보는 저장소에 평문으로 공개하지 않는다.
-필요 시 로컬 환경변수/시드 스크립트로 별도 주입한다.
+### 3. 계약·스키마·테스트 검증
+
+```bash
+python3 scripts/cli/qa_case_sync_pst.py .
+pnpm -C frontend-web --filter @myweb/api-codegen run verify-generated
+(
+  cd backend
+  uv run --locked python ../frontend-web/packages/api-codegen/export-openapi.py --check
+  uv run --locked alembic upgrade head
+  uv run --locked alembic check
+  uv run --locked pytest -p no:cacheprovider -W error::Warning
+)
+```
+
+백엔드 통합 테스트는 실패·경고·skip 0이어야 한다. 테스트 스위트는 전용 DB의 데이터를 초기화하므로 다른 데이터를 넣지 않는다. 웹·Showcase 품질, 빌드, Compiler 및 경계 검사 명령은 [웹 CI](.github/workflows/frontend-web.yml)에 있다. HWI 스킬이 설치된 환경에서는 [프로필](docs/hwi-work-profile.md)의 전체 rule-gate와 어댑터 `--policy-only`도 실행한다. 새 클론의 정책 검사와 활성 체크아웃의 Ready-Set fingerprint 재검증은 별개다.
+
+### 4. 기동 및 로그인·목록 확인
+
+로컬 데모 암호는 별도로 입력한다. 명령 기록과 로그에 암호·토큰을 남기지 않는다.
+
+```bash
+read -rs -p 'Local demo password: ' DEMO_PASSWORD; printf '\n'
+(cd backend && uv run --locked python ../scripts/cli/seed_demo_user.py --password "$DEMO_PASSWORD")
+unset DEMO_PASSWORD
+backend/run.sh start
+curl --fail --silent --show-error http://127.0.0.1:4101/readyz
+```
+
+다음 스모크는 앱 JSON 인증으로 로그인해서 보호 목록을 읽고 상태 코드만 출력한다. 이메일에는 기본 시드의 `demo@demo.demo`를 입력한다.
+
+```bash
+python3 - <<'PY'
+import getpass
+import json
+from urllib.request import Request, urlopen
+
+origin = "http://127.0.0.1:4101"
+payload = json.dumps({
+    "username": input("Local demo email: "),
+    "password": getpass.getpass("Local demo password: "),
+}).encode()
+with urlopen(Request(origin + "/api/v1/auth/app/login", payload,
+                     {"Content-Type": "application/json"}), timeout=5) as login:
+    token = json.load(login)["result"]["accessToken"]
+    print("login:", login.status)
+with urlopen(Request(origin + "/api/v1/dashboard",
+                     headers={"Authorization": "Bearer " + token}), timeout=5) as listing:
+    assert isinstance(json.load(listing)["result"]["dataTemplateList"], list)
+    print("dashboard list:", listing.status)
+PY
+backend/run.sh stop
+```
+
+Core와 Showcase는 새 셸에서 각각 빌드/기동한다. Showcase에는 백엔드·DB·세션 키를 주입하지 않는다.
+
+```bash
+source ./env.sh
+VITE_SHOWCASE_URL=http://showcase.localhost:4110 pnpm -C frontend-web --filter @myweb/web run build:prod
+APP_ENV=test PUBLIC_ORIGIN=http://127.0.0.1:4100 pnpm -C frontend-web --filter @myweb/web run start:prod
+```
+
+```bash
+source ./env.sh
+export APP_ENV=prod SHOWCASE_ORIGIN=http://showcase.localhost:4110
+pnpm -C frontend-web --filter @myweb/showcase run build:prod
+pnpm -C frontend-web --filter @myweb/showcase run start:prod
+```
+
+Core 랜딩 `http://127.0.0.1:4100/`에서 Showcase 링크를 확인한다. Showcase 없는 소비자 빌드는 `VITE_SHOWCASE_URL=''`로 Core를 다시 빌드한다. Core 브라우저 로그인은 HTTPS `__Host-sid` 쿠키와 4102의 별도 내부 세션 리스너가 필요하다. [로컬 TLS 및 전체 검증 시나리오](docs/qa/QA-FE-WEB-RELEASE-001.md)는 위의 직접 API 스모크와 별개다.

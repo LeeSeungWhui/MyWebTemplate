@@ -1,111 +1,220 @@
 name: backend
 
-on:
+"on":
   push:
-    paths:
+    paths: &backend_paths
       - "backend/**"
+      - "docs/contracts/**"
+      - "docs/hwi-work-profile.md"
+      - "frontend-web/packages/api-codegen/export-openapi.py"
+      - "scripts/cli/*.py"
+      - "env.sh"
+      - "pyproject.toml"
       - ".github/workflows/backend.yml"
   pull_request:
-    paths:
-      - "backend/**"
-      - ".github/workflows/backend.yml"
+    paths: *backend_paths
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.14", "3.15"]
     env:
-      BACKEND_TEST_CONFIG: ${{ github.workspace }}/backend/config.test.ini
+      UV_PYTHON: ${{ matrix.python }}
+      TZ: Asia/Seoul
+      PYTHONDONTWRITEBYTECODE: "1"
+      BACKEND_CONFIG: config.test.ini
+      APP_ENV: test
       MYWEB_TEST_DB_MUTATION_APPROVED: "1"
-      PGHOST: 127.0.0.1
-      PGPORT: "5432"
-      PGDATABASE: mywebtemplate_test
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      PGTZ: Asia/Seoul
+      LOG_DIR: ${{ runner.temp }}/myweb-backend-logs
     services:
       postgres:
         image: postgres:17
         env:
           POSTGRES_DB: mywebtemplate_test
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
+          # Container bootstrap only; TCP access uses the generated test roles below.
+          POSTGRES_PASSWORD: postgres-ci-bootstrap
           TZ: Asia/Seoul
         ports:
-          - 5432:5432
+          - 5432/tcp
         options: >-
           --health-cmd "pg_isready -U postgres -d mywebtemplate_test"
-          --health-interval 10s
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
 
     steps:
-      - name: checkout
-        uses: actions/checkout@v5
-
-      - name: setup python
-        uses: actions/setup-python@v6
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
-          python-version: "3.14"
+          python-version: ${{ matrix.python }}
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
 
-      - name: create backend test config
-        run: |
-          mkdir -p backend
-          cat <<EOF > "${BACKEND_TEST_CONFIG}"
-          [SERVER]
-          runtime = TEST
-          disable_demo_routes = false
-          disable_sample_routes = false
-          disable_transaction_routes = false
-
-          [DATABASE]
-          name = main_db
-          type = postgresql
-          host = ${PGHOST}
-          port = ${PGPORT}
-          database = ${PGDATABASE}
-          user = ${PGUSER}
-          password = ${PGPASSWORD}
-          query_dir = query
-          query_watch = false
-
-          [AUTH]
-          token_enable = true
-          secret_key = 0123456789abcdef0123456789abcdef
-          access_cookie = access_token
-          refresh_cookie = refresh_token
-          token_expire = 3600
-          refresh_expire = 604800
-
-          [CORS]
-          allow_origins = http://localhost:3000
-          allow_credentials = true
-          EOF
-
-      - name: install backend requirements
-        run: python -m pip install --upgrade pip && python -m pip install -r backend/requirements.txt
-
-      - name: backend pytest
+      - name: Install locked backend dependencies
         working-directory: backend
-        run: pytest -q
-
-      - name: backend db static safety check
         run: |
+          source ../env.sh >/dev/null
+          uv sync --locked
+
+      - name: Provision PostgreSQL test roles and ephemeral configuration
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          PG_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          source ./env.sh >/dev/null
           python - <<'PY'
-          import re
-          import sys
+          import configparser
+          import json
+          import os
+          import secrets
+          import subprocess
           from pathlib import Path
 
-          bad = []
-          for path in Path("backend").rglob("*.py"):
-              text = path.read_text(encoding="utf-8")
-              if "config.test.ini" in text or "config.ini" in text:
-                  continue
-              if re.search(r"\bDELETE\s+FROM\s+T_[A-Z0-9_]+\s*$", text, re.MULTILINE):
-                  bad.append(f"{path}: bare DELETE without WHERE")
+          app, migrator = [secrets.token_urlsafe(32) for _ in range(2)]
+          subprocess.run(
+              ["docker", "exec", "-i", os.environ["PG_CONTAINER"], "psql", "-X", "-q",
+               "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "mywebtemplate_test"],
+              input=f"""
+          CREATE ROLE myweb_migrator LOGIN PASSWORD '{migrator}';
+          CREATE ROLE myweb_app LOGIN PASSWORD '{app}';
+          ALTER DATABASE mywebtemplate_test OWNER TO myweb_migrator;
+          ALTER DATABASE mywebtemplate_test SET timezone TO 'Asia/Seoul';
+          REVOKE ALL ON DATABASE mywebtemplate_test FROM PUBLIC;
+          GRANT CONNECT ON DATABASE mywebtemplate_test TO myweb_app;
+          ALTER SCHEMA public OWNER TO myweb_migrator;
+          REVOKE ALL ON SCHEMA public FROM PUBLIC;
+          GRANT USAGE ON SCHEMA public TO myweb_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE myweb_migrator IN SCHEMA public
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO myweb_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE myweb_migrator IN SCHEMA public
+            GRANT USAGE, SELECT ON SEQUENCES TO myweb_app;
+          """,
+              text=True, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+          )
 
-          if bad:
-              sys.stdout.write("\n".join(bad) + "\n")
-              raise SystemExit(1)
-
-          sys.stdout.write("backend/db static safety check passed\n")
+          config = configparser.ConfigParser(interpolation=None)
+          config.optionxform = str
+          assert config.read("backend/config.example.ini", encoding="utf-8")
+          jwt, state, hop, aead = [secrets.token_urlsafe(32) for _ in range(4)]
+          for secret in (app, migrator, jwt, state, hop, aead):
+              print(f"::add-mask::{secret}")
+          for section, password in (("DATABASE", app), ("DATABASE_MIGRATOR", migrator)):
+              config[section].update(host="127.0.0.1", port=os.environ["PG_PORT"], password=password)
+          config["DATABASE"]["query_watch"] = "false"
+          config["AUTH"]["secret_key"] = jwt
+          config["SERVER"].update(
+              port="4101", backendHost="http://127.0.0.1:4101",
+              frontendHost="http://127.0.0.1:4100,https://web.localhost:4443",
+              runtime="TEST", disable_transaction_routes="false",
+          )
+          path = Path("backend/config.test.ini")
+          path.touch(mode=0o600, exist_ok=False)
+          with path.open("w", encoding="utf-8") as output:
+              config.write(output)
+          with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as output:
+              for name, value in {
+                  "MYWEB_STATE_TAG_SECRET": state,
+                  "MYWEB_INTERNAL_HOP_KID": "ci",
+                  "MYWEB_INTERNAL_HOP_KEYS_JSON": json.dumps({"ci": hop}),
+                  "MYWEB_SESSION_AEAD_KID": "ci",
+                  "MYWEB_SESSION_AEAD_KEY": aead,
+              }.items():
+                  print(f"{name}={value}", file=output)
           PY
+
+      - name: Ruff and ty (no diagnostics beyond the checked-in baseline)
+        working-directory: backend
+        run: |
+          source ../env.sh >/dev/null
+          cli=(../scripts/cli/{seed_demo_user,doc_sync_check_pst,qa_case_sync_pst}.py)
+          uv run --locked ruff check . "${cli[@]}"
+          uv run --locked ty check --extra-search-path ../scripts/cli . "${cli[@]}"
+
+      - name: Verify OpenAPI, reset the isolated schema, migrate and seed
+        working-directory: backend
+        run: |
+          source ../env.sh >/dev/null
+          uv run --locked python ../frontend-web/packages/api-codegen/export-openapi.py --check
+          uv run --locked python -m db.reset_test_schema
+          uv run --locked alembic upgrade head
+          uv run --locked alembic check
+          uv run --locked python ../scripts/cli/seed_demo_user.py
+
+      - name: PostgreSQL integration suite (no skipped tests or warnings)
+        working-directory: backend
+        run: |
+          source ../env.sh >/dev/null
+          report="$(mktemp)"
+          trap 'rm -f -- "$report"' EXIT
+          uv run --locked pytest -p no:cacheprovider -W error::Warning --junitxml="$report"
+          python - "$report" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          suites = list(ET.parse(sys.argv[1]).getroot().iter("testsuite"))
+          if not sum(int(suite.attrib["tests"]) for suite in suites):
+              raise SystemExit("No tests ran")
+          if any(int(suite.attrib["skipped"]) for suite in suites):
+              raise SystemExit("Skipped tests are forbidden in the PostgreSQL integration job")
+          print("PostgreSQL integration: skip 0")
+          PY
+
+      - name: Audit runtime DB statements
+        run: |
+          source ./env.sh >/dev/null
+          python - <<'PY'
+          import ast
+          import re
+          from pathlib import Path
+
+          ddl = re.compile(
+              r"^\s*(?:CREATE(?:\s+(?:OR\s+REPLACE|UNIQUE|TEMP(?:ORARY)?|UNLOGGED))*|"
+              r"ALTER|DROP|TRUNCATE)\s+(?:TABLE|SCHEMA|DATABASE|INDEX|SEQUENCE|VIEW|"
+              r"TYPE|FUNCTION|TRIGGER|ROLE)\b",
+              re.IGNORECASE | re.MULTILINE,
+          )
+          bare_delete = re.compile(r"\bDELETE\s+FROM\s+(?:public\.)?T_\w+\s*(?:;|\Z)", re.IGNORECASE)
+          backend = Path("backend")
+          sources = [backend / "server.py", Path("scripts/cli/seed_demo_user.py")]
+          for package in ("lib", "service", "router", "internal", "query"):
+              sources.extend((backend / package).rglob("*.py"))
+          violations = set()
+          for path in sources:
+              tree = ast.parse(path.read_text(encoding="utf-8"))
+              for node in ast.walk(tree):
+                  if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                      if ddl.search(node.value) or bare_delete.search(node.value):
+                          violations.add(f"{path}:{node.lineno}")
+          for path in (backend / "query").rglob("*.sql"):
+              text = path.read_text(encoding="utf-8")
+              if ddl.search(text) or bare_delete.search(text):
+                  violations.add(str(path))
+          if violations:
+              raise SystemExit("Unsafe runtime SQL:\n" + "\n".join(sorted(violations)))
+          print("Runtime DB statements: no DDL or unconditional DELETE")
+          PY
+
+      - name: Backend HWI rule gate (skill-equipped runners)
+        run: |
+          source ./env.sh >/dev/null
+          skills="${HWI_SKILLS_ROOT:-$HOME/.omp/agent/skills}"
+          gate="$skills/hwi-rule-gate/scripts/rule_gate.py"
+          args=(. --profile docs/hwi-work-profile.md --preset fastapi-backend-rule-preset --preset db-naming-rule-preset --all --fail-on-warn)
+          if [[ -f "$gate" ]]; then
+            python3 "$gate" "${args[@]}"
+          else
+            printf '::notice::HWI skill not installed; run locally: source ./env.sh && python3 %s %s\n' "$gate" "${args[*]}"
+          fi

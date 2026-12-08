@@ -1,0 +1,117 @@
+/**
+ * 파일명: src/styles/app.css
+ * 작성자: LSH
+ * 갱신일: 2026-12-08
+ * 설명: Core 색상, 레이아웃 및 키보드 포커스 토큰
+ */
+
+@import "tailwindcss";
+
+@theme {
+  --spacing: 4px;
+  --breakpoint-*: initial;
+  --breakpoint-tablet: 768px;
+  --breakpoint-desktop: 1280px;
+  --breakpoint-wide: 1468px;
+  --radius-md: 8px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-heading: 24px;
+  --text-heading--line-height: 32px;
+  --text-title: 36px;
+  --text-title--line-height: 44px;
+  --text-display: 56px;
+  --text-display--line-height: 64px;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-content: var(--content);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-control: var(--control);
+  --color-overlay: var(--overlay);
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --page: #f7f9f9;
+  --surface: #ffffff;
+  --content: #152326;
+  --muted: #46585c;
+  --line: #cdd8da;
+  --accent: #0b6559;
+  --accent-hover: #074d44;
+  --on-accent: #ffffff;
+  --focus: #1c756a;
+  --danger: #a42535;
+  --success: #136746;
+  --control: #75888a;
+  --overlay: #17292eb3;
+}
+
+:root {
+  --dark-page: #111c20;
+  --dark-surface: #1a2a30;
+  --dark-content: #eef5f5;
+  --dark-muted: #b5c6c8;
+  --dark-line: #40545a;
+  --dark-accent: #8ee4cf;
+  --dark-accent-hover: #b3f4e3;
+  --dark-on-accent: #102a25;
+  --dark-focus: #8ee4cf;
+  --dark-danger: #ff9da7;
+  --dark-success: #8fe9bc;
+  --dark-control: #8b9fa3;
+  --dark-overlay: #070d10cc;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: var(--dark-page);
+  --surface: var(--dark-surface);
+  --content: var(--dark-content);
+  --muted: var(--dark-muted);
+  --line: var(--dark-line);
+  --accent: var(--dark-accent);
+  --accent-hover: var(--dark-accent-hover);
+  --on-accent: var(--dark-on-accent);
+  --focus: var(--dark-focus);
+  --danger: var(--dark-danger);
+  --success: var(--dark-success);
+  --control: var(--dark-control);
+  --overlay: var(--dark-overlay);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --page: var(--dark-page);
+    --surface: var(--dark-surface);
+    --content: var(--dark-content);
+    --muted: var(--dark-muted);
+    --line: var(--dark-line);
+    --accent: var(--dark-accent);
+    --accent-hover: var(--dark-accent-hover);
+    --on-accent: var(--dark-on-accent);
+    --focus: var(--dark-focus);
+    --danger: var(--dark-danger);
+    --success: var(--dark-success);
+    --control: var(--dark-control);
+    --overlay: var(--dark-overlay);
+  }
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
+}

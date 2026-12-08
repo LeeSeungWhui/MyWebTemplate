@@ -13,6 +13,8 @@ import json
 import os
 import time
 import uuid
+from configparser import ConfigParser, Error as ConfigError
+from dataclasses import dataclass
 from typing import Optional
 
 import httpx
@@ -23,14 +25,16 @@ from .Masking import maskUserIdentifierForLog
 from .Config import getConfig
 
 
-ipGeoCache: dict[str, dict[str, object]] = {}
-ipGeoCacheLock = asyncio.Lock()
-ipGeoInFlight: dict[str, asyncio.Task[tuple[Optional[str], Optional[str]]]] = {}
-
 IP_GEO_DEFAULT_TIMEOUT_MS = 5000
 IP_GEO_MIN_TIMEOUT_MS = 100
 IP_GEO_DEFAULT_CACHE_MAX_ENTRIES = 1024
 IP_GEO_PROVIDER_TARGET = "ipwho.is"
+
+
+@dataclass(frozen=True, slots=True)
+class IpGeoCacheEntry:
+    location: str
+    expiresAtMs: int
 
 
 def parseBool(rawValue: object, defaultValue: bool = False) -> bool:
@@ -42,10 +46,7 @@ def parseBool(rawValue: object, defaultValue: bool = False) -> bool:
     """
     if rawValue is None:
         return defaultValue
-    try:
-        return str(rawValue).strip().lower() in {"1", "true", "yes", "on"}
-    except Exception:
-        return defaultValue
+    return str(rawValue).strip().lower() in {"1", "true", "yes", "on"}
 
 
 def parsePositiveInt(rawValue: object, defaultValue: int) -> int:
@@ -58,7 +59,7 @@ def parsePositiveInt(rawValue: object, defaultValue: int) -> int:
         if value <= 0:
             return defaultValue
         return value
-    except Exception:
+    except ValueError:
         return defaultValue
 
 
@@ -67,7 +68,16 @@ def parseOptionalPositiveInt(rawValue: object) -> Optional[int]:
     try:
         value = int(str(rawValue).strip())
         return value if value > 0 else None
-    except Exception:
+    except ValueError:
+        return None
+
+
+def getIpGeoConfig() -> ConfigParser | None:
+    """Report unreadable optional telemetry settings without exposing config contents."""
+    try:
+        return getConfig()
+    except (OSError, ConfigError) as exc:
+        logger.warning(json.dumps({"event": "ip_geo.config_unavailable", "errorType": type(exc).__name__}))
         return None
 
 
@@ -80,13 +90,8 @@ def getIpGeoEnabled() -> bool:
     envValue = os.getenv("IP_GEO_ENABLED")
     if envValue is not None:
         return parseBool(envValue, False)
-    try:
-        config = getConfig()
-        if "OBSERVABILITY" in config:
-            return parseBool(config["OBSERVABILITY"].get("ip_geo_enabled"), False)
-    except Exception:
-        pass
-    return False
+    config = getIpGeoConfig()
+    return config is not None and parseBool(config.get("OBSERVABILITY", "ip_geo_enabled", fallback=None))
 
 
 def getIpGeoTimeoutMs() -> int:
@@ -100,23 +105,15 @@ def getIpGeoTimeoutMs() -> int:
         parsedEnvValue = parseOptionalPositiveInt(envValue)
         if parsedEnvValue is not None:
             return max(IP_GEO_MIN_TIMEOUT_MS, parsedEnvValue)
-    try:
-        config = getConfig()
-        observability = config["OBSERVABILITY"] if "OBSERVABILITY" in config else None
-        globalPolicy = config["API_POLICY"] if "API_POLICY" in config else None
-        ipGeoPolicy = config["API_POLICY.ipGeoLookup"] if "API_POLICY.ipGeoLookup" in config else None
-        if observability:
-            timeoutMs = parseOptionalPositiveInt(observability.get("ip_geo_timeout_ms"))
-            if timeoutMs is not None:
-                return max(IP_GEO_MIN_TIMEOUT_MS, timeoutMs)
-        for policy in (ipGeoPolicy, globalPolicy):
-            if not policy:
-                continue
-            timeoutSec = parseOptionalPositiveInt(policy.get("request_timeout_sec"))
+    config = getIpGeoConfig()
+    if config is not None:
+        timeoutMs = parseOptionalPositiveInt(config.get("OBSERVABILITY", "ip_geo_timeout_ms", fallback=None))
+        if timeoutMs is not None:
+            return max(IP_GEO_MIN_TIMEOUT_MS, timeoutMs)
+        for section in ("API_POLICY.ipGeoLookup", "API_POLICY"):
+            timeoutSec = parseOptionalPositiveInt(config.get(section, "request_timeout_sec", fallback=None))
             if timeoutSec is not None:
                 return max(IP_GEO_MIN_TIMEOUT_MS, timeoutSec * 1000)
-    except Exception:
-        pass
     return IP_GEO_DEFAULT_TIMEOUT_MS
 
 
@@ -129,12 +126,9 @@ def getIpGeoCacheTtlSec() -> int:
     envValue = os.getenv("IP_GEO_CACHE_TTL_SEC")
     if envValue is not None:
         return parsePositiveInt(envValue, 3600)
-    try:
-        config = getConfig()
-        if "OBSERVABILITY" in config:
-            return parsePositiveInt(config["OBSERVABILITY"].get("ip_geo_cache_ttl_sec"), 3600)
-    except Exception:
-        pass
+    config = getIpGeoConfig()
+    if config is not None:
+        return parsePositiveInt(config.get("OBSERVABILITY", "ip_geo_cache_ttl_sec", fallback=None), 3600)
     return 3600
 
 
@@ -149,58 +143,11 @@ def getIpGeoCacheMaxEntries() -> int:
         parsedEnvValue = parseOptionalPositiveInt(envValue)
         if parsedEnvValue is not None:
             return parsedEnvValue
-    try:
-        config = getConfig()
-        if "OBSERVABILITY" in config:
-            configuredValue = parseOptionalPositiveInt(config["OBSERVABILITY"].get("ip_geo_cache_max_entries"))
-            if configuredValue is not None:
-                return configuredValue
-    except Exception:
-        pass
+    config = getIpGeoConfig()
+    if config is not None:
+        rawMaxEntries = config.get("OBSERVABILITY", "ip_geo_cache_max_entries", fallback=None)
+        return parsePositiveInt(rawMaxEntries, IP_GEO_DEFAULT_CACHE_MAX_ENTRIES)
     return IP_GEO_DEFAULT_CACHE_MAX_ENTRIES
-
-
-def sweepIpGeoCache(nowMs: int, maxEntries: int) -> None:
-    """설명: 만료 항목을 제거하고 결정적 순서로 캐시 최대 크기를 강제"""
-    expiredKeys = [
-        key
-        for key, value in ipGeoCache.items()
-        if int(value.get("expiresAtMs", 0) or 0) <= nowMs
-    ]
-    for key in expiredKeys:
-        ipGeoCache.pop(key, None)
-
-    overflowCount = len(ipGeoCache) - maxEntries
-    if overflowCount <= 0:
-        return
-    evictionKeys = sorted(
-        ipGeoCache,
-        key=lambda key: (int(ipGeoCache[key].get("expiresAtMs", 0) or 0), key),
-    )[:overflowCount]
-    for key in evictionKeys:
-        ipGeoCache.pop(key, None)
-
-
-async def removeIpGeoInFlight(
-    ipValue: str,
-    task: asyncio.Task[tuple[Optional[str], Optional[str]]],
-) -> None:
-    """설명: 완료된 단일-flight 작업을 동일 인스턴스일 때만 제거"""
-    if not task.cancelled():
-        task.exception()
-    async with ipGeoCacheLock:
-        if ipGeoInFlight.get(ipValue) is task:
-            ipGeoInFlight.pop(ipValue, None)
-
-
-def scheduleIpGeoInFlightCleanup(
-    ipValue: str,
-    task: asyncio.Task[tuple[Optional[str], Optional[str]]],
-) -> None:
-    """설명: 원격 조회 완료 시 in-flight 맵 정리를 예약"""
-    asyncio.create_task(removeIpGeoInFlight(ipValue, task))
-
-
 
 
 def normalizeIp(clientIp: Optional[str]) -> Optional[str]:
@@ -228,7 +175,7 @@ def classifyIpLocal(ipValue: str) -> tuple[str, str]:
     """
     try:
         addr = ipaddress.ip_address(ipValue)
-    except Exception:
+    except ValueError:
         return ("IP_INVALID", "IP_PARSE")
     if addr.is_loopback:
         return ("LOOPBACK", "IP_LOCAL")
@@ -297,8 +244,8 @@ async def getIpGeoFromRemote(ipValue: str, requestId: Optional[str] = None) -> O
                     )
                 )
                 return None
-            data = response.json()
-            if not isinstance(data, dict):
+            geoJson = response.json()
+            if not isinstance(geoJson, dict):
                 logger.warning(
                     json.dumps(
                         {
@@ -312,7 +259,7 @@ async def getIpGeoFromRemote(ipValue: str, requestId: Optional[str] = None) -> O
                     )
                 )
                 return None
-            if data.get("success") is False:
+            if geoJson.get("success") is False:
                 logger.warning(
                     json.dumps(
                         {
@@ -326,7 +273,7 @@ async def getIpGeoFromRemote(ipValue: str, requestId: Optional[str] = None) -> O
                     )
                 )
                 return None
-            return data
+            return geoJson
     except Exception as exc:
         logger.warning(
             json.dumps(
@@ -343,73 +290,82 @@ async def getIpGeoFromRemote(ipValue: str, requestId: Optional[str] = None) -> O
         raise
 
 
-async def resolveIpGeoRemoteAndCache(
-    ipValue: str,
-    requestId: Optional[str],
-    cacheMaxEntries: int,
-) -> tuple[Optional[str], Optional[str]]:
-    """설명: 공유 원격 조회가 완료되기 전에 성공 결과를 캐시에 게시"""
-    try:
-        geoJson = await getIpGeoFromRemote(ipValue, requestId=requestId)
-        if not geoJson:
-            return ("PUBLIC_IP", "IP_GEO_MISS")
-        ipLocTxt = buildLocationText(geoJson)
-        ipLocSrc = "IP_GEO_REMOTE"
-        ttlSec = getIpGeoCacheTtlSec()
-        cachedAtMs = int(time.time() * 1000)
-        async with ipGeoCacheLock:
-            ipGeoCache[ipValue] = {
-                "ipLocTxt": ipLocTxt,
-                "ipLocSrc": ipLocSrc,
-                "expiresAtMs": cachedAtMs + (ttlSec * 1000),
-            }
-            sweepIpGeoCache(cachedAtMs, cacheMaxEntries)
-        return (ipLocTxt, ipLocSrc)
-    except Exception:
-        return ("PUBLIC_IP", "IP_GEO_FAIL")
+class IpGeoLookup:
+    """Own an app's expiring telemetry cache and remote work on its event loop."""
 
+    def __init__(self) -> None:
+        self.cache: dict[str, IpGeoCacheEntry] = {}
+        self.inFlight: dict[str, asyncio.Task[tuple[str, str]]] = {}
 
-async def resolveIpLocation(clientIp: Optional[str], requestId: Optional[str] = None) -> tuple[Optional[str], Optional[str]]:
-    """
-    설명: IP 기반 위치 텍스트/소스 해석 파이프라인 처리
-    반환값: (ipLocTxt, ipLocSrc)
-    갱신일: 2026-02-22
-    """
-    ipValue = normalizeIp(clientIp)
-    if not ipValue:
-        return (None, None)
+    def sweepCache(self, nowMs: int, maxEntries: int) -> None:
+        """Expire stale entries and evict earliest expiry first, breaking ties by IP."""
+        expiredKeys = [key for key, entry in self.cache.items() if entry.expiresAtMs <= nowMs]
+        for key in expiredKeys:
+            del self.cache[key]
+        overflow = len(self.cache) - maxEntries
+        if overflow > 0:
+            evictionKeys = sorted(self.cache, key=lambda key: (self.cache[key].expiresAtMs, key))
+            for key in evictionKeys[:overflow]:
+                del self.cache[key]
 
-    localLocTxt, localSource = classifyIpLocal(ipValue)
-    if localLocTxt != "PUBLIC_IP":
-        return (localLocTxt, localSource)
-    if not getIpGeoEnabled():
-        return ("PUBLIC_IP", "IP_PUBLIC")
+    async def close(self) -> None:
+        """Cancel shielded lookups left after access log tasks drain and release cached IPs."""
+        taskList = tuple(self.inFlight.values())
+        for task in taskList:
+            task.cancel()
+        if taskList:
+            await asyncio.gather(*taskList, return_exceptions=True)
+            self.inFlight.clear()
+        self.cache.clear()
 
-    nowMs = int(time.time() * 1000)
-    cacheMaxEntries = getIpGeoCacheMaxEntries()
-    async with ipGeoCacheLock:
-        sweepIpGeoCache(nowMs, cacheMaxEntries)
-        cached = ipGeoCache.get(ipValue)
+    async def fetchAndCache(self, ipValue: str, requestId: str | None, maxEntries: int) -> tuple[str, str]:
+        """Publish successful remote results before releasing the single-flight slot."""
+        try:
+            geoJson = await getIpGeoFromRemote(ipValue, requestId=requestId)
+            if not geoJson:
+                return ("PUBLIC_IP", "IP_GEO_MISS")
+            location = buildLocationText(geoJson)
+            ttlSec = getIpGeoCacheTtlSec()
+            nowMs = int(time.time() * 1000)
+            self.cache[ipValue] = IpGeoCacheEntry(location, nowMs + ttlSec * 1000)
+            self.sweepCache(nowMs, maxEntries)
+            return (location, "IP_GEO_REMOTE")
+        except Exception as exc:
+            logger.warning(json.dumps({
+                "event": "ip_geo.enrichment_failed",
+                "requestId": requestId,
+                "errorType": type(exc).__name__,
+            }))
+            return ("PUBLIC_IP", "IP_GEO_FAIL")
+        finally:
+            del self.inFlight[ipValue]
+
+    async def resolveIpLocation(self, clientIp: str | None, requestId: str | None = None) -> tuple[str | None, str | None]:
+        """Classify local IPs directly and coalesce concurrent misses for the same public IP."""
+        ipValue = normalizeIp(clientIp)
+        if not ipValue:
+            return (None, None)
+        localLocTxt, localSource = classifyIpLocal(ipValue)
+        if localLocTxt != "PUBLIC_IP":
+            return (localLocTxt, localSource)
+        if not getIpGeoEnabled():
+            return ("PUBLIC_IP", "IP_PUBLIC")
+
+        maxEntries = getIpGeoCacheMaxEntries()
+        self.sweepCache(int(time.time() * 1000), maxEntries)
+        cached = self.cache.get(ipValue)
         if cached:
-            return (
-                str(cached.get("ipLocTxt") or "PUBLIC_IP"),
-                str(cached.get("ipLocSrc") or "IP_GEO_CACHE"),
-            )
-        remoteTask = ipGeoInFlight.get(ipValue)
+            return (cached.location, "IP_GEO_REMOTE")
+        remoteTask = self.inFlight.get(ipValue)
         if remoteTask is None:
-            remoteTask = asyncio.create_task(
-                resolveIpGeoRemoteAndCache(ipValue, requestId, cacheMaxEntries)
-            )
-            ipGeoInFlight[ipValue] = remoteTask
-            remoteTask.add_done_callback(
-                lambda completedTask, key=ipValue: scheduleIpGeoInFlightCleanup(key, completedTask)
-            )
-
-    return await asyncio.shield(remoteTask)
+            remoteTask = asyncio.create_task(self.fetchAndCache(ipValue, requestId, maxEntries))
+            self.inFlight[ipValue] = remoteTask
+        return await asyncio.shield(remoteTask)
 
 
 async def writeUserAccessLog(
     *,
+    ipGeoLookup: IpGeoLookup,
     username: Optional[str],
     requestId: Optional[str],
     method: Optional[str],
@@ -459,14 +415,14 @@ async def writeUserAccessLog(
                     "dbName": targetDbName,
                     "requestId": requestId,
                     "usernameMasked": maskUserIdentifierForLog(userId),
-                    "error": str(e),
+                    "error": type(e).__name__,
                 },
                 ensure_ascii=False,
             )
         )
         return
 
-    ipLocTxt, ipLocSrc = await resolveIpLocation(bindValues["clientIp"], requestId=bindValues["reqId"])
+    ipLocTxt, ipLocSrc = await ipGeoLookup.resolveIpLocation(bindValues["clientIp"], requestId=bindValues["reqId"])
     if ipLocTxt is None and ipLocSrc is None:
         return
     try:

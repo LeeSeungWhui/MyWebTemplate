@@ -7,12 +7,17 @@
 
 from __future__ import annotations
 
-from functools import wraps
-from contextlib import AsyncExitStack
-from typing import Awaitable, Callable, List, Union, Tuple, TypeVar
+import asyncio
+import re
 import time
 import uuid
-import re
+from collections.abc import AsyncGenerator
+from contextlib import AsyncExitStack, asynccontextmanager
+from functools import wraps
+from typing import Awaitable, Callable, List, Tuple, TypeVar, Union
+
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncTransaction
 
 from lib.Database import dbManagers
 from lib import Database as DB
@@ -27,6 +32,29 @@ class TransactionError(Exception):
 TransactionResult = TypeVar("TransactionResult")
 
 
+@asynccontextmanager
+async def transactionScope(manager: DB.DatabaseManager, *, isolation: str | None = None) -> AsyncGenerator[None]:
+    """Check out one connection per outer transaction and use savepoints for nesting."""
+    with DB.mapUnavailableDatabase():
+        async with AsyncExitStack() as stack:
+            active = manager.activeConnection()
+            if active is not None:
+                await stack.enter_async_context(active.begin_nested())
+            else:
+                connection = await stack.enter_async_context(manager.requireEngine().connect())
+                if isolation:
+                    await connection.execution_options(isolation_level=isolation.replace("_", " ").upper())
+                await stack.enter_async_context(connection.begin())
+            if active is not None:
+                yield
+            else:
+                token = manager.connectionContext.set((asyncio.current_task(), connection))
+                try:
+                    yield
+                finally:
+                    manager.connectionContext.reset(token)
+
+
 def transaction(
     dbNames: Union[str, List[str]],
     *,
@@ -36,8 +64,8 @@ def transaction(
     retryOn: Tuple[type[BaseException], ...] = (),
 ):
     """
-    설명: 단일/다중 DB 트랜잭션 지원 데코레이터 처리
-    처리 규칙: timeoutMs를 기준으로 options(timeout)을 구성
+    설명: 단일/다중 DB 트랜잭션과 중첩 savepoint를 적용한다.
+    처리 규칙: timeoutMs는 커넥션 획득·본문·커밋을 포함한 단일 시도를 제한한다.
     실패 동작: 미지원 키워드 인자 전달 시 TypeError를 발생
     인자: dbNames/isolation/timeoutMs/retries/retryOn
     갱신일: 2026-02-28
@@ -47,17 +75,8 @@ def transaction(
     else:
         dbList = list(dbNames)
 
-    transactionOptions: dict[str, object] = {}
-    if isinstance(isolation, str) and isolation.strip():
-        transactionOptions["isolation"] = isolation.strip()
-    effectiveTimeoutMs = timeoutMs
-    if effectiveTimeoutMs is not None:
-        try:
-            timeoutFloat = float(effectiveTimeoutMs) / 1000.0
-            if timeoutFloat > 0:
-                transactionOptions["timeout"] = timeoutFloat
-        except (TypeError, ValueError):
-            pass
+    timeout = timeoutMs / 1000 if timeoutMs and timeoutMs > 0 else None
+    isolation = isolation.strip() if isolation else None
 
     def decorator(func):
         """
@@ -75,76 +94,41 @@ def transaction(
             갱신일: 2026-02-26
             """
             attempt = 0
-            lastExc: BaseException | None = None
-            while attempt <= max(0, retries):
+            while True:
                 attempt += 1
                 txId = uuid.uuid4().hex[:12]
-                stack: AsyncExitStack | None = None
                 started = time.perf_counter()
                 startCount = DB.getSqlCount()
                 try:
-                    stack = AsyncExitStack()
-
-                    # 중첩된 모든 DB 트랜잭션을 열어 동일 커넥션을 보장
-                    for name in dbList:
-                        if name not in dbManagers:
-                            raise TransactionError(f"database not found: {name}")
-                        manager = dbManagers[name]
-                        await stack.enter_async_context(manager.database.transaction(**transactionOptions))
-                        try:
+                    async with asyncio.timeout(timeout), AsyncExitStack() as stack:
+                        for name in dbList:
+                            if name not in dbManagers:
+                                raise TransactionError(f"database not found: {name}")
+                            await stack.enter_async_context(dbManagers[name].transaction(isolation=isolation))
                             logger.info(
-                                f"tx.begin txId={txId} db={name} isolation={isolation} timeoutMs={effectiveTimeoutMs} requestId={getRequestId()}"
+                                f"tx.begin txId={txId} db={name} isolation={isolation} timeoutMs={timeoutMs} requestId={getRequestId()}"
                             )
-                        except Exception:
-                            pass
-                    result = await func(*args, **kwargs)
-
-                    # 정상 종료(커밋)가 완료된 뒤에만 성공 로그와 결과를 노출한다.
-                    await stack.aclose()
-                    stack = None
-
-                    try:
-                        elapsedMs = int((time.perf_counter() - started) * 1000)
-                        sqlCount = max(0, DB.getSqlCount() - startCount)
-                        logger.info(f"tx.commit txId={txId} latency_ms={elapsedMs} sql_count={sqlCount} requestId={getRequestId()}")
-                    except Exception:
-                        pass
-                    return result
-
-                except BaseException as e:
-
-                    # 하위 트랜잭션이 예외를 인지해 롤백하도록 보장
-                    if stack is not None:
-                        try:
-                            await stack.__aexit__(type(e), e, e.__traceback__)
-                        except Exception:
-                            pass
-                        finally:
-                            stack = None
-                    try:
-                        sqlCount = max(0, DB.getSqlCount() - startCount)
-                        logger.error(f"tx.rollback txId={txId} error={e} sql_count={sqlCount} requestId={getRequestId()}")
-                    except Exception:
-                        pass
-                    lastExc = e
-                    if retryOn and not isinstance(e, retryOn):
-                        break
-                    if attempt > retries:
-                        break
+                        result = await func(*args, **kwargs)
+                except BaseException as error:
+                    sqlCount = max(0, DB.getSqlCount() - startCount)
+                    logger.error(
+                        f"tx.rollback txId={txId} error={type(error).__name__} sql_count={sqlCount} requestId={getRequestId()}"
+                    )
+                    cause = error.orig if isinstance(error, DBAPIError) else error
+                    if not isinstance(error, Exception) or attempt > retries or (
+                        retryOn and not isinstance(error, retryOn) and not isinstance(cause, retryOn)
+                    ):
+                        raise
                     await sleepBackoff(attempt)
+                else:
+                    # Commit already succeeded; never retry the operation after this point.
+                    elapsedMs = int((time.perf_counter() - started) * 1000)
+                    sqlCount = max(0, DB.getSqlCount() - startCount)
+                    logger.info(f"tx.commit txId={txId} latency_ms={elapsedMs} sql_count={sqlCount} requestId={getRequestId()}")
+                    return result
                 finally:
-                    if stack is not None:
-                        try:
-                            await stack.aclose()
-                        except Exception:
-                            pass
-                    try:
-                        elapsedMs = int((time.perf_counter() - started) * 1000)
-                        logger.info(f"tx.end txId={txId} latency_ms={elapsedMs} requestId={getRequestId()}")
-                    except Exception:
-                        pass
-            assert lastExc is not None
-            raise lastExc
+                    elapsedMs = int((time.perf_counter() - started) * 1000)
+                    logger.info(f"tx.end txId={txId} latency_ms={elapsedMs} requestId={getRequestId()}")
 
         return wrapper
 
@@ -187,16 +171,13 @@ async def runInTransaction(
 
 async def sleepBackoff(attempt: int) -> None:
     """설명: 재시도 간 백오프(최대 0.5초) 수행 처리 규칙: attempt 비례 지연(min(0.05*attempt,0.5)) 적용. 갱신일: 2025-11-12"""
-    try:
-        import anyio
-
-        await anyio.sleep(min(0.05 * attempt, 0.5))
-    except Exception:
-        return
+    await asyncio.sleep(min(0.05 * attempt, 0.5))
 
 
 class Savepoint:
-    """설명: SAVEPOINT 관리용 컨텍스트 갱신일: 2025-11-12"""
+    """Use SQLAlchemy begin_nested(); validate and retain the caller's logical
+    savepoint identifier without sending it as the database savepoint name.
+    """
 
     def __init__(self, dbName: str, name: str):
         """
@@ -206,6 +187,7 @@ class Savepoint:
         """
         self.dbName = dbName
         self.name = self.validateName(name)
+        self._scope: AsyncTransaction | None = None
 
     @staticmethod
     def validateName(name: str) -> str:
@@ -219,38 +201,22 @@ class Savepoint:
             raise TransactionError("invalid savepoint name")
         return normalizedName
 
-    async def __aenter__(self):
-        """
-        설명: 현재 트랜잭션에 SAVEPOINT를 등록한 뒤 동일 인스턴스를 컨텍스트로 제공
-        처리 규칙: 대상 DB가 없으면 예외를 발생시키고, 존재하면 SAVEPOINT SQL을 먼저 실행
-        반환값: 현재 SavepointContext 인스턴스(self)
-        갱신일: 2025-11-12
-        """
-        if self.dbName not in dbManagers:
+    async def __aenter__(self) -> Savepoint:
+        """Start a savepoint only inside a live transaction."""
+        manager = dbManagers.get(self.dbName)
+        if manager is None:
             raise TransactionError(f"database not found: {self.dbName}")
-        await dbManagers[self.dbName].execute(f"SAVEPOINT {self.name}")
+        connection = manager.activeConnection()
+        if connection is None:
+            raise TransactionError("savepoint requires an active transaction")
+        self._scope = await connection.begin_nested()
         return self
 
-    async def __aexit__(self, exc_type, exc, tb):
-        """
-        설명: 컨텍스트 종료 시점의 예외 유무에 따라 SAVEPOINT 롤백/해제를 분기하는 정리 단계
-        처리 규칙: 예외가 있으면 ROLLBACK TO SAVEPOINT 후 RELEASE를 보장하고, 예외가 없으면 RELEASE만 수행
-        부작용: 현재 트랜잭션 savepoint 상태를 변경
-        갱신일: 2025-11-12
-        """
-        if exc:
-
-            # 부분 작업을 롤백한 뒤 savepoint 해제
-            try:
-                await dbManagers[self.dbName].execute(f"ROLLBACK TO SAVEPOINT {self.name}")
-            finally:
-                await dbManagers[self.dbName].execute(f"RELEASE SAVEPOINT {self.name}")
-
-            # 외부 트랜잭션을 유지하기 위해 예외를 삼킨다
-            return True
-        else:
-            await dbManagers[self.dbName].execute(f"RELEASE SAVEPOINT {self.name}")
-            return False
+    async def __aexit__(self, exc_type, exc, tb) -> bool:
+        """Roll back and suppress ordinary inner errors, but never suppress cancellation."""
+        assert self._scope is not None
+        await self._scope.__aexit__(exc_type, exc, tb)
+        return isinstance(exc, Exception)
 
 
 def savepoint(dbName: str, name: str) -> Savepoint:

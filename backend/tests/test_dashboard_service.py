@@ -12,6 +12,13 @@ if baseDir not in sys.path:
     sys.path.insert(0, baseDir)
 
 
+def testParseTagListTreatsExcessivelyNestedJsonAsText():
+    from service.DashboardService import parseTagList
+
+    tag = "[" * 100_000
+    assert parseTagList(tag) == [tag]
+
+
 def testCreateDataTemplateFailsClosedWhenInsertIdMissing(monkeypatch):
     from service import DashboardService
     from lib import Database as DB
@@ -24,13 +31,11 @@ def testCreateDataTemplateFailsClosedWhenInsertIdMissing(monkeypatch):
             async def __aexit__(self, exc_type, exc, tb):
                 return False
 
-        class _FakeDatabase:
-            def transaction(self, **kwargs):
-                return FakeManager._FakeTxContext()
+        def transaction(self, **kwargs):
+            return self._FakeTxContext()
 
         def __init__(self):
             self.fetchQueryCalls = []
-            self.database = self._FakeDatabase()
 
         async def executeQuery(self, queryName, binds):
             assert queryName == "dashboard.create"

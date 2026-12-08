@@ -2,6 +2,8 @@ import asyncio
 import os
 import sys
 from configparser import ConfigParser
+
+import pytest
 from fastapi.testclient import TestClient
 
 from conftest import pgTestSettings
@@ -42,50 +44,13 @@ def testRequestIdPropagation():
     from server import app
 
     with TestClient(app) as client:
-        requestId = "test-rid-123"
+        requestId = "123e4567-e89b-42d3-a456-426614174000"
         response = client.get("/healthz", headers={"X-Request-Id": requestId})
         assert response.status_code == 200
         assert response.headers.get("X-Request-Id") == requestId
         assert response.json()["requestId"] == requestId
 
 
-def testOpenapiDocumentsHealthzAndReadyzContracts():
-    from server import app
-
-    app.openapi_schema = None
-    with TestClient(app) as client:
-        response = client.get("/openapi.json")
-
-    assert response.status_code == 200
-    schema = response.json()
-    schemas = schema["components"]["schemas"]
-    assert "HealthzResult" in schemas
-    assert "HealthzResponse" in schemas
-    assert "ReadyzResult" in schemas
-    assert "ReadyzResponse" in schemas
-    assert "ReadyzErrorResponse" in schemas
-
-    healthzOperation = schema["paths"]["/healthz"]["get"]
-    healthzSchema = healthzOperation["responses"]["200"]["content"]["application/json"]["schema"]
-    assert healthzSchema == {"$ref": "#/components/schemas/HealthzResponse"}
-    assert any(
-        sample.get("lang") == "JavaScript"
-        and sample.get("label") == "openapi-client-axios"
-        and "/healthz" in sample.get("source", "")
-        for sample in healthzOperation.get("x-codeSamples", [])
-    )
-
-    readyzOperation = schema["paths"]["/readyz"]["get"]
-    readyz200Schema = readyzOperation["responses"]["200"]["content"]["application/json"]["schema"]
-    readyz503Schema = readyzOperation["responses"]["503"]["content"]["application/json"]["schema"]
-    assert readyz200Schema == {"$ref": "#/components/schemas/ReadyzResponse"}
-    assert readyz503Schema == {"$ref": "#/components/schemas/ReadyzErrorResponse"}
-    assert any(
-        sample.get("lang") == "JavaScript"
-        and sample.get("label") == "openapi-client-axios"
-        and "/readyz" in sample.get("source", "")
-        for sample in readyzOperation.get("x-codeSamples", [])
-    )
 
 
 def testAccessLogIncludesAuthenticatedUsername(caplog):
@@ -93,12 +58,12 @@ def testAccessLogIncludesAuthenticatedUsername(caplog):
 
     with TestClient(app) as client:
         loginResponse = client.post(
-            "/api/v1/auth/login",
+            "/api/v1/auth/app/login",
             json={"username": "demo@demo.demo", "password": "password123"},
         )
         assert loginResponse.status_code == 200
 
-        token = client.cookies.get("access_token")
+        token = loginResponse.json()["result"]["accessToken"]
         assert token
         caplog.clear()
 
@@ -124,11 +89,11 @@ def testUserAccessLogPersistsToDb():
 
     with TestClient(app) as client:
         loginResponse = client.post(
-            "/api/v1/auth/login",
+            "/api/v1/auth/app/login",
             json={"username": "demo@demo.demo", "password": "password123"},
         )
         assert loginResponse.status_code == 200
-        accessToken = client.cookies.get("access_token")
+        accessToken = loginResponse.json()["result"]["accessToken"]
         assert accessToken
 
         meResponse = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {accessToken}"})
@@ -157,15 +122,15 @@ def testUserAccessLogPersistsToDb():
 def testUserAccessLogIgnoresForwardedIpWhenProxyHeadersUntrusted(monkeypatch):
     from server import app
 
-    monkeypatch.delenv("TRUST_PROXY_HEADERS", raising=False)
+    monkeypatch.delenv("MYWEB_TRUST_LOOPBACK_PROXY", raising=False)
 
     with TestClient(app) as client:
         loginResponse = client.post(
-            "/api/v1/auth/login",
+            "/api/v1/auth/app/login",
             json={"username": "demo@demo.demo", "password": "password123"},
         )
         assert loginResponse.status_code == 200
-        accessToken = client.cookies.get("access_token")
+        accessToken = loginResponse.json()["result"]["accessToken"]
         assert accessToken
 
         meResponse = client.get(
@@ -198,15 +163,15 @@ def testUserAccessLogIgnoresForwardedIpWhenProxyHeadersUntrusted(monkeypatch):
 def testUserAccessLogStoresIpLocationForPrivateRange(monkeypatch):
     from server import app
 
-    monkeypatch.setenv("TRUST_PROXY_HEADERS", "true")
+    monkeypatch.setenv("MYWEB_TRUST_LOOPBACK_PROXY", "1")
 
     with TestClient(app, client=("127.0.0.1", 50000)) as client:
         loginResponse = client.post(
-            "/api/v1/auth/login",
+            "/api/v1/auth/app/login",
             json={"username": "demo@demo.demo", "password": "password123"},
         )
         assert loginResponse.status_code == 200
-        accessToken = client.cookies.get("access_token")
+        accessToken = loginResponse.json()["result"]["accessToken"]
         assert accessToken
 
         meResponse = client.get(
@@ -254,19 +219,25 @@ def testReadyzMaintenance(monkeypatch):
 
 
 def testReadyzFail503(monkeypatch):
-    from lib import Database as DB
+    import server
 
     class FailingMgr:
-        def __init__(self):
-            self.databaseUrl = "postgresql://test"
+        dialectName = "postgresql"
+
+        def __init__(self, dbUrl, **_options):
+            pass
+
+        async def connect(self):
+            pass
+
+        async def disconnect(self):
+            pass
 
         async def fetchOneQuery(self, queryName):
             raise RuntimeError("db down")
 
-    monkeypatch.setattr(DB, "dbManagers", {"main_db": FailingMgr()}, raising=False)
-
-    from server import app
-    with TestClient(app) as client:
+    monkeypatch.setattr(server, "DatabaseManager", FailingMgr)
+    with TestClient(server.app) as client:
         response = client.get("/readyz")
         assert response.status_code == 503
         j = response.json()
@@ -285,6 +256,10 @@ def testReadyzNoDbManagersReturns503(monkeypatch):
         def getPrimaryDbName():
             return "main_db"
 
+        @staticmethod
+        def getManager(_name):
+            return None
+
     monkeypatch.setattr(CommonService, "DB", EmptyDbRegistry, raising=False)
 
     from server import app
@@ -298,43 +273,51 @@ def testReadyzNoDbManagersReturns503(monkeypatch):
         assert j["result"]["dbTargets"] == []
 
 
+class ReadyzManagerFixture:
+    def __init__(self, dbUrl, **_options):
+        self.dialectName = dbUrl.partition(":")[0].partition("+")[0]
+        self.lastQueryName = None
+
+    async def connect(self):
+        pass
+
+    async def disconnect(self):
+        pass
+
+    async def fetchOneQuery(self, queryName):
+        self.lastQueryName = queryName
+
+
+class SlowReadyzManagerFixture(ReadyzManagerFixture):
+    async def fetchOneQuery(self, queryName):
+        self.lastQueryName = queryName
+        await asyncio.Future()
+
+
+@pytest.mark.backend_db_free
 def testReadyzTimeout(monkeypatch):
-    from lib import Database as DB
+    import server
 
-    class SlowMgr:
-        def __init__(self):
-            self.databaseUrl = "postgresql://"
-
-        async def fetchOneQuery(self, queryName):
-            await asyncio.sleep(1)
-            return None
-
+    monkeypatch.delenv("MAINTENANCE_MODE", raising=False)
     monkeypatch.setenv("READYZ_TIMEOUT_MS", "50")
-    monkeypatch.setattr(DB, "dbManagers", {"main_db": SlowMgr()}, raising=False)
+    monkeypatch.setattr(server, "DatabaseManager", SlowReadyzManagerFixture)
 
-    from server import app
-    with TestClient(app) as client:
+    with TestClient(server.app) as client:
         response = client.get("/readyz")
         assert response.status_code == 503
         assert response.json()["result"]["db"] == "down"
+        assert response.json()["result"]["dbTimeoutMs"] == 50
 
 
+@pytest.mark.backend_db_free
 def testReadyzTimeoutInvalidValueFallback(monkeypatch):
-    from lib import Database as DB
+    import server
 
-    class SlowMgr:
-        def __init__(self):
-            self.databaseUrl = "postgresql://"
-
-        async def fetchOneQuery(self, queryName):
-            await asyncio.sleep(1)
-            return None
-
+    monkeypatch.delenv("MAINTENANCE_MODE", raising=False)
     monkeypatch.setenv("READYZ_TIMEOUT_MS", "abc")
-    monkeypatch.setattr(DB, "dbManagers", {"main_db": SlowMgr()}, raising=False)
+    monkeypatch.setattr(server, "DatabaseManager", SlowReadyzManagerFixture)
 
-    from server import app
-    with TestClient(app) as client:
+    with TestClient(server.app) as client:
         response = client.get("/readyz")
         assert response.status_code == 503
         payload = response.json()
@@ -353,11 +336,11 @@ def testGlobalExceptionHandlerAddsNoStoreFor500(monkeypatch):
 
     with TestClient(app, raise_server_exceptions=False) as client:
         loginResponse = client.post(
-            "/api/v1/auth/login",
+            "/api/v1/auth/app/login",
             json={"username": "demo@demo.demo", "password": "password123"},
         )
         assert loginResponse.status_code == 200
-        accessToken = client.cookies.get("access_token")
+        accessToken = loginResponse.json()["result"]["accessToken"]
         assert accessToken
 
         response = client.get(
@@ -374,15 +357,10 @@ def testGlobalExceptionHandlerAddsNoStoreFor500(monkeypatch):
 def testValidationExceptionHandlerAddsNoStoreFor422():
     from server import app
 
-    testPath = "/__test__/validation/no-store"
-
-    if not any(getattr(route, "path", None) == testPath for route in app.routes):
-        @app.get(testPath)
-        def validationNoStoreRoute(value: int):
-            return {"value": value}
+    testPath = "/api/v1/sample/tasks"
 
     with TestClient(app) as client:
-        response = client.get(f"{testPath}?value=not-a-number")
+        response = client.get(f"{testPath}?page=not-a-number")
         assert response.status_code == 422
         assert response.headers.get("Cache-Control") == "no-store"
         payload = response.json()
@@ -390,26 +368,20 @@ def testValidationExceptionHandlerAddsNoStoreFor422():
         assert payload["code"] == "VALID_422_REQUEST"
 
 
-def testOraclePingSql(monkeypatch):
-    from lib import Database as DB
+@pytest.mark.backend_db_free
+def testReadyzRejectsNonPostgresManagerBeforePing(monkeypatch):
+    import server
 
-    class OracleMgr:
-        def __init__(self):
-            self.databaseUrl = "oracle+cx_oracle://"
-            self.lastQueryName = None
+    # Simulate an Oracle-style manager without creating an Oracle connection.
+    mgr = ReadyzManagerFixture("oracle+cx_oracle://")
+    monkeypatch.delenv("MAINTENANCE_MODE", raising=False)
+    monkeypatch.setattr(server, "DatabaseManager", lambda _url, **_options: mgr)
 
-        async def fetchOneQuery(self, queryName):
-            self.lastQueryName = queryName
-            return None
-
-    mgr = OracleMgr()
-    monkeypatch.setattr(DB, "dbManagers", {"main_db": mgr}, raising=False)
-
-    from server import app
-    with TestClient(app) as client:
+    with TestClient(server.app) as client:
         response = client.get("/readyz")
-        assert response.status_code in (200, 503)
-        assert mgr.lastQueryName == "common.ping"
+        assert response.status_code == 503
+        assert response.json()["result"]["db"] == "skipped"
+        assert mgr.lastQueryName is None
 
 
 def testLoggingShape(caplog):

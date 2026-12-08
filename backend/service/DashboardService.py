@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional
 from lib import Database as DB
 from lib.Casing import convertKeysToCamelCase
 from lib.Config import getConfig
-from lib.Idempotency import beginIdempotencyRequest, completeIdempotencyRequest, discardIdempotencyReservation
+from lib.Idempotency import runIdempotentWrite
 from lib.ServiceError import ServiceError
 from lib.Transaction import transaction
 
@@ -42,7 +42,7 @@ def toIntOrDefault(rawValue: Optional[Any], defaultValue: int) -> int:
         return defaultValue
     try:
         return int(rawValue)
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return defaultValue
 
 
@@ -106,10 +106,10 @@ def parseTagList(rawTags: Any) -> List[str]:
             return []
         try:
             parsed = json.loads(text)
-            if isinstance(parsed, list):
-                return [str(tag).strip() for tag in parsed if str(tag).strip()]
-        except Exception:
-            pass
+        except (json.JSONDecodeError, RecursionError):
+            parsed = None
+        if isinstance(parsed, list):
+            return [str(tag).strip() for tag in parsed if str(tag).strip()]
         return [tag.strip() for tag in text.split(",") if tag.strip()]
     raise ServiceError("DASH_422_INVALID_INPUT")
 
@@ -197,8 +197,8 @@ def normalizeAmount(rawAmount: Any) -> float:
         raise ServiceError("DASH_422_INVALID_INPUT")
     try:
         amount = float(rawAmount)
-    except Exception:
-        raise ServiceError("DASH_422_INVALID_INPUT")
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ServiceError("DASH_422_INVALID_INPUT") from error
     if not math.isfinite(amount):
         raise ServiceError("DASH_422_INVALID_INPUT")
     return amount
@@ -250,7 +250,7 @@ def isPostgresqlManager(db: Any) -> bool:
     갱신일: 2026-07-11
     """
     databaseUrl = str(getattr(db, "databaseUrl", "") or "").strip().lower()
-    return databaseUrl.startswith("postgresql://") or databaseUrl.startswith("postgres://")
+    return databaseUrl.startswith(("postgresql://", "postgresql+asyncpg://", "postgres://"))
 
 
 def getDashboardDatabaseFamily(db: Any) -> str:
@@ -457,31 +457,16 @@ async def createDataTemplate(payload: Dict[str, Any], userId: str, idempotencyKe
     insertPayload["userId"] = ownerUserId
     scopeType = f"dashboard.create.{ownerUserId}"
 
-    replay = await beginIdempotencyRequest(scopeType, idempotencyKey, insertPayload)
-    if replay.get("status") == "replay":
-        return replay.get("result") or {}
-    createdPendingEntry = replay.get("status") == "new"
-    try:
-        result = await createDataTemplateInTransaction(
-            payload,
-            ownerUserId,
-            scopeType=scopeType,
-            idempotencyKey=idempotencyKey,
-        )
-    except Exception:
-        if createdPendingEntry:
-            await discardIdempotencyReservation(scopeType, idempotencyKey)
-        raise
-    return result
+    return await runIdempotentWrite(
+        scopeType, idempotencyKey, insertPayload,
+        lambda: createDataTemplateInTransaction(payload, ownerUserId),
+    )
 
 
 @transaction("main_db", retries=SQLITE_LOCK_RETRY_COUNT, retryOn=(sqlite3.OperationalError,))
 async def createDataTemplateInTransaction(
     payload: Dict[str, Any],
     userId: str,
-    *,
-    scopeType: str | None = None,
-    idempotencyKey: str | None = None,
 ) -> Dict[str, Any]:
     """
     설명: 업무를 신규 등록하는 트랜잭션 내부 단계
@@ -506,13 +491,7 @@ async def createDataTemplateInTransaction(
     row = await db.fetchOneQuery("dashboard.detail", {"id": createdId, "userId": ownerUserId})
     if not row:
         raise ServiceError("DASH_500_CREATE_FAILED")
-    result = convertDashboardRow(row)
-    await completeIdempotencyRequest(
-        scopeType or f"dashboard.create.{ownerUserId}",
-        idempotencyKey,
-        result,
-    )
-    return result
+    return convertDashboardRow(row)
 
 
 async def updateDataTemplate(dataId: int, payload: Dict[str, Any], userId: str) -> Dict[str, Any]:

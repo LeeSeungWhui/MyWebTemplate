@@ -46,11 +46,6 @@ class SequencedFakeDatabase:
         return transactionContext
 
 
-class FakeManager:
-    def __init__(self, transactionContext: FakeTransactionContext):
-        self.database = FakeDatabase(transactionContext)
-
-
 class RecordingLogger:
     def __init__(self, events: list[object]):
         self.events = events
@@ -77,7 +72,7 @@ def installFakeTransaction(
     monkeypatch.setitem(
         transactionModule.dbManagers,
         "commit_safety_db",
-        FakeManager(transactionContext),
+        FakeDatabase(transactionContext),
     )
     logger = RecordingLogger(events)
     monkeypatch.setattr(transactionModule, "logger", logger)
@@ -128,9 +123,7 @@ def testTransactionRetriesCommitFailureAndReturnsOnlySuccessfulAttempt(monkeypat
         FakeTransactionContext(events),
     ]
     database = SequencedFakeDatabase(transactionContexts)
-    manager = FakeManager(transactionContexts[0])
-    manager.database = database
-    monkeypatch.setitem(transactionModule.dbManagers, "commit_safety_db", manager)
+    monkeypatch.setitem(transactionModule.dbManagers, "commit_safety_db", database)
 
     logger = RecordingLogger(events)
     monkeypatch.setattr(transactionModule, "logger", logger)

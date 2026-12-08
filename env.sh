@@ -90,20 +90,5 @@ fi
 # 필요하면 venv 자동 활성화
 [ -d ".venv" ] && . ".venv/bin/activate"
 
-# Local AI provider secrets
-if [[ -f "$HOME/.config/deepseek.env" ]]; then
-  _HWI_ENV_SH_ALLEXPORT=0
-  case "$-" in
-    *a*) _HWI_ENV_SH_ALLEXPORT=1 ;;
-  esac
-  set -a
-  # shellcheck disable=SC1090
-  . "$HOME/.config/deepseek.env"
-  if [[ "$_HWI_ENV_SH_ALLEXPORT" -eq 0 ]]; then
-    set +a
-  fi
-  unset _HWI_ENV_SH_ALLEXPORT
-fi
-
 # 현재 PATH 상태 확인용
 echo -e "\n[env.sh] PATH 적용됨:\n$(echo "$PATH" | tr ':' '\n')\n"

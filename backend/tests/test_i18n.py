@@ -12,7 +12,7 @@ def testI18nInvalidCredentialsKo():
     from server import app
     with TestClient(app) as client:
         response = client.post(
-            "/api/v1/auth/login",
+            "/api/v1/auth/app/login",
             json={"username": "demo@demo.demo", "password": "wrongpassword"},
             headers={"Accept-Language": "ko-KR"},
         )
@@ -26,7 +26,7 @@ def testI18nInvalidInputEn():
     from server import app
     with TestClient(app) as client:
         response = client.post(
-            "/api/v1/auth/login",
+            "/api/v1/auth/app/login",
             json={"username": "a", "password": "b"},
             headers={"Accept-Language": "en-US"},
         )

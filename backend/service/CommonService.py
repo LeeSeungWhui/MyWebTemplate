@@ -9,9 +9,10 @@ import asyncio
 import os
 import time
 from datetime import datetime, timezone
-from typing import Dict, Tuple, Any, List
+from typing import Dict, Tuple, Any
 
 from lib import Database as DB
+from lib.RuntimeState import RuntimeStateConfigurationError, requireRuntimeStateConfiguration
 
 startedAt = datetime.now(timezone.utc)
 
@@ -41,7 +42,7 @@ def parseReadyzTimeoutMs(defaultValue: int = 300) -> int:
     rawValue = os.getenv("READYZ_TIMEOUT_MS", str(defaultValue))
     try:
         timeoutMs = int(str(rawValue).strip())
-    except Exception:
+    except ValueError:
         return int(defaultValue)
     if timeoutMs <= 0:
         return int(defaultValue)
@@ -67,81 +68,33 @@ async def healthz(_: Dict | None = None) -> Dict[str, str | int | bool]:
 async def readyz(_: Dict | None = None) -> Tuple[Dict[str, Any], bool]:
     """
     설명: 레디니스 체크. DB 핑 및 타임아웃/지표를 포함해 관측성 확장
-    처리 규칙: 유지보수 모드 또는 DB ping 실패 시 ok=False로 전환
+    처리 규칙: 유지보수, 런타임 상태 저장소 설정 오류 또는 DB ping 실패 시 ok=False
     반환값: (상태 payload, 준비 완료 여부 bool) 튜플을 반환
     갱신일: 2025-12-03
     """
     maintenance = os.getenv("MAINTENANCE_MODE", "false").lower() in ("1", "true", "yes")
-    checks: Dict[str, Any] = {}
-    ok = True
-
-    # 유지보수 모드면 즉시 비정상 처리
     if maintenance:
-        ok = False
-    else:
-        dbStatus = "skipped"
-        dbLatencies: List[int] = []
-        dbTargets: List[str] = []
-        timeoutMs = parseReadyzTimeoutMs()
+        return {"ok": False}, False
 
-        try:
-            try:
-                primary = DB.getPrimaryDbName()
-            except Exception:
-                primary = None
+    timeoutMs = parseReadyzTimeoutMs()
+    primary = DB.getPrimaryDbName()
+    manager = DB.getManager(primary)
+    result: dict[str, Any] = {
+        "ok": False, "db": "down", "dbTimeoutMs": timeoutMs,
+        "dbTargets": [primary] if manager is not None else [],
+    }
+    if manager is None:
+        return result, False
 
-            targets = [primary] if primary in DB.dbManagers else list(DB.dbManagers.keys())
-
-            if not targets:
-                dbStatus = "down"
-                ok = False
-            else:
-                dbStatus = "up"
-                dbTargets = list(targets)
-
-                async def pingTarget(name: str) -> Tuple[str, int | None, Exception | None]:
-                    mgr = DB.dbManagers[name]
-                    queryName = "common.ping"
-                    try:
-                        if hasattr(mgr, "fetchOneQuery"):
-                            started = time.perf_counter()
-                            await asyncio.wait_for(
-                                mgr.fetchOneQuery(queryName),
-                                timeout=timeoutMs / 1000.0,
-                            )
-                        else:
-                            query = None
-                            if hasattr(mgr, "queryManager"):
-                                query = mgr.queryManager.getQuery(queryName)
-                            if not query or not hasattr(mgr, "fetchOne"):
-                                raise RuntimeError(f"readyz ping query not found: {queryName}")
-                            started = time.perf_counter()
-                            await asyncio.wait_for(
-                                mgr.fetchOne(query),
-                                timeout=timeoutMs / 1000.0,
-                            )
-                        elapsedMs = int((time.perf_counter() - started) * 1000)
-                        return name, elapsedMs, None
-                    except Exception as exc:
-                        return name, None, exc
-
-                pingResults = await asyncio.gather(*(pingTarget(name) for name in targets))
-                for _, elapsedMs, error in pingResults:
-                    if error is not None:
-                        dbStatus = "down"
-                        ok = False
-                        continue
-                    if elapsedMs is not None:
-                        dbLatencies.append(elapsedMs)
-        except Exception:
-            dbStatus = "down"
-            ok = False
-
-        checks["db"] = dbStatus
-        checks["dbTimeoutMs"] = timeoutMs
-        checks["dbTargets"] = dbTargets
-        if dbLatencies:
-            checks["dbLatencyMs"] = max(dbLatencies)
-
-    payload: Dict[str, Any] = {"ok": ok, **checks}
-    return payload, ok
+    try:
+        requireRuntimeStateConfiguration(manager.dialectName)
+    except RuntimeStateConfigurationError:
+        result["db"] = "skipped"
+        return result, False
+    started = time.perf_counter()
+    try:
+        await asyncio.wait_for(manager.fetchOneQuery("common.ping"), timeout=timeoutMs / 1000)
+    except Exception:
+        return result, False
+    result.update(ok=True, db="up", dbLatencyMs=int((time.perf_counter() - started) * 1000))
+    return result, True

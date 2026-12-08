@@ -1,0 +1,42 @@
+{
+  "name": "@myweb/showcase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "APP_ENV=${APP_ENV:-dev} SHOWCASE_ORIGIN=${SHOWCASE_ORIGIN:-http://showcase.localhost:4110} vite dev --host 127.0.0.1 --port 4110 --strictPort",
+    "build": "pnpm run build:prod",
+    "build:prod": "vite build",
+    "compiler:check": "node tools/compiler-check.mjs",
+    "start:prod": "NITRO_HOST=127.0.0.1 NITRO_PORT=${NITRO_PORT:-4110} node dist/prod/nitro/server/index.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tanstack/react-form": "1.33.6",
+    "@tanstack/react-router": "1.171.0",
+    "@tanstack/react-start": "1.170.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "valtio": "2.3.2",
+    "zod": "4.4.3",
+    "pdfjs-dist": "6.5.438"
+  },
+  "devDependencies": {
+    "nitro": "3.0.261103-rc",
+    "@babel/core": "7.29.7",
+    "@biomejs/biome": "2.6.10",
+    "@myweb/eslint-runner": "workspace:*",
+    "@rolldown/plugin-babel": "0.3.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "babel-plugin-react-compiler": "1.0.0",
+    "rolldown": "1.3.4",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "4.1.8",
+    "@myweb/showcase-tsgo": "link:tools/tsgo"
+  }
+}

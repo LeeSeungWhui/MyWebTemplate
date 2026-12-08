@@ -1,35 +1,27 @@
-import base64
-import hashlib
+"""PostgreSQL fixtures: Alembic and seed use the migrator; the app never does."""
+
+import asyncio
 import os
-import sys
 import secrets
+import sys
+from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
+from db_support import TEST_DB_MUTATION_APPROVAL_ENV, connectPg, resolvePgTestSettings
 
-from db_support import canConnectPg, executePg, resolvePgTestSettings
-
-"""
-파일명: backend/tests/conftest.py
-작성자: LSH
-갱신일: 2026-03-12
-설명: PostgreSQL 전용 pytest 준비(테스트 DB 설정 확인, 기본 스키마/데이터 시드, 통합테스트 skip 제어)
-"""
-
-baseDir = os.path.dirname(os.path.dirname(__file__))
+baseDir = str(Path(__file__).resolve().parents[1])
+configPath = Path(baseDir) / "config.test.ini"
+if configPath.resolve().name != "config.test.ini":
+    raise pytest.UsageError("A dedicated config.test.ini is required.")
 if baseDir not in sys.path:
     sys.path.insert(0, baseDir)
+os.environ["BACKEND_CONFIG"] = str(configPath)
 
-os.environ["BACKEND_CONFIG"] = (
-    os.getenv("BACKEND_TEST_CONFIG") or os.path.join(baseDir, "config.test.ini")
-)
-pgTestSettings, pgTestConfigError = resolvePgTestSettings(baseDir)
-pgTestReady = False
-pgTestSkipReason = pgTestConfigError or "postgresql test db unavailable"
-
-if pgTestSettings:
-    pgTestReady, connectReason = __import__("asyncio").run(canConnectPg(pgTestSettings))
-    if not pgTestReady and connectReason:
-        pgTestSkipReason = connectReason
+pgAppSettings, pgAppConfigError = resolvePgTestSettings(baseDir)
+pgTestSettings, pgMigratorConfigError = resolvePgTestSettings(baseDir, "DATABASE_MIGRATOR")
+mutationApproved = os.environ.get(TEST_DB_MUTATION_APPROVAL_ENV) == "1"
 
 INTEGRATION_TEST_FILES = {
     "test_audit_logging.py",
@@ -45,201 +37,121 @@ INTEGRATION_TEST_FILES = {
     "test_tx_logging.py",
 }
 
+DEMO_USER_ID = "demo@demo.demo"
+CLEANUP_SQL = """
+    DELETE FROM T_BFF_SESSION;
+    DELETE FROM T_BFF_SESSION_REVOCATION;
+    DELETE FROM T_PASSWORD_RESET_TOKEN;
+    DELETE FROM T_USER_LOG;
+    DELETE FROM T_TEST_TRANSACTION;
+    DELETE FROM T_TOKEN;
+    DELETE FROM T_HOP_NONCE;
+    DELETE FROM T_RATE_LIMIT;
+    DELETE FROM T_REFRESH_GRACE;
+    DELETE FROM T_REQUEST_IDEMPOTENCY;
+    DELETE FROM T_DATA;
+    DELETE FROM T_SAMPLE_FORM_SUBMIT;
+    DELETE FROM T_SAMPLE_ADMIN_USER;
+    DELETE FROM T_SAMPLE_CONFIG;
+    DELETE FROM T_SAMPLE_TASK;
+"""
 
-def hashPasswordPbkdf2(plain: str, iterations: int = 260000) -> str:
-    salt = secrets.token_bytes(16)
-    dk = hashlib.pbkdf2_hmac("sha256", plain.encode("utf-8"), salt, iterations)
-    return f"pbkdf2${iterations}${base64.b64encode(salt).decode()}${base64.b64encode(dk).decode()}"
 
-
-def ensureBaseTablesAndDemo() -> None:
-    if not pgTestReady or not pgTestSettings:
-        return
-
-    executePg(
-        pgTestSettings,
-        """
-        CREATE TABLE IF NOT EXISTS T_USER (
-            USER_NO BIGSERIAL PRIMARY KEY,
-            USER_ID TEXT UNIQUE NOT NULL,
-            USER_PW TEXT NOT NULL,
-            USER_NM TEXT,
-            USER_EML TEXT,
-            ROLE_CD TEXT,
-            NOTIFY_EMAIL INTEGER NOT NULL DEFAULT 0,
-            NOTIFY_SMS INTEGER NOT NULL DEFAULT 0,
-            NOTIFY_PUSH INTEGER NOT NULL DEFAULT 0
-            , AUTH_VERSION BIGINT NOT NULL DEFAULT 0
+async def resetPgFixtures(settings, passwordHash: str) -> None:
+    """Clear test rows, restore the demo login and never change the schema."""
+    async with connectPg(settings) as connection, connection.transaction():
+        await connection.execute(CLEANUP_SQL)
+        await connection.execute("DELETE FROM T_USER WHERE USER_ID <> $1", DEMO_USER_ID)
+        await connection.execute(
+            """
+            INSERT INTO T_USER (USER_ID, USER_PW, USER_NM, USER_EML, ROLE_CD)
+            VALUES ($1, $2, 'Demo User', $1, 'user')
+            ON CONFLICT (USER_ID) DO UPDATE SET
+                USER_PW = EXCLUDED.USER_PW, USER_NM = EXCLUDED.USER_NM,
+                USER_EML = EXCLUDED.USER_EML, ROLE_CD = EXCLUDED.ROLE_CD,
+                NOTIFY_EMAIL = 0, NOTIFY_SMS = 0, NOTIFY_PUSH = 0, AUTH_VERSION = 0
+            """,
+            DEMO_USER_ID,
+            passwordHash,
         )
-        """,
-    )
-    executePg(pgTestSettings, "ALTER TABLE T_USER ADD COLUMN IF NOT EXISTS NOTIFY_EMAIL INTEGER NOT NULL DEFAULT 0")
-    executePg(pgTestSettings, "ALTER TABLE T_USER ADD COLUMN IF NOT EXISTS NOTIFY_SMS INTEGER NOT NULL DEFAULT 0")
-    executePg(pgTestSettings, "ALTER TABLE T_USER ADD COLUMN IF NOT EXISTS NOTIFY_PUSH INTEGER NOT NULL DEFAULT 0")
-    executePg(pgTestSettings, "ALTER TABLE T_USER ADD COLUMN IF NOT EXISTS AUTH_VERSION BIGINT NOT NULL DEFAULT 0")
-    executePg(
-        pgTestSettings,
-        """
-        CREATE TABLE IF NOT EXISTS T_PASSWORD_RESET_TOKEN (
-            TOKEN_HASH CHAR(64) PRIMARY KEY,
-            USER_ID TEXT NOT NULL REFERENCES T_USER(USER_ID) ON DELETE CASCADE,
-            CREATED_AT_MS BIGINT NOT NULL,
-            EXPIRES_AT_MS BIGINT NOT NULL,
-            USED_AT_MS BIGINT
-        )
-        """,
-    )
-    executePg(
-        pgTestSettings,
-        """
-        CREATE UNIQUE INDEX IF NOT EXISTS UX_PASSWORD_RESET_ACTIVE_USER
-        ON T_PASSWORD_RESET_TOKEN (USER_ID)
-        WHERE USED_AT_MS IS NULL
-        """,
-    )
-    executePg(
-        pgTestSettings,
-        """
-        CREATE TABLE IF NOT EXISTS T_USER_LOG (
-            LOG_ID TEXT PRIMARY KEY,
-            USER_ID TEXT NOT NULL,
-            REQ_ID TEXT,
-            REQ_MTHD TEXT NOT NULL,
-            REQ_PATH TEXT NOT NULL,
-            RES_CD INTEGER NOT NULL,
-            LATENCY_MS INTEGER NOT NULL,
-            SQL_CNT INTEGER NOT NULL DEFAULT 0,
-            CLIENT_IP TEXT,
-            IP_LOC_TXT TEXT,
-            IP_LOC_SRC TEXT,
-            REG_DT TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )
-        """,
-    )
-    executePg(
-        pgTestSettings,
-        """
-        CREATE TABLE IF NOT EXISTS T_TEST_TRANSACTION (
-            ID BIGSERIAL PRIMARY KEY,
-            VALUE TEXT UNIQUE
-        )
-        """,
-    )
-
-    passwordHash = hashPasswordPbkdf2("password123")
-    executePg(
-        pgTestSettings,
-        """
-        INSERT INTO T_USER (USER_ID, USER_PW, USER_NM, USER_EML, ROLE_CD)
-        VALUES ($1, $2, $3, $4, $5)
-        ON CONFLICT (USER_ID) DO UPDATE
-            SET USER_PW = EXCLUDED.USER_PW,
-                USER_NM = EXCLUDED.USER_NM,
-                USER_EML = EXCLUDED.USER_EML,
-                ROLE_CD = EXCLUDED.ROLE_CD
-        """,
-        "demo@demo.demo",
-        passwordHash,
-        "Demo User",
-        "demo@demo.demo",
-        "user",
-    )
-
-
-def markPgTestUnavailable(reason: str) -> None:
-    global pgTestReady, pgTestSkipReason
-    pgTestReady = False
-    pgTestSkipReason = reason
 
 
 def resetIntegrationDbState() -> None:
-    if not pgTestReady or not pgTestSettings:
+    """Reset fixture rows before an approved integration test."""
+    if pgTestSettings is None:
         return
+    from lib import Database as DB
 
-    try:
-        from lib import Database as DB
-
-        DB.dbManagers.clear()
-        DB.setPrimaryDbName("main_db")
-    except Exception:
-        pass
-
-    ensureBaseTablesAndDemo()
-    executePg(pgTestSettings, "DELETE FROM T_USER WHERE USER_ID <> $1", "demo@demo.demo")
-    executePg(pgTestSettings, "DELETE FROM T_USER_LOG")
-    executePg(pgTestSettings, "DELETE FROM T_PASSWORD_RESET_TOKEN")
-    executePg(pgTestSettings, "DELETE FROM T_TEST_TRANSACTION")
-    executePg(pgTestSettings, "DROP TABLE IF EXISTS T_TOKEN")
-    executePg(pgTestSettings, "DROP TABLE IF EXISTS T_REQUEST_IDEMPOTENCY")
-    executePg(pgTestSettings, "DROP TABLE IF EXISTS T_DATA")
-    executePg(pgTestSettings, "DROP TABLE IF EXISTS T_SAMPLE_FORM_SUBMIT")
-    executePg(pgTestSettings, "DROP TABLE IF EXISTS T_SAMPLE_ADMIN_USER")
-    executePg(pgTestSettings, "DROP TABLE IF EXISTS T_SAMPLE_CONFIG")
-    executePg(pgTestSettings, "DROP TABLE IF EXISTS T_SAMPLE_TASK")
-
-    try:
-        from service import AuthService
-
-        AuthService.tokenStateStoreReady = False
-    except Exception:
-        pass
-
-    try:
-        from service import SampleService
-
-        SampleService.sampleTaskStoreReady = False
-        SampleService.sampleFormStoreReady = False
-        SampleService.sampleAdminStoreReady = False
-    except Exception:
-        pass
+    DB.dbManagers.clear()
+    DB.setPrimaryDbName("main_db")
+    asyncio.run(resetPgFixtures(pgTestSettings, demoPasswordHash))
 
 
 def pytest_configure(config):
-    config.addinivalue_line(
-        "markers",
-        "backend_integration: PostgreSQL test DB가 준비된 경우에만 실행되는 백엔드 통합테스트",
-    )
+    config.addinivalue_line("markers", "backend_integration: requires approved PostgreSQL mutation")
+    config.addinivalue_line("markers", "backend_db_free: no mutation needed in an integration test file")
 
 
-def pytest_collection_modifyitems(config, items):
+def pytest_collection_modifyitems(items):
     for item in items:
-        if os.path.basename(str(item.fspath)) in INTEGRATION_TEST_FILES:
+        if item.path.name in INTEGRATION_TEST_FILES and item.get_closest_marker("backend_db_free") is None:
             item.add_marker(pytest.mark.backend_integration)
-            if not pgTestReady:
-                item.add_marker(pytest.mark.skip(reason=pgTestSkipReason))
+        if item.get_closest_marker("backend_integration") is not None and not mutationApproved:
+            item.add_marker(pytest.mark.skip(reason=f"Requires {TEST_DB_MUTATION_APPROVAL_ENV}=1"))
+
+
+demoPasswordHash = ""
 
 
 def pytest_sessionstart(session):
-    if not pgTestReady:
+    global demoPasswordHash
+    if not mutationApproved:
         return
-    try:
-        try:
-            from lib import Database as DB
+    if pgAppSettings is None or pgTestSettings is None:
+        raise pytest.UsageError(pgAppConfigError or pgMigratorConfigError or "Test database settings incomplete.")
+    if any(pgAppSettings[key] != pgTestSettings[key] for key in ("host", "port", "database")):
+        raise pytest.UsageError("App and migrator must target the same isolated PostgreSQL database.")
+    if pgAppSettings["user"] == pgTestSettings["user"]:
+        raise pytest.UsageError("App and migrator must use distinct roles.")
+    command.upgrade(Config(str(Path(baseDir) / "alembic.ini")), "head")
+    from lib.Auth import hashPassword
 
-            DB.dbManagers.clear()
-            DB.setPrimaryDbName("main_db")
-        except Exception:
-            pass
-        ensureBaseTablesAndDemo()
-    except Exception as e:
-        markPgTestUnavailable(
-            f"postgresql test db bootstrap failed: {type(e).__name__}: {e}"
-        )
+    demoPasswordHash = asyncio.run(hashPassword("password123"))
+    resetIntegrationDbState()
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if mutationApproved and demoPasswordHash:
+        resetIntegrationDbState()
+
+
+testSigningKey = secrets.token_hex(32)
 
 
 @pytest.fixture(autouse=True)
-def resetRateLimiter():
-    try:
-        from lib.RateLimit import globalRateLimiter
+def useIsolatedSigningKey(monkeypatch):
+    """Use a per-session test HMAC key in memory without changing config credentials."""
+    from lib import Config as runtimeConfig
 
-        globalRateLimiter.store.clear()
-    except Exception:
-        pass
-    yield
+    load = runtimeConfig.loadConfig
+
+    def loadWithTestKey(filename):
+        config = load(filename)
+        if runtimeConfig.resolvePath(filename) == str(configPath):
+            config["AUTH"]["secret_key"] = testSigningKey
+        return config
+
+    monkeypatch.setattr(runtimeConfig, "loadConfig", loadWithTestKey)
+    if runtimeConfig.configCachePath == str(configPath) and runtimeConfig.configCache is not None:
+        monkeypatch.setitem(runtimeConfig.configCache["AUTH"], "secret_key", testSigningKey)
+
+
+@pytest.fixture(autouse=True)
+def isolatedStateTagSecret(monkeypatch):
+    monkeypatch.setenv("MYWEB_STATE_TAG_SECRET", testSigningKey)
 
 
 @pytest.fixture(autouse=True)
 def resetBackendIntegrationState(request):
-    if os.path.basename(str(request.fspath)) in INTEGRATION_TEST_FILES and pgTestReady:
+    if mutationApproved and request.node.get_closest_marker("backend_integration") is not None:
         resetIntegrationDbState()
-    yield

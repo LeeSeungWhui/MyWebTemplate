@@ -1,0 +1,48 @@
+{
+  "name": "@myweb/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --host 127.0.0.1 --port 4100 --strictPort",
+    "build": "pnpm run build:prod",
+    "build:nitro": "vite build --mode nitro",
+    "build:srvx": "vite build --mode srvx",
+    "build:prod": "vite build --mode prod-nitro",
+    "compiler:check": "node tools/compiler-check.mjs",
+    "artifact:test": "node tools/artifact-test.mjs",
+    "start:prod": "NITRO_HOST=${NITRO_HOST:-127.0.0.1} NITRO_PORT=${NITRO_PORT:-4100} node dist/prod/nitro/server/index.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tanstack/react-form": "1.33.6",
+    "@tanstack/react-query": "5.108.6",
+    "@tanstack/react-router": "1.171.0",
+    "@tanstack/react-start": "1.170.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "valtio": "2.3.2",
+    "srvx": "1.0.8",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "nitro": "3.0.261103-rc",
+    "@babel/core": "7.29.7",
+    "@biomejs/biome": "2.6.10",
+    "@myweb/eslint-runner": "workspace:*",
+    "@myweb/web-tsgo": "link:tools/tsgo",
+    "@rolldown/plugin-babel": "0.3.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "babel-plugin-react-compiler": "1.0.0",
+    "happy-dom": "20.10.3",
+    "playwright": "1.65.2",
+    "rolldown": "1.3.4",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "4.1.8"
+  }
+}

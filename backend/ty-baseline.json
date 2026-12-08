@@ -1,0 +1,229 @@
+{
+  "version": 0,
+  "files": {
+    "lib/Database.py": [
+      {
+        "rule": "not-callable",
+        "startColumn": 15,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-base",
+        "startColumn": 30,
+        "endColumn": 52,
+        "lineCount": 1
+      }
+    ],
+    "lib/PasswordResetMail.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 23,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 23,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 23,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 23,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 23,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 23,
+        "endColumn": 34,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 19,
+        "endColumn": 30,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 22,
+        "endColumn": 33,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 23,
+        "endColumn": 34,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 25,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 25,
+        "endColumn": 36,
+        "lineCount": 1
+      }
+    ],
+    "service/SampleService.py": [
+      {
+        "rule": "redundant-condition",
+        "startColumn": 11,
+        "endColumn": 16,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_auth.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 26,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 26,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 26,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_auth_core.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 64,
+        "endColumn": 71,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-iterable",
+        "startColumn": 20,
+        "endColumn": 33,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_auth_router_hardening.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 45,
+        "endColumn": 65,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_dashboard_api.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 22,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_observability.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 22,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_profile_api.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 26,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_request_context.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 34,
+        "endColumn": 42,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 38,
+        "endColumn": 46,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_response.py": [
+      {
+        "rule": "missing-argument",
+        "startColumn": 8,
+        "endColumn": 23,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_sample_copy_contract.py": [
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 34,
+        "endColumn": 44,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_transaction.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 26,
+        "lineCount": 1
+      }
+    ]
+  }
+}

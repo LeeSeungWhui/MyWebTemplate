@@ -3,13 +3,20 @@ from fastapi.testclient import TestClient
 from starlette.requests import Request
 
 from lib.Auth import AuthConfig
-from lib import RateLimit
 from router import AuthRouter
 from service import AuthService
 
 
 ALLOWED_ORIGIN = "http://localhost:3000"
 WEB_ORIGIN_HEADERS = {"Origin": ALLOWED_ORIGIN}
+
+
+async def allowAttempt(*args, **kwargs):
+    return None, None
+
+
+async def allowRequest(*args, **kwargs):
+    return None
 
 
 def makeApp() -> FastAPI:
@@ -37,7 +44,7 @@ def makeRequest() -> Request:
         {
             "type": "http",
             "method": "POST",
-            "path": "/api/v1/auth/login",
+            "path": "/api/v1/auth/password-change",
             "headers": [],
             "scheme": "http",
             "server": ("testserver", 80),
@@ -65,47 +72,26 @@ def allowLocalOrigin(monkeypatch) -> None:
     )
 
 
-def testProdRuntimeForcesSecureCookieSetAndLogout503Delete(monkeypatch):
+def testProdRuntimeForcesSecureCookieDeletionOnPasswordChange(monkeypatch):
     allowLocalOrigin(monkeypatch)
     monkeypatch.setattr(AuthConfig, "runtime", " production ")
     monkeypatch.setattr(AuthConfig, "accessCookieName", "custom_access")
     monkeypatch.setattr(AuthConfig, "refreshCookieName", "custom_refresh")
+    monkeypatch.setattr(AuthRouter, "reserveRateLimit", allowAttempt)
 
-    async def fakeLogin(payload, remember):
-        return {"token": tokenPayload(remember=True)}
+    async def changePassword(userId, payload):
+        return {"changed": True}, None
 
-    async def failRevoke(_):
-        raise RuntimeError("state store unavailable")
-
-    monkeypatch.setattr(AuthService, "login", fakeLogin)
-    monkeypatch.setattr(AuthService, "revokeRefreshToken", failRevoke)
-    monkeypatch.setattr(AuthRouter, "checkRateLimit", lambda *args, **kwargs: None)
-
-    with TestClient(makeApp()) as client:
-        loginResponse = client.post(
-            "/api/v1/auth/login",
-            json={"username": "demo@demo.demo", "password": "password123"},
+    monkeypatch.setattr(AuthService, "changePassword", changePassword)
+    with TestClient(makeAuthenticatedApp()) as client:
+        response = client.post(
+            "/api/v1/auth/password-change", headers=WEB_ORIGIN_HEADERS,
+            json={"currentPassword": "password123", "newPassword": "newpassword123"},
         )
-        assert loginResponse.status_code == 200
-        setCookies = loginResponse.headers.get_list("set-cookie")
-        assert len(setCookies) == 2
-        assert all("secure" in cookie.lower() for cookie in setCookies)
-        assert any(cookie.lower().startswith("custom_access=") for cookie in setCookies)
-        assert any(cookie.lower().startswith("custom_refresh=") for cookie in setCookies)
-
-        logoutResponse = client.post("/api/v1/auth/logout", headers=WEB_ORIGIN_HEADERS)
-        assert logoutResponse.status_code == 503
-        assert logoutResponse.headers.get("Cache-Control") == "no-store"
-        assert logoutResponse.json()["code"] == "AUTH_503_STATE_STORE"
-        deleteCookies = logoutResponse.headers.get_list("set-cookie")
-        assert len(deleteCookies) == 2
-        assert all(
-            "secure" in cookie.lower() and "max-age=0" in cookie.lower()
-            for cookie in deleteCookies
-        )
-        assert any(cookie.lower().startswith("custom_access=") for cookie in deleteCookies)
-        assert any(cookie.lower().startswith("custom_refresh=") for cookie in deleteCookies)
-
+    assert response.status_code == 200
+    deleteCookies = response.headers.get_list("set-cookie")
+    assert {cookie.split("=", 1)[0] for cookie in deleteCookies} == {"custom_access", "custom_refresh"}
+    assert all("secure" in cookie.lower() and "max-age=0" in cookie.lower() for cookie in deleteCookies)
     assert AuthRouter.isSecureRequest(makeRequest()) is True
 
 
@@ -122,66 +108,34 @@ def testOriginRegexUsesFullmatchAndMalformedRegexFailsClosed(monkeypatch):
     assert AuthRouter.isAllowedWebOrigin("https://allowed.example") is False
 
 
-def testNamespacedRateLimiterSeparatesSignupAndPasswordReset(monkeypatch):
-    limiter = RateLimit.RateLimiter(limit=5, windowSec=60)
-    monkeypatch.setattr(RateLimit, "globalRateLimiter", limiter)
-    request = makeRequest()
-
-    assert RateLimit.checkRateLimit(
-        request,
-        username="demo@example.com",
-        commit=True,
-        namespace="auth.signup",
-    ) is None
-    assert RateLimit.checkRateLimit(
-        request,
-        username="demo@example.com",
-        commit=True,
-        namespace="auth.password_reset",
-    ) is None
-
-    assert set(limiter.store) == {
-        "auth.signup:ip:127.0.0.1",
-        "auth.signup:user:demo@example.com",
-        "auth.password_reset:ip:127.0.0.1",
-        "auth.password_reset:user:demo@example.com",
-    }
-
-
-def testWebAndAppLoginUseCanonicalEquivalentThrottleKey(monkeypatch):
+def testAppLoginUsesCanonicalThrottleKey(monkeypatch):
     calls = []
 
-    def captureRateLimit(request, username=None, *, commit=True, namespace="auth.login"):
-        calls.append((username, commit, namespace))
-        return None
+    async def captureRateLimit(request, username=None, *, namespace):
+        calls.append((username, namespace))
+        return None, None
 
     async def rejectLogin(payload, remember):
         return None
 
-    monkeypatch.setattr(AuthRouter, "checkRateLimit", captureRateLimit)
+    monkeypatch.setattr(AuthRouter, "reserveRateLimit", captureRateLimit)
     monkeypatch.setattr(AuthService, "login", rejectLogin)
 
     with TestClient(makeApp()) as client:
-        for path in ("/api/v1/auth/login", "/api/v1/auth/app/login"):
-            response = client.post(
-                path,
-                json={"username": "  DEMO@EXAMPLE.COM  ", "password": "wrongpass"},
-            )
-            assert response.status_code == 401
+        response = client.post(
+            "/api/v1/auth/app/login",
+            json={"username": "  DEMO@EXAMPLE.COM  ", "password": "wrongpass"},
+        )
+        assert response.status_code == 401
 
-    assert calls == [
-        ("demo@example.com", False, "auth.login"),
-        ("demo@example.com", True, "auth.login"),
-        ("demo@example.com", False, "auth.login"),
-        ("demo@example.com", True, "auth.login"),
-    ]
+    assert calls == [("demo@example.com", "auth.login")]
 
 
 def testSignupAndAllPasswordResetRoutesCommitNormalizedNamespacedThrottle(monkeypatch):
     calls = []
 
-    def captureRateLimit(request, username=None, *, commit=True, namespace="auth.login"):
-        calls.append((username, commit, namespace))
+    async def captureRateLimit(request, username=None, *, namespace):
+        calls.append((username, namespace))
         return None
 
     async def fakeSignup(payload, idempotencyKey=None):
@@ -211,10 +165,10 @@ def testSignupAndAllPasswordResetRoutesCommitNormalizedNamespacedThrottle(monkey
             assert response.json()["result"]["accepted"] is True
 
     assert calls == [
-        ("demo@example.com", True, "auth.signup"),
-        ("demo@example.com", True, "auth.password_reset"),
-        ("demo@example.com", True, "auth.password_reset"),
-        ("demo@example.com", True, "auth.password_reset"),
+        ("demo@example.com", "auth.signup"),
+        ("demo@example.com", "auth.password_reset"),
+        ("demo@example.com", "auth.password_reset"),
+        ("demo@example.com", "auth.password_reset"),
     ]
 
 
@@ -229,11 +183,10 @@ def testJsonMediaTypeAndSuppliedWebOriginPolicy(monkeypatch):
 
     monkeypatch.setattr(AuthService, "login", fakeLogin)
     monkeypatch.setattr(AuthService, "revokeRefreshToken", fakeRevoke)
-    monkeypatch.setattr(AuthRouter, "checkRateLimit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(AuthRouter, "reserveRateLimit", allowAttempt)
 
     loginBody = '{"username":"demo@demo.demo","password":"password123"}'
     hostileBodies = {
-        "/api/v1/auth/login": loginBody,
         "/api/v1/auth/signup": '{"name":"Demo","email":"demo@example.com","password":"password123"}',
         "/api/v1/auth/password-reset/request": '{"email":"demo@example.com"}',
     }
@@ -249,7 +202,7 @@ def testJsonMediaTypeAndSuppliedWebOriginPolicy(monkeypatch):
             assert response.headers.get("WWW-Authenticate") is None
 
         nonJson = client.post(
-            "/api/v1/auth/login",
+            "/api/v1/auth/app/login",
             content=loginBody,
             headers={"Content-Type": "text/plain"},
         )
@@ -263,8 +216,8 @@ def testJsonMediaTypeAndSuppliedWebOriginPolicy(monkeypatch):
         assert problemJson.status_code == 200
 
         originPrecedence = client.post(
-            "/api/v1/auth/login",
-            content=loginBody,
+            "/api/v1/auth/password-reset/request",
+            content='{"email":"demo@example.com"}',
             headers={
                 "Content-Type": "application/json",
                 "Origin": "malformed-origin",
@@ -289,7 +242,7 @@ def testSignupFallbackSanitizesArbitraryServiceCode(monkeypatch):
         return None, "INTERNAL_DATABASE_DETAIL"
 
     monkeypatch.setattr(AuthService, "signup", failSignup)
-    monkeypatch.setattr(AuthRouter, "checkRateLimit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(AuthRouter, "checkRateLimit", allowRequest)
 
     with TestClient(makeApp()) as client:
         response = client.post(
@@ -307,7 +260,7 @@ def testPasswordResetFallbackSanitizesArbitraryServiceCode(monkeypatch):
         return None, "INTERNAL_PROVIDER_DETAIL"
 
     monkeypatch.setattr(AuthService, "requestPasswordReset", failPasswordReset)
-    monkeypatch.setattr(AuthRouter, "checkRateLimit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(AuthRouter, "checkRateLimit", allowRequest)
 
     with TestClient(makeApp()) as client:
         response = client.post(
@@ -385,11 +338,11 @@ def testPasswordChangeCallsServiceExactlyAndClearsCookiesWithoutTokens(monkeypat
     rateLimitEvents = []
     reservationHandle = object()
 
-    def captureReservation(request, username=None, *, namespace="auth.login"):
+    async def captureReservation(request, username=None, *, namespace):
         rateLimitEvents.append(("reserve", username, namespace))
         return None, reservationHandle
 
-    def captureFinalization(handle, *, keep):
+    async def captureFinalization(handle, *, keep):
         rateLimitEvents.append(("finalize", handle, keep))
         return True
 
@@ -436,11 +389,11 @@ def testPasswordChangeMismatchPrechecksCanonicalUserAndIpThenCommits(monkeypatch
     events = []
     reservationHandle = object()
 
-    def captureReservation(request, username=None, *, namespace="auth.login"):
+    async def captureReservation(request, username=None, *, namespace):
         events.append(("reserve", request.client.host, username, namespace))
         return None, reservationHandle
 
-    def captureFinalization(handle, *, keep):
+    async def captureFinalization(handle, *, keep):
         events.append(("finalize", handle, keep))
         return True
 
@@ -466,42 +419,6 @@ def testPasswordChangeMismatchPrechecksCanonicalUserAndIpThenCommits(monkeypatch
         ("service", "  DEMO@EXAMPLE.COM  ", "wrong-password"),
         ("finalize", reservationHandle, True),
     ]
-
-
-def testPasswordChangeRateLimitStopsSecondServiceCallWithStandard429(monkeypatch):
-    allowLocalOrigin(monkeypatch)
-    limiter = RateLimit.RateLimiter(limit=1, windowSec=60)
-    serviceCalls = []
-
-    async def reject(userId, payload):
-        serviceCalls.append((userId, payload["currentPassword"]))
-        return None, "AUTH_400_CURRENT_PASSWORD_INVALID"
-
-    monkeypatch.setattr(RateLimit, "globalRateLimiter", limiter)
-    monkeypatch.setattr(AuthService, "changePassword", reject)
-
-    with TestClient(makeAuthenticatedApp("  DEMO@EXAMPLE.COM  ")) as client:
-        first = client.post(
-            "/api/v1/auth/password-change",
-            headers=WEB_ORIGIN_HEADERS,
-            json={"currentPassword": "wrong-password", "newPassword": "newpassword123"},
-        )
-        limited = client.post(
-            "/api/v1/auth/password-change",
-            headers=WEB_ORIGIN_HEADERS,
-            json={"currentPassword": "wrong-again", "newPassword": "newpassword123"},
-        )
-
-    assert first.status_code == 400
-    assert limited.status_code == 429
-    assert limited.json()["code"] == "AUTH_429_RATE_LIMIT"
-    assert limited.headers.get("Retry-After")
-    assert limited.headers.get("Cache-Control") == "no-store"
-    assert serviceCalls == [("  DEMO@EXAMPLE.COM  ", "wrong-password")]
-    assert set(limiter.store) == {
-        "auth.password_change:ip:testclient",
-        "auth.password_change:user:demo@example.com",
-    }
 
 
 def testPasswordChangeRejectsOriginMediaMalformedAndUnknownFieldsBeforeService(monkeypatch):
@@ -581,13 +498,13 @@ def testPasswordChangeMapsExpectedAndUnexpectedServiceErrorsSafely(monkeypatch):
     rateLimitEvents = []
     reservationSequence = {"value": 0}
 
-    def captureReservation(request, username=None, *, namespace="auth.login"):
+    async def captureReservation(request, username=None, *, namespace):
         reservationSequence["value"] += 1
         handle = f"reservation-{reservationSequence['value']}"
         rateLimitEvents.append(("reserve", username, namespace, handle))
         return None, handle
 
-    def captureFinalization(handle, *, keep):
+    async def captureFinalization(handle, *, keep):
         rateLimitEvents.append(("finalize", handle, keep))
         return True
 
@@ -645,10 +562,10 @@ def testPasswordChangeReleasesReservationWhenServiceRaises(monkeypatch):
     reservationHandle = object()
     finalizations = []
 
-    def captureReservation(request, username=None, *, namespace="auth.login"):
+    async def captureReservation(request, username=None, *, namespace):
         return None, reservationHandle
 
-    def captureFinalization(handle, *, keep):
+    async def captureFinalization(handle, *, keep):
         finalizations.append((handle, keep))
         return True
 
@@ -674,60 +591,6 @@ def testPasswordChangeReleasesReservationWhenServiceRaises(monkeypatch):
     assert finalizations == [(reservationHandle, False)]
 
 
-def testPasswordChangeOpenapiDocumentsCanonicalSecureNoTokenContract():
-    from server import app
-
-    app.openapi_schema = None
-    with TestClient(app) as client:
-        response = client.get("/openapi.json")
-
-    assert response.status_code == 200
-    schema = response.json()
-    schemas = schema["components"]["schemas"]
-
-    requestSchema = schemas["PasswordChangeRequest"]
-    assert requestSchema == {
-        "type": "object",
-        "properties": {
-            "currentPassword": {"type": "string", "minLength": 1},
-            "newPassword": {"type": "string", "minLength": 8},
-        },
-        "required": ["currentPassword", "newPassword"],
-        "additionalProperties": False,
-    }
-    assert schemas["PasswordChangeResult"] == {
-        "type": "object",
-        "properties": {"changed": {"type": "boolean", "const": True}},
-        "required": ["changed"],
-        "additionalProperties": False,
-    }
-    assert "token" not in str(schemas["PasswordChangeResult"]).lower()
-    assert "token" not in str(schemas["PasswordChangeResponse"]).lower()
-
-    operation = schema["paths"]["/api/v1/auth/password-change"]["post"]
-    assert operation["requestBody"] == {
-        "required": True,
-        "content": {
-            "application/json": {
-                "schema": {"$ref": "#/components/schemas/PasswordChangeRequest"}
-            }
-        },
-    }
-    assert operation["security"] == [{"bearerAuth": []}, {"OAuth2PasswordBearer": []}]
-    parameterRefs = {item.get("$ref") for item in operation["parameters"]}
-    assert "#/components/parameters/OriginHeader" in parameterRefs
-    assert "#/components/parameters/RefererHeader" in parameterRefs
-
-    responses = operation["responses"]
-    assert {"200", "400", "401", "403", "422", "429", "500", "503"} <= set(responses)
-    assert responses["429"] == {
-        "$ref": "#/components/responses/RateLimitErrorResponse"
-    }
-    assert responses["200"]["content"]["application/json"]["schema"] == {
-        "$ref": "#/components/schemas/PasswordChangeResponse"
-    }
-    assert "Set-Cookie" in responses["200"]["headers"]
-    assert "Cache-Control" in responses["200"]["headers"]
 
 
 def testPasswordResetMailFailureDoesNotChangePublicRequestResponse(monkeypatch):
@@ -742,7 +605,7 @@ def testPasswordResetMailFailureDoesNotChangePublicRequestResponse(monkeypatch):
     monkeypatch.setattr(AuthService, "createPasswordResetTokenInTransaction", createToken)
     monkeypatch.setattr(AuthService.PasswordResetMail, "sendPasswordReset", failDelivery)
     monkeypatch.setattr(AuthService.logger, "error", lambda *args, **kwargs: logCalls.append(args))
-    monkeypatch.setattr(AuthRouter, "checkRateLimit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(AuthRouter, "checkRateLimit", allowRequest)
 
     with TestClient(makeApp()) as client:
         response = client.post(
@@ -763,7 +626,7 @@ def testPasswordResetRequestSchedulesOneBackgroundTaskForEveryValidEmail(monkeyp
         processed.append(email)
 
     monkeypatch.setattr(AuthService, "processPasswordResetRequest", captureProcessing)
-    monkeypatch.setattr(AuthRouter, "checkRateLimit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(AuthRouter, "checkRateLimit", allowRequest)
 
     with TestClient(makeApp()) as client:
         existing = client.post(

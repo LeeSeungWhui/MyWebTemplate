@@ -10,19 +10,233 @@
 from __future__ import annotations
 
 from configparser import ConfigParser
+import ipaddress
+import math
 import os
+from pathlib import Path
 from threading import RLock
+from typing import TypedDict
+from urllib.parse import quote, urlsplit
 
-# 로거 (선택)
-try:
-    from .Logger import logger  # type: ignore
-except Exception:  # pragma: no cover
-    logger = None  # type: ignore
+from .Logger import logger
 
 
 configCache: ConfigParser | None = None
 configCachePath: str | None = None
 configCacheLock = RLock()
+
+
+class DatabasePoolSettings(TypedDict):
+    pool_size: int
+    max_overflow: int
+    pool_timeout: float
+
+
+def getDatabasePoolSettings(config: ConfigParser, section: str) -> DatabasePoolSettings:
+    """Resolve per-database queue pool settings using SQLAlchemy's default sizing."""
+    try:
+        size = config.getint(section, "pool_size", fallback=5)
+        overflow = config.getint(section, "max_overflow", fallback=10)
+        timeout = config.getfloat(section, "pool_timeout", fallback=30.0)
+    except ValueError:
+        raise ValueError(f"Invalid {section} database pool settings.") from None
+    if size < 1 or overflow < 0 or not math.isfinite(timeout) or timeout < 0:
+        raise ValueError(f"Invalid {section} database pool settings.")
+    return {"pool_size": size, "max_overflow": overflow, "pool_timeout": timeout}
+
+
+def getOpenApiServers(config: ConfigParser) -> list[dict[str, str]]:
+    """Use the configured public backend URL and any additional advertised servers."""
+    section = config["SERVER"]
+    primary = section.get("backendHost") or section.get("base_url") or section.get("host") or ""
+    urls = dict.fromkeys(url for candidate in (primary, *section.get("servers", "").split(","))
+                        if (url := candidate.strip()))
+    return [{"url": url} for url in urls or ("http://localhost:4001",)]
+
+
+def ensureAllowedDatabaseTarget(dbType: str, database: str | None) -> None:
+    """Refuse network DB names or SQLite file stems not ending in `_test` before opening a connection.
+
+    Startup and migration entrypoints must pass the actual target, not its configured alias.
+    SQLite `:memory:` is isolated by construction.
+    """
+    if not database:
+        raise RuntimeError("A database target must be configured before connecting.")
+    if dbType == "sqlite":
+        if database == ":memory:":
+            return
+        dbName = Path(database).resolve().stem
+    else:
+        dbName = database
+    if not dbName.endswith("_test") and os.getenv("MYWEB_ALLOW_NON_TEST_DB") != "1":
+        raise RuntimeError("Non-test database target requires MYWEB_ALLOW_NON_TEST_DB=1.")
+
+
+def encodeDsnUserInfo(value: object) -> str:
+    """
+    설명: DB URL 계정 정보를 파서가 복원할 수 있게 인코딩
+    처리 규칙: None 입력은 빈 문자열로 처리하고 공백도 percent-encode
+    반환값: SQLAlchemy URL 파서와 호환되는 계정 정보 문자열
+    갱신일: 2026-12-08
+    """
+    if value is None:
+        return ""
+    return quote(str(value), safe="")
+
+
+def buildNetworkDbUrl(
+    scheme: str,
+    host: str,
+    port: str,
+    database: str,
+    user: str,
+    password: str,
+) -> str:
+    """
+    설명: mysql/postgresql 접속에 사용하는 DSN 문자열 조합 유틸(계정 정보 URL 인코딩 포함)
+    처리 규칙: 사용자명/비밀번호는 encodeDsnUserInfo로 선인코딩해 특수문자 충돌을 방지
+    반환값: SQLAlchemy가 해석할 접속 URL 문자열
+    갱신일: 2026-02-24
+    """
+    safeUser = encodeDsnUserInfo(user)
+    safePassword = encodeDsnUserInfo(password)
+    safeHost = normalizeNetworkDbHost(host)
+    return f"{scheme}://{safeUser}:{safePassword}@{safeHost}:{port}/{database}"
+
+
+def normalizeNetworkDbHost(host: object) -> str:
+    """
+    설명: 네트워크 DB host 문자열을 DSN 규격에 맞게 정규화
+    처리 규칙: IPv6 literal 입력은 RFC 3986 규칙에 맞춰 대괄호([])를 감싸서 반환
+    반환값: DSN host 구간에 안전하게 삽입 가능한 host 문자열
+    갱신일: 2026-03-02
+    """
+    rawHost = str(host or "").strip()
+    if not rawHost:
+        return "localhost"
+    if rawHost.startswith("[") and rawHost.endswith("]"):
+        return rawHost
+    try:
+        ip = ipaddress.ip_address(rawHost)
+        if ip.version == 6:
+            return f"[{rawHost}]"
+    except ValueError:
+        pass
+    return rawHost
+
+
+def getDatabaseTargets(config: ConfigParser) -> dict[str, str]:
+    """Validate every configured target before startup creates a manager or connects."""
+    backendPath = Path(backendDir())
+    dbTargets: dict[str, str] = {}
+    for section in config.sections():
+        if not section.startswith("DATABASE") or section == "DATABASE_MIGRATOR":
+            continue
+        dbConfig = config[section]
+        dbName = dbConfig.get("name", section.lower())
+        dbType = dbConfig.get("type", "").strip().lower()
+        database = dbConfig.get("database", "").strip()
+        if dbType == "sqlite":
+            if database != ":memory:":
+                if not database:
+                    raise RuntimeError("A SQLite database file must be configured before connecting.")
+                database = str((backendPath / database).resolve())
+                if any(delimiter in database for delimiter in "?#%"):
+                    raise RuntimeError("SQLite database file must be a plain path.")
+            ensureAllowedDatabaseTarget(dbType, database)
+            dbTargets[dbName] = f"sqlite:///{database}"
+        elif dbType in {"mysql", "mariadb", "postgresql"}:
+            ensureAllowedDatabaseTarget(dbType, database)
+            isPostgres = dbType == "postgresql"
+            dbUrl = buildNetworkDbUrl(
+                scheme="postgresql" if isPostgres else "mysql+aiomysql",
+                host=dbConfig.get("host", "localhost"),
+                port=str(dbConfig.getint("port", 5432 if isPostgres else 3306)),
+                database=database,
+                user=dbConfig.get("user", ""),
+                password=dbConfig.get("password", ""),
+            )
+            urlParts = urlsplit(dbUrl)
+            if urlParts.path != f"/{database}" or any(char in database for char in "/?#%"):
+                raise RuntimeError("Network database target must be a plain database name.")
+            dbTargets[dbName] = dbUrl
+        else:
+            logger.warning("unsupported database type in configured database section")
+    return dbTargets
+
+
+def resolveRuntimeMode(config: ConfigParser) -> str:
+    """Resolve one security mode; PROD, unknown, and DEV veto test-only allowances."""
+    modes = tuple(mode.strip().upper() for mode in (
+        os.getenv("APP_ENV", ""), os.getenv("ENV", ""), config.get("SERVER", "runtime", fallback=""),
+    ) if mode.strip())
+    if not modes or any(mode not in {"DEV", "TEST", "CI"} for mode in modes):
+        return "PROD"
+    return "DEV" if "DEV" in modes else modes[0]
+
+
+def isApiDocsEnabled(config: ConfigParser) -> bool:
+    """Expose API docs only in a known non-production mode."""
+    return resolveRuntimeMode(config) != "PROD"
+
+
+def configureAuth(config: ConfigParser) -> None:
+    """Initialize the same JWT contract in both public and private processes."""
+    from lib.Auth import AuthConfig, isStrongAuthSecret, parseAuthExpireSeconds, resolveAuthRuntimePolicy
+
+    authConfig = config["AUTH"]
+    runtime = resolveRuntimeMode(config)
+
+    # Refresh 토큰 회전 직후 경합(동시 탭/네트워크 재시도)을 완화하기 위한 유예 시간(ms)
+    try:
+        refreshGraceMs = authConfig.getint("refresh_grace_ms", 10_000)
+    except ValueError:
+        raise ValueError("Invalid AUTH refresh_grace_ms setting.") from None
+    secretKey = authConfig.get("secret_key", "")
+    tokenEnable = authConfig.getboolean("token_enable", True)
+    allowWeakAuthSecretRequested = str(os.getenv("ALLOW_WEAK_AUTH_SECRET", "")).strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    try:
+        runtime, strictSecretValidation = resolveAuthRuntimePolicy(
+            runtime=runtime,
+            tokenEnable=tokenEnable,
+            allowWeakAuthSecret=allowWeakAuthSecretRequested,
+        )
+        accessExpireMinutes = parseAuthExpireSeconds(
+            authConfig.getint("token_expire", 3600),
+            tokenType="access",
+        )
+        refreshExpireMinutes = parseAuthExpireSeconds(
+            authConfig.getint("refresh_expire", 3600 * 24 * 7),
+            tokenType="refresh",
+        )
+    except (TypeError, ValueError) as error:
+        raise RuntimeError(f"invalid AUTH configuration: {error}") from error
+
+    if strictSecretValidation and not isStrongAuthSecret(secretKey):
+        raise RuntimeError(
+            "AUTH secret_key is too weak. Use 32+ chars strong random secret and restart."
+        )
+    if tokenEnable and not strictSecretValidation and not isStrongAuthSecret(secretKey):
+        logger.warning(
+            "weak AUTH secret_key allowed for TEST/CI runtime only."
+        )
+    AuthConfig.initConfig(
+        secretKey=secretKey,
+        accessExpireMinutes=accessExpireMinutes,
+        refreshExpireMinutes=refreshExpireMinutes,
+        refreshGraceMs=refreshGraceMs,
+        tokenEnable=tokenEnable,
+        accessCookie=authConfig.get("access_cookie", "access_token"),
+        refreshCookie=authConfig.get("refresh_cookie", "refresh_token"),
+        strictSecretValidation=strictSecretValidation,
+        runtime=runtime,
+        allowWeakAuthSecret=allowWeakAuthSecretRequested,
+    )
 
 
 def runtimeConfigChangeError(reason: str) -> RuntimeError:
@@ -63,24 +277,16 @@ def getAuth(key: str, default: str | None = None) -> str:
 
 def loadConfig(filename: str) -> ConfigParser:
     """설명: backend 기준 상대경로로 설정 파일을 반환값: 로드 완료된 ConfigParser 인스턴스. 갱신일: 2025-11-12"""
-    if logger:
-        try:
-            logger.info("config load start")
-        except Exception:
-            pass
+    logger.info("config load start")
 
     config = ConfigParser(interpolation=None)
 
-# backend/lib 경로를 backend 기준으로 보정
+    # 설정 파일 경로는 backend 기준으로 계산한다.
     configPath = resolvePath(filename)
     with open(configPath, "r", encoding="utf-8") as f:
         config.read_file(f)
 
-    if logger:
-        try:
-            logger.info("config load done")
-        except Exception:
-            pass
+    logger.info("config load done")
     return config
 
 

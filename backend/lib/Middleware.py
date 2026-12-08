@@ -9,14 +9,14 @@ import asyncio
 import json
 import ipaddress
 import os
-import re
 import time
 import uuid
-from typing import Callable, Awaitable
+from configparser import Error as ConfigError
+from typing import TypedDict, Unpack
 
 from fastapi import Request
 from starlette.responses import Response as StarletteResponse
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from lib.Logger import logger
@@ -24,8 +24,9 @@ from .Masking import maskUserIdentifierForLog
 from .Database import getSqlCount, resetSqlCount
 from .Config import getConfig
 from .RequestContext import resetRequestId, setRequestId
-from .RequestTrust import getTrustedForwardedIp
-from .UserAccessLog import writeUserAccessLog
+from .RequestTrust import REQUEST_ID_PATTERN, peerIp, resolveRequestClientIp
+from .ServiceError import ServiceError, buildMappedErrorResponse
+from .UserAccessLog import IpGeoLookup, writeUserAccessLog
 
 SECURITY_RESPONSE_HEADERS = (
     ("X-Content-Type-Options", "nosniff"),
@@ -34,43 +35,23 @@ SECURITY_RESPONSE_HEADERS = (
     ("X-Frame-Options", "DENY"),
 )
 
-REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 DEFAULT_ACCESS_LOG_PENDING_TASK_CAP = 100
 _pendingAccessLogTasks: set[asyncio.Task[None]] = set()
 
 
-async def writeUserAccessLogSafely(
-    *,
-    username: str,
-    requestId: str,
-    method: str,
-    path: str,
-    statusCode: int,
-    latencyMs: int,
-    sqlCount: int,
-    clientIp: str | None,
-) -> None:
-    """
-    설명: 요청 종료 후 사용자 접근 로그를 비차단 방식으로 적재하는 보호 래퍼
-    처리 규칙: writeUserAccessLog 호출 인자를 그대로 전달하고, 본 요청 응답 흐름을 우선
-    실패 동작: 로그 적재 예외는 상위 태스크 완료 콜백에서 구조 로그로 수집
-    부작용: user_access_log 저장 시도가 발생할 수
-    갱신일: 2026-02-27
-    """
-    await writeUserAccessLog(
-        username=username,
-        requestId=requestId,
-        method=method,
-        path=path,
-        statusCode=statusCode,
-        latencyMs=latencyMs,
-        sqlCount=sqlCount,
-        clientIp=clientIp,
-    )
+class AccessLogFields(TypedDict):
+    username: str
+    requestId: str
+    method: str
+    path: str
+    statusCode: int
+    latencyMs: int
+    sqlCount: int
+    clientIp: str | None
 
 
 def resolveRequestId(rawRequestId: object) -> str:
-    """검증된 요청 ID를 보존하고 그 외 입력은 UUID4로 교체한다."""
+    """Preserve canonical UUIDv4 request IDs and replace all other inputs."""
     if isinstance(rawRequestId, str) and REQUEST_ID_PATTERN.fullmatch(rawRequestId):
         return rawRequestId
     return str(uuid.uuid4())
@@ -104,7 +85,7 @@ def _finishAccessLogTask(task: asyncio.Task[None]) -> None:
         )
 
 
-def scheduleUserAccessLog(**kwargs: object) -> bool:
+def scheduleUserAccessLog(ipGeoLookup: IpGeoLookup, **kwargs: Unpack[AccessLogFields]) -> bool:
     """상한 내에서 접근 로그 태스크를 강한 참조로 보존한다."""
     cap = getAccessLogPendingTaskCap()
     if len(_pendingAccessLogTasks) >= cap:
@@ -122,8 +103,8 @@ def scheduleUserAccessLog(**kwargs: object) -> bool:
         )
         return False
     try:
-        task = asyncio.create_task(writeUserAccessLogSafely(**kwargs))
-    except Exception as failure:
+        loop = asyncio.get_running_loop()
+    except RuntimeError as failure:
         logger.error(
             json.dumps(
                 {
@@ -136,6 +117,7 @@ def scheduleUserAccessLog(**kwargs: object) -> bool:
             )
         )
         return False
+    task = loop.create_task(writeUserAccessLog(ipGeoLookup=ipGeoLookup, **kwargs))
     _pendingAccessLogTasks.add(task)
     task.add_done_callback(_finishAccessLogTask)
     return True
@@ -178,7 +160,7 @@ def parsePositiveInt(rawValue: object) -> int | None:
         if value <= 0:
             return None
         return value
-    except Exception:
+    except ValueError:
         return None
 
 
@@ -190,25 +172,17 @@ def getSqlWarnThresholdFromConfig() -> int | None:
     """
     try:
         config = getConfig()
-    except Exception:
+    except (OSError, ConfigError) as exc:
+        logger.warning(json.dumps({"event": "sql_warn.config_unavailable", "errorType": type(exc).__name__}))
         return None
 
     sectionNames = ["OBSERVABILITY", "SERVER", "DATABASE"]
-    try:
-        sectionNames.extend([name for name in config.sections() if name.startswith("DATABASE_")])
-    except Exception:
-        pass
-
+    sectionNames.extend(name for name in config.sections() if name.startswith("DATABASE_"))
     for sectionName in sectionNames:
-        try:
-            if sectionName not in config:
-                continue
-            rawValue = config[sectionName].get("sql_warn_threshold")
-            parsed = parsePositiveInt(rawValue)
-            if parsed is not None:
-                return parsed
-        except Exception:
-            continue
+        rawValue = config.get(sectionName, "sql_warn_threshold", fallback=None)
+        parsed = parsePositiveInt(rawValue)
+        if parsed is not None:
+            return parsed
     return None
 
 
@@ -228,22 +202,8 @@ def getSqlWarnThreshold() -> int:
 
 
 def resolveClientIp(request: Request) -> str | None:
-    """
-    설명: 요청 헤더/소켓 정보를 기반으로 클라이언트 IP 추정
-    우선순위: TRUST_PROXY_HEADERS=true일 때 X-Forwarded-For(첫 IP) > X-Real-IP, 그 외 request.client.host
-    갱신일: 2026-06-05
-    """
-    forwardedIp = getTrustedForwardedIp(request)
-    if forwardedIp:
-        return forwardedIp
-
-    try:
-        clientHost = request.client.host if request.client else None
-        if isinstance(clientHost, str) and clientHost.strip():
-            return clientHost
-    except Exception:
-        pass
-    return None
+    """Read the client identity established before route dispatch."""
+    return getattr(request.state, "trustedClientIp", None) or peerIp(request)
 
 
 def resolveAuthUsername(request: Request) -> str | None:
@@ -252,10 +212,7 @@ def resolveAuthUsername(request: Request) -> str | None:
     반환값: 공백 제거 후 유효 문자열 username 또는 None
     갱신일: 2026-02-22
     """
-    try:
-        raw = getattr(request.state, "authUsername", None)
-    except Exception:
-        raw = None
+    raw = getattr(request.state, "authUsername", None)
     if isinstance(raw, str) and raw.strip():
         return raw
     return None
@@ -290,10 +247,7 @@ def applyDefaultSecurityHeaders(response: StarletteResponse) -> StarletteRespons
     반환값: 보안 헤더가 반영된 동일 response 객체
     갱신일: 2026-06-24
     """
-    try:
-        headers = response.headers
-    except Exception:
-        return response
+    headers = response.headers
     for headerName, headerValue in SECURITY_RESPONSE_HEADERS:
         headers.setdefault(headerName, headerValue)
     return response
@@ -305,8 +259,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     갱신일: 2026-06-24
     """
 
-    async def dispatch(self, request: Request, callNext: Callable[[Request], Awaitable[StarletteResponse]]) -> StarletteResponse:
-        response = await callNext(request)
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> StarletteResponse:
+        response = await call_next(request)
         return applyDefaultSecurityHeaders(response)
 
 
@@ -349,7 +303,15 @@ class RequestLogMiddleware:
             await send(message)
 
         try:
-            await self.app(scope, receive, sendWithRequestId)
+            try:
+                request.state.trustedClientIp = await resolveRequestClientIp(request)
+            except ServiceError as error:
+                denied = buildMappedErrorResponse(error, includeNoStore=True)
+                if denied is None:
+                    raise
+                await denied(scope, receive, sendWithRequestId)
+            else:
+                await self.app(scope, receive, sendWithRequestId)
         except Exception:
             statusCode = 500
             raise
@@ -395,6 +357,7 @@ class RequestLogMiddleware:
                     logger.warning(json.dumps(warnObj, ensure_ascii=False))
                 if username:
                     scheduleUserAccessLog(
+                        ipGeoLookup=request.app.state.ipGeoLookup,
                         username=username,
                         requestId=reqId,
                         method=request.method,

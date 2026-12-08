@@ -104,46 +104,15 @@ UPDATE T_USER
 DELETE FROM T_TOKEN
  WHERE EXPIRES_AT_MS <= :nowMs;
 
--- name: auth.ensureTokenStateTable
-CREATE TABLE IF NOT EXISTS T_TOKEN (
-    STATE_TP VARCHAR(32) NOT NULL
-  , TOKEN_JTI VARCHAR(191) NOT NULL
-  , EXPIRES_AT_MS BIGINT NOT NULL
-  , TOKEN_PAYLOAD_JSON TEXT
-  , PRIMARY KEY (STATE_TP, TOKEN_JTI)
-);
+-- name: auth.claimRefresh
+INSERT INTO T_TOKEN (STATE_TP, TOKEN_JTI, EXPIRES_AT_MS, TOKEN_PAYLOAD_JSON)
+VALUES (:stateType, :tokenJti, :expiresAtMs, NULL)
+ON CONFLICT (STATE_TP, TOKEN_JTI) DO NOTHING
+RETURNING TOKEN_JTI;
 
--- name: auth.getTokenState
-SELECT STATE_TP AS "stateTp"
-     , TOKEN_JTI AS "tokenJti"
-     , EXPIRES_AT_MS AS "expiresAtMs"
-     , TOKEN_PAYLOAD_JSON AS "tokenPayloadJson"
-  FROM T_TOKEN
- WHERE STATE_TP = :stateType
-   AND TOKEN_JTI = :tokenJti
- LIMIT 1;
-
--- name: auth.updateTokenState
-UPDATE T_TOKEN
-   SET EXPIRES_AT_MS = :expiresAtMs
-     , TOKEN_PAYLOAD_JSON = :tokenPayloadJson
- WHERE STATE_TP = :stateType
-   AND TOKEN_JTI = :tokenJti;
-
--- name: auth.insertTokenState
-INSERT INTO T_TOKEN
-     ( STATE_TP
-     , TOKEN_JTI
-     , EXPIRES_AT_MS
-     , TOKEN_PAYLOAD_JSON
-     )
-VALUES ( :stateType
-       , :tokenJti
-       , :expiresAtMs
-       , :tokenPayloadJson
-       );
-
--- name: auth.deleteTokenState
-DELETE FROM T_TOKEN
- WHERE STATE_TP = :stateType
-   AND TOKEN_JTI = :tokenJti;
+-- name: auth.revokeRefresh
+INSERT INTO T_TOKEN (STATE_TP, TOKEN_JTI, EXPIRES_AT_MS, TOKEN_PAYLOAD_JSON)
+VALUES (:stateType, :tokenJti, :expiresAtMs, NULL)
+ON CONFLICT (STATE_TP, TOKEN_JTI) DO UPDATE
+  SET EXPIRES_AT_MS = GREATEST(T_TOKEN.EXPIRES_AT_MS, EXCLUDED.EXPIRES_AT_MS)
+    , TOKEN_PAYLOAD_JSON = NULL;

@@ -5,15 +5,52 @@
 설명: JWT 발급/검증과 인증 공통 설정
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
+import asyncio
+from math import isfinite
 import uuid
 
+import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
+from jwt import PyJWTError as JWTError
 from lib.Logger import logger
 from lib import Database as DB
 from pydantic import BaseModel
+from pwdlib import PasswordHash
+from pwdlib.exceptions import PwdlibError
+from pwdlib.hashers.argon2 import Argon2Hasher
+
+_PASSWORD_HASH = PasswordHash((Argon2Hasher(),))
+# A valid precomputed Argon2id hash with the same cost as newly stored hashes.
+_DUMMY_HASH = "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRmb3J0ZXN0cw$YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE"
+
+
+def isUtf8Password(value: str) -> bool:
+    """Reject malformed Unicode before handing it to a password hasher."""
+    try:
+        value.encode("utf-8")
+    except UnicodeError:
+        return False
+    return True
+
+
+async def hashPassword(plain: str) -> str:
+    """Create an Argon2id password hash off the event loop."""
+    return await asyncio.to_thread(_PASSWORD_HASH.hash, plain.encode("utf-8"))
+
+
+async def verifyPassword(plain: str, stored: str | None) -> bool:
+    """Perform a same-cost dummy verification when the account does not exist."""
+    if not isUtf8Password(plain):
+        return False
+    candidate = stored if stored and stored.startswith("$argon2id$") else None
+    try:
+        matches = await asyncio.to_thread(_PASSWORD_HASH.verify, plain.encode("utf-8"), candidate or _DUMMY_HASH)
+    except (ValueError, PwdlibError) as error:
+        logger.warning("password hash verification failed: %s", type(error).__name__)
+        return False
+    return candidate is not None and matches
 
 
 AUTH_TEST_RUNTIMES = frozenset({"TEST", "CI"})
@@ -200,17 +237,20 @@ def decodeAuthToken(token: str, *, expectedTokenType: str) -> dict:
     if expectedTokenType not in {"access", "refresh"}:
         raise JWTError("unsupported token type")
 
-    payload = jwt.decode(
-        token,
-        secret,
-        algorithms=[AuthConfig.algorithm],
-        options={
-            "require_exp": True,
-            "require_iat": True,
-            "require_jti": True,
-            "require_sub": True,
-        },
-    )
+    try:
+        payload = jwt.decode(
+            token,
+            secret,
+            algorithms=[AuthConfig.algorithm],
+            leeway=0,
+            options={
+                "require": ["exp", "iat", "jti", "sub"],
+                # Permit the existing iat-only skew without extending token expiry.
+                "verify_iat": False,
+            },
+        )
+    except (TypeError, OverflowError) as exc:
+        raise JWTError("invalid token claims") from exc
     if payload.get("typ") != expectedTokenType:
         raise JWTError("unexpected token type")
 
@@ -222,6 +262,8 @@ def decodeAuthToken(token: str, *, expectedTokenType: str) -> dict:
     if not isinstance(tokenJti, str) or not tokenJti.strip():
         raise JWTError("invalid token jti")
     if isinstance(issuedAt, bool) or not isinstance(issuedAt, (int, float)):
+        raise JWTError("invalid token iat")
+    if isinstance(issuedAt, float) and not isfinite(issuedAt):
         raise JWTError("invalid token iat")
     nowTimestamp = datetime.now(timezone.utc).timestamp()
     if issuedAt > nowTimestamp + AUTH_CLOCK_SKEW_SECONDS:
@@ -263,15 +305,17 @@ def bindAuthUsernameToRequestState(request: Request, username: str | None) -> No
     부작용: request.state.authUsername 속성이 설정
     갱신일: 2026-02-22
     """
-    try:
-        setattr(request.state, "authUsername", username)
-    except Exception:
-        pass
+    request.state.authUsername = username
 
 
-def createAccessToken(data: dict, *, tokenType: str = "access", expireMinutes: int | None = None) -> Token:
+def createAccessToken(
+    data: dict, *, tokenType: str = "access", expireMinutes: int | None = None,
+    issuedAtSec: int | None = None, tokenJti: str | None = None,
+    notAfterSec: int | None = None,
+) -> Token:
     """
     설명: 페이로드에 만료(exp)를 추가해 JWT 액세스/리프레시 토큰 생성
+    처리 규칙: notAfterSec 지정 시 JWT 만료와 응답 TTL을 그 절대 시각으로 제한
     반환값: 인코딩된 JWT와 expiresIn 값을 포함한 Token 모델
     갱신일: 2026-02-26
     """
@@ -281,7 +325,7 @@ def createAccessToken(data: dict, *, tokenType: str = "access", expireMinutes: i
         raise Exception("SECRET_KEY가 보안 기준을 충족하지 않습니다.")
 
     toEncode = data.copy()
-    now = datetime.now(timezone.utc)
+    nowSec = int(datetime.now(timezone.utc).timestamp()) if issuedAtSec is None else issuedAtSec
     configuredExpireMinutes = (
         expireMinutes
         if expireMinutes is not None
@@ -295,21 +339,25 @@ def createAccessToken(data: dict, *, tokenType: str = "access", expireMinutes: i
         configuredExpireMinutes,
         tokenType=tokenType,
     )
-    expire = now + timedelta(minutes=expireMinutes)
+    expireSec = nowSec + expireMinutes * 60
+    if notAfterSec is not None:
+        expireSec = min(expireSec, notAfterSec)
+        if expireSec <= nowSec:
+            raise ValueError("token deadline must follow issuance")
 
     # 표준 클레임: exp, iat, jti, typ
     toEncode.update(
         {
-            "exp": expire,
-            "iat": int(now.timestamp()),
-            "jti": uuid.uuid4().hex,
+            "exp": expireSec,
+            "iat": nowSec,
+            "jti": tokenJti or uuid.uuid4().hex,
             "typ": tokenType,
         }
     )
 
     encodedJwt = jwt.encode(toEncode, AuthConfig.secretKey, algorithm=AuthConfig.algorithm)
 
-    return Token(accessToken=encodedJwt, expiresIn=expireMinutes * 60)
+    return Token(accessToken=encodedJwt, expiresIn=expireSec - nowSec)
 
 
 def createRefreshToken(data: dict) -> Token:

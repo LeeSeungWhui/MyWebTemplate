@@ -5,17 +5,44 @@
 설명: 공개 sample 페이지용 DB 연동 API 라우터
 """
 
-from fastapi import APIRouter, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Header, Query, Response
 from fastapi.responses import JSONResponse
 
-from lib.RequestPayloadValidator import readJsonPayloadDict, validatePayloadTypes
+from dto.Common import PageQuery, SuccessResponse, apiResponses
+from dto.Sample import (
+    SampleAdminSettingsResult,
+    SampleAdminSettingsUpdateRequest,
+    SampleAdminUserItem,
+    SampleAdminUserListResponse,
+    SampleAdminUserPatchRequest,
+    SampleAdminUserWriteRequest,
+    SampleDashboardResult,
+    SampleFormMetaResult,
+    SampleFormSubmissionItem,
+    SampleFormSubmitRequest,
+    SampleOverviewResult,
+    SampleTaskDeleteResult,
+    SampleTaskItem,
+    SampleTaskListQuery,
+    SampleTaskListResponse,
+    SampleTaskPatchRequest,
+    SampleTaskWriteRequest,
+)
+
+from lib.JsonPayloadRoute import JsonPayloadRoute
 from lib.Response import successResponse
 from lib.ServiceError import buildMappedErrorResponse
 from service import SampleService
 
-router = APIRouter(prefix="/api/v1/sample", tags=["sample"])
-formsRouter = APIRouter(prefix="/forms", tags=["sample"])
-adminRouter = APIRouter(prefix="/admin", tags=["sample"])
+class SamplePayloadRoute(JsonPayloadRoute):
+    bodyErrorCode = "SAMPLE_422_INVALID_INPUT"
+
+
+router = APIRouter(prefix="/api/v1/sample", tags=["sample"], route_class=SamplePayloadRoute)
+formsRouter = APIRouter(prefix="/forms", tags=["sample"], route_class=SamplePayloadRoute)
+adminRouter = APIRouter(prefix="/admin", tags=["sample"], route_class=SamplePayloadRoute)
 
 
 def handleSampleError(exc: Exception) -> JSONResponse:
@@ -31,8 +58,9 @@ def handleSampleError(exc: Exception) -> JSONResponse:
     raise exc
 
 
-@router.get("/overview")
-async def getSampleOverview():
+@router.get("/overview", response_model=SuccessResponse[SampleOverviewResult],
+            response_model_exclude_unset=True, responses=apiResponses(503))
+async def getSampleOverview(response: Response):
     """
     설명: 공개 sample 허브/포트폴리오용 전체 요약 카운트 조회
     반환값: taskCount/adminUserCount/formSubmissionCount를 담은 successResponse
@@ -40,15 +68,15 @@ async def getSampleOverview():
     """
     try:
         result = await SampleService.getSampleOverview()
-        response = JSONResponse(status_code=200, content=successResponse(result=result))
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result)
     except Exception as exc:
         return handleSampleError(exc)
 
 
-@router.get("/dashboard")
-async def getSampleDashboard():
+@router.get("/dashboard", response_model=SuccessResponse[SampleDashboardResult],
+            response_model_exclude_unset=True, responses=apiResponses(503))
+async def getSampleDashboard(response: Response):
     """
     설명: 공개 sample 대시보드용 KPI/차트/최근 업무 묶음 조회
     반환값: dashboard result dict를 담은 successResponse
@@ -56,21 +84,17 @@ async def getSampleDashboard():
     """
     try:
         result = await SampleService.getSampleDashboard()
-        response = JSONResponse(status_code=200, content=successResponse(result=result))
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result)
     except Exception as exc:
         return handleSampleError(exc)
 
 
-@router.get("/tasks")
+@router.get("/tasks", response_model=SampleTaskListResponse,
+            response_model_exclude_unset=True, responses=apiResponses(422, 503))
 async def listSampleTasks(
-    q: str | None = None,
-    status: str | None = None,
-    fromDate: str | None = None,
-    toDate: str | None = None,
-    page: int | None = None,
-    size: int | None = None,
+    response: Response,
+    query: Annotated[SampleTaskListQuery, Query()],
 ):
     """
     설명: 공개 sample CRUD 목록을 검색/필터 조건으로 조회
@@ -79,41 +103,36 @@ async def listSampleTasks(
     """
     try:
         result = await SampleService.listSampleTasks(
-            q=q,
-            status=status,
-            fromDate=fromDate,
-            toDate=toDate,
-            page=page,
-            size=size,
-        )
-        response = JSONResponse(
-            status_code=200,
-            content={
-                **successResponse(
-                    result={
-                        "sampleTaskList": [*result["sampleTaskList"]],
-                        "listMetaObj": {
-                            "page": result["page"],
-                            "size": result["size"],
-                            "q": result["q"],
-                            "status": result["status"],
-                            "fromDate": result["fromDate"],
-                            "toDate": result["toDate"],
-                            "totalCount": result["total"],
-                        },
-                    }
-                ),
-                "count": result["total"],
-            },
+            q=query.q,
+            status=query.status,
+            fromDate=query.fromDate,
+            toDate=query.toDate,
+            page=query.page,
+            size=query.size,
         )
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(
+            result={
+                "sampleTaskList": result["sampleTaskList"],
+                "listMetaObj": {
+                    "page": result["page"],
+                    "size": result["size"],
+                    "q": result["q"],
+                    "status": result["status"],
+                    "fromDate": result["fromDate"],
+                    "toDate": result["toDate"],
+                    "totalCount": result["total"],
+                },
+            },
+            count=result["total"],
+        )
     except Exception as exc:
         return handleSampleError(exc)
 
 
-@router.get("/tasks/{taskId}")
-async def getSampleTaskDetail(taskId: int):
+@router.get("/tasks/{taskId}", response_model=SuccessResponse[SampleTaskItem],
+            response_model_exclude_unset=True, responses=apiResponses(404, 422, 503))
+async def getSampleTaskDetail(taskId: int, response: Response):
     """
     설명: 공개 sample 업무 단건 상세 조회
     반환값: 업무 상세 dict를 담은 successResponse
@@ -121,77 +140,48 @@ async def getSampleTaskDetail(taskId: int):
     """
     try:
         result = await SampleService.getSampleTaskDetail(taskId)
-        response = JSONResponse(status_code=200, content=successResponse(result=result))
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result)
     except Exception as exc:
         return handleSampleError(exc)
 
 
-@router.post("/tasks")
-async def createSampleTask(request: Request):
+@router.post("/tasks", status_code=201, response_model=SuccessResponse[SampleTaskItem],
+             response_model_exclude_unset=True, responses=apiResponses(400, 409, 422, 500, 503, status=201))
+async def createSampleTask(payload: SampleTaskWriteRequest, response: Response,
+                           idempotencyKey: str | None = Header(default=None, alias="Idempotency-Key")):
     """
     설명: 공개 sample 업무 신규 생성
     반환값: 생성된 업무 dict를 담은 201 successResponse
     갱신일: 2026-03-06
     """
     try:
-        payload = validatePayloadTypes(
-            await readJsonPayloadDict(request),
-            requiredFieldTypeMap={
-                "title": "str",
-                "status": "str",
-            },
-            optionalFieldTypeMap={
-                "description": "str",
-                "owner": "str",
-                "amount": "number",
-                "attachmentName": "str",
-            },
-            rejectUnknown=True,
-            errorCode="SAMPLE_422_INVALID_INPUT",
-        )
-        idempotencyKey = request.headers.get("Idempotency-Key")
-        result = await SampleService.createSampleTask(payload, idempotencyKey=idempotencyKey)
-        response = JSONResponse(status_code=201, content=successResponse(result=result, message="created"))
+        result = await SampleService.createSampleTask(payload.model_dump(), idempotencyKey=idempotencyKey)
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result, message="created")
     except Exception as exc:
         return handleSampleError(exc)
 
 
-@router.put("/tasks/{taskId}")
-async def updateSampleTask(taskId: int, request: Request):
+@router.put("/tasks/{taskId}", response_model=SuccessResponse[SampleTaskItem],
+            response_model_exclude_unset=True, responses=apiResponses(400, 404, 422, 503))
+async def updateSampleTask(taskId: int, payload: SampleTaskPatchRequest, response: Response):
     """
     설명: 공개 sample 업무 단건 수정
     반환값: 수정된 업무 dict를 담은 successResponse(message=updated)
     갱신일: 2026-03-06
     """
     try:
-        payload = validatePayloadTypes(
-            await readJsonPayloadDict(request),
-            optionalFieldTypeMap={
-                "title": "str",
-                "description": "str",
-                "owner": "str",
-                "status": "str",
-                "amount": "number",
-                "attachmentName": "str",
-            },
-            excludeNone=True,
-            rejectUnknown=True,
-            errorCode="SAMPLE_422_INVALID_INPUT",
-        )
-        result = await SampleService.updateSampleTask(taskId, payload)
-        response = JSONResponse(status_code=200, content=successResponse(result=result, message="updated"))
+        result = await SampleService.updateSampleTask(taskId, payload.model_dump(exclude_none=True))
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result, message="updated")
     except Exception as exc:
         return handleSampleError(exc)
 
 
-@router.delete("/tasks/{taskId}")
-async def deleteSampleTask(taskId: int):
+@router.delete("/tasks/{taskId}", response_model=SuccessResponse[SampleTaskDeleteResult],
+               response_model_exclude_unset=True, responses=apiResponses(404, 422, 503))
+async def deleteSampleTask(taskId: int, response: Response):
     """
     설명: 공개 sample 업무 단건 삭제
     반환값: 삭제된 ID 메타를 담은 successResponse(message=deleted)
@@ -199,15 +189,15 @@ async def deleteSampleTask(taskId: int):
     """
     try:
         result = await SampleService.deleteSampleTask(taskId)
-        response = JSONResponse(status_code=200, content=successResponse(result=result, message="deleted"))
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result, message="deleted")
     except Exception as exc:
         return handleSampleError(exc)
 
 
-@formsRouter.get("/meta")
-async def getSampleFormMeta():
+@formsRouter.get("/meta", response_model=SuccessResponse[SampleFormMetaResult],
+                 response_model_exclude_unset=True, responses=apiResponses(503))
+async def getSampleFormMeta(response: Response):
     """
     설명: 공개 sample 복합 폼의 옵션/제출 현황 메타 조회
     반환값: categoryCodeList/featureCodeList/submissionCount/latestSubmission dict
@@ -215,57 +205,37 @@ async def getSampleFormMeta():
     """
     try:
         result = await SampleService.getSampleFormMeta()
-        response = JSONResponse(status_code=200, content=successResponse(result=result))
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result)
     except Exception as exc:
         return handleSampleError(exc)
 
 
-@formsRouter.post("")
-async def submitSampleForm(request: Request):
+@formsRouter.post("", status_code=201, response_model=SuccessResponse[SampleFormSubmissionItem],
+                  response_model_exclude_unset=True, responses=apiResponses(400, 409, 422, 500, 503, status=201))
+async def submitSampleForm(payload: SampleFormSubmitRequest, response: Response,
+                           idempotencyKey: str | None = Header(default=None, alias="Idempotency-Key")):
     """
     설명: 공개 sample 복합 폼 제출 저장
     반환값: 최신 제출 결과 dict를 담은 201 successResponse
     갱신일: 2026-03-06
     """
     try:
-        payload = validatePayloadTypes(
-            await readJsonPayloadDict(request),
-            requiredFieldTypeMap={
-                "name": "str",
-                "email": "str",
-                "phone": "str",
-                "category": "str",
-                "startDate": "str",
-                "endDate": "str",
-                "budgetRange": "str",
-            },
-            optionalFieldTypeMap={
-                "requirement": "str",
-                "selectedFeatures": "str_list",
-                "referenceUrl": "str",
-                "attachmentName": "str",
-            },
-            rejectUnknown=True,
-            errorCode="SAMPLE_422_INVALID_INPUT",
-        )
-        idempotencyKey = request.headers.get("Idempotency-Key")
         result = await SampleService.submitSampleForm(
-            payload,
+            payload.model_dump(),
             idempotencyKey=idempotencyKey,
         )
-        response = JSONResponse(status_code=201, content=successResponse(result=result, message="created"))
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result, message="created")
     except Exception as exc:
         return handleSampleError(exc)
 
 
-@adminRouter.get("/users")
+@adminRouter.get("/users", response_model=SampleAdminUserListResponse,
+                 response_model_exclude_unset=True, responses=apiResponses(422, 503))
 async def listSampleAdminUsers(
-    page: int | None = None,
-    size: int | None = None,
+    response: Response,
+    query: Annotated[PageQuery, Query()],
 ):
     """
     설명: 공개 sample 관리자 사용자 목록 조회
@@ -273,100 +243,61 @@ async def listSampleAdminUsers(
     갱신일: 2026-03-06
     """
     try:
-        result = await SampleService.listSampleAdminUsers(page=page, size=size)
-        response = JSONResponse(
-            status_code=200,
-            content={
-                **successResponse(
-                    result={
-                        "sampleAdminUserList": [*result["sampleAdminUserList"]],
-                        "listMetaObj": {
-                            "page": result["page"],
-                            "size": result["size"],
-                            "totalCount": result["total"],
-                        },
-                    }
-                ),
-                "count": result["total"],
-            },
-        )
+        result = await SampleService.listSampleAdminUsers(page=query.page, size=query.size)
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(
+            result={
+                "sampleAdminUserList": result["sampleAdminUserList"],
+                "listMetaObj": {
+                    "page": result["page"],
+                    "size": result["size"],
+                    "totalCount": result["total"],
+                },
+            },
+            count=result["total"],
+        )
     except Exception as exc:
         return handleSampleError(exc)
 
 
-@adminRouter.post("/users")
-async def createSampleAdminUser(request: Request):
+@adminRouter.post("/users", status_code=201, response_model=SuccessResponse[SampleAdminUserItem],
+                  response_model_exclude_unset=True, responses=apiResponses(400, 409, 422, 500, 503, status=201))
+async def createSampleAdminUser(payload: SampleAdminUserWriteRequest, response: Response,
+                                idempotencyKey: str | None = Header(default=None, alias="Idempotency-Key")):
     """
     설명: 공개 sample 관리자 사용자 신규 생성
     반환값: 생성된 사용자 dict를 담은 201 successResponse
     갱신일: 2026-03-06
     """
     try:
-        payload = validatePayloadTypes(
-            await readJsonPayloadDict(request),
-            requiredFieldTypeMap={
-                "name": "str",
-                "email": "str",
-                "role": "str",
-                "status": "str",
-            },
-            optionalFieldTypeMap={
-                "notifyEmail": "bool",
-                "notifySms": "bool",
-                "notifyPush": "bool",
-                "profileImageUrl": "str",
-            },
-            excludeNone=True,
-            rejectUnknown=True,
-            errorCode="SAMPLE_422_INVALID_INPUT",
-        )
-        idempotencyKey = request.headers.get("Idempotency-Key")
         result = await SampleService.createSampleAdminUser(
-            payload,
-            idempotencyKey=idempotencyKey,
+            payload.model_dump(exclude_none=True), idempotencyKey=idempotencyKey,
         )
-        response = JSONResponse(status_code=201, content=successResponse(result=result, message="created"))
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result, message="created")
     except Exception as exc:
         return handleSampleError(exc)
 
 
-@adminRouter.put("/users/{userId}")
-async def updateSampleAdminUser(userId: int, request: Request):
+@adminRouter.put("/users/{userId}", response_model=SuccessResponse[SampleAdminUserItem],
+                 response_model_exclude_unset=True, responses=apiResponses(400, 404, 422, 503))
+async def updateSampleAdminUser(userId: int, payload: SampleAdminUserPatchRequest, response: Response):
     """
     설명: 공개 sample 관리자 사용자 단건 수정
     반환값: 수정된 사용자 dict를 담은 successResponse(message=updated)
     갱신일: 2026-03-06
     """
     try:
-        payload = validatePayloadTypes(
-            await readJsonPayloadDict(request),
-            optionalFieldTypeMap={
-                "name": "str",
-                "role": "str",
-                "status": "str",
-                "notifyEmail": "bool",
-                "notifySms": "bool",
-                "notifyPush": "bool",
-                "profileImageUrl": "str",
-            },
-            excludeNone=True,
-            rejectUnknown=True,
-            errorCode="SAMPLE_422_INVALID_INPUT",
-        )
-        result = await SampleService.updateSampleAdminUser(userId, payload)
-        response = JSONResponse(status_code=200, content=successResponse(result=result, message="updated"))
+        result = await SampleService.updateSampleAdminUser(userId, payload.model_dump(exclude_none=True))
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result, message="updated")
     except Exception as exc:
         return handleSampleError(exc)
 
 
-@adminRouter.get("/settings")
-async def getSampleAdminSettings():
+@adminRouter.get("/settings", response_model=SuccessResponse[SampleAdminSettingsResult],
+                 response_model_exclude_unset=True, responses=apiResponses(503))
+async def getSampleAdminSettings(response: Response):
     """
     설명: 공개 sample 관리자 시스템 설정/권한 맵 조회
     반환값: systemSetting/rolePermissionMap dict를 담은 successResponse
@@ -374,40 +305,24 @@ async def getSampleAdminSettings():
     """
     try:
         result = await SampleService.getSampleAdminSettings()
-        response = JSONResponse(status_code=200, content=successResponse(result=result))
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result)
     except Exception as exc:
         return handleSampleError(exc)
 
 
-@adminRouter.put("/settings")
-async def updateSampleAdminSettings(request: Request):
+@adminRouter.put("/settings", response_model=SuccessResponse[SampleAdminSettingsResult],
+                 response_model_exclude_unset=True, responses=apiResponses(400, 422, 503))
+async def updateSampleAdminSettings(payload: SampleAdminSettingsUpdateRequest, response: Response):
     """
     설명: 공개 sample 관리자 시스템 설정 저장
     반환값: 저장된 설정 dict를 담은 successResponse(message=updated)
     갱신일: 2026-03-06
     """
     try:
-        payload = validatePayloadTypes(
-            await readJsonPayloadDict(request),
-            requiredFieldTypeMap={
-                "siteName": "str",
-                "adminEmail": "str",
-                "sessionTimeout": "int",
-                "maxUploadMb": "int",
-            },
-            optionalFieldTypeMap={
-                "maintenanceMode": "bool",
-            },
-            excludeNone=True,
-            rejectUnknown=True,
-            errorCode="SAMPLE_422_INVALID_INPUT",
-        )
-        result = await SampleService.updateSampleAdminSettings(payload)
-        response = JSONResponse(status_code=200, content=successResponse(result=result, message="updated"))
+        result = await SampleService.updateSampleAdminSettings(payload.model_dump(exclude_none=True))
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result, message="updated")
     except Exception as exc:
         return handleSampleError(exc)
 

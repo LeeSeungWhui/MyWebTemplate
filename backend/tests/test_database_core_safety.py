@@ -16,7 +16,7 @@ def test_raw_sql_rejects_mixed_bind_and_inline_literal_before_driver_call():
         driverCalls.append(str(kwargs["query"]))
         return 1
 
-    manager.database.execute = unexpectedExecute
+    manager._run = unexpectedExecute
     query = "SELECT * FROM account WHERE tenant_id = :tenant_id AND status = 'active'"
 
     with pytest.raises(ValueError, match="DB_400_INLINE_LITERAL_UNSAFE"):
@@ -31,13 +31,13 @@ def test_named_query_preserves_static_literal_execution_with_bind_values():
     manager = DatabaseManager(DATABASE_URL)
     query = "SELECT * FROM account WHERE tenant_id = :tenant_id AND status = 'active'"
     manager.queryManager.setAll({"account.active": query}, {}, {})
-    driverCalls: list[tuple[str, dict[str, object]]] = []
+    driverCalls: list[tuple[str, dict[str, object] | None]] = []
 
-    async def fakeExecute(*, query: str, values: dict[str, object]):
+    async def fakeExecute(*, query: str, values: dict[str, object] | None, operation: str):
         driverCalls.append((query, values))
         return 1
 
-    manager.database.execute = fakeExecute
+    manager._run = fakeExecute
 
     assert asyncio.run(manager.executeQuery("account.active", {"tenant_id": 7})) == 1
     assert driverCalls == [(query, {"tenant_id": 7})]
@@ -193,15 +193,8 @@ def test_inline_literal_guard_ignores_comment_and_quoted_region_false_positives(
     manager.validateBindParameters(query, {"tenant_id": 1})
 
 
-@pytest.mark.parametrize(
-    ("managerMethod", "driverMethod"),
-    (
-        ("execute", "execute"),
-        ("fetchOne", "fetch_one"),
-        ("fetchAll", "fetch_all"),
-    ),
-)
-def test_sql_count_increments_once_before_failed_driver_call(managerMethod, driverMethod):
+@pytest.mark.parametrize("managerMethod", ("execute", "fetchOne", "fetchAll"))
+def test_sql_count_increments_once_before_failed_driver_call(managerMethod):
     from lib.Database import DatabaseManager, getSqlCount, resetSqlCount
 
     manager = DatabaseManager(DATABASE_URL)
@@ -211,7 +204,7 @@ def test_sql_count_increments_once_before_failed_driver_call(managerMethod, driv
         countAtDriverCall.append(getSqlCount())
         raise RuntimeError("driver failed")
 
-    setattr(manager.database, driverMethod, failingDriverCall)
+    manager._run = failingDriverCall
     resetSqlCount()
 
     with pytest.raises(RuntimeError, match="driver failed"):
@@ -230,7 +223,7 @@ def test_sql_count_is_shared_across_asyncio_gather_children():
         await asyncio.sleep(0)
         return 1
 
-    manager.database.execute = fakeExecute
+    manager._run = fakeExecute
 
     async def runGather():
         resetSqlCount()
@@ -252,7 +245,7 @@ def test_first_sql_count_read_initializes_counter_shared_by_gather_children():
         await asyncio.sleep(0)
         return 1
 
-    manager.database.execute = fakeExecute
+    manager._run = fakeExecute
 
     async def runFromUninitializedContext():
         sqlCountVar.set(None)
@@ -274,7 +267,7 @@ def test_reset_sql_count_isolates_parent_from_already_created_child_context():
     async def fakeExecute(**kwargs):
         return 1
 
-    manager.database.execute = fakeExecute
+    manager._run = fakeExecute
 
     async def runResetIsolation():
         childStarted = asyncio.Event()

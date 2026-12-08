@@ -1,0 +1,21 @@
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.black]
+line-length = 120
+target-version = ["py314"]
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+testpaths = ["backend/tests"]
+pythonpath = ["backend"]
+norecursedirs = [".git", "logs", "data", "__pycache__", "node_modules"]
+markers = [
+    "backend_integration: PostgreSQL test DB integration tests",
+]
+

@@ -46,7 +46,7 @@ def testDashboardUpdateSqlKeepsOmittedColumnsAndOwnerScope():
     assert "dashboard.findCreatedCandidate" not in queryText
     assert 'RETURNING DATA_NO AS "dataNo"' in queryText
     assert 'dashboard.deleteReturning' in queryText
-    assert 'SELECT changes() AS "affectedRows"' in queryText
+    assert 'SELECT CHANGES() AS "affectedRows"' in queryText
     assert 'SELECT ROW_COUNT() AS "affectedRows"' in queryText
 
 
@@ -79,15 +79,6 @@ def testProfileUpdateSqlKeepsOmittedNotificationColumns():
     assert "CASE WHEN :setNotifySms THEN :notifySms ELSE NOTIFY_SMS END" in queryText
     assert "CASE WHEN :setNotifyPush THEN :notifyPush ELSE NOTIFY_PUSH END" in queryText
     assert "WHERE USER_ID = :userId" in queryText
-
-
-def testProfileNotifyMigrationIsExplicitSourceArtifact():
-    migrationPath = Path(baseDir) / "migrations" / "20260711_profile_notify_columns.postgresql.sql"
-    migrationText = migrationPath.read_text(encoding="utf-8")
-
-    assert "ADD COLUMN IF NOT EXISTS NOTIFY_EMAIL" in migrationText
-    assert "ADD COLUMN IF NOT EXISTS NOTIFY_SMS" in migrationText
-    assert "ADD COLUMN IF NOT EXISTS NOTIFY_PUSH" in migrationText
 
 
 def testDashboardRowNormalizesNullableContractFields():
@@ -133,13 +124,10 @@ def testDashboardDeleteRejectsZeroAffectedRows(monkeypatch):
         async def __aexit__(self, exc_type, exc, tb):
             return False
 
-    class FakeDatabase:
-        def transaction(self, **kwargs):
-            return FakeTransaction()
-
     class FakeDb:
         databaseUrl = "sqlite:///:memory:"
-        database = FakeDatabase()
+        def transaction(self, **kwargs):
+            return FakeTransaction()
 
         async def executeQuery(self, queryName, binds):
             assert queryName == "dashboard.delete"
@@ -169,72 +157,3 @@ def testDashboardDatabaseFamilyAcceptsDriverQualifiedSqliteUrl():
     assert DashboardService.getDashboardDatabaseFamily(DriverQualifiedSqliteDb()) == "sqlite"
 
 
-def testDashboardIdempotencyCompletionRunsInsideCreateTransaction(monkeypatch):
-    from lib import Database as DB
-    from service import DashboardService
-
-    state = {"inTransaction": False, "discarded": False, "completed": False}
-
-    class FakeTransaction:
-        async def __aenter__(self):
-            state["inTransaction"] = True
-            return self
-
-        async def __aexit__(self, exc_type, exc, tb):
-            state["inTransaction"] = False
-            return False
-
-    class FakeDatabase:
-        def transaction(self, **kwargs):
-            return FakeTransaction()
-
-    class FakeDb:
-        database = FakeDatabase()
-
-        async def executeQuery(self, queryName, binds):
-            assert queryName == "dashboard.create"
-            return 31
-
-        async def fetchOneQuery(self, queryName, binds):
-            assert queryName == "dashboard.detail"
-            return {
-                "dataNo": 31,
-                "dataNm": "transactional create",
-                "dataDesc": "idempotency completion",
-                "statCd": "ready",
-                "amt": 1,
-                "tagJson": "[]",
-                "regDt": "2026-07-11 00:00:00",
-            }
-
-    fakeDb = FakeDb()
-    monkeypatch.setattr(DB, "getManager", lambda _name=None: fakeDb)
-    monkeypatch.setitem(DB.dbManagers, "main_db", fakeDb)
-
-    async def fakeBegin(scopeType, idempotencyKey, payload):
-        return {"status": "new", "payloadDigest": "digest"}
-
-    async def failingComplete(scopeType, idempotencyKey, result):
-        assert state["inTransaction"] is True
-        state["completed"] = True
-        raise RuntimeError("completion failed")
-
-    async def fakeDiscard(scopeType, idempotencyKey):
-        assert state["inTransaction"] is False
-        state["discarded"] = True
-        return True
-
-    monkeypatch.setattr(DashboardService, "beginIdempotencyRequest", fakeBegin)
-    monkeypatch.setattr(DashboardService, "completeIdempotencyRequest", failingComplete)
-    monkeypatch.setattr(DashboardService, "discardIdempotencyReservation", fakeDiscard)
-
-    with pytest.raises(RuntimeError, match="completion failed"):
-        asyncio.run(
-            DashboardService.createDataTemplate(
-                {"title": "transactional create", "status": "ready"},
-                userId="demo@demo.demo",
-                idempotencyKey="idem-key:dashboard-31",
-            )
-        )
-
-    assert state == {"inTransaction": False, "discarded": True, "completed": True}

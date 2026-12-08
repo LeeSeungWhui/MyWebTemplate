@@ -1,228 +1,99 @@
+"""Regression tests for atomic business writes, journal replay and rollback."""
+
 import asyncio
 
+import httpx
 import pytest
 
+from lib import Database as DB
+from lib.Idempotency import buildIdempotencyPayloadDigest, normalizeIdempotencyKey
 from lib.ServiceError import ServiceError
 
 
-class FakeDbManager:
-    def __init__(self):
-        self.entries = {}
-        self.calls = []
-        self.failDeleteEntry = False
-        self.yieldBeforeInsertEntry = False
-
-    async def executeQuery(self, queryName: str, values=None):
-        params = dict(values or {})
-        self.calls.append((queryName, params))
-        if queryName == "idempotency.ensureTable":
-            return None
-        if queryName == "idempotency.deleteExpired":
-            nowMs = int(params["nowMs"])
-            self.entries = {
-                key: value
-                for key, value in self.entries.items()
-                if int(value["expiresAtMs"]) > nowMs
-            }
-            return None
-        if queryName == "idempotency.insertEntry":
-            if self.yieldBeforeInsertEntry:
-                await asyncio.sleep(0)
-            key = (params["scopeType"], params["idempotencyKey"])
-            if key in self.entries:
-                raise Exception("duplicate key")
-            self.entries[key] = {
-                "scopeTp": params["scopeType"],
-                "idempotencyKey": params["idempotencyKey"],
-                "statusCd": params["statusCd"],
-                "payloadDigest": params["payloadDigest"],
-                "responseJson": params["responseJson"],
-                "expiresAtMs": params["expiresAtMs"],
-            }
-            return 1
-        if queryName == "idempotency.completeEntry":
-            key = (params["scopeType"], params["idempotencyKey"])
-            self.entries[key].update(
-                {
-                    "statusCd": params["statusCd"],
-                    "responseJson": params["responseJson"],
-                    "expiresAtMs": params["expiresAtMs"],
-                }
-            )
-            return 1
-        if queryName == "idempotency.deleteEntry":
-            if self.failDeleteEntry:
-                raise RuntimeError("delete failed")
-            key = (params["scopeType"], params["idempotencyKey"])
-            self.entries.pop(key, None)
-            return 1
-        raise AssertionError(f"unexpected queryName: {queryName}")
-
-    async def fetchOneQuery(self, queryName: str, values=None):
-        params = dict(values or {})
-        self.calls.append((queryName, params))
-        if queryName != "idempotency.getEntry":
-            raise AssertionError(f"unexpected queryName: {queryName}")
-        key = (params["scopeType"], params["idempotencyKey"])
-        row = self.entries.get(key)
-        return dict(row) if row else None
-
-
-def testNormalizeIdempotencyKeyValidation():
-    from lib.Idempotency import normalizeIdempotencyKey
-
+def test_key_validation():
     assert normalizeIdempotencyKey(None) is None
     assert normalizeIdempotencyKey("  idem-key:1234  ") == "idem-key:1234"
-
-    with pytest.raises(ServiceError) as invalidType:
-        normalizeIdempotencyKey(12345)  # type: ignore[arg-type]
-    assert invalidType.value.code == "IDEMPOTENCY_422_INVALID_INPUT"
-
-    with pytest.raises(ServiceError) as invalidPattern:
+    with pytest.raises(ServiceError, match="IDEMPOTENCY_422_INVALID_INPUT"):
         normalizeIdempotencyKey("short")
-    assert invalidPattern.value.code == "IDEMPOTENCY_422_INVALID_INPUT"
 
 
-def testIdempotencyPayloadDigestIsStable():
-    from lib.Idempotency import buildIdempotencyPayloadDigest
-
-    left = buildIdempotencyPayloadDigest("resume.create", {"b": 2, "a": {"x": 1}})
-    right = buildIdempotencyPayloadDigest("resume.create", {"a": {"x": 1}, "b": 2})
-    otherScope = buildIdempotencyPayloadDigest("resume.update", {"a": {"x": 1}, "b": 2})
-
-    assert left == right
-    assert left != otherScope
+def test_digest_compares_normalized_payload_and_scope():
+    left = buildIdempotencyPayloadDigest("scopeA", {"b": 2, "a": 1})
+    assert left == buildIdempotencyPayloadDigest("scopeA", {"a": 1, "b": 2})
+    assert left != buildIdempotencyPayloadDigest("scopeB", {"a": 1, "b": 2})
 
 
-def testBeginCompleteAndReplayIdempotencyRequest(monkeypatch):
-    import lib.Idempotency as Idempotency
+@pytest.mark.backend_integration
+def test_postgres_concurrent_signup_replays_one_committed_write(monkeypatch):
+    from server import app
+    from service import AuthService
 
-    fakeManager = FakeDbManager()
-    monkeypatch.setattr(Idempotency.DB, "getManager", lambda: fakeManager)
+    async def verify():
+        entered, release = asyncio.Event(), asyncio.Event()
+        write = AuthService.signupInTransaction
+        writes = 0
 
-    async def scenario():
-        first = await Idempotency.beginIdempotencyRequest(
-            "resume.create",
-            "idem-key:1234",
-            {"userId": "demo", "resumeId": 7},
-        )
-        assert first["status"] == "new"
-        assert first["payloadDigest"]
+        async def holdFirstWrite(*args):
+            nonlocal writes
+            writes += 1
+            entered.set()
+            await release.wait()
+            return await write(*args)
 
-        with pytest.raises(ServiceError) as inProgress:
-            await Idempotency.beginIdempotencyRequest(
-                "resume.create",
-                "idem-key:1234",
-                {"resumeId": 7, "userId": "demo"},
+        monkeypatch.setattr(AuthService, "signupInTransaction", holdFirstWrite)
+        async with app.router.lifespan_context(app), httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver",
+        ) as client:
+            path = "/api/v1/auth/signup"
+            payload = {"email": "journal@example.test", "name": "Journal", "password": "합성암호-테스트"}
+            headers = {"Idempotency-Key": "journal-concurrency"}
+            async with asyncio.TaskGroup() as group:
+                first = group.create_task(client.post(path, json=payload, headers=headers))
+                await asyncio.wait_for(entered.wait(), 5)
+                second = group.create_task(client.post(path, json=payload, headers=headers))
+                release.set()
+            firstResponse, secondResponse = first.result(), second.result()
+            assert firstResponse.status_code == secondResponse.status_code == 201
+            assert firstResponse.json()["result"] == secondResponse.json()["result"]
+            assert (await client.post(path, json=payload, headers=headers)).status_code == 201
+            mismatch = await client.post(path, json={**payload, "password": "다른합성암호-테스트"}, headers=headers)
+            assert mismatch.status_code == 409
+            assert mismatch.json()["code"] == "IDEMPOTENCY_409_PAYLOAD_MISMATCH"
+            assert writes == 1
+            manager = DB.getManager()
+            assert manager is not None
+            assert await manager.fetchOne("SELECT COUNT(*) AS count FROM T_USER WHERE USER_ID = :id", {"id": payload["email"]}) == {"count": 1}
+            state = await manager.fetchOne(
+                "SELECT COUNT(*) AS count FROM T_REQUEST_IDEMPOTENCY WHERE STATUS_CD = :status", {"status": "done"},
             )
-        assert inProgress.value.code == "IDEMPOTENCY_409_IN_PROGRESS"
+            assert state == {"count": 1}
 
-        await Idempotency.completeIdempotencyRequest(
-            "resume.create",
-            "idem-key:1234",
-            {"ok": True, "resultId": 99},
-        )
-
-        replay = await Idempotency.beginIdempotencyRequest(
-            "resume.create",
-            "idem-key:1234",
-            {"resumeId": 7, "userId": "demo"},
-        )
-        assert replay == {
-            "status": "replay",
-            "payloadDigest": first["payloadDigest"],
-            "result": {"ok": True, "resultId": 99},
-        }
-
-        with pytest.raises(ServiceError) as mismatch:
-            await Idempotency.beginIdempotencyRequest(
-                "resume.create",
-                "idem-key:1234",
-                {"resumeId": 8, "userId": "demo"},
-            )
-        assert mismatch.value.code == "IDEMPOTENCY_409_PAYLOAD_MISMATCH"
-
-    asyncio.run(scenario())
-
-    executedNames = [name for name, ignoredParams in fakeManager.calls]
-    assert "idempotency.ensureTable" in executedNames
-    assert "idempotency.insertEntry" in executedNames
-    assert "idempotency.completeEntry" in executedNames
-    assert "idempotency.getEntry" in executedNames
+    asyncio.run(verify())
 
 
-def testConcurrentBeginIdempotencyRequestAllowsOnlyOneNew(monkeypatch):
-    import lib.Idempotency as Idempotency
+@pytest.mark.backend_integration
+def test_postgres_journal_completion_failure_rolls_back_signup(monkeypatch):
+    from server import app
+    from service import AuthService
 
-    fakeManager = FakeDbManager()
-    fakeManager.yieldBeforeInsertEntry = True
-    monkeypatch.setattr(Idempotency.DB, "getManager", lambda: fakeManager)
+    async def verify():
+        async with app.router.lifespan_context(app):
+            manager = DB.getManager()
+            assert manager is not None
+            execute = manager.executeQuery
 
-    async def tryBegin():
-        try:
-            result = await Idempotency.beginIdempotencyRequest(
-                "resume.create",
-                "idem-key:concurrent",
-                {"userId": "demo", "resumeId": 7},
-            )
-            return result["status"]
-        except ServiceError as error:
-            return error.code
+            async def failCompletion(query, values=None):
+                if query == "idempotency.completeEntry":
+                    raise ServiceError("DB_NOT_READY")
+                return await execute(query, values)
 
-    async def scenario():
-        return await asyncio.gather(tryBegin(), tryBegin())
+            payload = {"email": "journal-rollback@example.test", "name": "Rollback", "password": "test-only-password"}
+            with monkeypatch.context() as patch:
+                patch.setattr(manager, "executeQuery", failCompletion)
+                assert await AuthService.signup(payload, "journal-rollback") == (None, "AUTH_503_DB_NOT_READY")
+            assert await manager.fetchOneQuery("auth.userByUsername", {"u": payload["email"]}) is None
+            assert await manager.fetchOne("SELECT COUNT(*) AS count FROM T_REQUEST_IDEMPOTENCY") == {"count": 0}
+            _, error = await AuthService.signup(payload, "journal-rollback")
+            assert error is None
 
-    results = asyncio.run(scenario())
-
-    assert results.count("new") == 1
-    assert results.count("IDEMPOTENCY_409_IN_PROGRESS") == 1
-
-
-def testCancelIdempotencyRequestDeletesPendingEntry(monkeypatch):
-    import lib.Idempotency as Idempotency
-
-    fakeManager = FakeDbManager()
-    monkeypatch.setattr(Idempotency.DB, "getManager", lambda: fakeManager)
-
-    async def scenario():
-        first = await Idempotency.beginIdempotencyRequest(
-            "resume.create",
-            "idem-key:5678",
-            {"userId": "demo", "resumeId": 8},
-        )
-        assert first["status"] == "new"
-        assert await Idempotency.getIdempotencyEntry("resume.create", "idem-key:5678") is not None
-
-        await Idempotency.cancelIdempotencyRequest("resume.create", "idem-key:5678")
-        assert await Idempotency.getIdempotencyEntry("resume.create", "idem-key:5678") is None
-
-        second = await Idempotency.beginIdempotencyRequest(
-            "resume.create",
-            "idem-key:5678",
-            {"userId": "demo", "resumeId": 8},
-        )
-        assert second["status"] == "new"
-
-    asyncio.run(scenario())
-
-
-def testDiscardIdempotencyReservationDoesNotRaiseOnDeleteFailure(monkeypatch):
-    import lib.Idempotency as Idempotency
-
-    fakeManager = FakeDbManager()
-    fakeManager.failDeleteEntry = True
-    monkeypatch.setattr(Idempotency.DB, "getManager", lambda: fakeManager)
-
-    async def scenario():
-        first = await Idempotency.beginIdempotencyRequest(
-            "resume.create",
-            "idem-key:9012",
-            {"userId": "demo", "resumeId": 9},
-        )
-        assert first["status"] == "new"
-
-        discarded = await Idempotency.discardIdempotencyReservation("resume.create", "idem-key:9012")
-        assert discarded is False
-        assert await Idempotency.getIdempotencyEntry("resume.create", "idem-key:9012") is not None
-
-    asyncio.run(scenario())
+    asyncio.run(verify())

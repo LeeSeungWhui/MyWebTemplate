@@ -34,7 +34,7 @@ def testInvalidInboundRequestIdIsReplaced(invalidRequestId):
 
 
 def testValidInboundRequestIdPropagatesUnchanged():
-    requestId = "client.req_01:retry-2"
+    requestId = "123e4567-e89b-42d3-a456-426614174000"
     with TestClient(buildRequestIdApp()) as client:
         response = client.get("/request-id", headers={"X-Request-Id": requestId})
 
@@ -82,17 +82,31 @@ def testAccessLogTaskCapFailureAndDrain(monkeypatch):
         gate = asyncio.Event()
         errors = []
         warnings = []
+        ipGeoLookup = middleware.IpGeoLookup()
+
+        def schedule(requestId):
+            return middleware.scheduleUserAccessLog(
+                ipGeoLookup,
+                username="fixture",
+                requestId=requestId,
+                method="GET",
+                path="/",
+                statusCode=200,
+                latencyMs=0,
+                sqlCount=0,
+                clientIp=None,
+            )
 
         async def blockedWriter(**kwargs):
             await gate.wait()
 
         monkeypatch.setenv("ACCESS_LOG_PENDING_TASK_CAP", "1")
-        monkeypatch.setattr(middleware, "writeUserAccessLogSafely", blockedWriter)
+        monkeypatch.setattr(middleware, "writeUserAccessLog", blockedWriter)
         monkeypatch.setattr(middleware.logger, "error", lambda message: errors.append(json.loads(message)))
         monkeypatch.setattr(middleware.logger, "warning", lambda message: warnings.append(json.loads(message)))
 
-        assert middleware.scheduleUserAccessLog(requestId="first") is True
-        assert middleware.scheduleUserAccessLog(requestId="second") is False
+        assert schedule("first") is True
+        assert schedule("second") is False
         assert len(middleware._pendingAccessLogTasks) == 1
 
         await middleware.drainUserAccessLogTasks(timeout=0)
@@ -103,8 +117,8 @@ def testAccessLogTaskCapFailureAndDrain(monkeypatch):
         async def failingWriter(**kwargs):
             raise RuntimeError("write failed")
 
-        monkeypatch.setattr(middleware, "writeUserAccessLogSafely", failingWriter)
-        assert middleware.scheduleUserAccessLog(requestId="failure") is True
+        monkeypatch.setattr(middleware, "writeUserAccessLog", failingWriter)
+        assert schedule("failure") is True
         await middleware.drainUserAccessLogTasks(timeout=1)
         await asyncio.sleep(0)
         assert any(item["msg"] == "user_access_log_task_failed" for item in errors)

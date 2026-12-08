@@ -1,110 +1,191 @@
-"""
-파일명: backend/lib/RequestTrust.py
-작성자: LSH
-갱신일: 2026-06-05
-설명: 프록시 신뢰 헤더 관련 공용 판정 helper
-"""
+"""Validate signed internal hops before trusting forwarded client identity."""
 
+import base64
+import hashlib
+import hmac
 import ipaddress
+import json
 import os
+import re
+from collections.abc import Mapping
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 
 from fastapi import Request
+from sqlalchemy.exc import SQLAlchemyError
+
+from lib import Database as DB
+from lib.RuntimeState import RuntimeStateConfigurationError
+from lib.ServiceError import ServiceError
+
+HOP_HEADERS = (
+    "x-myweb-client-ip", "x-myweb-hop-kid", "x-myweb-hop-ts", "x-myweb-hop-nonce", "x-myweb-hop-sig",
+)
+LOOPBACK_PEERS = frozenset({"127.0.0.1", "::1"})
+REQUEST_ID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+KID_PATTERN = re.compile(r"[A-Za-z0-9._-]{1,64}")
+B64URL_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 
 
-DEFAULT_TRUSTED_PROXY_CIDRS = ("127.0.0.0/8", "::1/128")
+def canonicalIp(value: str | None) -> str | None:
+    """Return IPv4 or RFC 5952 IPv6, with mapped IPv4 unwrapped."""
+    if not value or "%" in value:
+        return None
+    try:
+        ip = ipaddress.ip_address(value.strip())
+    except ValueError:
+        return None
+    return str(ip.ipv4_mapped or ip) if isinstance(ip, ipaddress.IPv6Address) else str(ip)
 
 
-def trustProxyHeaders() -> bool:
-    """
-    설명: TRUST_PROXY_HEADERS 환경변수가 true-like인지 판별
-    반환값: 1/true/yes 값이면 True, 그 외는 False
-    갱신일: 2026-06-05
-    """
-    return os.getenv("TRUST_PROXY_HEADERS", "false").lower() in ("1", "true", "yes")
+def peerIp(request: Request) -> str | None:
+    """Read the transport peer, never an application header."""
+    return canonicalIp(request.client.host if request.client else None)
 
 
-def _trustedProxyNetworks() -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
-    """
-    설명: TRUSTED_PROXY_CIDRS를 신뢰 가능한 IP 네트워크 목록으로 파싱
-    처리 규칙: 미설정 시 loopback만 기본 신뢰하고, 잘못된 CIDR 항목은 무시
-    갱신일: 2026-07-11
-    """
-    configuredCidrs = os.getenv("TRUSTED_PROXY_CIDRS")
-    cidrValues = DEFAULT_TRUSTED_PROXY_CIDRS if not configuredCidrs else configuredCidrs.split(",")
-    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
-    for cidrValue in cidrValues:
-        candidate = str(cidrValue).strip()
-        if not candidate:
-            continue
-        try:
-            networks.append(ipaddress.ip_network(candidate, strict=False))
-        except ValueError:
-            continue
-    return tuple(networks)
+def hasReservedHopHeaders(request: Request) -> bool:
+    """Select the strict signature path for any header in the reserved namespace."""
+    return any(name.lower().startswith(b"x-myweb-") for name, _ in request.scope["headers"])
 
 
 def isTrustedProxyRequest(request: Request) -> bool:
-    """
-    설명: 프록시 헤더 opt-in과 실제 연결 peer CIDR 신뢰를 함께 판정
-    반환값: TRUST_PROXY_HEADERS 활성화 및 peer IP가 TRUSTED_PROXY_CIDRS에 속하면 True
-    갱신일: 2026-07-11
-    """
-    if not trustProxyHeaders():
-        return False
-    try:
-        clientHost = getattr(request.client, "host", None) if request.client else None
-        peerIp = ipaddress.ip_address(str(clientHost).strip())
-    except (TypeError, ValueError):
-        return False
-    return any(peerIp.version == network.version and peerIp in network for network in _trustedProxyNetworks())
+    """Trust ordinary forwarding only from an explicitly enabled loopback proxy."""
+    return os.getenv("MYWEB_TRUST_LOOPBACK_PROXY") == "1" and peerIp(request) in LOOPBACK_PEERS
 
 
 def getTrustedForwardedIp(request: Request) -> str | None:
-    """
-    설명: 신뢰 프록시 체인의 오른쪽부터 trusted hop을 제거해 실제 클라이언트 IP를 반환
-    처리 규칙: XFF가 있으면 전체 체인을 검증하며, 모두 trusted이면 socket peer를 안전한 고정 결과로 사용
-    처리 규칙: X-Real-IP는 XFF가 아예 없을 때만 단일 유효 IP로 허용
-    반환값: 검증된 클라이언트 IP 정규화 문자열, 그 외 None
-    갱신일: 2026-07-11
-    """
+    """Prefer one valid X-Real-IP; otherwise select the rightmost non-loopback XFF entry."""
     trustedProxy = isTrustedProxyRequest(request)
-    if not trustedProxy:
+    if hasReservedHopHeaders(request) or not trustedProxy:
+        return None
+    realIp = request.headers.getlist("x-real-ip")
+    if realIp:
+        return canonicalIp(realIp[0]) if len(realIp) == 1 else None
+    forwarded = request.headers.getlist("x-forwarded-for")
+    if len(forwarded) != 1:
+        return None
+    chain = [canonicalIp(value) for value in forwarded[0].split(",")]
+    if None in chain:
+        return None
+    return next((ip for ip in reversed(chain) if ip not in LOOPBACK_PEERS), None)
+
+
+def canonicalHop(aud: str, method: str, target: str, clientIp: str, requestId: str, ts: int, nonce: str) -> str:
+    """Build the interoperable v1 UTF-8 signature input."""
+    return "\n".join(("v1", aud, method.upper(), target, clientIp, requestId, str(ts), nonce))
+
+
+def hopSignature(key: bytes, canonical: str) -> str:
+    """Encode the SHA-256 HMAC in unpadded base64url."""
+    mac = hmac.digest(key, canonical.encode("utf-8"), hashlib.sha256)
+    return base64.urlsafe_b64encode(mac).decode("ascii").rstrip("=")
+
+
+def decodeHopKey(value: object) -> bytes | None:
+    """Accept only canonical unpadded base64url secrets with 256 bits or more."""
+    if not isinstance(value, str) or not B64URL_PATTERN.fullmatch(value):
         return None
     try:
-        peerIp = ipaddress.ip_address(str(request.client.host).strip())
-        forwardedFor = request.headers.get("X-Forwarded-For")
-    except Exception:
-        return None
-
-    if forwardedFor is not None:
-        if not isinstance(forwardedFor, str):
-            return None
-        forwardedParts = forwardedFor.split(",")
-        if not forwardedParts or any(not part.strip() for part in forwardedParts):
-            return None
-        forwardedChain: list[ipaddress.IPv4Address | ipaddress.IPv6Address] = []
-        try:
-            forwardedChain = [ipaddress.ip_address(part.strip()) for part in forwardedParts]
-        except ValueError:
-            return None
-
-        trustedNetworks = _trustedProxyNetworks()
-        for hopIp in reversed([*forwardedChain, peerIp]):
-            isTrustedHop = any(
-                hopIp.version == network.version and hopIp in network
-                for network in trustedNetworks
-            )
-            if not isTrustedHop:
-                return str(hopIp)
-        return str(peerIp)
-
-    try:
-        realIp = request.headers.get("X-Real-IP")
-    except Exception:
-        return None
-    if not isinstance(realIp, str) or not realIp.strip():
-        return None
-    try:
-        return str(ipaddress.ip_address(realIp.strip()))
+        key = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
     except ValueError:
         return None
+    if len(key) < 32 or base64.urlsafe_b64encode(key).decode("ascii").rstrip("=") != value:
+        return None
+    return key
+
+
+def _parseHopKeySet(rawKeys: str) -> dict[str, object] | None:
+    try:
+        keys = json.loads(rawKeys)
+    except (ValueError, RecursionError):
+        return None
+    return keys if isinstance(keys, dict) else None
+
+
+@lru_cache(maxsize=1)
+def _validatedHopKeyring(activeKid: str, rawKeys: str | None, singleKey: str | None) -> Mapping[str, bytes]:
+    if not KID_PATTERN.fullmatch(activeKid):
+        raise RuntimeStateConfigurationError("invalid MYWEB_INTERNAL_HOP_KID")
+    entries = {activeKid: singleKey} if rawKeys is None else _parseHopKeySet(rawKeys)
+    if entries is None or activeKid not in entries:
+        raise RuntimeStateConfigurationError("missing active key in MYWEB_INTERNAL_HOP_KEYS_JSON")
+    keys = {}
+    for kid, value in entries.items():
+        key = decodeHopKey(value)
+        if not KID_PATTERN.fullmatch(kid) or key is None:
+            raise RuntimeStateConfigurationError("invalid internal hop keyring")
+        keys[kid] = key
+    return keys
+
+
+def requireHopKeyring() -> Mapping[str, bytes]:
+    """Require the active BFF signing key and validate every accepted keyring entry."""
+    rawKeys = os.getenv("MYWEB_INTERNAL_HOP_KEYS_JSON")
+    return _validatedHopKeyring(
+        os.getenv("MYWEB_INTERNAL_HOP_KID", ""), rawKeys,
+        os.getenv("MYWEB_INTERNAL_HOP_SECRET") if rawKeys is None else None,
+    )
+
+
+def _keyForKid(kid: str) -> bytes | None:
+    rawKeys = os.getenv("MYWEB_INTERNAL_HOP_KEYS_JSON")
+    if rawKeys is not None:
+        keys = _parseHopKeySet(rawKeys)
+        return decodeHopKey(keys.get(kid)) if keys is not None else None
+    if kid == os.getenv("MYWEB_INTERNAL_HOP_KID", "default"):
+        return decodeHopKey(os.getenv("MYWEB_INTERNAL_HOP_SECRET"))
+    return None
+
+
+def _verifyHop(request: Request, nowSec: int, aud: str, keyring: Mapping[str, bytes] | None) -> tuple[str, str, str] | None:
+    if peerIp(request) not in LOOPBACK_PEERS:
+        return None
+    fields = [request.headers.getlist(name) for name in (*HOP_HEADERS, "x-request-id")]
+    if any(len(values) != 1 for values in fields):
+        return None
+    rawIp, kid, ts, nonce, signature, requestId = (values[0] for values in fields)
+    clientIp = canonicalIp(rawIp)
+    if not (
+        clientIp and KID_PATTERN.fullmatch(kid) and REQUEST_ID_PATTERN.fullmatch(requestId)
+        and re.fullmatch(r"[0-9]{1,12}", ts) and re.fullmatch(r"[0-9a-f]{32}", nonce)
+        and re.fullmatch(r"[A-Za-z0-9_-]{43}", signature)
+    ):
+        return None
+    timestamp = int(ts)
+    if str(timestamp) != ts or abs(nowSec - timestamp) > 30:
+        return None
+    key = keyring.get(kid) if keyring is not None else _keyForKid(kid)
+    rawPath = request.scope.get("raw_path")
+    if key is None or not rawPath:
+        return None
+    rawQuery = request.scope["query_string"]
+    target = rawPath + b"?" + rawQuery if rawQuery else rawPath
+    if not target.isascii() or any(byte < 33 or byte == 127 for byte in target):
+        return None
+    canonical = canonicalHop(aud, request.method, target.decode("ascii"), clientIp, requestId, timestamp, nonce)
+    return (clientIp, kid, nonce) if hmac.compare_digest(signature, hopSignature(key, canonical)) else None
+
+
+async def resolveRequestClientIp(request: Request, *, aud: str = "public-api") -> str | None:
+    """Resolve ordinary public traffic or consume the audience-bound nonce in PostgreSQL."""
+    if aud == "public-api" and not hasReservedHopHeaders(request):
+        return getTrustedForwardedIp(request) or peerIp(request)
+    keyring = requireHopKeyring() if aud == "bff-session" else None
+    nowDt = datetime.now(timezone.utc)
+    verified = _verifyHop(request, int(nowDt.timestamp()), aud, keyring)
+    if verified is None:
+        raise ServiceError("AUTH_403_FORBIDDEN")
+    clientIp, keyId, nonceId = verified
+    manager = DB.getManager()
+    if manager is None:
+        raise ServiceError("AUTH_503_DB_NOT_READY")
+    try:
+        await manager.executeQuery("runtimeState.pruneHopNonces", {"nowDt": nowDt})
+        consumed = await manager.fetchOneQuery(
+            "runtimeState.consumeHopNonce", {"keyId": keyId, "nonceId": nonceId, "expireDt": nowDt + timedelta(seconds=90)},
+        )
+    except (ServiceError, SQLAlchemyError) as error:
+        raise ServiceError("AUTH_503_DB_NOT_READY") from error
+    if consumed is None:
+        raise ServiceError("AUTH_403_FORBIDDEN")
+    return clientIp

@@ -101,3 +101,29 @@ def testConcurrentDifferentPathNeverReturnsWrongConfiguration(tmp_path, monkeypa
     assert firstConfig["TEST"]["value"] == "first"
     assert Config.configCache is firstConfig
     assert Config.configCachePath == Config.resolvePath(str(firstPath))
+
+
+@pytest.mark.parametrize("appEnv", ["dev", "test", "prod", None, "unknown"])
+@pytest.mark.parametrize("dbType", ["postgresql", "mysql", "mariadb", "sqlite"])
+def testSharedDatabaseGuardUsesTargetAndExactApproval(monkeypatch, tmp_path, appEnv, dbType):
+    if appEnv is None:
+        monkeypatch.delenv("APP_ENV", raising=False)
+    else:
+        monkeypatch.setenv("APP_ENV", appEnv)
+    testTarget = str(tmp_path / "backend_test.sqlite") if dbType == "sqlite" else "backend_test"
+    liveTarget = str(tmp_path / "backend.sqlite") if dbType == "sqlite" else "backend"
+    monkeypatch.setenv("MYWEB_ALLOW_NON_TEST_DB", "true")
+    Config.ensureAllowedDatabaseTarget(dbType, testTarget)
+    with pytest.raises(RuntimeError, match="MYWEB_ALLOW_NON_TEST_DB=1"):
+        Config.ensureAllowedDatabaseTarget(dbType, liveTarget)
+    monkeypatch.setenv("MYWEB_ALLOW_NON_TEST_DB", "1")
+    Config.ensureAllowedDatabaseTarget(dbType, liveTarget)
+
+
+def testSqliteMemoryIsIsolatedButATestNamedSymlinkToLiveIsNot(monkeypatch, tmp_path):
+    monkeypatch.delenv("MYWEB_ALLOW_NON_TEST_DB", raising=False)
+    Config.ensureAllowedDatabaseTarget("sqlite", ":memory:")
+    link = tmp_path / "data_test.db"
+    link.symlink_to(tmp_path / "data.db")
+    with pytest.raises(RuntimeError, match="Non-test database target"):
+        Config.ensureAllowedDatabaseTarget("sqlite", str(link))

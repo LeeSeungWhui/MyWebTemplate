@@ -22,11 +22,12 @@ def testSuccessResponseIncludesNullResultAndRequestId():
     }
 
 
-def testSuccessResponseKeepsListCount():
-    response = successResponse(result=[{"id": 1}, {"id": 2}])
-
-    assert response["result"] == [{"id": 1}, {"id": 2}]
-    assert response["count"] == 2
+def testSuccessResponseKeepsExplicitPaginationCount():
+    result = {"itemList": [{"id": 1}, {"id": 2}]}
+    assert successResponse(result=result, count=42)["count"] == 42
+    assert "count" not in successResponse(result=result)
+    with pytest.raises(TypeError, match="named result"):
+        successResponse(result=result["itemList"])
 
 
 def testSuccessResponseKeepsSerializedBaseModelResult():

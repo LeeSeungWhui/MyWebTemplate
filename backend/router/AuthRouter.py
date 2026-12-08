@@ -2,33 +2,69 @@
 파일명: backend/router/AuthRouter.py
 작성자: LSH
 갱신일: 2026-04-08
-설명: 인증 API 라우터. Access/Refresh 쿠키 기반 토큰 흐름 담당
+설명: 공개 인증 API. App JSON 토큰, 계정 관리 및 폐쇄된 Web 엔드포인트
 """
 
-import os
 import re
 from functools import lru_cache
-from typing import Any
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from fastapi.responses import JSONResponse, Response
+from pydantic.json_schema import SkipJsonSchema
+
+from dto.Auth import (
+    AuthAppLoginRequest,
+    AuthAppLogoutRequest,
+    AuthAppRefreshRequest,
+    AuthAppTokenResponse,
+    AuthMeResponse,
+    AuthPayload,
+    AuthSignupRequest,
+    AuthSignupResponse,
+    PasswordChangeRequest,
+    PasswordChangeResponse,
+    PasswordResetCompleteRequest,
+    PasswordResetCompleteResponse,
+    PasswordResetRequest,
+    PasswordResetRequestResponse,
+)
+from dto.Common import JsonPayload, apiErrorResponses, apiResponses
 
 from lib.Auth import AuthConfig, getCurrentUser
 from lib.Config import getConfig
 from lib.I18n import detectLocale, translate as i18nTranslate
+from lib.JsonPayloadRoute import JsonPayloadRoute, rejectNullJsonPayload
 from lib.RateLimit import checkRateLimit, finalizeRateLimitReservation, reserveRateLimit
-from lib.RequestPayloadValidator import readJsonPayloadDict, readOptionalJsonPayloadDict, validatePayloadTypes
 from lib.RequestTrust import isTrustedProxyRequest
 from lib.Response import errorResponse, successResponse
-from lib.ServiceError import ServiceError
 from lib.ServiceError import buildMappedErrorResponse
 from service import AuthService
 
-router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
-passwordResetRouter = APIRouter(prefix="/passwordReset", tags=["auth"])
-passwordResetHyphenRouter = APIRouter(prefix="/password-reset", tags=["auth"])
-appRouter = APIRouter(prefix="/app", tags=["auth"])
+class AuthPayloadRoute(JsonPayloadRoute):
+    """Keep the legacy Origin precedence and do not expose validation details."""
+
+    def invalidBody(self, request: Request, payloadModel: type[JsonPayload]) -> JSONResponse:
+        assert issubclass(payloadModel, AuthPayload)
+        loc = detectLocale(request)
+        if payloadModel.originRequired is not None:
+            error = ensureWebRequestOrigin(request, loc, required=payloadModel.originRequired)
+            if error is not None:
+                return error
+        return invalidInputResponse(loc, includeAuthHeader=payloadModel.authenticateHeader)
+
+
+router = APIRouter(prefix="/api/v1/auth", tags=["auth"], route_class=AuthPayloadRoute)
+passwordResetRouter = APIRouter(prefix="/passwordReset", tags=["auth"], route_class=AuthPayloadRoute)
+passwordResetHyphenRouter = APIRouter(prefix="/password-reset", tags=["auth"], route_class=AuthPayloadRoute)
+appRouter = APIRouter(prefix="/app", tags=["auth"], route_class=AuthPayloadRoute)
+
+WEB_ORIGIN_PARAMETERS = {"parameters": [
+    {"name": "Origin", "in": "header", "schema": {"type": "string"}},
+    {"name": "Referer", "in": "header", "schema": {"type": "string"}},
+]}
+RESET_REQUEST_RESPONSES = apiResponses(400, 403, 422, 429, 500, 503)
+RESET_COMPLETE_RESPONSES = apiResponses(400, 403, 422, 500, 503, cookies=True)
 
 
 def normalizeOrigin(value: str | None) -> str | None:
@@ -102,20 +138,15 @@ def getCorsOriginRules() -> tuple[tuple[str, ...], str | None]:
             if alias and alias not in allowOrigins:
                 allowOrigins.append(alias)
 
-    try:
-        config = getConfig()
-        corsSection = config["CORS"] if "CORS" in config else None
-        serverSection = config["SERVER"] if "SERVER" in config else None
-        originsRaw = (corsSection.get("allow_origins", "") if corsSection else "").strip()
-        allowOriginRegex = (corsSection.get("allow_origin_regex", "") if corsSection else "").strip() or None
-        for candidate in [item.strip() for item in originsRaw.split(",") if item.strip()]:
-            addOriginCandidate(candidate)
-
-        frontendHostRaw = (serverSection.get("frontendHost", "") if serverSection else "").strip()
-        for frontendCandidate in [item.strip() for item in frontendHostRaw.split(",") if item.strip()]:
-            addOriginCandidate(frontendCandidate)
-    except Exception:
-        pass
+    config = getConfig()
+    cors = config["CORS"] if "CORS" in config else {}
+    serverConfig = config["SERVER"] if "SERVER" in config else {}
+    originsRaw = cors.get("allow_origins", "")
+    allowOriginRegex = cors.get("allow_origin_regex", "").strip() or None
+    for candidate in originsRaw.split(","):
+        addOriginCandidate(candidate.strip())
+    for candidate in serverConfig.get("frontendHost", "").split(","):
+        addOriginCandidate(candidate.strip())
     return tuple(allowOrigins), allowOriginRegex
 
 
@@ -181,14 +212,6 @@ def ensureWebRequestOrigin(
     return response
 
 
-def ensureWebCookieOrigin(request: Request, loc: str) -> JSONResponse | None:
-    """
-    설명: Web 쿠키 권한 경로(refresh/logout)의 Origin/Referer allowlist를 필수 강제
-    갱신일: 2026-07-11
-    """
-    return ensureWebRequestOrigin(request, loc, required=True)
-
-
 def isSecureRequest(request: Request) -> bool:
     """
     설명: 프록시 환경을 포함해 HTTPS 요청 여부 판정
@@ -213,28 +236,7 @@ def isSecureRequest(request: Request) -> bool:
             return True
         if str(request.headers.get("Front-End-Https", "")).strip().lower() == "on":
             return True
-    if os.getenv("ENV", "").strip().lower() == "prod":
-        return True
     return False
-
-
-def cookieOptions(request: Request, name: str, value: str, maxAge: int | None = None) -> dict:
-    """
-    설명: 인증 쿠키(HttpOnly/SameSite/Secure) 기본 옵션을 만드 빌더
-    반환값: set_cookie 호출에 바로 전달 가능한 옵션 dict
-    갱신일: 2026-02-24
-    """
-    opts = {
-        "key": name,
-        "value": value,
-        "httponly": True,
-        "samesite": "lax",
-        "secure": isSecureRequest(request),
-        "path": "/",
-    }
-    if maxAge:
-        opts["max_age"] = maxAge
-    return opts
 
 
 def clearAuthCookies(response: JSONResponse | Response, request: Request) -> None:
@@ -273,94 +275,6 @@ def invalidInputResponse(loc: str, includeAuthHeader: bool = False) -> JSONRespo
     )
 
 
-def parseRememberMe(value: Any) -> bool:
-    """
-    설명: rememberMe를 JSON boolean true일 때만 활성화
-    반환값: bool 타입 True면 True, 그 외 값은 False
-    갱신일: 2026-06-04
-    """
-    return value is True
-
-
-def readAuthPayload(
-    payload: dict[str, Any] | None,
-    *,
-    requiredFieldTypeMap: dict[str, str] | None = None,
-    optionalFieldTypeMap: dict[str, str] | None = None,
-    excludeNone: bool = False,
-) -> dict[str, Any]:
-    """
-    설명: auth JSON payload를 shared validator 규칙으로 공통 검증
-    실패 동작: malformed/non-object/unknown/type 불일치 시 AUTH_422_INVALID_INPUT 발생
-    갱신일: 2026-06-24
-    """
-    return validatePayloadTypes(
-        payload,
-        requiredFieldTypeMap=requiredFieldTypeMap,
-        optionalFieldTypeMap=optionalFieldTypeMap,
-        excludeNone=excludeNone,
-        rejectUnknown=True,
-        errorCode="AUTH_422_INVALID_INPUT",
-    )
-
-
-async def readRequiredAuthPayload(
-    request: Request,
-    *,
-    requiredFieldTypeMap: dict[str, str] | None = None,
-    optionalFieldTypeMap: dict[str, str] | None = None,
-    excludeNone: bool = False,
-) -> dict[str, Any]:
-    """
-    설명: body 필수 auth 엔드포인트용 JSON object payload 공통 파서
-    갱신일: 2026-06-24
-    """
-    return readAuthPayload(
-        await readJsonPayloadDict(request, requireJsonMediaType=True),
-        requiredFieldTypeMap=requiredFieldTypeMap,
-        optionalFieldTypeMap=optionalFieldTypeMap,
-        excludeNone=excludeNone,
-    )
-
-
-async def readOptionalAuthPayload(
-    request: Request,
-    *,
-    requiredFieldTypeMap: dict[str, str] | None = None,
-    optionalFieldTypeMap: dict[str, str] | None = None,
-    excludeNone: bool = False,
-) -> dict[str, Any]:
-    """
-    설명: 빈 body 허용 auth 엔드포인트용 JSON object payload 공통 파서
-    갱신일: 2026-06-24
-    """
-    payload, isBodyValid = await readOptionalJsonPayloadDict(
-        request,
-        requireJsonMediaType=True,
-    )
-    if not isBodyValid:
-        raise ServiceError("AUTH_422_INVALID_INPUT")
-    return readAuthPayload(
-        payload,
-        requiredFieldTypeMap=requiredFieldTypeMap,
-        optionalFieldTypeMap=optionalFieldTypeMap,
-        excludeNone=excludeNone,
-    )
-
-
-def webSessionResult(tokenPayload: dict) -> dict:
-    """
-    설명: 웹(cookie) 계약에서 노출할 최소 토큰 메타 result 매퍼
-    반환값: tokenType/expiresIn/refreshExpiresIn 필드만 포함한 요약 결과
-    갱신일: 2026-02-25
-    """
-    return {
-        "tokenType": "cookie",
-        "expiresIn": tokenPayload["expiresIn"],
-        "refreshExpiresIn": tokenPayload["refreshExpiresIn"],
-    }
-
-
 def appTokenResult(tokenPayload: dict) -> dict:
     """
     설명: 앱(JSON token) 계약에서 사용하는 토큰 페어 응답 매퍼
@@ -376,97 +290,26 @@ def appTokenResult(tokenPayload: dict) -> dict:
     }
 
 
-@router.post("/login")
-async def login(request: Request):
-    """
-    설명: 로그인 요청을 처리하고 Access/Refresh 쿠키 발급
-    실패 동작: 입력 검증/인증 실패/레이트리밋/상태저장소 오류를 각각 4xx/5xx로 매핑해 반환
-    갱신일: 2026-02-22
-    """
-    loc = detectLocale(request)
-    originError = ensureWebRequestOrigin(request, loc, required=False)
-    if originError is not None:
-        return originError
-    try:
-        payload = await readRequiredAuthPayload(
-            request,
-            requiredFieldTypeMap={"username": "str", "password": "str"},
-            optionalFieldTypeMap={"rememberMe": "any"},
-        )
-    except ServiceError:
-        return invalidInputResponse(loc, includeAuthHeader=True)
-    remember = parseRememberMe(payload.get("rememberMe"))
-
-    # 간단 입력 검증
-    username = payload.get("username")
-    password = payload.get("password")
-    canonicalUsername = AuthService.normalizeLoginUsername(username)
-    isShortUsername = not isinstance(username, str) or len(username) < 3
-    isShortPassword = not isinstance(password, str) or len(password) < 8
-    if isShortUsername or isShortPassword:
-        return JSONResponse(
-            status_code=422,
-            content=errorResponse(message=i18nTranslate("error.invalid_input", "invalid input", loc), code="AUTH_422_INVALID_INPUT"),
-            headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
-        )
-
-    # 레이트리밋(선체크): 이미 초과된 상태면 인증 로직(쿼리/해시)을 타기 전에 차단한다.
-    limited = checkRateLimit(
-        request,
-        username=canonicalUsername,
-        commit=False,
-        namespace="auth.login",
-    )
-    if limited is not None:
-        return limited
-
-    try:
-        authResult = await AuthService.login(payload, remember)
-    except Exception as exc:
-        mappedResponse = buildMappedErrorResponse(
-            exc,
-            messageByCode={
-                "AUTH_503_DB_NOT_READY": i18nTranslate("error.db_not_ready", "database not ready", loc),
-            },
-            includeNoStore=True,
-        )
-        if mappedResponse is not None:
-            return mappedResponse
-        raise
-    if not authResult:
-
-        # 레이트리밋(실패 기록): 로그인 실패 시에만 카운트를 증가시킨다.
-        limited = checkRateLimit(
-            request,
-            username=canonicalUsername,
-            commit=True,
-            namespace="auth.login",
-        )
-        if limited is not None:
-            return limited
-        return JSONResponse(
-            status_code=401,
-            content=errorResponse(message=i18nTranslate("error.invalid_credentials", "invalid credentials", loc), code="AUTH_401_INVALID"),
-            headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
-        )
-
-    tokenPayload = authResult["token"]
-    accessMaxAge = AuthConfig.accessTokenExpireMinutes * 60
-    refreshMaxAge = (
-        AuthConfig.refreshTokenExpireMinutes * 60
-        if tokenPayload.get("remember")
-        else None
+@router.post("/login", status_code=410, response_model=None, responses=apiErrorResponses(410),
+             operation_id="login_api_v1_auth_login_post", deprecated=True)
+@router.post("/refresh", status_code=410, response_model=None, responses=apiErrorResponses(410),
+             operation_id="refresh_api_v1_auth_refresh_post", deprecated=True)
+@router.post("/logout", status_code=410, response_model=None, responses=apiErrorResponses(410),
+             operation_id="logout_api_v1_auth_logout_post", deprecated=True)
+async def retiredWebCookieRoute() -> JSONResponse:
+    """The public Web cookie endpoints are permanently retired."""
+    return JSONResponse(
+        status_code=410,
+        content=errorResponse(message="Web cookie authentication retired", code="AUTH_410_WEB_COOKIE_RETIRED"),
+        headers={"Cache-Control": "no-store"},
     )
 
-    response = JSONResponse(status_code=200, content=successResponse(result=webSessionResult(tokenPayload)))
-    response.headers["Cache-Control"] = "no-store"
-    response.set_cookie(**cookieOptions(request, AuthConfig.accessCookieName, tokenPayload["accessToken"], maxAge=accessMaxAge))
-    response.set_cookie(**cookieOptions(request, AuthConfig.refreshCookieName, tokenPayload["refreshToken"], maxAge=refreshMaxAge))
-    return response
 
-
-@router.post("/signup")
-async def signup(request: Request):
+@router.post("/signup", status_code=201, response_model=AuthSignupResponse, response_model_exclude_unset=True,
+             responses=apiResponses(400, 403, 409, 422, 429, 500, 503, status=201),
+             openapi_extra=WEB_ORIGIN_PARAMETERS)
+async def signup(payload: AuthSignupRequest, request: Request, response: Response,
+                 idempotencyKey: str | None = Header(default=None, alias="Idempotency-Key")):
     """
     설명: 회원가입 입력 검증과 서비스 에러코드→HTTP 상태코드 매핑을 담당하 핸들러
     실패 동작: 서비스 오류 코드를 상태코드(422/409/503/500)와 메시지로 변환해 반환
@@ -476,24 +319,15 @@ async def signup(request: Request):
     originError = ensureWebRequestOrigin(request, loc, required=False)
     if originError is not None:
         return originError
-    try:
-        payload = await readRequiredAuthPayload(
-            request,
-            requiredFieldTypeMap={"name": "str", "email": "str", "password": "str"},
-        )
-    except ServiceError:
-        return invalidInputResponse(loc)
-    canonicalEmail = AuthService.normalizeLoginUsername(payload.get("email"))
-    limited = checkRateLimit(
+    canonicalEmail = AuthService.normalizeLoginUsername(payload.email)
+    limited = await checkRateLimit(
         request,
         username=canonicalEmail,
-        commit=True,
         namespace="auth.signup",
     )
     if limited is not None:
         return limited
-    idempotencyKey = request.headers.get("Idempotency-Key")
-    result, errorCode = await AuthService.signup(payload, idempotencyKey=idempotencyKey)
+    result, errorCode = await AuthService.signup(payload.model_dump(), idempotencyKey=idempotencyKey)
     if errorCode:
         mappedResponse = buildMappedErrorResponse(
             errorCode,
@@ -515,15 +349,19 @@ async def signup(request: Request):
             headers={"Cache-Control": "no-store"},
         )
 
-    response = JSONResponse(status_code=201, content=successResponse(result=result))
     response.headers["Cache-Control"] = "no-store"
-    return response
+    return successResponse(result=result)
 
 
-@router.post("/passwordResetRequest")
-@passwordResetRouter.post("/request")
-@passwordResetHyphenRouter.post("/request")
-async def requestPasswordReset(request: Request, backgroundTasks: BackgroundTasks):
+@router.post("/passwordResetRequest", response_model=PasswordResetRequestResponse, response_model_exclude_unset=True,
+             responses=RESET_REQUEST_RESPONSES, openapi_extra=WEB_ORIGIN_PARAMETERS)
+@passwordResetRouter.post("/request", response_model=PasswordResetRequestResponse, response_model_exclude_unset=True,
+                          responses=RESET_REQUEST_RESPONSES, openapi_extra=WEB_ORIGIN_PARAMETERS)
+@passwordResetHyphenRouter.post("/request", response_model=PasswordResetRequestResponse,
+                                response_model_exclude_unset=True, responses=RESET_REQUEST_RESPONSES,
+                                openapi_extra=WEB_ORIGIN_PARAMETERS)
+async def requestPasswordReset(payload: PasswordResetRequest, request: Request, response: Response,
+                               backgroundTasks: BackgroundTasks):
     """
     설명: 비밀번호 재설정 요청을 접수하고 계정 존재 여부를 숨긴 채 동일 성공 응답 반환
     실패 동작: 입력 형식 오류는 422, 그 외 예외는 500으로 표준 응답화
@@ -533,18 +371,10 @@ async def requestPasswordReset(request: Request, backgroundTasks: BackgroundTask
     originError = ensureWebRequestOrigin(request, loc, required=False)
     if originError is not None:
         return originError
-    try:
-        payload = await readRequiredAuthPayload(
-            request,
-            requiredFieldTypeMap={"email": "str"},
-        )
-    except ServiceError:
-        return invalidInputResponse(loc)
-    canonicalEmail = AuthService.normalizeLoginUsername(payload.get("email"))
-    limited = checkRateLimit(
+    canonicalEmail = AuthService.normalizeLoginUsername(payload.email)
+    limited = await checkRateLimit(
         request,
         username=canonicalEmail,
-        commit=True,
         namespace="auth.password_reset",
     )
     if limited is not None:
@@ -553,7 +383,7 @@ async def requestPasswordReset(request: Request, backgroundTasks: BackgroundTask
         backgroundTasks.add_task(AuthService.processPasswordResetRequest, email)
 
     result, errorCode = await AuthService.requestPasswordReset(
-        payload,
+        payload.model_dump(),
         processingScheduler=scheduleProcessing,
     )
     if errorCode == "AUTH_422_INVALID_INPUT":
@@ -567,14 +397,16 @@ async def requestPasswordReset(request: Request, backgroundTasks: BackgroundTask
             ),
             headers={"Cache-Control": "no-store"},
         )
-    response = JSONResponse(status_code=200, content=successResponse(result=result))
     response.headers["Cache-Control"] = "no-store"
-    return response
+    return successResponse(result=result)
 
 
-@router.post("/passwordResetComplete")
-@passwordResetHyphenRouter.post("/complete")
-async def completePasswordReset(request: Request):
+@router.post("/passwordResetComplete", response_model=PasswordResetCompleteResponse, response_model_exclude_unset=True,
+             responses=RESET_COMPLETE_RESPONSES, openapi_extra=WEB_ORIGIN_PARAMETERS)
+@passwordResetHyphenRouter.post("/complete", response_model=PasswordResetCompleteResponse,
+                                response_model_exclude_unset=True, responses=RESET_COMPLETE_RESPONSES,
+                                openapi_extra=WEB_ORIGIN_PARAMETERS)
+async def completePasswordReset(payload: PasswordResetCompleteRequest, request: Request, response: Response):
     """
     설명: 만료 전 일회용 token을 소비해 새 비밀번호로 변경
     실패 동작: 잘못된 입력은 422, 없음/만료/사용/대체 token은 동일 400으로 응답
@@ -583,14 +415,7 @@ async def completePasswordReset(request: Request):
     originError = ensureWebRequestOrigin(request, loc, required=False)
     if originError is not None:
         return originError
-    try:
-        payload = await readRequiredAuthPayload(
-            request,
-            requiredFieldTypeMap={"token": "str", "newPassword": "str"},
-        )
-    except ServiceError:
-        return invalidInputResponse(loc)
-    result, errorCode = await AuthService.completePasswordReset(payload)
+    result, errorCode = await AuthService.completePasswordReset(payload.model_dump())
     if errorCode == "AUTH_422_INVALID_INPUT":
         return invalidInputResponse(loc)
     if errorCode == "AUTH_400_RESET_INVALID_OR_EXPIRED":
@@ -624,17 +449,16 @@ async def completePasswordReset(request: Request):
             ),
             headers={"Cache-Control": "no-store"},
         )
-    response = JSONResponse(
-        status_code=200,
-        content=successResponse(result=result),
-        headers={"Cache-Control": "no-store"},
-    )
+    response.headers["Cache-Control"] = "no-store"
     clearAuthCookies(response, request)
-    return response
+    return successResponse(result=result)
 
 
-@router.post("/password-change")
-async def changePassword(request: Request, user=Depends(getCurrentUser)):
+@router.post("/password-change", response_model=PasswordChangeResponse, response_model_exclude_unset=True,
+             responses=apiResponses(400, 401, 403, 422, 429, 500, 503, cookies=True),
+             openapi_extra=WEB_ORIGIN_PARAMETERS)
+async def changePassword(payload: PasswordChangeRequest, request: Request, response: Response,
+                         user=Depends(getCurrentUser)):
     """
     설명: 인증 사용자의 현재 비밀번호를 검증해 새 비밀번호로 변경
     실패 동작: 인증/Origin/JSON/입력 오류는 안전한 4xx, DB 미준비는 503으로 표준 응답화
@@ -643,16 +467,9 @@ async def changePassword(request: Request, user=Depends(getCurrentUser)):
     originError = ensureWebRequestOrigin(request, loc, required=True)
     if originError is not None:
         return originError
-    try:
-        payload = await readRequiredAuthPayload(
-            request,
-            requiredFieldTypeMap={"currentPassword": "str", "newPassword": "str"},
-        )
-    except ServiceError:
-        return invalidInputResponse(loc)
 
     canonicalUsername = AuthService.normalizeLoginUsername(user.username)
-    limited, reservationHandle = reserveRateLimit(
+    limited, reservationHandle = await reserveRateLimit(
         request,
         username=canonicalUsername,
         namespace="auth.password_change",
@@ -662,10 +479,10 @@ async def changePassword(request: Request, user=Depends(getCurrentUser)):
 
     keepFailedAttempt = False
     try:
-        result, errorCode = await AuthService.changePassword(user.username, payload)
+        result, errorCode = await AuthService.changePassword(user.username, payload.model_dump())
         keepFailedAttempt = errorCode == "AUTH_400_CURRENT_PASSWORD_INVALID"
     finally:
-        finalizeRateLimitReservation(reservationHandle, keep=keepFailedAttempt)
+        await finalizeRateLimitReservation(reservationHandle, keep=keepFailedAttempt)
     if errorCode == "AUTH_422_INVALID_INPUT":
         return invalidInputResponse(loc)
     if errorCode == "AUTH_400_CURRENT_PASSWORD_INVALID":
@@ -700,87 +517,14 @@ async def changePassword(request: Request, user=Depends(getCurrentUser)):
             headers={"Cache-Control": "no-store"},
         )
 
-    response = JSONResponse(
-        status_code=200,
-        content=successResponse(result=result),
-        headers={"Cache-Control": "no-store"},
-    )
-    clearAuthCookies(response, request)
-    return response
-
-
-@router.post("/refresh")
-async def refresh(request: Request):
-    """
-    설명: refresh_token 쿠키로 Access/Refresh 토큰 재발급
-    실패 동작: Origin 검증 실패/토큰 누락·무효 시 401·403을 반환하고 필요 시 쿠키를 정리
-    갱신일: 2026-02-22
-    """
-    refreshToken = request.cookies.get(AuthConfig.refreshCookieName)
-    loc = detectLocale(request)
-    originError = ensureWebCookieOrigin(request, loc)
-    if originError is not None:
-        return originError
-    if not refreshToken:
-        response = JSONResponse(
-            status_code=401,
-            content=errorResponse(
-                message=i18nTranslate("auth.refresh_missing", "refresh token missing", loc),
-                code="AUTH_401_INVALID",
-            ),
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-        # 브라우저 쿠키가 꼬인 상태(스테일 refresh 등)에서 무한 루프를 방지하기 위해 쿠키를 정리한다.
-        clearAuthCookies(response, request)
-        response.headers["Cache-Control"] = "no-store"
-        return response
-    try:
-        tokenPayload = await AuthService.refresh(refreshToken)
-    except RuntimeError:
-        response = JSONResponse(
-            status_code=503,
-            content=errorResponse(
-                message=i18nTranslate(
-                    "auth.state_store_unavailable",
-                    "temporary auth state storage unavailable",
-                    loc,
-                ),
-                code="AUTH_503_STATE_STORE",
-            ),
-        )
-        response.headers["Cache-Control"] = "no-store"
-        return response
-    if not tokenPayload:
-        response = JSONResponse(
-            status_code=401,
-            content=errorResponse(
-                message=i18nTranslate("auth.refresh_invalid", "invalid refresh token", loc),
-                code="AUTH_401_INVALID",
-            ),
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-        clearAuthCookies(response, request)
-        response.headers["Cache-Control"] = "no-store"
-        return response
-    accessMaxAge = AuthConfig.accessTokenExpireMinutes * 60
-    refreshMaxAge = (
-        AuthConfig.refreshTokenExpireMinutes * 60
-        if tokenPayload.get("remember")
-        else None
-    )
-    response = JSONResponse(
-        status_code=200,
-        content=successResponse(result=webSessionResult(tokenPayload)),
-    )
     response.headers["Cache-Control"] = "no-store"
-    response.set_cookie(**cookieOptions(request, AuthConfig.accessCookieName, tokenPayload["accessToken"], maxAge=accessMaxAge))
-    response.set_cookie(**cookieOptions(request, AuthConfig.refreshCookieName, tokenPayload["refreshToken"], maxAge=refreshMaxAge))
-    return response
+    clearAuthCookies(response, request)
+    return successResponse(result=result)
 
 
-@appRouter.post("/login")
-async def appLogin(request: Request):
+@appRouter.post("/login", response_model=AuthAppTokenResponse, response_model_exclude_unset=True,
+                responses=apiResponses(400, 401, 422, 429, 503))
+async def appLogin(payload: AuthAppLoginRequest, request: Request, response: Response):
     """
     설명: 앱 로그인(JSON) 계약 전용 인증 핸들러(쿠키 미사용)
     실패 동작: 입력 오류/인증 실패/레이트리밋 시 422/401/429 응답을 반환
@@ -788,39 +532,16 @@ async def appLogin(request: Request):
     갱신일: 2026-02-25
     """
     loc = detectLocale(request)
-    try:
-        payload = await readRequiredAuthPayload(
-            request,
-            requiredFieldTypeMap={"username": "str", "password": "str"},
-            optionalFieldTypeMap={"rememberMe": "any"},
-        )
-    except ServiceError:
-        return invalidInputResponse(loc, includeAuthHeader=True)
-    remember = parseRememberMe(payload.get("rememberMe"))
+    canonicalUsername = AuthService.normalizeLoginUsername(payload.username)
 
-    username = payload.get("username")
-    password = payload.get("password")
-    canonicalUsername = AuthService.normalizeLoginUsername(username)
-    isShortUsername = not isinstance(username, str) or len(username) < 3
-    isShortPassword = not isinstance(password, str) or len(password) < 8
-    if isShortUsername or isShortPassword:
-        return JSONResponse(
-            status_code=422,
-            content=errorResponse(message=i18nTranslate("error.invalid_input", "invalid input", loc), code="AUTH_422_INVALID_INPUT"),
-            headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
-        )
-
-    limited = checkRateLimit(
-        request,
-        username=canonicalUsername,
-        commit=False,
-        namespace="auth.login",
-    )
+    limited, reservation = await reserveRateLimit(request, canonicalUsername, namespace="auth.login")
     if limited is not None:
         return limited
 
+    keep = False
     try:
-        authResult = await AuthService.login(payload, remember)
+        authResult = await AuthService.login(payload.model_dump(), payload.rememberMe)
+        keep = authResult is None
     except Exception as exc:
         mappedResponse = buildMappedErrorResponse(
             exc,
@@ -832,15 +553,9 @@ async def appLogin(request: Request):
         if mappedResponse is not None:
             return mappedResponse
         raise
+    finally:
+        await finalizeRateLimitReservation(reservation, keep=keep)
     if not authResult:
-        limited = checkRateLimit(
-            request,
-            username=canonicalUsername,
-            commit=True,
-            namespace="auth.login",
-        )
-        if limited is not None:
-            return limited
         return JSONResponse(
             status_code=401,
             content=errorResponse(message=i18nTranslate("error.invalid_credentials", "invalid credentials", loc), code="AUTH_401_INVALID"),
@@ -848,28 +563,21 @@ async def appLogin(request: Request):
         )
 
     tokenPayload = authResult["token"]
-    response = JSONResponse(status_code=200, content=successResponse(result=appTokenResult(tokenPayload)))
     response.headers["Cache-Control"] = "no-store"
-    return response
+    return successResponse(result=appTokenResult(tokenPayload))
 
 
-@appRouter.post("/refresh")
-async def appRefresh(request: Request):
+@appRouter.post("/refresh", response_model=AuthAppTokenResponse, response_model_exclude_unset=True,
+                responses=apiResponses(400, 401, 422, 503))
+async def appRefresh(payload: AuthAppRefreshRequest, request: Request, response: Response):
     """
     설명: 앱 refresh_token(JSON body)으로 Access/Refresh 토큰 재발급
     실패 동작: refreshToken 누락/무효 또는 상태저장소 오류 시 401/503을 반환
     갱신일: 2026-02-25
     """
     loc = detectLocale(request)
-    try:
-        payload = await readRequiredAuthPayload(
-            request,
-            optionalFieldTypeMap={"refreshToken": "any"},
-        )
-    except ServiceError:
-        return invalidInputResponse(loc, includeAuthHeader=True)
-    refreshToken = payload.get("refreshToken")
-    if not isinstance(refreshToken, str) or not refreshToken.strip():
+    refreshToken = payload.refreshToken
+    if refreshToken is None or not refreshToken.strip():
         return JSONResponse(
             status_code=401,
             content=errorResponse(
@@ -903,29 +611,21 @@ async def appRefresh(request: Request):
             ),
             headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
         )
-    response = JSONResponse(status_code=200, content=successResponse(result=appTokenResult(tokenPayload)))
     response.headers["Cache-Control"] = "no-store"
-    return response
+    return successResponse(result=appTokenResult(tokenPayload))
 
 
-@appRouter.post("/logout", status_code=204)
-async def appLogout(request: Request):
+@appRouter.post("/logout", status_code=204, response_class=Response, response_model=None,
+                responses=apiErrorResponses(400, 422, 503))
+async def appLogout(request: Request, payload: AuthAppLogoutRequest | SkipJsonSchema[None] = None):
     """
     설명: 앱 로그아웃 처리. body의 refreshToken(옵션) 폐기
     처리 규칙: body가 있으면 JSON dict만 허용하고, 토큰이 없어도 revoke 경로를 안전하게 호출
     갱신일: 2026-02-25
     """
     loc = detectLocale(request)
-    try:
-        payload = await readOptionalAuthPayload(
-            request,
-            optionalFieldTypeMap={"refreshToken": "any"},
-        )
-    except ServiceError:
-        return invalidInputResponse(loc)
-    refreshToken = payload.get("refreshToken")
-    if not isinstance(refreshToken, str):
-        refreshToken = None
+    await rejectNullJsonPayload(request, payload)
+    refreshToken = payload.refreshToken if payload is not None else None
     try:
         await AuthService.revokeRefreshToken(refreshToken)
     except RuntimeError:
@@ -945,51 +645,17 @@ async def appLogout(request: Request):
     return Response(status_code=204)
 
 
-@router.post("/logout", status_code=204)
-async def logout(request: Request):
-    """
-    설명: 로그아웃 처리 후 인증 쿠키 제거
-    부작용: 서버 측 refresh revoke 이후 access/refresh 쿠키를 삭제
-    갱신일: 2026-02-22
-    """
-    loc = detectLocale(request)
-    originError = ensureWebCookieOrigin(request, loc)
-    if originError is not None:
-        return originError
-    refreshToken = request.cookies.get(AuthConfig.refreshCookieName)
-    try:
-        await AuthService.revokeRefreshToken(refreshToken)
-    except RuntimeError:
-        response = JSONResponse(
-            status_code=503,
-            content=errorResponse(
-                message=i18nTranslate(
-                    "auth.state_store_unavailable",
-                    "temporary auth state storage unavailable",
-                    loc,
-                ),
-                code="AUTH_503_STATE_STORE",
-            ),
-        )
-        response.headers["Cache-Control"] = "no-store"
-        clearAuthCookies(response, request)
-        return response
-    response = Response(status_code=204)
-    clearAuthCookies(response, request)
-    return response
-
-
-@router.get("/me")
-async def me(request: Request, user=Depends(getCurrentUser)):
+@router.get("/me", response_model=AuthMeResponse, response_model_exclude_unset=True,
+            responses=apiResponses(401, 503))
+async def me(response: Response, user=Depends(getCurrentUser)):
     """
     설명: 인증 컨텍스트 사용자 정보를 표준 successResponse로 감싸 반환하는 조회 엔드포인트
     반환값: successResponse(result=userProfile) 형태의 no-store JSONResponse
     갱신일: 2026-02-22
     """
     result = await AuthService.me(user)
-    response = JSONResponse(content=successResponse(result=result), status_code=200)
     response.headers["Cache-Control"] = "no-store"
-    return response
+    return successResponse(result=result)
 
 
 router.include_router(passwordResetRouter)

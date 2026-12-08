@@ -10,7 +10,11 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
+from dto.Common import SuccessResponse, apiErrorResponses
+from dto.Platform import TransactionInsertResult, TransactionUniqueResult
+
 from lib.Auth import getCurrentUser
+from lib.Database import isUniqueViolationError
 from lib.Response import errorResponse, successResponse
 from service import TransactionService
 
@@ -20,25 +24,12 @@ uniqueViolationRouter = APIRouter(prefix="/test/unique-violation", tags=["transa
 
 
 def isUniqueConstraintViolation(error: Exception) -> bool:
-    """
-    설명: DB 예외 메시지에서 UNIQUE 제약 위반 여부 판별
-    처리 규칙: sqlite/postgresql/mysql에서 공통으로 쓰이는 duplicate/unique 토큰을 검사
-    반환값: UNIQUE 위반으로 판단되면 True, 아니면 False
-    갱신일: 2026-03-02
-    """
-    text = str(error or "").lower()
-    if not text:
-        return False
-    duplicateTokens = (
-        "duplicate key",
-        "duplicate entry",
-        "unique constraint failed",
-        "violates unique constraint",
-    )
-    return any(token in text for token in duplicateTokens)
+    """Recognize a DB uniqueness conflict without matching the server's locale."""
+    return isUniqueViolationError(error)
 
 
-@testRouter.post("/single")
+@testRouter.post("/single", response_model=SuccessResponse[TransactionInsertResult],
+                 response_model_exclude_unset=True, responses=apiErrorResponses(401, 500, 503))
 async def testSingle(user=Depends(getCurrentUser)):
     """
     설명: 서비스의 단건 insert 시나리오를 호출해 커밋 성공 응답을 반환. 호출 맥락의 제약을 기준으로 동작 기준 확정
@@ -46,10 +37,11 @@ async def testSingle(user=Depends(getCurrentUser)):
     갱신일: 2026-02-22
     """
     result = await TransactionService.testSingle()
-    return JSONResponse(status_code=200, content=successResponse(result=result))
+    return successResponse(result=result)
 
 
-@uniqueViolationRouter.post("")
+@uniqueViolationRouter.post("", response_model=SuccessResponse[TransactionUniqueResult],
+                            response_model_exclude_unset=True, responses=apiErrorResponses(401, 409, 500))
 async def testUniqueViolation(user=Depends(getCurrentUser)):
     """
     설명: UNIQUE 제약 충돌 시나리오를 실행하고 롤백 결과를 409로 매핑. 호출 맥락의 제약을 기준으로 동작 기준 확정
@@ -58,7 +50,7 @@ async def testUniqueViolation(user=Depends(getCurrentUser)):
     """
     try:
         await TransactionService.testUniqueViolation()
-        return JSONResponse(status_code=200, content=successResponse(result={"ok": True}))
+        return successResponse(result={"ok": True})
     except Exception as exc:
         if isUniqueConstraintViolation(exc):
             return JSONResponse(

@@ -1,54 +1,3 @@
--- name: sampleBootstrap.createConfigTable
-CREATE TABLE IF NOT EXISTS T_SAMPLE_CONFIG (
-       CONFIG_KEY TEXT PRIMARY KEY,
-       CONFIG_JSON TEXT NOT NULL,
-       REG_DT TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-       UPD_DT TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
--- name: sampleBootstrap.createTaskTable
-CREATE TABLE IF NOT EXISTS T_SAMPLE_TASK (
-       TASK_NO BIGSERIAL PRIMARY KEY,
-       DATA_NM TEXT NOT NULL,
-       DATA_DESC TEXT,
-       OWNER_NM TEXT,
-       STAT_CD TEXT NOT NULL,
-       AMT REAL,
-       ATTACH_NM TEXT,
-       REG_DT TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
--- name: sampleBootstrap.createFormTable
-CREATE TABLE IF NOT EXISTS T_SAMPLE_FORM_SUBMIT (
-       FORM_NO BIGSERIAL PRIMARY KEY,
-       USER_NM TEXT NOT NULL,
-       USER_EML TEXT NOT NULL,
-       PHONE_TXT TEXT NOT NULL,
-       CATEGORY_CD TEXT NOT NULL,
-       START_DT TEXT NOT NULL,
-       END_DT TEXT NOT NULL,
-       BUDGET_RANGE_TXT TEXT NOT NULL,
-       REQUIREMENT_TXT TEXT,
-       FEATURE_JSON TEXT,
-       REF_URL TEXT,
-       ATTACH_NM TEXT,
-       REG_DT TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
--- name: sampleBootstrap.createAdminUserTable
-CREATE TABLE IF NOT EXISTS T_SAMPLE_ADMIN_USER (
-       USER_NO BIGSERIAL PRIMARY KEY,
-       USER_NM TEXT NOT NULL,
-       USER_EML TEXT NOT NULL UNIQUE,
-       ROLE_CD TEXT NOT NULL,
-       STAT_CD TEXT NOT NULL,
-       NOTIFY_EMAIL INTEGER NOT NULL DEFAULT 0,
-       NOTIFY_SMS INTEGER NOT NULL DEFAULT 0,
-       NOTIFY_PUSH INTEGER NOT NULL DEFAULT 0,
-       PROFILE_IMG_URL TEXT,
-       REG_DT TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
 -- name: sampleBootstrap.seedTasks
 INSERT INTO T_SAMPLE_TASK (
        DATA_NM,
@@ -226,26 +175,15 @@ VALUES ( :title,
          :status,
          :amount,
          :attachmentName
-       );
-
--- name: sample.taskFindCreatedCandidate
-SELECT TASK_NO AS "taskNo"
+       )
+RETURNING TASK_NO AS "taskNo"
      , DATA_NM AS "dataNm"
      , DATA_DESC AS "dataDesc"
      , OWNER_NM AS "ownerNm"
      , STAT_CD AS "statCd"
      , AMT AS "amt"
      , ATTACH_NM AS "attachNm"
-     , REG_DT AS "regDt"
-  FROM T_SAMPLE_TASK
- WHERE DATA_NM = :title
-   AND COALESCE(DATA_DESC, '') = COALESCE(:description, '')
-   AND COALESCE(OWNER_NM, '') = COALESCE(:owner, '')
-   AND STAT_CD = :status
-   AND COALESCE(AMT, 0) = COALESCE(:amount, 0)
-   AND COALESCE(ATTACH_NM, '') = COALESCE(:attachmentName, '')
- ORDER BY TASK_NO DESC
- LIMIT 1;
+     , REG_DT AS "regDt";
 
 -- name: sample.taskUpdate
 UPDATE T_SAMPLE_TASK
@@ -287,7 +225,20 @@ VALUES ( :name,
          :selectedFeatures,
          :referenceUrl,
          :attachmentName
-       );
+       )
+RETURNING FORM_NO AS "formNo"
+     , USER_NM AS "userNm"
+     , USER_EML AS "userEml"
+     , PHONE_TXT AS "phoneTxt"
+     , CATEGORY_CD AS "categoryCd"
+     , START_DT AS "startDt"
+     , END_DT AS "endDt"
+     , BUDGET_RANGE_TXT AS "budgetRangeTxt"
+     , REQUIREMENT_TXT AS "requirementTxt"
+     , FEATURE_JSON AS "featureJson"
+     , REF_URL AS "refUrl"
+     , ATTACH_NM AS "attachNm"
+     , REG_DT AS "regDt";
 
 -- name: sample.formSubmitLatest
 SELECT FORM_NO AS "formNo"

@@ -51,6 +51,16 @@ SERVICE_ERROR_SPECS: dict[str, ServiceErrorSpec] = {
         responseCode="AUTH_503_DB_NOT_READY",
         defaultMessage="database not ready",
     ),
+    "AUTH_503_RUNTIME_CONFIG": ServiceErrorSpec(
+        statusCode=503,
+        responseCode="AUTH_503_RUNTIME_CONFIG",
+        defaultMessage="runtime state configuration is invalid",
+    ),
+    "IDEMPOTENCY_503_RUNTIME_CONFIG": ServiceErrorSpec(
+        statusCode=503,
+        responseCode="IDEMPOTENCY_503_RUNTIME_CONFIG",
+        defaultMessage="runtime state configuration is invalid",
+    ),
     "IDEMPOTENCY_422_INVALID_INPUT": ServiceErrorSpec(
         statusCode=422,
         responseCode="IDEMPOTENCY_422_INVALID_INPUT",
@@ -132,24 +142,11 @@ class ServiceError(Exception):
 
 
 def resolveServiceErrorCode(error: Exception | str | None) -> str | None:
-    """
-    설명: 서비스 예외/코드 문자열에서 표준 에러 코드 추출
-    처리 규칙: 문자열 입력은 trim 후 사용하고, 예외 입력은 code 속성/args[0] 순서로 해석
-    반환값: 공백이 제거된 코드 문자열 또는 None
-    갱신일: 2026-03-02
-    """
+    """Accept explicitly supplied service codes, never third-party exception metadata."""
+    if isinstance(error, ServiceError):
+        return error.code or None
     if isinstance(error, str):
-        normalized = error.strip()
-        return normalized or None
-    if error is None:
-        return None
-    codeValue = getattr(error, "code", None)
-    if isinstance(codeValue, str) and codeValue.strip():
-        return codeValue.strip()
-    if error.args:
-        firstArg = error.args[0]
-        if isinstance(firstArg, str) and firstArg.strip():
-            return firstArg.strip()
+        return error.strip() or None
     return None
 
 

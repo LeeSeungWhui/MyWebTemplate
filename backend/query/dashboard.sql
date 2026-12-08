@@ -108,7 +108,7 @@ DELETE
 RETURNING DATA_NO AS "dataNo";
 
 -- name: dashboard.sqliteAffectedRows
-SELECT changes() AS "affectedRows";
+SELECT CHANGES() AS "affectedRows";
 
 -- name: dashboard.mysqlAffectedRows
 SELECT ROW_COUNT() AS "affectedRows";

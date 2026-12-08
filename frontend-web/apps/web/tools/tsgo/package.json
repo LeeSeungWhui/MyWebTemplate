@@ -1,0 +1,11 @@
+{
+  "name": "@myweb/web-tsgo",
+  "private": true,
+  "version": "0.0.0",
+  "bin": {
+    "tsgo": "./tsgo.mjs"
+  },
+  "peerDependencies": {
+    "typescript": "7.0.2"
+  }
+}

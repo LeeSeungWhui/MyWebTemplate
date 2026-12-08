@@ -1,5 +1,4 @@
 import asyncio
-import os
 import tempfile
 from pathlib import Path
 import time
@@ -142,21 +141,11 @@ def testInlineLiteralGuardRejectsDirectNamedStaticSqlAndDoesNotExecute():
 
     calls: list[str] = []
 
-    async def unexpectedExecute(**kwargs):
-        calls.append(f"execute:{kwargs['query']}")
-        raise AssertionError("database.execute should not be called")
+    async def unexpectedRun(**kwargs):
+        calls.append(kwargs["operation"])
+        raise AssertionError("Driver must not be called")
 
-    async def unexpectedFetchOne(**kwargs):
-        calls.append(f"fetchOne:{kwargs['query']}")
-        raise AssertionError("database.fetch_one should not be called")
-
-    async def unexpectedFetchAll(**kwargs):
-        calls.append(f"fetchAll:{kwargs['query']}")
-        raise AssertionError("database.fetch_all should not be called")
-
-    manager.database.execute = unexpectedExecute
-    manager.database.fetch_one = unexpectedFetchOne
-    manager.database.fetch_all = unexpectedFetchAll
+    manager._run = unexpectedRun
 
     async def runDirectCalls():
         with pytest.raises(ValueError):
@@ -197,18 +186,18 @@ def testInlineLiteralGuardAllowsRegistrySourcedStaticSql():
     query = "SELECT * FROM T_USER WHERE USER_ID = 'demo@demo.demo'"
     manager.queryManager.setAll({"user.demoLookup": query}, {}, {})
 
-    calls: list[tuple[str, str, dict[str, object]]] = []
+    calls = []
 
-    async def fakeExecute(*, query: str, values: dict[str, object]):
-        calls.append(("execute", query, values))
+    async def fakeExecute(*, query, values, operation):
+        calls.append((operation, query, values))
         return 1
 
-    manager.database.execute = fakeExecute
+    manager._run = fakeExecute
 
     result = asyncio.run(manager.executeQuery("user.demoLookup"))
 
     assert result == 1
-    assert calls == [("execute", query, {})]
+    assert calls == [("execute", query, None)]
 
 
 def testSqlRenderedLiteralMasksSensitiveParams():

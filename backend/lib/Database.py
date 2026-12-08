@@ -7,20 +7,86 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
+import sqlite3
 import threading
 import time
+from collections.abc import AsyncGenerator, Generator
+from contextlib import asynccontextmanager, contextmanager
 from typing import Any
 import contextvars
-from urllib.parse import urlsplit, urlunsplit
 
-from databases import Database
+from sqlalchemy import event, text
+from sqlalchemy.engine import URL, make_url
+from sqlalchemy.exc import DBAPIError, TimeoutError as PoolTimeoutError
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
+
+from lib.Config import DatabasePoolSettings
 from lib.Logger import logger
 from lib.ServiceError import ServiceError
 from lib.SqlLoader import parseSqlFile, scanSqlQueries
-from sqlalchemy import MetaData
+
+
+@contextmanager
+def mapUnavailableDatabase() -> Generator[None]:
+    """Translate driver and pool connection failures without recoding ordinary SQL errors."""
+    try:
+        yield
+    except (PoolTimeoutError, OSError) as error:
+        raise ServiceError("DB_NOT_READY") from error
+    except DBAPIError as error:
+        if error.connection_invalidated:
+            raise ServiceError("DB_NOT_READY") from error
+        raise
+
+
+def isUniqueViolationError(error: BaseException | None) -> bool:
+    """Prefer the nearest driver error's metadata over localized or echoed SQL text."""
+    if error is None:
+        return False
+
+    pending = [error]
+    visited: dict[int, BaseException] = {}
+    while pending:
+        current = pending.pop()
+        errorId = id(current)
+        if errorId in visited:
+            continue
+        visited[errorId] = current
+
+        sqlstate = getattr(current, "sqlstate", None)
+        pgcode = getattr(current, "pgcode", None)
+        sqliteCode = getattr(current, "sqlite_errorcode", None)
+        firstArg = current.args[0] if current.args else None
+        hasMysqlCode = type(firstArg) is int
+        if (
+            "23505" in (sqlstate, pgcode)
+            or (hasMysqlCode and firstArg == 1062)
+            or sqliteCode in (sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY, sqlite3.SQLITE_CONSTRAINT_UNIQUE)
+        ):
+            return True
+        if any(code is not None for code in (sqlstate, pgcode, sqliteCode)) or hasMysqlCode:
+            return False
+        if type(current).__name__ == "UniqueViolationError":
+            return True
+
+        # LIFO: unwrap the driver first, then explicit cause, then implicit context.
+        for linked in (current.__context__, current.__cause__, getattr(current, "orig", None)):
+            if isinstance(linked, BaseException):
+                pending.append(linked)
+
+    duplicateTokens = (
+        "duplicate key", "duplicate entry", "unique constraint failed", "violates unique constraint",
+    )
+    for current in visited.values():
+        message = str(current).lower()
+        if any(token in message for token in duplicateTokens):
+            return True
+    return False
+
 
 try:
     from watchdog.events import FileSystemEvent, FileSystemEventHandler
@@ -36,11 +102,25 @@ except Exception:
     Observer = None  # type: ignore[assignment]
     watchdogAvailable = False
 
-# =========================
-# 모듈 전역 상태
-# =========================
+class DatabaseRegistry(dict[str, "DatabaseManager"]):
+    """Own the named pools and keep startup and shutdown lifecycle operations together."""
 
-dbManagers: dict[str, "DatabaseManager"] = {}
+    async def start(self, name: str, manager: DatabaseManager) -> None:
+        """Register before probing so readiness still sees a failed primary target."""
+        self[name] = manager
+        await manager.connect()
+
+    async def close(self) -> None:
+        """Dispose every registered pool independently and release its registry entry."""
+        for manager in self.values():
+            try:
+                await manager.disconnect()
+            except Exception as error:
+                logger.error(f"database disconnect failed: {type(error).__name__}")
+        self.clear()
+
+
+dbManagers = DatabaseRegistry()
 
 # 기본 DB 이름(템플릿 기본값은 main_db)
 primaryDbName: str | None = None
@@ -64,7 +144,7 @@ reloadPublicationLock = threading.Lock()
 sqlCountVar: contextvars.ContextVar[list[int] | None] = contextvars.ContextVar("sql_count", default=None)
 
 SENSITIVE_SQL_PARAM_NAME_PATTERN = re.compile(
-    r"(pass(word)?|pwd|secret|token|refresh|access|auth|cookie|session|csrf|email|eml|phone|mobile|tel|ssn|rrn|card|account|acct|bank)",
+    r"(pass(word)?|pwd|secret|token|refresh|access|auth|cookie|session|ciphertext|csrf|email|eml|phone|mobile|tel|ssn|rrn|card|account|acct|bank)",
     re.IGNORECASE,
 )
 EMAIL_LITERAL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -128,48 +208,13 @@ SQL_PREDICATE_CLAUSE_PATTERN = re.compile(
 )
 
 
-def maskDatabaseUrl(url: str) -> str:
-    """
- 설명: DB 접속 URL에서 자격증명(password) 마스킹해 로그에 노출되지 않게
-    처리 규칙: URL 파싱이 실패하면 정규식 대체 마스킹을 시도하고, 최종 실패 시 <redacted>를 반환
-    갱신일: 2026-02-06
-    """
-    if not url or not isinstance(url, str):
-        return ""
-    try:
-        urlParts = urlsplit(url)
-        if not urlParts.netloc or "@" not in urlParts.netloc:
-            return url
-        userInfo, hostInfo = urlParts.netloc.rsplit("@", 1)
-        if ":" in userInfo:
-            user, ignoredPassword = userInfo.split(":", 1)
-            if ignoredPassword:
-                safeUserInfo = f"{user}:***"
-            else:
-                safeUserInfo = userInfo
-        else:
-            safeUserInfo = userInfo
-        safeNetloc = f"{safeUserInfo}@{hostInfo}"
-        return urlunsplit(
-            (urlParts.scheme, safeNetloc, urlParts.path, urlParts.query, urlParts.fragment)
-        )
-    except Exception:
-        try:
-            return re.sub(r"(^[a-zA-Z][a-zA-Z0-9+.-]*://[^:@/]+):[^@/]*@", r"\\1:***@", url)
-        except Exception:
-            return "<redacted>"
-
-
 def getSqlCount() -> int:
-    """설명: 현재 요청 컨텍스트의 SQL 실행 누계 반환 반환값: 정수 카운트(예외 시 0). 갱신일: 2025-11-12"""
-    try:
-        counter = sqlCountVar.get()
-        if counter is None:
-            counter = [0]
-            sqlCountVar.set(counter)
-        return int(counter[0])
-    except Exception:
-        return 0
+    """Read the count, seeding a shared counter before any child tasks are spawned."""
+    counter = sqlCountVar.get()
+    if counter is None:
+        counter = [0]
+        sqlCountVar.set(counter)
+    return counter[0]
 
 
 def setPrimaryDbName(name: str) -> None:
@@ -195,12 +240,7 @@ def getPrimaryDbName() -> str:
     if "main_db" in dbManagers:
         return "main_db"
     if dbManagers:
-
-        # 키가 여러 개면 사전순 첫 번째를 사용
-        try:
-            return sorted(dbManagers.keys())[0]
-        except Exception:
-            return next(iter(dbManagers.keys()))
+        return min(dbManagers)
     return "main_db"
 
 
@@ -212,23 +252,17 @@ def getManager(name: str | None = None) -> "DatabaseManager" | None:
 
 def incSqlCount(n: int = 1) -> None:
     """설명: 현재 컨텍스트 SQL 카운터 증 부작용: sqlCountVar 값 n만큼 증가. 갱신일: 2025-11-12"""
-    try:
-        counter = sqlCountVar.get()
-        if counter is None:
-            counter = [0]
-            sqlCountVar.set(counter)
-        counter[0] += int(n)
-    except Exception:
-        pass
+    counter = sqlCountVar.get()
+    if counter is None:
+        counter = [0]
+        sqlCountVar.set(counter)
+    counter[0] += n
 
 
 def resetSqlCount() -> None:
     """설명: 현재 컨텍스트 SQL 카운터 0 초기화 부작용: sqlCountVar 값 0으로 재설정. 갱신일: 2026-02-22"""
-    try:
-        # 새 mutable counter를 발급해 이후 컨텍스트를 기존 child task와 분리한다.
-        sqlCountVar.set([0])
-    except Exception:
-        pass
+    # 새 mutable counter를 발급해 이후 컨텍스트를 기존 child task와 분리한다.
+    sqlCountVar.set([0])
 
 
 class QueryManager:
@@ -264,14 +298,31 @@ class QueryManager:
 
 
 class DatabaseManager:
-    """설명: databases. Database 래퍼로 실행/바인딩 검증 담당 갱신일: 2025-11-12"""
+    """Lifespan-owned async pool and named-query execution."""
 
-    def __init__(self, databaseUrl: str):
-        """설명: DB 연결 URL 기반 클라이언트 준비 부작용: databases.Database 및 QueryManager 참조 초기화. 갱신일: 2025-11-12"""
-        self.databaseUrl = databaseUrl
-        self.database = Database(databaseUrl)
-        self.metadata = MetaData()
+    def __init__(self, databaseUrl: str | URL, *, poolSettings: DatabasePoolSettings | None = None):
+        """Resolve a supported async dialect without opening a connection."""
+        url = make_url(databaseUrl)
+        driver = {
+            "postgresql": "postgresql+asyncpg",
+            "postgres": "postgresql+asyncpg",
+            "sqlite": "sqlite+aiosqlite",
+            "mysql": "mysql+aiomysql",
+            "mariadb": "mysql+aiomysql",
+        }[url.get_backend_name()]
+        self._url = url.set(drivername=driver)
+        self.databaseUrl = self._url.render_as_string(hide_password=True)
+        self._poolSettings = poolSettings
+        self.engine: AsyncEngine | None = None
+        self.connectionContext: contextvars.ContextVar[tuple[asyncio.Task[Any] | None, AsyncConnection] | None] = (
+            contextvars.ContextVar("transaction_connection", default=None)
+        )
         self.queryManager = QueryManager.getInstance()
+
+    @property
+    def dialectName(self) -> str:
+        """Return the configured database dialect without exposing its URL."""
+        return self._url.get_backend_name()
 
     def maskParams(self, values: dict[str, Any] | None) -> dict[str, str]:
         """설명: 로그에 사용할 파라미터 키만 노출 반환값: 입력 키 유지하고 값 모두 ***로 치환한 dict. 갱신일: 2025-11-12"""
@@ -435,20 +486,6 @@ class DatabaseManager:
         if len(text) <= maxLength:
             return text
         return f"{text[:maxLength]} …(truncated)"
-
-    def mapDatabaseBackendRuntimeError(self, error: Exception) -> Exception:
-        """
-        설명: 런타임 DB backend 중단 예외를 서비스 계층 공통 코드로 정규화
-        처리 규칙: query not found(ValueError)는 그대로 유지하고, known backend-not-running만 DB_NOT_READY로 승격
-        반환값: 재전파할 원본 예외 또는 ServiceError("DB_NOT_READY")
-        갱신일: 2026-06-24
-        """
-        if isinstance(error, ValueError):
-            return error
-        message = str(error or "").strip().lower()
-        if isinstance(error, AssertionError) and "databasebackend is not running" in message:
-            return ServiceError("DB_NOT_READY")
-        return error
 
     def shouldRevealSqlLiteralValues(self) -> bool:
         """
@@ -729,148 +766,145 @@ class DatabaseManager:
             )
             raise ValueError("DB_400_PARAM_UNUSED")
 
-    async def connect(self):
-        """설명: DB 연결 시작 및 SQLite 튜닝 적용 부작용: 연결 성립 후 WAL/timeout/synchronous pragma 시도. 갱신일: 2025-11-12"""
-        await self.database.connect()
-        logger.info(f"Connected to database {maskDatabaseUrl(self.databaseUrl)}")
+    async def connect(self) -> None:
+        """Open and probe the pool; dispose it if startup fails or is cancelled."""
+        if self.engine is not None:
+            return
+        # In-memory SQLite uses StaticPool, which has no queue sizing options.
+        poolOptions = (self._poolSettings or {}) if self._url.database != ":memory:" else {}
+        engine = create_async_engine(self._url, pool_pre_ping=True, hide_parameters=True, **poolOptions)
+        if self._url.get_backend_name() == "sqlite":
+            @event.listens_for(engine.sync_engine, "connect")
+            def configureSqlite(dbapiConnection, _record) -> None:
+                # Explicit BEGIN keeps SQLite's first savepoint inside the outer transaction.
+                dbapiConnection.isolation_level = None
+                cursor = dbapiConnection.cursor()
+                try:
+                    cursor.execute("PRAGMA journal_mode=WAL")
+                    cursor.execute("PRAGMA busy_timeout=3000")
+                    cursor.execute("PRAGMA synchronous=NORMAL")
+                    cursor.execute("PRAGMA foreign_keys=ON")
+                finally:
+                    cursor.close()
 
-        # SQLite 잠금 오류를 줄이기 위한 pragma 적용
+            @event.listens_for(engine.sync_engine, "begin")
+            def beginSqlite(connection) -> None:
+                connection.exec_driver_sql("BEGIN")
+
         try:
-            if (self.databaseUrl or "").startswith("sqlite"):
-                await self.database.execute("PRAGMA journal_mode=WAL;")
-                await self.database.execute("PRAGMA busy_timeout=3000;")
-                await self.database.execute("PRAGMA synchronous=NORMAL;")
-        except Exception:
-            pass
+            async with engine.connect() as connection:
+                await connection.exec_driver_sql("SELECT 1")
+        except BaseException:
+            await engine.dispose()
+            raise
+        self.engine = engine
+        logger.info(f"Connected to database {self.databaseUrl}")
 
-    async def disconnect(self):
-        """설명: 데이터베이스 연결 종료 부작용: pool/session 리소스 해제. 갱신일: 2025-11-12"""
-        await self.database.disconnect()
+    async def disconnect(self) -> None:
+        """Dispose of all idle pool connections at lifespan shutdown."""
+        engine, self.engine = self.engine, None
+        if engine is not None:
+            await engine.dispose()
+
+    def activeConnection(self) -> AsyncConnection | None:
+        """Return this task's transaction connection, never a parent's inherited connection."""
+        context = self.connectionContext.get()
+        return context[1] if context is not None and context[0] is asyncio.current_task() else None
+
+    def requireEngine(self) -> AsyncEngine:
+        """Map use before or after lifespan to the standard not-ready error."""
+        if self.engine is None:
+            raise ServiceError("DB_NOT_READY")
+        return self.engine
+
+    def transaction(self, *, isolation: str | None = None):
+        """Apply the shared transaction scope to this manager."""
+        from lib.Transaction import transactionScope
+
+        return transactionScope(self, isolation=isolation)
+
+    @asynccontextmanager
+    async def statementConnection(self) -> AsyncGenerator[AsyncConnection]:
+        """Reuse an enclosing transaction or commit the standalone statement on success.
+
+        Row-returning statements can also write (e.g. INSERT ... RETURNING).
+        """
+        active = self.activeConnection()
+        if active is not None:
+            yield active
+        else:
+            async with self.requireEngine().begin() as connection:
+                yield connection
+
+    async def _run(self, *, query: str, values: dict[str, Any] | None, operation: str) -> Any:
+        """Execute with SQLAlchemy's bound parameters and consume results before releasing the connection."""
+        # SQLAlchemy text() also scans literal/comment text for binds; use the same lexer as validation.
+        sql = "".join(
+            re.sub(r"(?<!:)(:[a-zA-Z_][a-zA-Z0-9_]*)(?=::)", r"(\1)", raw)
+            if kind == "code" else re.sub(r":(?=\w)", r"\\:", raw)
+            for kind, raw in self.scanSqlSegments(query)
+        )
+        with mapUnavailableDatabase():
+            async with self.statementConnection() as connection:
+                result = await connection.execute(text(sql), values)
+                if operation == "execute":
+                    if self._url.get_backend_name() in {"sqlite", "mysql"} and query.lstrip().upper().startswith("INSERT"):
+                        return result.lastrowid
+                    return result.rowcount
+                if operation == "fetchOne":
+                    row = result.mappings().first()
+                    return dict(row) if row is not None else None
+                return [dict(row) for row in result.mappings()]
+
+    async def _execute(
+        self, operation: str, query: str, values: dict[str, Any] | None, queryName: str | None,
+    ) -> Any:
+        """Apply validation, masked logging and accounting uniformly to each statement."""
+        self._validateBindParameters(query, values, queryName, allowStaticSqlLiteralPredicate=queryName is not None and operation.endswith("Query"))
+        mode = operation.removesuffix("Query")
+        self.logQuery(mode, query, values, queryName)
+        incSqlCount()
+        result = await self._run(query=query, values=values, operation=mode)
+        if mode == "execute":
+            logger.info(f"rows_affected={result}")
+        else:
+            count = len(result) if mode == "fetchAll" else int(result is not None)
+            logger.info(f"rows_returned={count}")
+        return result
+
+    def _namedSql(self, queryName: str) -> str:
+        """Resolve a registered query key or reject it before touching the driver."""
+        query = self.queryManager.getQuery(queryName)
+        if not query:
+            raise ValueError(f"Query not found: {queryName}")
+        return query
 
     async def execute(self, query: str, values: dict[str, Any] | None = None, queryName: str | None = None) -> Any:
-        """
- 설명: INSERT/UPDATE/DELETE 결과(영향 행) 전달하는 쓰기 전용 실행 진입점
-        처리 규칙: 바인드 파라미터를 검증한 뒤 query 로깅과 SQL 카운터 증가를 함께 수행
-        반환값: DB 드라이버가 반환한 영향 행 수 또는 실행 결과 값
-        갱신일: 2025-11-12
-        """
-        self._validateBindParameters(query, values, queryName=queryName, allowStaticSqlLiteralPredicate=False)
-        self.logQuery("execute", query, values, queryName)
-        incSqlCount()
-        try:
-            result = await self.database.execute(query=query, values=values or {})
-        except Exception as error:
-            raise self.mapDatabaseBackendRuntimeError(error) from error
-        logger.info(f"rows_affected={result}")
-        return result
+        """Execute raw SQL with checked binds and return row count or a dialect insert ID."""
+        return await self._execute("execute", query, values, queryName)
 
-    async def fetchOne(
-        self, query: str, values: dict[str, Any] | None = None, queryName: str | None = None
-    ) -> dict[str, Any] | None:
-        """
- 설명: 조회 결과 단일 dict 형태로 정규화해 전달하 단건 조회 헬퍼
-        처리 규칙: 결과가 없으면 None을 반환하고, 조회 성공/실패와 관계없이 SQL 카운터를 증가시킨
-        반환값: 조회된 단일 행(dict) 또는 None
-        갱신일: 2025-11-12
-        """
-        self._validateBindParameters(query, values, queryName=queryName, allowStaticSqlLiteralPredicate=False)
-        self.logQuery("fetchOne", query, values, queryName)
-        incSqlCount()
-        try:
-            result = await self.database.fetch_one(query=query, values=values or {})
-        except Exception as error:
-            raise self.mapDatabaseBackendRuntimeError(error) from error
-        if result is not None:
-            data: dict[str, Any] = dict(result)
-            logger.info("rows_returned=1")
-            return data
-        else:
-            logger.info("rows_returned=0")
-            return None
+    async def fetchOne(self, query: str, values: dict[str, Any] | None = None, queryName: str | None = None) -> dict[str, Any] | None:
+        """Return the first raw-query row as a plain dictionary, or None."""
+        return await self._execute("fetchOne", query, values, queryName)
 
-    async def fetchAll(
-        self, query: str, values: dict[str, Any] | None = None, queryName: str | None = None
-    ) -> list[dict[str, Any]] | None:
-        """
- 설명: 조회 결과 dict 리스트 형태로 정규화해 전달하 다건 조회 헬퍼
-        처리 규칙: 결과가 없으면 None을 반환하고, 조회 성공/실패와 관계없이 SQL 카운터를 증가시킨
-        반환값: dict 리스트 또는 None
-        갱신일: 2025-11-12
-        """
-        self._validateBindParameters(query, values, queryName=queryName, allowStaticSqlLiteralPredicate=False)
-        self.logQuery("fetchAll", query, values, queryName)
-        incSqlCount()
-        try:
-            result = await self.database.fetch_all(query=query, values=values or {})
-        except Exception as error:
-            raise self.mapDatabaseBackendRuntimeError(error) from error
-        if result is not None:
-            data: list[dict[str, Any]] = [{column: row[column] for column in row.keys()} for row in result]  # type: ignore[index]
-            logger.info(f"rows_returned={len(data)}")
-            return data
-        else:
-            logger.info("rows_returned=0")
-            return None
+    async def fetchAll(self, query: str, values: dict[str, Any] | None = None, queryName: str | None = None) -> list[dict[str, Any]]:
+        """Return all raw-query rows as plain dictionaries."""
+        return await self._execute("fetchAll", query, values, queryName)
 
     async def executeQuery(self, queryName: str, values: dict[str, Any] | None = None) -> Any:
-        """설명: 등록된 이름 기반 쿼리 실행 실패 동작: queryName 미등록이면 ValueError 발생. 갱신일: 2025-11-12"""
-        query = self.queryManager.getQuery(queryName)
-        if not query:
-            logger.info(f"cannot find query name : {queryName}")
-            raise ValueError(f"Query not found: {queryName}")
-        self._validateBindParameters(query, values, queryName=queryName, allowStaticSqlLiteralPredicate=True)
-        self.logQuery("execute", query, values, queryName)
-        incSqlCount()
-        try:
-            result = await self.database.execute(query=query, values=values or {})
-        except Exception as error:
-            raise self.mapDatabaseBackendRuntimeError(error) from error
-        logger.info(f"rows_affected={result}")
-        return result
+        """Execute a registered write with its named bind values."""
+        return await self._execute("executeQuery", self._namedSql(queryName), values, queryName)
 
     async def fetchOneQuery(self, queryName: str, values: dict[str, Any] | None = None) -> dict[str, Any] | None:
-        """설명: 등록 쿼리 중 단일 행 조회 실패 동작: queryName 미등록이면 ValueError 발생. 갱신일: 2025-11-12"""
-        query = self.queryManager.getQuery(queryName)
-        if not query:
-            logger.info(f"cannot find query name : {queryName}")
-            raise ValueError(f"Query not found: {queryName}")
-        self._validateBindParameters(query, values, queryName=queryName, allowStaticSqlLiteralPredicate=True)
-        self.logQuery("fetchOne", query, values, queryName)
-        incSqlCount()
-        try:
-            result = await self.database.fetch_one(query=query, values=values or {})
-        except Exception as error:
-            raise self.mapDatabaseBackendRuntimeError(error) from error
-        if result is not None:
-            data: dict[str, Any] = dict(result)
-            logger.info("rows_returned=1")
-            return data
-        else:
-            logger.info("rows_returned=0")
-            return None
+        """Read one row using a registered query key."""
+        return await self._execute("fetchOneQuery", self._namedSql(queryName), values, queryName)
 
-    async def fetchAllQuery(
-        self, queryName: str, values: dict[str, Any] | None = None
-    ) -> list[dict[str, Any]] | None:
-        """설명: 등록 쿼리 중 여러 행 조회 실패 동작: queryName 미등록이면 ValueError 발생. 갱신일: 2025-11-12"""
-        query = self.queryManager.getQuery(queryName)
-        if not query:
-            logger.info(f"cannot find query name : {queryName}")
-            raise ValueError(f"Query not found: {queryName}")
-        self._validateBindParameters(query, values, queryName=queryName, allowStaticSqlLiteralPredicate=True)
-        self.logQuery("fetchAll", query, values, queryName)
-        incSqlCount()
-        try:
-            result = await self.database.fetch_all(query=query, values=values or {})
-        except Exception as error:
-            raise self.mapDatabaseBackendRuntimeError(error) from error
-        if result is not None:
-            data: list[dict[str, Any]] = [{column: row[column] for column in row.keys()} for row in result]  # type: ignore[index]
-            logger.info(f"rows_returned={len(data)}")
-            return data
-        else:
-            logger.info("rows_returned=0")
-            return None
+    async def fetchAllQuery(self, queryName: str, values: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        """Read all rows using a registered query key."""
+        return await self._execute("fetchAllQuery", self._namedSql(queryName), values, queryName)
+
+    executeRaw = execute
+    fetchOneRaw = fetchOne
 
 # =========================
 # 쿼리 로더 설정 및 동작

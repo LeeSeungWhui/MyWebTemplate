@@ -1,13 +1,15 @@
 import asyncio
 import json
 import os
+import subprocess
 import sys
+from configparser import ConfigParser
 
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from lib.ServiceError import ServiceError, buildMappedErrorResponse
+from lib.ServiceError import ServiceError, buildMappedErrorResponse, resolveServiceErrorCode
 
 
 baseDir = os.path.dirname(os.path.dirname(__file__))
@@ -77,14 +79,10 @@ def testShutdownCleanupContinuesAfterResourceFailures(monkeypatch):
         def join(self):
             events.append("observer:join")
 
-    monkeypatch.setattr(
-        server.DB,
-        "dbManagers",
-        {
-            "first": FakeManager("first", shouldFail=True),
-            "second": FakeManager("second"),
-        },
-    )
+    registry = server.DB.DatabaseRegistry()
+    monkeypatch.setitem(registry, "first", FakeManager("first", shouldFail=True))
+    monkeypatch.setitem(registry, "second", FakeManager("second"))
+    monkeypatch.setattr(server.DB, "dbManagers", registry)
     monkeypatch.setattr(server, "sqlObserver", FakeObserver())
 
     asyncio.run(server.onShutdown())
@@ -95,6 +93,245 @@ def testShutdownCleanupContinuesAfterResourceFailures(monkeypatch):
         "observer:stop",
         "observer:join",
     ]
+
+
+@pytest.mark.parametrize("appEnv", ["dev", "test", "prod", None, "unknown"])
+@pytest.mark.parametrize("dbType", ["postgresql", "mysql", "mariadb", "sqlite"])
+def testLifespanRejectsNonTestTargetBeforeAnyConnection(monkeypatch, tmp_path, appEnv, dbType):
+    import server
+
+    if appEnv is None:
+        monkeypatch.delenv("APP_ENV", raising=False)
+    else:
+        monkeypatch.setenv("APP_ENV", appEnv)
+    monkeypatch.delenv("MYWEB_ALLOW_NON_TEST_DB", raising=False)
+    config = ConfigParser()
+    config["DATABASE"] = {"type": "postgresql", "database": "first_test"}
+    forbiddenTarget = str(tmp_path / "live.db") if dbType == "sqlite" else "live"
+    config["DATABASE_SECOND"] = {"type": dbType, "database": forbiddenTarget}
+    monkeypatch.setattr(server, "getConfig", lambda: config)
+
+    def unexpectedDb(*args):
+        pytest.fail("startup attempted to initialize a DB before validating all targets")
+
+    monkeypatch.setattr(server, "DatabaseManager", unexpectedDb)
+    with pytest.raises(RuntimeError, match="Non-test database target"):
+        with TestClient(server.app):
+            pytest.fail("the lifespan unexpectedly started")
+
+
+def testUnspecifiedBackendConfigRejectsDefaultTargetBeforeConnection(monkeypatch, tmp_path):
+    import server
+    from lib import Config
+
+    monkeypatch.delenv("BACKEND_CONFIG", raising=False)
+    monkeypatch.delenv("MYWEB_ALLOW_NON_TEST_DB", raising=False)
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setattr(Config, "configCache", None)
+    monkeypatch.setattr(Config, "configCachePath", None)
+    (tmp_path / "config.ini").write_text(
+        "[DATABASE]\ntype = postgresql\ndatabase = mywebtemplate\n"
+        "[AUTH]\nsecret_key = fixture-only\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(Config, "backendDir", lambda: str(tmp_path))
+
+    def unexpectedDb(*args):
+        pytest.fail("startup attempted to initialize the default DB")
+
+    monkeypatch.setattr(server, "DatabaseManager", unexpectedDb)
+    with pytest.raises(RuntimeError, match="Non-test database target"):
+        with TestClient(server.app):
+            pytest.fail("the lifespan unexpectedly started")
+
+
+@pytest.mark.parametrize("failStartup", [False, True])
+def testLifespanCleansUpOnShutdownAndStartupFailure(monkeypatch, failStartup):
+    import server
+
+    events = []
+
+    class DbFixture:
+        dialectName = "postgresql"
+
+        def __init__(self, dbUrl, **_options):
+            pass
+
+        async def connect(self):
+            events.append("connect")
+
+        async def fetchOneQuery(self, queryName):
+            assert queryName == "common.ping"
+            events.append("ping")
+
+        async def disconnect(self):
+            events.append("disconnect")
+
+    class WatcherFixture:
+        def stop(self):
+            events.append("stop")
+
+        def join(self):
+            events.append("join")
+
+    def configureMail(*args, **kwargs):
+        if failStartup:
+            raise ValueError("fixture rejected")
+
+    monkeypatch.delenv("MAINTENANCE_MODE", raising=False)
+    monkeypatch.setattr(server, "DatabaseManager", DbFixture)
+    monkeypatch.setattr(server, "startWatchingQueryFolder", WatcherFixture)
+    monkeypatch.setattr(server, "configurePasswordResetMail", configureMail)
+
+    if failStartup:
+        with pytest.raises(RuntimeError, match="invalid PASSWORD_RESET configuration"):
+            with TestClient(server.app):
+                pytest.fail("startup failure unexpectedly allowed the app to serve")
+        assert events == ["connect", "disconnect", "stop", "join"]
+    else:
+        with TestClient(server.app) as client:
+            assert client.get("/healthz").status_code == 200
+            assert client.get("/readyz").status_code == 200
+            assert events == ["connect", "ping"]
+        assert events == ["connect", "ping", "disconnect", "stop", "join"]
+
+
+def testInvalidRefreshGraceSettingFailsStartup(monkeypatch):
+    import server
+
+    config = ConfigParser()
+    config.read_dict({"AUTH": {"refresh_grace_ms": "invalid"}, "DATABASE": {"query_watch": "false"}})
+    monkeypatch.setattr(server, "getConfig", lambda: config)
+    with pytest.raises(ValueError, match="AUTH refresh_grace_ms"):
+        with TestClient(server.app):
+            pytest.fail("startup accepted an invalid refresh grace setting")
+
+
+def testInvalidCorsCredentialsSettingFailsAppConstruction():
+    script = """
+from lib.Config import getConfig
+
+getConfig()["CORS"]["allow_credentials"] = "invalid"
+try:
+    import server
+except ValueError as error:
+    if "CORS allow_credentials" not in str(error):
+        raise
+else:
+    raise SystemExit("app accepted invalid CORS credentials setting")
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=baseDir,
+        env={**os.environ, "BACKEND_CONFIG": "config.test.ini"},
+        capture_output=True,
+        timeout=10,
+    )
+    assert result.returncode == 0
+
+
+def testLifespanDrainsAccessLogBeforeCancellingLookupAndDisconnecting(monkeypatch):
+    import server
+    from lib import Middleware, UserAccessLog
+
+    events = []
+
+    async def exercise():
+        started = asyncio.Event()
+
+        async def blockedRemote(*args, **kwargs):
+            started.set()
+            try:
+                await asyncio.Future()
+            finally:
+                events.append("lookup_cancelled")
+
+        async def accessWriter(*, ipGeoLookup, clientIp, **kwargs):
+            try:
+                await ipGeoLookup.resolveIpLocation(clientIp)
+            finally:
+                events.append("access_log_drained")
+
+        class ManagerFixture:
+            def __init__(self, dbUrl, **_options):
+                pass
+
+            async def connect(self):
+                pass
+
+            async def disconnect(self):
+                assert not Middleware._pendingAccessLogTasks
+                assert not server.app.state.ipGeoLookup.inFlight
+                events.append("db_disconnected")
+
+        async def drainWithoutDelay():
+            await Middleware.drainUserAccessLogTasks(timeout=0)
+
+        monkeypatch.setattr(server, "DatabaseManager", ManagerFixture)
+        monkeypatch.setattr(server, "drainUserAccessLogTasks", drainWithoutDelay)
+        monkeypatch.setattr(Middleware, "writeUserAccessLog", accessWriter)
+        monkeypatch.setattr(UserAccessLog, "getIpGeoEnabled", lambda: True)
+        monkeypatch.setattr(UserAccessLog, "getIpGeoFromRemote", blockedRemote)
+        async with server.lifespan(server.app):
+            lookup = server.app.state.ipGeoLookup
+            assert Middleware.scheduleUserAccessLog(
+                lookup, username="fixture", requestId="fixture", method="GET", path="/",
+                statusCode=200, latencyMs=0, sqlCount=0, clientIp="8.8.8.8",
+            )
+            await asyncio.wait_for(started.wait(), timeout=1)
+            remoteTask, = lookup.inFlight.values()
+
+        assert remoteTask.cancelled()
+        assert events == ["access_log_drained", "lookup_cancelled", "db_disconnected"]
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize(
+    ("appEnv", "env", "runtime", "expectedCode"),
+    [
+        ("prod", None, "TEST", 404),
+        ("test", "prod", "TEST", 404),
+        ("dev", None, "PROD", 404),
+        (None, None, "", 404),
+        ("unrecognized", None, "TEST", 404),
+        (None, None, "TEST", 200),
+        ("dev", None, "", 200),
+    ],
+)
+def testApiDocsExposure(appEnv, env, runtime, expectedCode):
+    # Import in a fresh process: the FastAPI routes are fixed at app construction.
+    procEnv = {**os.environ, "BACKEND_CONFIG": "config.test.ini"}
+    for name, value in (("APP_ENV", appEnv), ("ENV", env)):
+        if value is None:
+            procEnv.pop(name, None)
+        else:
+            procEnv[name] = value
+    script = """
+import json
+import sys
+from fastapi.testclient import TestClient
+from lib.Config import getConfig
+
+getConfig()["SERVER"]["runtime"] = sys.argv[1]
+from server import app
+
+# Only exercise HTTP routing here (no lifespan or database connection).
+client = TestClient(app)
+print(json.dumps([client.get(path).status_code for path in (
+    "/docs", "/redoc", "/openapi.json",
+)]))
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script, runtime],
+        cwd=baseDir,
+        env=procEnv,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 0, "docs routing subprocess failed"
+    assert json.loads(result.stdout.splitlines()[-1]) == [expectedCode] * 3
 
 
 def testOperationalSecurityHeadersOnHealthz():
@@ -111,15 +348,10 @@ def testOperationalSecurityHeadersOnHealthz():
 def testOperationalSecurityHeadersOnValidationError():
     from server import app
 
-    testPath = "/__test__/operational/security-validation"
-
-    if not any(getattr(route, "path", None) == testPath for route in app.routes):
-        @app.get(testPath)
-        def operationalSecurityValidationRoute(value: int):
-            return {"value": value}
+    testPath = "/api/v1/sample/tasks"
 
     with TestClient(app) as client:
-        response = client.get(f"{testPath}?value=oops")
+        response = client.get(f"{testPath}?page=oops")
 
     assert response.status_code == 422
     assert response.headers.get("Cache-Control") == "no-store"
@@ -162,7 +394,7 @@ def testOperationalSecurityHeadersOnUnhandledError(monkeypatch):
     monkeypatch.setattr(middleware.logger, "exception", captureLog)
 
     if not any(getattr(route, "path", None) == testPath for route in app.routes):
-        @app.get(testPath)
+        @app.get(testPath, include_in_schema=False)
         def operationalSecurityErrorRoute():
             raise RuntimeError("boom")
 
@@ -190,7 +422,7 @@ def testOperationalSecurityHeadersOnHttpExceptionPreserveAuthHeaders():
     testPath = "/__test__/operational/security-http-exception"
 
     if not any(getattr(route, "path", None) == testPath for route in app.routes):
-        @app.get(testPath)
+        @app.get(testPath, include_in_schema=False)
         def operationalSecurityHttpExceptionRoute():
             raise HTTPException(
                 status_code=401,
@@ -217,7 +449,7 @@ def testHttpExceptionRedactsUnsafeDetailAndPreservesStatus():
     testPath = "/__test__/operational/unsafe-http-detail"
 
     if not any(getattr(route, "path", None) == testPath for route in app.routes):
-        @app.get(testPath)
+        @app.get(testPath, include_in_schema=False)
         def unsafeHttpDetailRoute():
             raise HTTPException(
                 status_code=422,
@@ -248,7 +480,7 @@ def testHttpException404PreservesUnrelatedHeaderAndNoStore():
     testPath = "/__test__/operational/missing-http-resource"
 
     if not any(getattr(route, "path", None) == testPath for route in app.routes):
-        @app.get(testPath)
+        @app.get(testPath, include_in_schema=False)
         def missingHttpResourceRoute():
             raise HTTPException(
                 status_code=404,
@@ -274,7 +506,7 @@ def testMappedServiceErrorRequestIdMatchesResponseHeader():
     testPath = "/__test__/operational/mapped-service-error"
 
     if not any(getattr(route, "path", None) == testPath for route in app.routes):
-        @app.get(testPath)
+        @app.get(testPath, include_in_schema=False)
         def mappedServiceErrorRoute():
             return buildMappedErrorResponse(
                 ServiceError("OBS_503_NOT_READY"),
@@ -291,15 +523,24 @@ def testMappedServiceErrorRequestIdMatchesResponseHeader():
     assert response.json()["requestId"] == requestId
 
 
-def testDbBackendNotRunningOperationalMapping(monkeypatch):
+def testServiceCodeResolverIgnoresSqlAlchemyMetadataAndExceptionMessages():
+    from sqlalchemy.exc import DBAPIError, OperationalError
+
+    for error in (
+        OperationalError(None, None, OSError("driver operation failed")),
+        DBAPIError(None, None, OSError("driver operation failed")),
+        RuntimeError("DB_NOT_READY"),
+    ):
+        assert resolveServiceErrorCode(error) is None
+        assert buildMappedErrorResponse(error) is None
+    assert resolveServiceErrorCode(ServiceError("AUTH_400_RESET_INVALID_OR_EXPIRED")) == "AUTH_400_RESET_INVALID_OR_EXPIRED"
+    assert resolveServiceErrorCode("  DB_NOT_READY  ") == "DB_NOT_READY"
+
+
+def testDbBackendNotRunningOperationalMapping():
     from lib.Database import DatabaseManager
 
     manager = DatabaseManager("postgresql://demo:demo@127.0.0.1:5432/demo")
-
-    async def raiseBackendNotRunning(**kwargs):
-        raise AssertionError("DatabaseBackend is not running")
-
-    monkeypatch.setattr(manager.database, "execute", raiseBackendNotRunning)
 
     with pytest.raises(ServiceError) as raised:
         asyncio.run(manager.execute("SELECT 1", queryName="operational.test"))

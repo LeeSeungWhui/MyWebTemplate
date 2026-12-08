@@ -1,0 +1,185 @@
+name: frontend-web
+
+"on":
+  push:
+    paths: &web_paths
+      - "frontend-web/**"
+      - "docs/contracts/**"
+      - "docs/qa/**"
+      - "docs/frontend-web/**"
+      - "docs/backend/**"
+      - "docs/ops/qa-master-test-cases.md"
+      - "docs/hwi-work-profile.md"
+      - "scripts/cli/**"
+      - "env.sh"
+      - ".github/workflows/frontend-web.yml"
+  pull_request:
+    paths: *web_paths
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend-web/package.json
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install the frozen frontend workspace and verify the isolated TS 6 SDK
+        run: |
+          source ./env.sh >/dev/null
+          pnpm -C frontend-web install --frozen-lockfile
+          pnpm -C frontend-web --filter @myweb/api-codegen run verify-generated
+
+      - name: Core quality and unit tests
+        run: |
+          source ./env.sh >/dev/null
+          core=(pnpm -C frontend-web --filter @myweb/web)
+          "${core[@]}" exec biome check .
+          "${core[@]}" exec eslint src tests --max-warnings 0
+          "${core[@]}" exec tsgo --noEmit
+          "${core[@]}" exec vitest run
+
+      - name: Showcase quality and unit tests
+        run: |
+          source ./env.sh >/dev/null
+          showcase=(pnpm -C frontend-web --filter @myweb/showcase)
+          "${showcase[@]}" exec biome check .
+          "${showcase[@]}" exec eslint src tests --max-warnings 0
+          "${showcase[@]}" exec tsgo --noEmit
+          "${showcase[@]}" exec vitest run
+
+      - name: Core production build and SSR checks (release ON and consumer OFF)
+        run: |
+          source ./env.sh >/dev/null
+          core=(pnpm -C frontend-web --filter @myweb/web)
+          dir=$(mktemp -d)
+          pid=
+          cleanup() {
+            if [[ -n "$pid" ]]; then
+              kill -TERM "$pid" 2>/dev/null || true
+              wait "$pid" || true
+            fi
+          }
+          trap 'cleanup; rm -rf -- "$dir"' EXIT
+          for url in http://showcase.localhost:4110 ''; do
+            VITE_SHOWCASE_URL="$url" "${core[@]}" run build:prod
+            "${core[@]}" run compiler:check
+            APP_ENV=test PUBLIC_ORIGIN=http://127.0.0.1:4100 NITRO_HOST=127.0.0.1 NITRO_PORT=4100 \
+              node frontend-web/apps/web/dist/prod/nitro/server/index.mjs >"$dir/core.log" 2>&1 &
+            pid=$!
+            curl --retry 20 --retry-connrefused --retry-delay 1 --max-time 3 -fsS \
+              http://127.0.0.1:4100/ -o "$dir/home.html"
+            if [[ -n "$url" ]]; then
+              grep -Fq "href=\"$url\"" "$dir/home.html"
+            else
+              if grep -Fq 'href="http://showcase.localhost:4110"' "$dir/home.html"; then
+                echo 'Unexpected Showcase link in the consumer build' >&2
+                exit 1
+              fi
+              for route in /component /portfolio /sample /sample/crud; do
+                test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:4100$route")" = 404
+              done
+            fi
+            cleanup
+            pid=
+          done
+
+      - name: Showcase production build and compiler check
+        run: |
+          source ./env.sh >/dev/null
+          showcase=(pnpm -C frontend-web --filter @myweb/showcase)
+          APP_ENV=prod SHOWCASE_ORIGIN=http://showcase.localhost:4110 "${showcase[@]}" run build:prod
+          "${showcase[@]}" run compiler:check
+
+      - name: Check app boundaries, production route manifests, and QA traceability
+        run: |
+          source ./env.sh >/dev/null
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          def is_page(path):
+              parts = path.split("/")
+              return (
+                  parts[0] != "api" and parts[-1] not in {"__root", "route"}
+                  and not any(part.startswith("-") for part in parts)
+              )
+
+          apps = Path("frontend-web/apps")
+          for name, expected_pages in (("web", 8), ("showcase", 9)):
+              app = apps / name
+              src = app / "src"
+              routes = src / "routes"
+              manifest = (src / "routeTree.gen.ts").read_text(encoding="utf-8")
+              registered = set(re.findall(r"from ['\"]\./routes/([^'\"]+)['\"]", manifest))
+              page_sources = {
+                  path.relative_to(routes).with_suffix("").as_posix()
+                  for path in routes.rglob("*")
+                  if path.suffix in {".ts", ".tsx"} and not path.name.endswith(".d.ts")
+                  and is_page(path.relative_to(routes).with_suffix("").as_posix())
+              }
+              if page_sources != {route for route in registered if is_page(route)}:
+                  raise SystemExit(f"{name}: route manifest and page source inventory differ")
+              if len(page_sources) != expected_pages or "index" not in page_sources:
+                  raise SystemExit(f"{name}: expected {expected_pages} pages including /")
+              for route in sorted(page_sources):
+                  directory = (routes / route).parent
+                  paths = [directory / "index.tsx", directory / "-loader.ts", directory / "-view.tsx"]
+                  if Path(route).name != "index" or not all(path.is_file() for path in paths):
+                      raise SystemExit(f"{name}/{route}: incomplete or flat page triplet")
+                  print(f"{name}/{route}: {', '.join(str(path.relative_to(app)) for path in paths)}")
+              config = (app / "vite.config.ts").read_text(encoding="utf-8")
+              protection = (
+                  r"importProtection:\s*\{\s*behavior:\s*'error',\s*client:\s*\{\s*"
+                  r"files:\s*\['\*\*/\*\.server\.\*',\s*'\*\*/server/\*\*'\]"
+              )
+              if not re.search(protection, config):
+                  raise SystemExit(f"{name}: blocking client importProtection is not configured")
+              for path in src.rglob("*.ts*"):
+                  text = path.read_text(encoding="utf-8")
+                  if re.search(r"\bcreateServerFn\b", text):
+                      raise SystemExit(f"{path}: server functions are not allowed")
+                  if name == "showcase" and re.search(r"\bfetch\s*\(", text):
+                      raise SystemExit(f"{path}: Showcase must not fetch upstream data")
+              if name == "showcase" and (
+                  any(route.startswith("api/") for route in registered)
+                  or any((src / directory).exists() for directory in ("lib/api", "routes/api"))
+              ):
+                  raise SystemExit("Showcase must not expose API routes or include a backend client")
+          PY
+          python3 scripts/cli/qa_case_sync_pst.py .
+
+      - name: Shared HWI rule and adapter policy gates (skill-equipped runners)
+        run: |
+          source ./env.sh >/dev/null
+          skills="${HWI_SKILLS_ROOT:-$HOME/.omp/agent/skills}"
+          hwi_python="${HWI_SKILLS_PYTHON:-$HOME/.hwi/runtimes/hwi-skills/bin/python}"
+          gate="$skills/hwi-rule-gate/scripts/rule_gate.py"
+          validator="$skills/hwi-work-harness/scripts/validate_project_adapter.py"
+          args=(. --profile docs/hwi-work-profile.md)
+          if [[ -f "$gate" ]]; then
+            python3 "$gate" "${args[@]}" --all --fail-on-warn
+          else
+            printf '::notice::HWI rule-gate not installed; run locally: source ./env.sh && python3 %s %s --all --fail-on-warn\n' "$gate" "${args[*]}"
+          fi
+          if [[ -f "$validator" ]]; then
+            "$hwi_python" "$validator" "${args[@]}" --policy-only
+          else
+            printf '::notice::HWI validator not installed; run locally: source ./env.sh && %s %s %s --policy-only\n' "$hwi_python" "$validator" "${args[*]}"
+          fi

@@ -9,34 +9,34 @@ import uuid
 from typing import Any, Callable
 import asyncio
 
-import base64
 import hashlib
-import hmac
 import json
 import re
 import secrets
 from datetime import datetime, timezone
+from math import isfinite
 
-try:
-    import bcrypt  # bcrypt는 설치된 환경에서만 선택적으로 사용한다.
-except Exception:
-    bcrypt = None
-
-from jose import JWTError
+from sqlalchemy.exc import SQLAlchemyError
 
 from lib.Auth import (
     AuthConfig,
+    JWTError,
     Token,
     createAccessToken,
     createRefreshToken,
     decodeAuthToken,
+    hashPassword,
+    isUtf8Password,
+    verifyPassword,
 )
 from lib import Database as DB
+from lib.BffSessionStore import BFF_FAMILY_CLAIM, rejectBffRefresh, revokeUserSessions
 from lib.Casing import convertKeysToCamelCase
-from lib.Idempotency import beginIdempotencyRequest, completeIdempotencyRequest, discardIdempotencyReservation
+from lib.Idempotency import runIdempotentWrite
 from lib.Logger import logger
 from lib.Masking import maskUserIdentifierForLog
 from lib import PasswordResetMail
+from lib.RefreshGraceCache import RefreshGraceStore, RefreshReplay
 from lib.RequestContext import getRequestId
 from lib.ServiceError import ServiceError
 from lib.ServiceError import resolveServiceErrorCode
@@ -44,241 +44,17 @@ from lib.Transaction import transaction
 
 # 리프레시 토큰 상태 타입
 TOKEN_STATE_REVOKED = "revoked"
-TOKEN_STATE_GRACE = "grace"
 
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_RESET_TOKEN_TTL_MS = 30 * 60 * 1000
 PASSWORD_RESET_TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 
-# 토큰 상태 저장소 준비 상태
-tokenStateStoreReady = False
-
-# 인메모리 폴백 스토어(DB 저장소 사용 불가 시 사용)
-# 키는 refresh jti, 값은 refresh 만료 기준 ms TTL
-revokedRefreshJtiStore: dict[str, int] = {}
-
-# 키는 이전 refresh jti, 값은 expiresAtMs/tokenPayload 객체
-refreshGraceStore: dict[str, dict[str, Any]] = {}
-
-
-def tokenStateStoreUnavailableError(reason: str) -> RuntimeError:
-    """
-    설명: 토큰 상태 저장소 미가용 상황을 RuntimeError로 래핑하 헬퍼
-    반환값: 원인(reason)이 포함된 RuntimeError 인스턴스
-    갱신일: 2026-02-24
-    """
-    message = f"token state store unavailable: {reason}"
-    return RuntimeError(message)
-
-
-def getTokenStateStoreDbManager():
-    """
-    설명: 토큰 상태 저장에 사용할 DB 매니저 조회 헬퍼
-    반환값: DB 매니저 또는 None
-    갱신일: 2026-02-24
-    """
-    try:
-        return DB.getManager()
-    except Exception:
-        return None
-
-
-async def ensureTokenStateStore() -> bool:
-    """
-    설명: 리프레시 토큰 상태 저장소(DB)의 사용 가능 여부를 점검(필요 시 테이블 생성 DDL 포함)
-    반환값: DB 저장소 준비 완료면 True
-    실패 동작: DB 준비/접근 실패 시 RuntimeError를 발생시킨
-    갱신일: 2026-02-26
-    """
-    global tokenStateStoreReady
-    if tokenStateStoreReady:
-        return True
-    manager = getTokenStateStoreDbManager()
-    if not manager:
-        raise tokenStateStoreUnavailableError("db manager not ready")
-    try:
-        await manager.executeQuery("auth.ensureTokenStateTable")
-        await manager.fetchOneQuery(
-            "auth.getTokenState",
-            {"stateType": TOKEN_STATE_REVOKED, "tokenJti": "__probe__"},
-        )
-        tokenStateStoreReady = True
-        logger.info("auth token-state store ready (db)")
-        return True
-    except Exception as e:
-        raise tokenStateStoreUnavailableError(type(e).__name__) from e
-
-
-async def cleanupTokenStateStore(nowMs: int) -> bool:
-    """
-    설명: DB 토큰 상태 저장소에서 만료 항목 정리
-    처리 규칙: DB 저장소 모드일 때 정리 쿼리 실패는 RuntimeError로 올려 fail-close
-    반환값: DB 저장소 미사용(메모리 폴백)이면 False, DB 정리 성공이면 True
-    실패 동작: DB 저장소 모드에서 매니저 누락/정리 쿼리 실패 시 RuntimeError를 발생시킨
-    갱신일: 2026-03-02
-    """
-    useDbTokenStateStore = await ensureTokenStateStore()
-    if not useDbTokenStateStore:
-        return False
-    manager = getTokenStateStoreDbManager()
-    if not manager:
-        raise tokenStateStoreUnavailableError("db manager missing after store ready")
-    try:
-        await manager.executeQuery("auth.deleteExpiredTokenState", {"nowMs": nowMs})
-        return True
-    except Exception as e:
-        raise tokenStateStoreUnavailableError(f"cleanup_failed:{type(e).__name__}") from e
-
-
-async def getTokenStateEntry(stateType: str, tokenJti: str) -> dict[str, Any] | None:
-    """
-    설명: DB 토큰 상태 조회 결과를 expiresAtMs/tokenPayload 구조로 복원하 로직
-    반환값: expiresAtMs/tokenPayload를 포함한 상태 dict 또는 None
-    갱신일: 2026-02-24
-    """
-    useDbTokenStateStore = await ensureTokenStateStore()
-    if not useDbTokenStateStore:
-        return None
-    manager = getTokenStateStoreDbManager()
-    if not manager:
-        raise tokenStateStoreUnavailableError("db manager missing after store ready")
-    try:
-        row = await manager.fetchOneQuery(
-            "auth.getTokenState",
-            {"stateType": stateType, "tokenJti": tokenJti},
-        )
-        if not row:
-            return None
-        tokenStateRow = convertKeysToCamelCase(row)
-        expiresAtMs = int(tokenStateRow.get("expiresAtMs", 0) or 0)
-        payloadRaw = tokenStateRow.get("tokenPayloadJson")
-        tokenPayload: dict[str, Any] | None = None
-        if isinstance(payloadRaw, str) and payloadRaw.strip():
-            try:
-                parsed = json.loads(payloadRaw)
-                if isinstance(parsed, dict):
-                    tokenPayload = parsed
-            except Exception:
-                tokenPayload = None
-        return {"expiresAtMs": expiresAtMs, "tokenPayload": tokenPayload}
-    except Exception as e:
-        raise tokenStateStoreUnavailableError(f"read_failed:{type(e).__name__}") from e
-
-
-@transaction("main_db")
-async def upsertTokenStateEntry(
-    stateType: str,
-    tokenJti: str,
-    expiresAtMs: int,
-    tokenPayload: dict[str, Any] | None = None,
-) -> bool:
-    """
-    설명: DB 토큰 상태 저장소에 상태 항목 생성/갱신
-    반환값: upsert 성공 여부(boolean)
-    갱신일: 2026-02-24
-    """
-    useDbTokenStateStore = await ensureTokenStateStore()
-    if not useDbTokenStateStore:
-        return False
-    manager = getTokenStateStoreDbManager()
-    if not manager:
-        raise tokenStateStoreUnavailableError("db manager missing after store ready")
-    payloadJson: str | None = None
-    if isinstance(tokenPayload, dict):
-        try:
-            payloadJson = json.dumps(tokenPayload, ensure_ascii=False)
-        except Exception:
-            payloadJson = None
-    params = {
-        "stateType": stateType,
-        "tokenJti": tokenJti,
-        "expiresAtMs": int(expiresAtMs or 0),
-        "tokenPayloadJson": payloadJson,
-    }
-    existing = await getTokenStateEntry(stateType, tokenJti)
-
-    try:
-        if existing:
-            await manager.executeQuery("auth.updateTokenState", params)
-            return True
-        await manager.executeQuery("auth.insertTokenState", params)
-        return True
-    except Exception as e:
-        if isDuplicateTokenStateConstraintError(e):
-            try:
-                await manager.executeQuery("auth.updateTokenState", params)
-                return True
-            except Exception as updateError:
-                raise tokenStateStoreUnavailableError(
-                    f"write_failed:{type(updateError).__name__}"
-                ) from updateError
-        raise tokenStateStoreUnavailableError(f"write_failed:{type(e).__name__}") from e
-
-
-async def deleteTokenStateEntry(stateType: str, tokenJti: str) -> bool:
-    """
-    설명: DB 토큰 상태 저장소에서 특정 항목 제거
-    반환값: 삭제 쿼리 성공 여부(boolean)
-    갱신일: 2026-02-24
-    """
-    useDbTokenStateStore = await ensureTokenStateStore()
-    if not useDbTokenStateStore:
-        return False
-    manager = getTokenStateStoreDbManager()
-    if not manager:
-        raise tokenStateStoreUnavailableError("db manager missing after store ready")
-    try:
-        await manager.executeQuery(
-            "auth.deleteTokenState",
-            {"stateType": stateType, "tokenJti": tokenJti},
-        )
-        return True
-    except Exception as e:
-        raise tokenStateStoreUnavailableError(f"delete_failed:{type(e).__name__}") from e
-
-
-def cleanupRefreshGraceStore(nowMs: int) -> None:
-    """
-    설명: refresh grace 캐시에서 만료된 항목 제거
-    부작용: 전역 refreshGraceStore를 직접 갱신
-    갱신일: 2026-01-17
-    """
-    try:
-        expired = [
-            jti for jti, entry in list(refreshGraceStore.items()) if int(entry.get("expiresAtMs", 0) or 0) <= nowMs
-        ]
-        for jti in expired:
-            refreshGraceStore.pop(jti, None)
-
-        # 과도한 메모리 사용 방지(템플릿 기본값)
-        if len(refreshGraceStore) > 5000:
-
-            # 임의로 오래된 순서 보장이 없으므로, 일부를 삭제해 폭주만 막는다.
-            for jti in list(refreshGraceStore.keys())[:1000]:
-                refreshGraceStore.pop(jti, None)
-    except Exception:
-        return
-
-
-def cleanupRevokedRefreshJtiStore(nowMs: int) -> None:
-    """
-    설명: revoked refresh jti store에서 만료된 항목 제거(TTL)
-    부작용: 전역 revokedRefreshJtiStore를 직접 갱신
-    갱신일: 2026-01-18
-    """
-    try:
-        expired = [
-            jti for jti, expiresAtMs in list(revokedRefreshJtiStore.items()) if int(expiresAtMs or 0) <= nowMs
-        ]
-        for jti in expired:
-            revokedRefreshJtiStore.pop(jti, None)
-
-        # 과도한 메모리 사용 방지(템플릿 기본값)
-        if len(revokedRefreshJtiStore) > 200_000:
-            for jti in list(revokedRefreshJtiStore.keys())[:50_000]:
-                revokedRefreshJtiStore.pop(jti, None)
-    except Exception:
-        return
+def getTokenStateManager() -> DB.DatabaseManager:
+    """Require the shared token ledger before serving a refresh or logout."""
+    manager = DB.getManager()
+    if manager is None:
+        raise RuntimeError("token state store unavailable")
+    return manager
 
 
 def readCurrentEpochMs() -> int:
@@ -325,17 +101,11 @@ def extractExpiryMs(payload: dict[str, Any], nowMs: int) -> int:
     반환값: 밀리초 단위 만료 시각(expMs)
     갱신일: 2026-01-18
     """
-    try:
-        exp = payload.get("exp")
-        if isinstance(exp, (int, float)):
+    exp = payload.get("exp")
+    if isinstance(exp, (int, float)) and not isinstance(exp, bool):
+        if not isinstance(exp, float) or isfinite(exp * 1000):
             return int(exp * 1000)
-    except Exception:
-        pass
-    try:
-        minutes = int(getattr(AuthConfig, "refreshTokenExpireMinutes", 0) or 0)
-    except Exception:
-        minutes = 0
-    return nowMs + max(0, minutes) * 60 * 1000
+    return nowMs + AuthConfig.refreshTokenExpireMinutes * 60 * 1000
 
 
 def normalizeLoginUsername(rawValue: Any) -> str | None:
@@ -544,11 +314,11 @@ async def changePasswordInTransaction(
         return False
     lockedUser = convertKeysToCamelCase(lockedUserRow)
     storedPassword = lockedUser.get("passwordHash") or lockedUser.get("userPw") or ""
-    if not isinstance(storedPassword, str) or not verifyPassword(currentPassword, storedPassword):
+    if not await verifyPassword(currentPassword, storedPassword if isinstance(storedPassword, str) else None):
         return False
     updated = await db.fetchOneQuery(
         "auth.updatePasswordAndAuthVersion",
-        {"userId": userId, "userPw": hashPasswordPbkdf2(newPassword)},
+        {"userId": userId, "userPw": await hashPassword(newPassword)},
     )
     if not updated:
         raise ServiceError("AUTH_500_PASSWORD_CHANGE_FAILED")
@@ -556,6 +326,7 @@ async def changePasswordInTransaction(
         "auth.supersedePasswordResetTokens",
         {"userId": userId, "usedAtMs": usedAtMs},
     )
+    await revokeUserSessions(db, userId, "PASSWORD_CHANGE")
     return True
 
 
@@ -578,7 +349,9 @@ async def changePassword(
         or not currentPassword
         or not isinstance(newPassword, str)
         or len(newPassword) < PASSWORD_MIN_LENGTH
-        or hmac.compare_digest(newPassword, currentPassword)
+        or newPassword == currentPassword
+        or not isUtf8Password(currentPassword)
+        or not isUtf8Password(newPassword)
     ):
         return None, "AUTH_422_INVALID_INPUT"
 
@@ -644,10 +417,11 @@ async def completePasswordResetInTransaction(tokenHash: str, newPassword: str, n
         raise ServiceError("AUTH_400_RESET_INVALID_OR_EXPIRED")
     updated = await db.fetchOneQuery(
         "auth.updatePasswordAndAuthVersion",
-        {"userId": userId, "userPw": hashPasswordPbkdf2(newPassword)},
+        {"userId": userId, "userPw": await hashPassword(newPassword)},
     )
     if not updated:
         raise ServiceError("AUTH_400_RESET_INVALID_OR_EXPIRED")
+    await revokeUserSessions(db, userId, "PASSWORD_RESET")
     return True
 
 
@@ -661,6 +435,7 @@ async def completePasswordReset(payload: dict) -> tuple[dict | None, str | None]
         or not PASSWORD_RESET_TOKEN_PATTERN.fullmatch(rawToken)
         or not isinstance(newPassword, str)
         or len(newPassword) < PASSWORD_MIN_LENGTH
+        or not isUtf8Password(newPassword)
     ):
         return None, "AUTH_422_INVALID_INPUT"
 
@@ -675,8 +450,8 @@ async def completePasswordReset(payload: dict) -> tuple[dict | None, str | None]
         errorCode = resolveServiceErrorCode(error)
         if errorCode == "AUTH_400_RESET_INVALID_OR_EXPIRED":
             return None, errorCode
-        if errorCode == "AUTH_503_DB_NOT_READY":
-            return None, errorCode
+        if errorCode in {"AUTH_503_DB_NOT_READY", "DB_NOT_READY"}:
+            return None, "AUTH_503_DB_NOT_READY"
         return None, "AUTH_500_PASSWORD_RESET_FAILED"
     except Exception as error:
         logger.error("password reset completion failed: error=%s", type(error).__name__)
@@ -685,17 +460,6 @@ async def completePasswordReset(payload: dict) -> tuple[dict | None, str | None]
         return None, "AUTH_400_RESET_INVALID_OR_EXPIRED"
     auditLog("auth.password_reset.complete", None, True, {"completed": True})
     return {"completed": True}, None
-
-
-def hashPasswordPbkdf2(plain: str, iterations: int = 260000) -> str:
-    """
-    설명: 평문 비밀번호를 저장 규격(pbkdf2$. ) 문자열로 인코딩하는 해시 유틸
-    반환값: `pbkdf2$iterations$salt$hash` 형식의 저장용 해시 문자열
-    갱신일: 2026-02-22
-    """
-    salt = secrets.token_bytes(16)
-    derivedKey = hashlib.pbkdf2_hmac("sha256", plain.encode("utf-8"), salt, iterations)
-    return f"pbkdf2${iterations}${base64.b64encode(salt).decode()}${base64.b64encode(derivedKey).decode()}"
 
 
 def isValidEmail(value: str) -> bool:
@@ -708,45 +472,8 @@ def isValidEmail(value: str) -> bool:
 
 
 def isDuplicateUserConstraintError(error: Exception) -> bool:
-    """
-    설명: DB unique 제약 위반(중복 가입) 예외인지 판별
-    갱신일: 2026-02-24
-    """
-    text = str(error or "").lower()
-    if not text:
-        return False
-    duplicateTokens = (
-        "duplicate key",
-        "duplicate entry",
-        "unique constraint failed",
-        "violates unique constraint",
-    )
-    if any(token in text for token in duplicateTokens):
-        return True
-    if "integrityerror" in text and ("unique" in text or "duplicate" in text):
-        return True
-    return False
-
-
-def isDuplicateTokenStateConstraintError(error: Exception) -> bool:
-    """
-    설명: 토큰 상태 저장의 unique 제약 위반 예외인지 판별
-    갱신일: 2026-02-24
-    """
-    text = str(error or "").lower()
-    if not text:
-        return False
-    duplicateTokens = (
-        "duplicate key",
-        "duplicate entry",
-        "unique constraint failed",
-        "violates unique constraint",
-    )
-    if any(token in text for token in duplicateTokens):
-        return True
-    if "integrityerror" in text and ("unique" in text or "duplicate" in text):
-        return True
-    return False
+    """Recognize an insert conflict without depending on the database locale."""
+    return DB.isUniqueViolationError(error)
 
 
 async def signup(payload: dict, idempotencyKey: str | None = None) -> tuple[dict | None, str | None]:
@@ -767,34 +494,14 @@ async def signup(payload: dict, idempotencyKey: str | None = None) -> tuple[dict
     name = rawName.strip()
     email = rawEmail.strip().lower()
     password = rawPassword
-    if len(name) < 2 or len(password) < PASSWORD_MIN_LENGTH or not isValidEmail(email):
+    if len(name) < 2 or len(password) < PASSWORD_MIN_LENGTH or not isUtf8Password(password) or not isValidEmail(email):
         return None, "AUTH_422_INVALID_INPUT"
 
-    signupPayload = {
-        "name": name,
-        "email": email,
-    }
-
     try:
-        replay = await beginIdempotencyRequest("auth.signup", idempotencyKey, signupPayload)
-        if replay.get("status") == "replay":
-            return replay.get("result") or {}, None
-        createdPendingEntry = replay.get("status") == "new"
-        try:
-            result = await signupInTransaction(name, email, password)
-        except Exception as error:
-            serviceErrorCode = resolveServiceErrorCode(error)
-            if serviceErrorCode == "DB_NOT_READY":
-                serviceErrorCode = "AUTH_503_DB_NOT_READY"
-            if createdPendingEntry:
-                await discardIdempotencyReservation("auth.signup", idempotencyKey)
-            if serviceErrorCode:
-                auditLog("auth.signup", email, False, {"reason": serviceErrorCode.lower()})
-                return None, serviceErrorCode
-            auditLog("auth.signup", email, False, {"reason": "exception"})
-            logger.error(f"signup failed: error={type(error).__name__}")
-            return None, "AUTH_500_SIGNUP_FAILED"
-        await completeIdempotencyRequest("auth.signup", idempotencyKey, result)
+        result = await runIdempotentWrite(
+            "auth.signup", idempotencyKey, {"name": name, "email": email, "password": password},
+            lambda: signupInTransaction(name, email, password), sensitive=True,
+        )
         auditLog("auth.signup", email, True, {})
         return result, None
     except Exception as e:
@@ -824,7 +531,7 @@ async def signupInTransaction(name: str, email: str, password: str) -> dict:
     if exists:
         raise ServiceError("AUTH_409_USER_EXISTS")
 
-    passwordHash = hashPasswordPbkdf2(password)
+    passwordHash = await hashPassword(password)
     try:
         await db.executeQuery(
             "auth.insertUser",
@@ -855,11 +562,11 @@ async def ensureSeedUser(payload: dict) -> dict:
     """
     설명: 명시적으로 실행되는 데모/샘플 사용자 시드 upsert 수행
     반환값: action/userId/userNm/roleCd를 포함한 시드 결과 dict
-    실패 동작: 입력 오류는 ValueError, DB 미준비는 RuntimeError, 쓰기 오류는 원본 예외를 전파
+    실패 동작: 입력 오류와 DB 미준비를 ServiceError로 반환
     갱신일: 2026-04-08
     """
     if not isinstance(payload, dict):
-        raise ValueError("AUTH_422_INVALID_INPUT")
+        raise ServiceError("AUTH_422_INVALID_INPUT")
 
     rawName = payload.get("name")
     rawEmail = payload.get("email")
@@ -867,23 +574,23 @@ async def ensureSeedUser(payload: dict) -> dict:
     rawRole = payload.get("roleCd")
 
     if not isinstance(rawName, str) or not isinstance(rawEmail, str) or not isinstance(rawPassword, str):
-        raise ValueError("AUTH_422_INVALID_INPUT")
+        raise ServiceError("AUTH_422_INVALID_INPUT")
 
     name = rawName.strip()
     email = rawEmail.strip().lower()
     password = rawPassword
     roleCd = rawRole.strip() if isinstance(rawRole, str) and rawRole.strip() else "user"
 
-    if len(name) < 2 or len(password) < PASSWORD_MIN_LENGTH or not isValidEmail(email):
-        raise ValueError("AUTH_422_INVALID_INPUT")
+    if len(name) < 2 or len(password) < PASSWORD_MIN_LENGTH or not isUtf8Password(password) or not isValidEmail(email):
+        raise ServiceError("AUTH_422_INVALID_INPUT")
 
     db = DB.getManager()
     if not db:
-        raise RuntimeError("AUTH_503_DB_NOT_READY")
+        raise ServiceError("AUTH_503_DB_NOT_READY")
 
     userParams = {
         "userId": email,
-        "userPw": hashPasswordPbkdf2(password),
+        "userPw": await hashPassword(password),
         "userNm": name,
         "userEml": email,
         "roleCd": roleCd,
@@ -934,150 +641,67 @@ async def refresh(refreshToken: str) -> dict | None:
     반환값: 재발급 토큰 payload dict 또는 실패 시 None
     갱신일: 2026-02-22
     """
-    nowMs = readCurrentEpochMs()
-    useDbTokenStateStore = await cleanupTokenStateStore(nowMs)
-    cleanupRefreshGraceStore(nowMs)
-    cleanupRevokedRefreshJtiStore(nowMs)
     payload = decodeRefreshTokenPayload(refreshToken)
     if not payload:
         auditLog("auth.refresh", None, False, {"reason": "invalid_refresh"})
         return None
-
-    username = payload.get("sub")
+    username, jti, authVersion = payload["sub"], payload["jti"], payload["authVersion"]
     remember = bool(payload.get("remember"))
-    jti = payload.get("jti")
-
-    if not isinstance(username, str) or not username:
-        auditLog("auth.refresh", None, False, {"reason": "missing_sub"})
-        return None
-    if not isinstance(jti, str) or not jti:
-        auditLog("auth.refresh", username, False, {"reason": "missing_jti"})
-        return None
-    tokenAuthVersion = normalizeAuthVersion(payload.get("authVersion"))
-    currentAuthVersion = await readUserAuthVersion(username)
-    if currentAuthVersion is None or currentAuthVersion != tokenAuthVersion:
-        auditLog("auth.refresh", username, False, {"reason": "auth_version_mismatch"})
-        return None
-    revokedExpiresAtMs = 0
-    if useDbTokenStateStore:
-        revokedEntry = await getTokenStateEntry(TOKEN_STATE_REVOKED, jti)
-        revokedExpiresAtMs = int(revokedEntry.get("expiresAtMs", 0) or 0) if isinstance(revokedEntry, dict) else 0
-    if not revokedExpiresAtMs:
-        revokedExpiresAtMs = int(revokedRefreshJtiStore.get(jti, 0) or 0)
-
-    if revokedExpiresAtMs and nowMs < revokedExpiresAtMs:
-
-        # 이미 사용됐거나 로그아웃된 리프레시 토큰 재사용 시도
-        cached = None
-        if useDbTokenStateStore:
-            cached = await getTokenStateEntry(TOKEN_STATE_GRACE, jti)
-        cachedExpiresAtMs = int(cached.get("expiresAtMs", 0) or 0) if isinstance(cached, dict) else 0
-        cachedTokenPayload = cached.get("tokenPayload") if isinstance(cached, dict) else None
-        if not (
-            cachedExpiresAtMs
-            and nowMs < cachedExpiresAtMs
-            and isinstance(cachedTokenPayload, dict)
-        ):
-            cached = refreshGraceStore.get(jti)
-        expiresAtMs = int(cached.get("expiresAtMs", 0) or 0) if isinstance(cached, dict) else 0
-        tokenPayload = cached.get("tokenPayload") if isinstance(cached, dict) else None
-        if expiresAtMs and nowMs < expiresAtMs and isinstance(tokenPayload, dict):
-            auditLog("auth.refresh", username, True, {"grace": True, "reason": "grace_reuse"})
-            return tokenPayload
-        auditLog("auth.refresh", username, False, {"reason": "reused_token"})
-        return None
-
-    # TTL이 지난 항목이면 제거한다(만료된 refresh 토큰은 어차피 decode 단계에서 걸린다).
-    if revokedExpiresAtMs:
-        if useDbTokenStateStore:
-            await deleteTokenStateEntry(TOKEN_STATE_REVOKED, jti)
-        revokedRefreshJtiStore.pop(jti, None)
-
-    # 현재 리프레시 토큰은 더 이상 사용하지 못하도록 블랙리스트에 추가
-    revokedExpiresAtMs = extractExpiryMs(payload, nowMs)
-    revokedRefreshJtiStore[jti] = revokedExpiresAtMs
-    if useDbTokenStateStore:
-        await upsertTokenStateEntry(TOKEN_STATE_REVOKED, jti, revokedExpiresAtMs, None)
-
-    tokenPayload = issueTokens(username, remember, currentAuthVersion)
-
-    # 다중 탭/네트워크 재시도 경합을 위해 짧은 유예 시간 동안 동일 토큰 페이로드를 재응답할 수 있게 캐시한다.
-    graceMs = max(0, int(getattr(AuthConfig, "refreshGraceMs", 0) or 0))
-    if graceMs > 0:
-        graceExpiresAtMs = nowMs + graceMs
-        refreshGraceStore[jti] = {
-            "expiresAtMs": graceExpiresAtMs,
-            "tokenPayload": tokenPayload,
-        }
-        if useDbTokenStateStore:
-            await upsertTokenStateEntry(
-                TOKEN_STATE_GRACE,
-                jti,
-                graceExpiresAtMs,
-                None,
+    manager = getTokenStateManager()
+    graceStore = RefreshGraceStore(manager)
+    try:
+        if BFF_FAMILY_CLAIM in payload:
+            await rejectBffRefresh(manager, payload)
+            return None
+        async with manager.transaction():
+            if await readUserAuthVersion(username) != authVersion:
+                auditLog("auth.refresh", username, False, {"reason": "auth_version_mismatch"})
+                return None
+            nowMs = readCurrentEpochMs()
+            expiry = extractExpiryMs(payload, nowMs)
+            if expiry <= nowMs:
+                return None
+            await manager.executeQuery("auth.deleteExpiredTokenState", {"nowMs": nowMs})
+            claimed = await manager.fetchOneQuery(
+                "auth.claimRefresh", {"stateType": TOKEN_STATE_REVOKED, "tokenJti": jti, "expiresAtMs": expiry},
             )
-    elif useDbTokenStateStore:
-        await deleteTokenStateEntry(TOKEN_STATE_GRACE, jti)
-    auditLog("auth.refresh", username, True, {"remember": bool(remember)})
-    return tokenPayload
+            if claimed is None:
+                if AuthConfig.refreshGraceMs <= 0:
+                    return None
+                replay = await graceStore.read(jti, datetime.fromtimestamp(readCurrentEpochMs() / 1000, timezone.utc))
+                if replay is None:
+                    auditLog("auth.refresh", username, False, {"reason": "reused_token"})
+                    return None
+            else:
+                nowDt = datetime.fromtimestamp(nowMs / 1000, timezone.utc)
+                replay = RefreshReplay.create(nowDt)
+                await graceStore.save(jti, replay, nowDt, datetime.fromtimestamp(expiry / 1000, timezone.utc))
+            result = issueTokens(username, remember, authVersion, replay=replay)
+    except (ServiceError, SQLAlchemyError) as error:
+        raise RuntimeError("token state store unavailable") from error
+    auditLog("auth.refresh", username, True, {"grace": claimed is None})
+    return result
 
 
 async def revokeRefreshToken(refreshToken: str | None) -> None:
-    """
-    설명: 로그아웃 시 리프레시 토큰을 블랙리스트에 추가해 재사용 차단
-    부작용: 토큰 상태 저장소/인메모리 블랙리스트를 갱신하고 감사 로그를 기록
-    갱신일: 2025-12-03
-    """
+    """Idempotently revoke the refresh token and remove its replay descriptor."""
     if not refreshToken:
-        auditLog("auth.logout", None, True, {"reason": "no_refresh_cookie"})
         return
-
-    nowMs = readCurrentEpochMs()
-    useDbTokenStateStore = await cleanupTokenStateStore(nowMs)
-    cleanupRefreshGraceStore(nowMs)
-    cleanupRevokedRefreshJtiStore(nowMs)
-
     payload = decodeRefreshTokenPayload(refreshToken)
-    if not payload:
-        auditLog("auth.logout", None, False, {"reason": "invalid_refresh"})
+    if not payload or BFF_FAMILY_CLAIM in payload:
         return
-
-    username = payload.get("sub") if isinstance(payload.get("sub"), str) else None
-    jti = payload.get("jti")
-    if isinstance(jti, str) and jti:
-        revokedExpiresAtMs = extractExpiryMs(payload, nowMs)
-        revokedRefreshJtiStore[jti] = revokedExpiresAtMs
-        if useDbTokenStateStore:
-            await upsertTokenStateEntry(TOKEN_STATE_REVOKED, jti, revokedExpiresAtMs, None)
-    auditLog("auth.logout", username, True, {})
-
-
-def verifyPassword(plain: str, stored: str) -> bool:
-    """
-    설명: 저장 해시 규격(pbkdf2/bcrypt)에 맞춰 평문 비밀번호 일치 여부를 판정하 검증기
-    반환값: 해시 검증 성공 여부(boolean)
-    갱신일: 2026-02-22
-    """
+    manager = getTokenStateManager()
     try:
-        if stored and stored.startswith("pbkdf2$"):
-            parts = stored.split("$")
-            iters = int(parts[1])
-            salt = base64.b64decode(parts[2])
-            expected = base64.b64decode(parts[3])
-            dk = hashlib.pbkdf2_hmac("sha256", plain.encode("utf-8"), salt, iters)
-            return hmac.compare_digest(dk, expected)
-
-        # bcrypt 해시($2a$/$2b$)일 경우에만 시도. getattr로 안전 호출해 Pylance 경고를 피한다.
-        if stored.startswith("$2a$") or stored.startswith("$2b$"):
-            fn = getattr(bcrypt, "checkpw", None)
-            if callable(fn):
-                try:
-                    return bool(fn(plain.encode("utf-8"), stored.encode("utf-8")))
-                except Exception:
-                    return False
-        return False
-    except Exception:
-        return False
+        async with manager.transaction():
+            await manager.executeQuery("auth.revokeRefresh", {
+                "stateType": TOKEN_STATE_REVOKED,
+                "tokenJti": payload["jti"],
+                "expiresAtMs": extractExpiryMs(payload, readCurrentEpochMs()),
+            })
+            await RefreshGraceStore(manager).discard(payload["jti"])
+    except (ServiceError, SQLAlchemyError) as error:
+        raise RuntimeError("token state store unavailable") from error
+    auditLog("auth.logout", payload["sub"], True)
 
 
 async def authenticateUser(payload: dict) -> tuple[dict | None, str | None]:
@@ -1094,18 +718,16 @@ async def authenticateUser(payload: dict) -> tuple[dict | None, str | None]:
         return None, None
     db = DB.getManager()
     if not db:
-        return None, None
+        raise ServiceError("AUTH_503_DB_NOT_READY")
     try:
         user = await db.fetchOneQuery("auth.userByUsername", {"u": username})
     except Exception as error:
         if resolveServiceErrorCode(error) == "DB_NOT_READY":
             raise ServiceError("AUTH_503_DB_NOT_READY") from error
         raise
-    if not user:
-        return None, None
-    authUser = convertKeysToCamelCase(user)
-    passwordHash = authUser.get("passwordHash") or authUser.get("userPw") or ""
-    if not verifyPassword(password, passwordHash):
+    authUser = convertKeysToCamelCase(user) if user else {}
+    passwordHash = authUser.get("passwordHash") or authUser.get("userPw")
+    if not await verifyPassword(password, passwordHash if isinstance(passwordHash, str) else None):
         return None, None
     authUser.pop("userPw", None)
     authUser.pop("passwordHash", None)
@@ -1138,7 +760,9 @@ def decodeRefreshTokenPayload(refreshToken: str) -> dict[str, Any] | None:
         return None
 
 
-def issueTokens(username: str, remember: bool = False, authVersion: int = 0) -> dict:
+def issueTokens(
+    username: str, remember: bool = False, authVersion: int = 0, *, replay: RefreshReplay | None = None,
+) -> dict:
     """
     설명: 사용자/remember 조건을 반영한 Access/Refresh 토큰 페이로드 구성 로직
     반환값: access/refresh 토큰 문자열과 만료 정보를 포함한 dict
@@ -1149,8 +773,18 @@ def issueTokens(username: str, remember: bool = False, authVersion: int = 0) -> 
         "remember": remember,
         "authVersion": normalizeAuthVersion(authVersion),
     }
-    accessToken: Token = createAccessToken(claims, tokenType="access")
-    refreshToken: Token = createRefreshToken(claims)
+    if replay is None:
+        accessToken: Token = createAccessToken(claims, tokenType="access")
+        refreshToken: Token = createRefreshToken(claims)
+    else:
+        accessToken = createAccessToken(
+            claims, tokenType="access", expireMinutes=replay.accessMinCnt,
+            issuedAtSec=int(replay.issueDt.timestamp()), tokenJti=replay.accessJtiId,
+        )
+        refreshToken = createAccessToken(
+            claims, tokenType="refresh", expireMinutes=replay.refreshMinCnt,
+            issuedAtSec=int(replay.issueDt.timestamp()), tokenJti=replay.refreshJtiId,
+        )
     return {
         "accessToken": accessToken.accessToken,
         "refreshToken": refreshToken.accessToken,

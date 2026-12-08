@@ -14,7 +14,7 @@ def testAuditLoginAndLogoutLogs(caplog):
     with TestClient(app) as client:
         caplog.clear()
         response = client.post(
-            "/api/v1/auth/login",
+            "/api/v1/auth/app/login",
             json={"username": "demo@demo.demo", "password": "password123"},
         )
         assert response.status_code == 200
@@ -26,8 +26,8 @@ def testAuditLoginAndLogoutLogs(caplog):
         assert seenLogin
 
         logoutResponse = client.post(
-            "/api/v1/auth/logout",
-            headers={"Origin": "http://localhost:3000"},
+            "/api/v1/auth/app/logout",
+            json={"refreshToken": response.json()["result"]["refreshToken"]},
         )
         assert logoutResponse.status_code == 204
 

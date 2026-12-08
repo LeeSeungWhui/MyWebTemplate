@@ -1,0 +1,287 @@
+"""Verify PostgreSQL privilege boundaries and app operation on migrated schema."""
+
+import asyncio
+import subprocess
+import sys
+from pathlib import Path
+
+import asyncpg
+import pytest
+from db_support import connectPg
+
+from conftest import pgAppSettings, pgTestSettings
+
+pytestmark = pytest.mark.backend_integration
+
+
+def testRuntimeStateCatalogUsesOnlyCanonicalColumnsTypesAndExpiryIndexes():
+    datetimeType = ("timestamp with time zone", "NO", None)
+    counter = ("integer", "NO", None)
+    expected = {
+        "t_hop_nonce": {
+            "key_id": ("character varying", "NO", 64),
+            "nonce_id": ("character varying", "NO", 32),
+            "expire_dt": datetimeType,
+        },
+        "t_rate_limit": {
+            "bucket_id": ("character varying", "NO", 64),
+            "window_start_dt": datetimeType,
+            "hit_cnt": counter,
+            "block_expire_dt": ("timestamp with time zone", "YES", None),
+            "expire_dt": datetimeType,
+        },
+        "t_refresh_grace": {
+            "token_jti_id": ("character varying", "NO", 191),
+            "access_jti_id": ("character varying", "NO", 32),
+            "refresh_jti_id": ("character varying", "NO", 32),
+            "issue_dt": datetimeType,
+            "access_min_cnt": counter,
+            "refresh_min_cnt": counter,
+            "expire_dt": datetimeType,
+        },
+        "t_bff_session": {
+            "session_id": ("character varying", "NO", 64),
+            "user_id": ("text", "NO", None),
+            "family_id": ("character varying", "NO", 64),
+            "generation_cnt": counter,
+            "ciphertext_txt": ("text", "NO", None),
+            "aead_key_id": ("character varying", "NO", 64),
+            "idle_expire_dt": datetimeType,
+            "expire_dt": datetimeType,
+            "insert_dt": datetimeType,
+            "update_dt": datetimeType,
+        },
+        "t_bff_session_revocation": {
+            "scope_cd": ("character varying", "NO", 32),
+            "target_id": ("character varying", "NO", 191),
+            "reason_cd": ("character varying", "NO", 64),
+            "user_id": ("text", "YES", None),
+            "expire_dt": datetimeType,
+            "insert_dt": datetimeType,
+        },
+    }
+
+    async def verify():
+        assert pgAppSettings is not None
+        async with connectPg(pgAppSettings) as conn:
+            rows = await conn.fetch("""
+                SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, IS_NULLABLE, CHARACTER_MAXIMUM_LENGTH
+                  FROM INFORMATION_SCHEMA.COLUMNS
+                 WHERE TABLE_SCHEMA = 'public' AND TABLE_NAME = ANY($1::TEXT[])
+            """, list(expected))
+            actual: dict[str, dict] = {}
+            for table, column, datatype, nullable, length in rows:
+                actual.setdefault(table, {})[column] = (datatype, nullable, length)
+            assert actual == expected
+            pkRows = await conn.fetch("""
+                SELECT K.TABLE_NAME, K.COLUMN_NAME
+                  FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE AS K
+                  JOIN INFORMATION_SCHEMA.TABLE_CONSTRAINTS AS C
+                    USING (CONSTRAINT_NAME, TABLE_SCHEMA, TABLE_NAME)
+                 WHERE K.TABLE_SCHEMA = 'public' AND K.TABLE_NAME = ANY($1::TEXT[])
+                   AND C.CONSTRAINT_TYPE = 'PRIMARY KEY'
+                 ORDER BY K.TABLE_NAME, K.ORDINAL_POSITION
+            """, list(expected))
+            assert [tuple(row) for row in pkRows] == [
+                ("t_bff_session", "session_id"),
+                ("t_bff_session_revocation", "scope_cd"), ("t_bff_session_revocation", "target_id"),
+                ("t_hop_nonce", "key_id"), ("t_hop_nonce", "nonce_id"),
+                ("t_rate_limit", "bucket_id"), ("t_refresh_grace", "token_jti_id"),
+            ]
+            indexes = await conn.fetch("""
+                SELECT TABLENAME, INDEXNAME, INDEXDEF FROM PG_INDEXES
+                 WHERE SCHEMANAME = 'public' AND TABLENAME = ANY($1::TEXT[])
+            """, list(expected))
+            expirationIndexes = {
+                table: name for table, name, definition in indexes if definition.endswith("(expire_dt)")
+            }
+            assert expirationIndexes == {table: f"ix_{table[2:]}_expire_dt" for table in expected}
+            assert {name for table, name, _ in indexes if table.startswith("t_bff_session")} == {
+                "t_bff_session_pkey", "t_bff_session_revocation_pkey", "ix_bff_session_user_id",
+                "ix_bff_session_family_id", "ix_bff_session_expire_dt", "ix_bff_session_revocation_expire_dt",
+            }
+            defaults = await conn.fetch("""
+                SELECT TABLE_NAME, COLUMN_NAME, COLUMN_DEFAULT
+                  FROM INFORMATION_SCHEMA.COLUMNS
+                 WHERE TABLE_SCHEMA = 'public' AND TABLE_NAME LIKE 't_bff_session%' AND COLUMN_DEFAULT IS NOT NULL
+            """)
+            assert {tuple(row) for row in defaults} == {
+                ("t_bff_session", "insert_dt", "now()"), ("t_bff_session", "update_dt", "now()"),
+                ("t_bff_session_revocation", "insert_dt", "now()"),
+            }
+            assert not await conn.fetchval("""
+                SELECT EXISTS (
+                    SELECT 1 FROM PG_CONSTRAINT
+                     WHERE CONTYPE = 'f' AND CONRELID IN ('t_bff_session'::REGCLASS, 't_bff_session_revocation'::REGCLASS)
+                )
+            """)
+
+    asyncio.run(verify())
+
+
+def testAppRoleCannotRunDdlAndCanUseEveryMigratedTableAndSequence():
+    async def verify():
+        assert pgAppSettings is not None and pgTestSettings is not None
+        async with connectPg(pgTestSettings) as migrator:
+            assert await migrator.fetchval("SELECT CURRENT_USER") == "myweb_migrator"
+        async with connectPg(pgAppSettings) as appConnection:
+            assert await appConnection.fetchval("SELECT CURRENT_USER") == "myweb_app"
+            for ddl in (
+                "CREATE TABLE public.t_ddl_privilege_probe (id integer)",
+                "ALTER TABLE public.t_test_transaction ADD COLUMN ddl_probe integer",
+                "DROP TABLE public.t_test_transaction",
+                "TRUNCATE TABLE public.t_test_transaction",
+            ):
+                async with appConnection.transaction():
+                    with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                        await appConnection.execute(ddl)
+            tables = await appConnection.fetch("""
+                SELECT C.RELNAME, C.OID
+                  FROM PG_CLASS AS C JOIN PG_NAMESPACE AS N ON C.RELNAMESPACE = N.OID
+                 WHERE N.NSPNAME = 'public' AND C.RELKIND = 'r' AND C.RELNAME <> 'alembic_version'
+            """)
+            assert len(tables) == 16
+            assert {"t_hop_nonce", "t_rate_limit", "t_refresh_grace", "t_bff_session", "t_bff_session_revocation"} <= {
+                table["relname"] for table in tables
+            }
+            for table in tables:
+                for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                    assert await appConnection.fetchval(
+                        "SELECT HAS_TABLE_PRIVILEGE($1::OID, $2::TEXT)",
+                        table["oid"],
+                        privilege,
+                    )
+            for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER", "MAINTAIN"):
+                assert (
+                    await appConnection.fetchval(
+                        "SELECT HAS_TABLE_PRIVILEGE('public.alembic_version', $1::TEXT)",
+                        privilege,
+                    )
+                    is False
+                )
+            sequences = await appConnection.fetch("""
+                SELECT C.OID
+                  FROM PG_CLASS AS C JOIN PG_NAMESPACE AS N ON C.RELNAMESPACE = N.OID
+                 WHERE N.NSPNAME = 'public' AND C.RELKIND = 'S'
+            """)
+            assert len(sequences) == 6
+            for sequence in sequences:
+                for privilege in ("SELECT", "USAGE"):
+                    assert await appConnection.fetchval(
+                        "SELECT HAS_SEQUENCE_PRIVILEGE($1::OID, $2::TEXT)",
+                        sequence["oid"],
+                        privilege,
+                    )
+            indexes = await appConnection.fetch("""
+                SELECT I.RELNAME, PG_GET_EXPR(X.INDPRED, X.INDRELID) AS PREDICATE, X.INDISUNIQUE
+                  FROM PG_INDEX AS X JOIN PG_CLASS AS I ON X.INDEXRELID = I.OID
+                 WHERE X.INDRELID = 'public.t_password_reset_token'::REGCLASS
+            """)
+            indexByName = {row["relname"]: row for row in indexes}
+            assert "ix_password_reset_expires" in indexByName
+            active = indexByName["ux_password_reset_active_user"]
+            assert (
+                active["indisunique"] and active["predicate"] == "(used_at_ms IS NULL)"
+            )
+            defaults = await appConnection.fetchrow(
+                """
+                INSERT INTO T_USER (USER_ID, USER_PW)
+                VALUES ($1, $2)
+                RETURNING NOTIFY_EMAIL, NOTIFY_SMS, NOTIFY_PUSH, AUTH_VERSION
+            """,
+                "migration-defaults@example.test",
+                "unused-fixture-placeholder",
+            )
+            assert defaults is not None
+            assert tuple(defaults) == (0, 0, 0, 0)
+
+    asyncio.run(verify())
+
+
+def testAppRoleServesReadySignupLoginAndDashboard():
+    backendDir = Path(__file__).resolve().parents[1]
+    seed = backendDir.parent / "scripts" / "cli" / "seed_demo_user.py"
+    seedRun = subprocess.run(
+        [sys.executable, str(seed)],
+        cwd=backendDir,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert seedRun.returncode == 0
+    assert "seed_demo_user: action=updated" in seedRun.stdout
+
+    from fastapi.testclient import TestClient
+    from server import app
+
+    with TestClient(app) as client:
+        assert client.get("/readyz").status_code == 200
+        assert client.post(
+            "/api/v1/auth/app/login", json={"username": "demo@demo.demo", "password": "password123"},
+        ).status_code == 200
+        email = "migration-role-check@example.test"
+        password = "비ASCII-가입-암호"
+        assert (
+            client.post(
+                "/api/v1/auth/signup",
+                json={"email": email, "name": "Migration Probe", "password": password},
+            ).status_code
+            == 201
+        )
+        login = client.post("/api/v1/auth/app/login", json={"username": email, "password": password})
+        assert login.status_code == 200
+        accessToken = login.json()["result"]["accessToken"]
+        dashboard = client.get(
+            "/api/v1/dashboard", headers={"Authorization": f"Bearer {accessToken}"}
+        )
+        assert dashboard.status_code == 200
+        assert dashboard.json()["result"]["dataTemplateList"] == []
+
+
+def testReadyzReportsExhaustionAndDisconnect(monkeypatch):
+    import httpx
+    from lib import Database as DB
+    from lib.ServiceError import ServiceError
+    from server import app, getConfig
+
+    async def verify():
+        async with app.router.lifespan_context(app):
+            manager = DB.dbManagers["main_db"]
+            assert await manager.fetchOne("SELECT CURRENT_USER AS u") == {
+                "u": "myweb_app"
+            }
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                assert (await client.get("/readyz")).status_code == 200
+                async def loginStatus():
+                    return (await client.post(
+                        "/api/v1/auth/app/login",
+                        json={"username": "demo@demo.demo", "password": "password123"},
+                    )).status_code
+
+                assert await loginStatus() == 200
+                async with manager.requireEngine().connect():
+                    with pytest.raises(ServiceError) as unavailable:
+                        async with manager.transaction():
+                            pytest.fail(
+                                "Exhausted pool must not enter the transaction body."
+                            )
+                    assert unavailable.value.code == "DB_NOT_READY"
+                    exhausted = await client.get("/readyz")
+                    assert exhausted.status_code == 503
+                    assert exhausted.json()["code"] == "OBS_503_NOT_READY"
+                    assert await loginStatus() == 503
+                assert (await client.get("/readyz")).status_code == 200
+                assert await loginStatus() == 200
+                await manager.disconnect()
+                assert (await client.get("/readyz")).status_code == 503
+                assert await loginStatus() == 503
+                await manager.connect()
+                assert (await client.get("/readyz")).status_code == 200
+                assert await loginStatus() == 200
+
+    primary = getConfig()["DATABASE"]
+    for key, value in {"pool_size": "1", "max_overflow": "0", "pool_timeout": "0.05"}.items():
+        monkeypatch.setitem(primary, key, value)
+    asyncio.run(verify())

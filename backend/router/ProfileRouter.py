@@ -5,16 +5,23 @@
 설명: /api/v1/profile/me 조회/수정 API 라우터
 """
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Response
 from fastapi.responses import JSONResponse
 
+from dto.Common import apiResponses
+from dto.Profile import ProfileMeResponse, ProfileUpdateRequest
+
 from lib.Auth import getCurrentUser
-from lib.RequestPayloadValidator import readJsonPayloadDict, validatePayloadTypes
+from lib.JsonPayloadRoute import JsonPayloadRoute
 from lib.Response import successResponse
 from lib.ServiceError import buildMappedErrorResponse
 from service import ProfileService
 
-router = APIRouter(prefix="/api/v1/profile", tags=["profile"])
+class ProfilePayloadRoute(JsonPayloadRoute):
+    bodyErrorCode = "AUTH_422_INVALID_INPUT"
+
+
+router = APIRouter(prefix="/api/v1/profile", tags=["profile"], route_class=ProfilePayloadRoute)
 
 
 def handleProfileError(exc: Exception) -> JSONResponse:
@@ -31,8 +38,9 @@ def handleProfileError(exc: Exception) -> JSONResponse:
     raise exc
 
 
-@router.get("/me")
-async def getMyProfile(user=Depends(getCurrentUser)):
+@router.get("/me", response_model=ProfileMeResponse, response_model_exclude_unset=True,
+            responses=apiResponses(401, 404, 503))
+async def getMyProfile(response: Response, user=Depends(getCurrentUser)):
     """
     설명: 인증 사용자 프로필을 조회. 호출 맥락의 제약을 기준으로 동작 기준 확정
     실패 동작: 서비스 예외는 handleProfileError에서 표준 코드/상태로 변환
@@ -41,15 +49,15 @@ async def getMyProfile(user=Depends(getCurrentUser)):
     """
     try:
         result = await ProfileService.getMyProfile(user)
-        response = JSONResponse(status_code=200, content=successResponse(result=result))
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result)
     except Exception as exc:
         return handleProfileError(exc)
 
 
-@router.put("/me")
-async def updateMyProfile(request: Request, user=Depends(getCurrentUser)):
+@router.put("/me", response_model=ProfileMeResponse, response_model_exclude_unset=True,
+            responses=apiResponses(400, 401, 404, 422, 503))
+async def updateMyProfile(payload: ProfileUpdateRequest, response: Response, user=Depends(getCurrentUser)):
     """
     설명: 인증 사용자 프로필 수정
     처리 규칙: None 필드는 제외한 payload만 서비스로 전달
@@ -57,24 +65,8 @@ async def updateMyProfile(request: Request, user=Depends(getCurrentUser)):
     갱신일: 2026-02-22
     """
     try:
-        payload = validatePayloadTypes(
-            await readJsonPayloadDict(request),
-            optionalFieldTypeMap={
-                "userNm": "str",
-                "notifyEmail": "bool",
-                "notifySms": "bool",
-                "notifyPush": "bool",
-            },
-            excludeNone=True,
-            rejectUnknown=True,
-            errorCode="AUTH_422_INVALID_INPUT",
-        )
-        result = await ProfileService.updateMyProfile(user, payload)
-        response = JSONResponse(
-            status_code=200,
-            content=successResponse(result=result, message="updated"),
-        )
+        result = await ProfileService.updateMyProfile(user, payload.model_dump(exclude_none=True))
         response.headers["Cache-Control"] = "no-store"
-        return response
+        return successResponse(result=result, message="updated")
     except Exception as exc:
         return handleProfileError(exc)

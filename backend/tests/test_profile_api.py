@@ -12,17 +12,13 @@ if baseDir not in sys.path:
     sys.path.insert(0, baseDir)
 
 
-def authHeaderFromCookie(client):
-    token = client.cookies.get("access_token")
-    return {"Authorization": f"Bearer {token}"} if token else {}
-
-
 def loginAsDemo(client):
     response = client.post(
-        "/api/v1/auth/login",
+        "/api/v1/auth/app/login",
         json={"username": "demo@demo.demo", "password": "password123", "rememberMe": True},
     )
     assert response.status_code == 200
+    return {"Authorization": f"Bearer {response.json()['result']['accessToken']}"}
 
 
 def testProfileLookupDoesNotRunSchemaDdl(monkeypatch):
@@ -63,8 +59,7 @@ def testProfileMeGetAndUpdateFlow():
     from server import app
 
     with TestClient(app) as client:
-        loginAsDemo(client)
-        headers = authHeaderFromCookie(client)
+        headers = loginAsDemo(client)
 
         getResponse = client.get("/api/v1/profile/me", headers=headers)
         assert getResponse.status_code == 200
@@ -136,8 +131,7 @@ def testProfileNotifyPersistsAcrossClientLifecycle():
     from server import app
 
     with TestClient(app) as client:
-        loginAsDemo(client)
-        headers = authHeaderFromCookie(client)
+        headers = loginAsDemo(client)
         updateResponse = client.put(
             "/api/v1/profile/me",
             json={"notifyEmail": True, "notifySms": True, "notifyPush": False},
@@ -146,8 +140,7 @@ def testProfileNotifyPersistsAcrossClientLifecycle():
         assert updateResponse.status_code == 200
 
     with TestClient(app) as client:
-        loginAsDemo(client)
-        headers = authHeaderFromCookie(client)
+        headers = loginAsDemo(client)
         refetchResponse = client.get("/api/v1/profile/me", headers=headers)
         assert refetchResponse.status_code == 200
         refetchResult = refetchResponse.json()["result"]
@@ -160,8 +153,7 @@ def testProfileUpdateInvalidInputReturns422():
     from server import app
 
     with TestClient(app) as client:
-        loginAsDemo(client)
-        headers = authHeaderFromCookie(client)
+        headers = loginAsDemo(client)
 
         response = client.put("/api/v1/profile/me", json={"userNm": "A"}, headers=headers)
         assert response.status_code == 422
@@ -174,8 +166,7 @@ def testProfileUpdateRejectsUnknownFields():
     from server import app
 
     with TestClient(app) as client:
-        loginAsDemo(client)
-        headers = authHeaderFromCookie(client)
+        headers = loginAsDemo(client)
 
         response = client.put(
             "/api/v1/profile/me",
@@ -197,59 +188,3 @@ def testProfileRequiresAuth():
         assert response.headers.get("WWW-Authenticate") == "Bearer"
 
 
-def testOpenapiDocumentsProfileContracts():
-    from server import app
-
-    app.openapi_schema = None
-    with TestClient(app) as client:
-        response = client.get("/openapi.json")
-
-    assert response.status_code == 200
-    schema = response.json()
-    schemas = schema["components"]["schemas"]
-    assert "ProfileMeResult" in schemas
-    assert "ProfileUpdateRequest" in schemas
-    assert "ProfileMeResponse" in schemas
-    assert "ProfileUpdateResponse" in schemas
-
-    resultProperties = schemas["ProfileMeResult"]["properties"]
-    for fieldName in (
-        "userNo",
-        "userId",
-        "userNm",
-        "userEml",
-        "roleCd",
-        "notifyEmail",
-        "notifySms",
-        "notifyPush",
-    ):
-        assert fieldName in resultProperties
-
-    updateRequest = schemas["ProfileUpdateRequest"]
-    assert updateRequest["additionalProperties"] is False
-    assert {"required": ["notifyEmail"]} in updateRequest["anyOf"]
-
-    getOperation = schema["paths"]["/api/v1/profile/me"]["get"]
-    getSchema = getOperation["responses"]["200"]["content"]["application/json"]["schema"]
-    assert getSchema == {"$ref": "#/components/schemas/ProfileMeResponse"}
-    assert {"bearerAuth": []} in getOperation["security"]
-    assert getOperation["responses"]["200"]["headers"]["Cache-Control"]["schema"]["example"] == "no-store"
-    assert any(
-        sample.get("lang") == "JavaScript"
-        and sample.get("label") == "openapi-client-axios"
-        and "/api/v1/profile/me" in sample.get("source", "")
-        for sample in getOperation.get("x-codeSamples", [])
-    )
-
-    putOperation = schema["paths"]["/api/v1/profile/me"]["put"]
-    requestSchema = putOperation["requestBody"]["content"]["application/json"]["schema"]
-    responseSchema = putOperation["responses"]["200"]["content"]["application/json"]["schema"]
-    assert requestSchema == {"$ref": "#/components/schemas/ProfileUpdateRequest"}
-    assert responseSchema == {"$ref": "#/components/schemas/ProfileUpdateResponse"}
-    assert {"bearerAuth": []} in putOperation["security"]
-    assert any(
-        sample.get("lang") == "JavaScript"
-        and sample.get("label") == "openapi-client-axios"
-        and "notifyEmail" in sample.get("source", "")
-        for sample in putOperation.get("x-codeSamples", [])
-    )

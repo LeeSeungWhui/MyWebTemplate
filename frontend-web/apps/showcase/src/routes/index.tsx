@@ -1,0 +1,12 @@
+/**
+ * 파일명: src/routes/index.tsx
+ * 작성자: LSH
+ * 갱신일: 2026-12-08
+ * 설명: 정적 Showcase 페이지 등록
+ */
+
+import { createFileRoute } from '@tanstack/react-router';
+import { loadHome } from './-loader';
+import { HomeView } from './-view';
+
+export const Route = createFileRoute('/')({ loader: loadHome, component: HomeView });

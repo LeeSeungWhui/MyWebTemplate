@@ -6,105 +6,58 @@
 """
 
 import importlib
-import ipaddress
 import json
 import os
 import pkgutil
 import re
-from urllib.parse import quote_plus
-
-import router
+from collections.abc import Sequence
+from configparser import ConfigParser
+from contextlib import AsyncExitStack, asynccontextmanager
+from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
-from fastapi import HTTPException
-from fastapi.exceptions import RequestValidationError
+from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from lib.Auth import (
-    AuthConfig,
-    isStrongAuthSecret,
-    parseAuthExpireSeconds,
-    resolveAuthRuntimePolicy,
+import router
+from lib import Database as DB
+from dto.Common import RequestValidationResult, ValidationIssue
+from lib.Config import (
+    configureAuth,
+    getConfig,
+    getDatabaseTargets,
+    getDatabasePoolSettings,
+    getOpenApiServers,
+    isApiDocsEnabled,
+    resolveRuntimeMode,
 )
 from lib.Database import (
     DatabaseManager,
     loadQueries,
-    sqlObserver,
     startWatchingQueryFolder,
     setQueryConfig,
 )
-from lib import Database as DB
 from lib.Logger import logger
-from lib.Response import errorResponse
 from lib.Middleware import (
     RequestLogMiddleware,
     SecurityHeadersMiddleware,
     applyDefaultSecurityHeaders,
     drainUserAccessLogTasks,
 )
-from lib.OpenAPI import attachOpenAPI
-from lib.Config import getConfig
 from lib.PasswordResetMail import configurePasswordResetMail
+from lib.Response import errorResponse
+from lib.RuntimeState import requireRuntimeStateConfiguration
+from lib.ServiceError import ServiceError, buildMappedErrorResponse
+from lib.UserAccessLog import IpGeoLookup
 
-app = FastAPI()
+sqlObserver = None
 
 # ---------------------------------------------------------------------------
 # 설정 관련 헬퍼
 # ---------------------------------------------------------------------------
-
-
-def encodeDsnUserInfo(value: object) -> str:
-    """
-    설명: DB DSN user/password 구간을 URL-safe 문자열로 인코딩
-    처리 규칙: None 입력은 빈 문자열로 처리해 DSN 조합 시 예외를 방지
-    반환값: urllib.quote_plus 규칙으로 인코딩된 문자열을 반환
-    갱신일: 2026-02-24
-    """
-    if value is None:
-        return ""
-    return quote_plus(str(value))
-
-
-def buildNetworkDbUrl(
-    scheme: str,
-    host: str,
-    port: str,
-    database: str,
-    user: str,
-    password: str,
-) -> str:
-    """
-    설명: mysql/postgresql 접속에 사용하는 DSN 문자열 조합 유틸(계정 정보 URL 인코딩 포함)
-    처리 규칙: 사용자명/비밀번호는 encodeDsnUserInfo로 선인코딩해 특수문자 충돌을 방지
-    반환값: databases 라이브러리가 사용하는 접속 URL 문자열을 반환
-    갱신일: 2026-02-24
-    """
-    safeUser = encodeDsnUserInfo(user)
-    safePassword = encodeDsnUserInfo(password)
-    safeHost = normalizeNetworkDbHost(host)
-    return f"{scheme}://{safeUser}:{safePassword}@{safeHost}:{port}/{database}"
-
-
-def normalizeNetworkDbHost(host: object) -> str:
-    """
-    설명: 네트워크 DB host 문자열을 DSN 규격에 맞게 정규화
-    처리 규칙: IPv6 literal 입력은 RFC 3986 규칙에 맞춰 대괄호([])를 감싸서 반환
-    반환값: DSN host 구간에 안전하게 삽입 가능한 host 문자열
-    갱신일: 2026-03-02
-    """
-    rawHost = str(host or "").strip()
-    if not rawHost:
-        return "localhost"
-    if rawHost.startswith("[") and rawHost.endswith("]"):
-        return rawHost
-    try:
-        ip = ipaddress.ip_address(rawHost)
-        if ip.version == 6:
-            return f"[{rawHost}]"
-    except ValueError:
-        pass
-    return rawHost
 
 
 def validateCorsOriginRegex(value: str):
@@ -154,15 +107,9 @@ async def onShutdown():
     부작용: 전역 DB 커넥션과 파일 감시 스레드를 해제
     갱신일: 2026-02-24
     """
-    await drainUserAccessLogTasks()
+    global sqlObserver
 
-    for manager in DB.dbManagers.values():
-        if not hasattr(manager, "disconnect"):
-            continue
-        try:
-            await manager.disconnect()
-        except Exception:
-            logger.exception("database disconnect failed during shutdown")
+    await DB.dbManagers.close()
 
     if sqlObserver:
         try:
@@ -173,98 +120,41 @@ async def onShutdown():
             sqlObserver.join()
         except Exception:
             logger.exception("query observer join failed during shutdown")
+        sqlObserver = None
 
 # ---------------------------------------------------------------------------
 # 스타트업 작업
 # ---------------------------------------------------------------------------
 
 
-async def onStartup():
-    """
-    설명: 서버 시작 시 DB 연결, 쿼리 로더, 인증 설정 초기화
-    처리 규칙: DB 섹션을 순회해 매니저를 생성/연결하고, query watcher 및 AuthConfig를 초기화
-    실패 동작: 개별 DB 연결 실패는 로그로 남기고 나머지 초기화는 계속 진행
-    갱신일: 2026-02-24
-    """
+async def onStartup(config: ConfigParser, dbTargets: dict[str, str]) -> None:
+    """Initialize validated DB clients, query watching and legacy authentication."""
     logger.info("database connect start")
     global sqlObserver
 
-    config = getConfig()
-    dbSections = [s for s in config.sections() if s.startswith("DATABASE")]
-
-    for section in dbSections:
-        dbConfig = config[section]
-        dbName = dbConfig.get("name", section.lower())
-        dbType = dbConfig.get("type")
-
-        if dbType == "sqlite":
-
-            # 데이터베이스 파일 경로 안전 처리(None/빈문자열 대비)
-            rawPath = dbConfig.get("database")
-            baseDir = os.path.dirname(__file__)
-            if not rawPath:
-                dbPath = os.path.join(baseDir, "data", "main.db")
-            else:
-                dbPath = rawPath
-                if not os.path.isabs(dbPath):
-                    dbPath = os.path.join(baseDir, dbPath)
-            os.makedirs(os.path.dirname(dbPath), exist_ok=True)
-            dbUrl = f"sqlite:///{dbPath}"
-        elif dbType in ["mysql", "mariadb"]:
-            host = dbConfig.get("host", "localhost")
-            port = dbConfig.get("port", "3306")
-            database = dbConfig.get("database")
-            user = dbConfig.get("user")
-            password = dbConfig.get("password")
-
-            # databases 패키지와의 호환을 위해 async 드라이버를 사용
-            dbUrl = buildNetworkDbUrl(
-                scheme="mysql+aiomysql",
-                host=host,
-                port=port,
-                database=database,
-                user=user,
-                password=password,
-            )
-        elif dbType == "postgresql":
-            host = dbConfig.get("host", "localhost")
-            port = dbConfig.get("port", "5432")
-            database = dbConfig.get("database")
-            user = dbConfig.get("user")
-            password = dbConfig.get("password")
-            dbUrl = buildNetworkDbUrl(
-                scheme="postgresql",
-                host=host,
-                port=port,
-                database=database,
-                user=user,
-                password=password,
-            )
-        else:
-            logger.warning(f"unsupported database type: {dbType}")
-            continue
-
+    DB.setPrimaryDbName(config.get("DATABASE", "name", fallback="main_db"))
+    sectionByName = {
+        config.get(section, "name", fallback=section.lower()): section
+        for section in config.sections()
+        if section.startswith("DATABASE") and section != "DATABASE_MIGRATOR"
+    }
+    poolByName = {name: getDatabasePoolSettings(config, sectionByName[name]) for name in dbTargets}
+    for dbName, dbUrl in dbTargets.items():
+        if dbUrl.startswith("sqlite:///") and dbUrl != "sqlite:///:memory:":
+            Path(dbUrl[len("sqlite:///"):]).parent.mkdir(parents=True, exist_ok=True)
         try:
-            if dbName not in DB.dbManagers or not getattr(DB.dbManagers[dbName], "databaseUrl", None):
-                DB.dbManagers[dbName] = DatabaseManager(dbUrl)
-            if hasattr(DB.dbManagers[dbName], "connect"):
-                await DB.dbManagers[dbName].connect()
+            manager = DatabaseManager(dbUrl, poolSettings=poolByName[dbName])
+            await DB.dbManagers.start(dbName, manager)
             logger.info(f"database connected: {dbName}")
-        except Exception as e:
-            logger.error(f"database connect failed ({dbName}): {str(e)}")
+        except Exception as exc:
+            logger.error(f"database connect failed ({dbName}): {type(exc).__name__}")
 
     logger.info("database connect done")
     logger.info("query load start")
 
-    # 쿼리 로더 설정
-    try:
-        dbGlobal = config["DATABASE"]
-    except Exception:
-        dbGlobal = None
-
     baseDir = os.path.dirname(__file__)
     repoRoot = os.path.dirname(baseDir)
-    queryDirRaw = (dbGlobal.get("query_dir") if dbGlobal else None) or "query"
+    queryDirRaw = config.get("DATABASE", "query_dir", fallback="query") or "query"
     if not os.path.isabs(queryDirRaw):
         norm = queryDirRaw.replace("\\", "/")
         if norm.startswith("backend/"):
@@ -274,16 +164,11 @@ async def onStartup():
     else:
         queryDirAbs = queryDirRaw
 
-    queryWatch = True
     try:
-        queryWatch = dbGlobal.getboolean("query_watch", True) if dbGlobal else True
-    except Exception:
-        pass
-
-    try:
-        queryWatchDebounceMs = dbGlobal.getint("query_watch_debounce_ms", 150) if dbGlobal else 150
-    except Exception:
-        queryWatchDebounceMs = 150
+        queryWatch = config.getboolean("DATABASE", "query_watch", fallback=True)
+        queryWatchDebounceMs = config.getint("DATABASE", "query_watch_debounce_ms", fallback=150)
+    except ValueError:
+        raise RuntimeError("Invalid DATABASE query watcher settings.") from None
 
     setQueryConfig(queryDirAbs, queryWatch, queryWatchDebounceMs)
 
@@ -292,64 +177,9 @@ async def onStartup():
     sqlObserver = startWatchingQueryFolder()
     if sqlObserver:
         logger.info("query watcher started")
+    configureAuth(config)
+    runtime = resolveRuntimeMode(config)
 
-    # 인증 설정 로딩
-    config = getConfig()
-    authConfig = config["AUTH"]
-    serverConfig = config["SERVER"] if "SERVER" in config else {}
-
-    # Refresh 토큰 회전 직후 경합(동시 탭/네트워크 재시도)을 완화하기 위한 유예 시간(ms)
-    try:
-        refreshGraceMs = authConfig.getint("refresh_grace_ms", 10_000)
-    except Exception:
-        refreshGraceMs = 10_000
-    secretKey = authConfig.get("secret_key", "")
-    tokenEnable = authConfig.getboolean("token_enable", True)
-    runtimeRaw = serverConfig.get("runtime", "DEV") if serverConfig else "DEV"
-    runtime = str(runtimeRaw or "").strip().upper()
-    allowWeakAuthSecretRequested = str(os.getenv("ALLOW_WEAK_AUTH_SECRET", "")).strip().lower() in {
-        "1",
-        "true",
-        "yes",
-        "on",
-    }
-    try:
-        runtime, strictSecretValidation = resolveAuthRuntimePolicy(
-            runtime=runtime,
-            tokenEnable=tokenEnable,
-            allowWeakAuthSecret=allowWeakAuthSecretRequested,
-        )
-        accessExpireMinutes = parseAuthExpireSeconds(
-            authConfig.getint("token_expire", 3600),
-            tokenType="access",
-        )
-        refreshExpireMinutes = parseAuthExpireSeconds(
-            authConfig.getint("refresh_expire", 3600 * 24 * 7),
-            tokenType="refresh",
-        )
-    except (TypeError, ValueError) as error:
-        raise RuntimeError(f"invalid AUTH configuration: {error}") from error
-
-    if strictSecretValidation and not isStrongAuthSecret(secretKey):
-        raise RuntimeError(
-            "AUTH secret_key is too weak. Use 32+ chars strong random secret and restart."
-        )
-    if tokenEnable and not strictSecretValidation and not isStrongAuthSecret(secretKey):
-        logger.warning(
-            "weak AUTH secret_key allowed for TEST/CI runtime only."
-        )
-    AuthConfig.initConfig(
-        secretKey=secretKey,
-        accessExpireMinutes=accessExpireMinutes,
-        refreshExpireMinutes=refreshExpireMinutes,
-        refreshGraceMs=refreshGraceMs,
-        tokenEnable=tokenEnable,
-        accessCookie=authConfig.get("access_cookie", "access_token"),
-        refreshCookie=authConfig.get("refresh_cookie", "refresh_token"),
-        strictSecretValidation=strictSecretValidation,
-        runtime=runtime,
-        allowWeakAuthSecret=allowWeakAuthSecretRequested,
-    )
     try:
         configurePasswordResetMail(config, runtime=runtime)
     except (TypeError, ValueError) as error:
@@ -358,10 +188,24 @@ async def onStartup():
     # 사용자 테이블 생성/시드는 스크립트나 AuthService가 담당하므로 여기서는 건드리지 않는다.
     # 외부 DB를 존중하기 위해 스타트업 단계에서 묵시적 DDL/DML을 수행하지 않는다.
 
-    try:
-        attachOpenAPI(app, getConfig())
-    except Exception:
-        pass
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    """Preflight all DB targets and clean up in dependency order, even if startup fails."""
+    runtimeConfig = getConfig()
+    dbTargets = getDatabaseTargets(runtimeConfig)
+    if resolveRuntimeMode(runtimeConfig) == "PROD":
+        primaryName = runtimeConfig.get("DATABASE", "name", fallback="main_db")
+        primaryScheme = urlsplit(dbTargets.get(primaryName, "")).scheme
+        requireRuntimeStateConfiguration(primaryScheme.partition("+")[0])
+    ipGeoLookup = IpGeoLookup()
+    application.state.ipGeoLookup = ipGeoLookup
+    async with AsyncExitStack() as cleanup:
+        cleanup.push_async_callback(onShutdown)
+        cleanup.push_async_callback(ipGeoLookup.close)
+        cleanup.push_async_callback(drainUserAccessLogTasks)
+        await onStartup(runtimeConfig, dbTargets)
+        yield
 
 # ---------------------------------------------------------------------------
 # 애플리케이션 설정
@@ -370,11 +214,18 @@ async def onStartup():
 # 설정은 한 번만 로드해 재사용
 config = getConfig()
 
-# DB 헬퍼가 기본 DB 이름을 알 수 있도록 전달(실패 시 무시)
-try:
-    DB.setPrimaryDbName(config["DATABASE"].get("name", "main_db"))
-except Exception:
-    pass
+docsEnabled = isApiDocsEnabled(config)
+runtimeMode = resolveRuntimeMode(config)
+app = FastAPI(
+    title="MyWebTemplate API",
+    version=os.getenv("APP_VERSION", "dev"),
+    description="API for Web/App backend.",
+    servers=getOpenApiServers(config),
+    lifespan=lifespan,
+    docs_url="/docs" if docsEnabled else None,
+    redoc_url="/redoc" if docsEnabled else None,
+    openapi_url="/openapi.json" if docsEnabled else None,
+)
 
 # CORS 설정
 corsConfig = config["CORS"]
@@ -382,8 +233,8 @@ originsRaw = corsConfig.get("allow_origins", "").strip()
 originRegexRaw = corsConfig.get("allow_origin_regex", "").strip()
 try:
     allowCredentials = corsConfig.getboolean("allow_credentials", True)
-except Exception:
-    allowCredentials = True
+except ValueError:
+    raise ValueError("Invalid CORS allow_credentials setting.") from None
 
 # 공통 규칙: CORS는 와일드카드('*')를 허용하지 않는다(환경별 allowlist 강제).
 if originsRaw == "*":
@@ -411,10 +262,6 @@ app.add_middleware(
     allow_headers=["*"]
 )
 
-# FastAPI 이벤트 핸들러 연결
-app.add_event_handler("startup", onStartup)
-app.add_event_handler("shutdown", onShutdown)
-
 # 요청 로그 및 request id 전파 미들웨어
 app.add_middleware(RequestLogMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
@@ -423,38 +270,29 @@ app.add_middleware(SecurityHeadersMiddleware)
 logger.info("router load start")
 
 # 설정값에 따라 레거시 demo/sample/transaction 라우터를 개별 비활성화할 수 있음
-disableDemoRoutes = True
-disableSampleRoutes = True
-disableTransactionRoutes = True
 try:
-    serverConfig = config["SERVER"]
-except Exception:
-    serverConfig = {}
-
-try:
-    disableDemoRoutes = serverConfig.getboolean("disable_demo_routes", True)
-except Exception:
+    disableDemoRoutes = config.getboolean("SERVER", "disable_demo_routes", fallback=True)
+except ValueError:
     disableDemoRoutes = True
 
-try:
-    disableSampleRoutes = serverConfig.getboolean(
-        "disable_sample_routes",
-        disableDemoRoutes,
-    )
-except Exception:
-    disableSampleRoutes = disableDemoRoutes
+if runtimeMode == "PROD":
+    disableSampleRoutes = os.getenv("MYWEB_ENABLE_SAMPLE_ROUTES") != "1"
+else:
+    try:
+        disableSampleRoutes = config.getboolean("SERVER", "disable_sample_routes", fallback=disableDemoRoutes)
+    except ValueError:
+        disableSampleRoutes = True
 
 try:
-    disableTransactionRoutes = serverConfig.getboolean(
-        "disable_transaction_routes",
-        disableDemoRoutes,
-    )
-except Exception:
+    disableTransactionRoutes = config.getboolean("SERVER", "disable_transaction_routes", fallback=disableDemoRoutes)
+except ValueError:
     disableTransactionRoutes = disableDemoRoutes
 
 for _, moduleName, _ in pkgutil.iter_modules(router.__path__, router.__name__ + "."):
 
-    if disableSampleRoutes and moduleName.endswith(".SampleRouter"):
+    if moduleName.endswith(".SampleRouter") and (disableSampleRoutes or runtimeMode == "PROD"):
+        continue
+    if moduleName.endswith(".SampleReadOnlyRouter") and (disableSampleRoutes or runtimeMode != "PROD"):
         continue
     if disableTransactionRoutes and moduleName.endswith(".TransactionRouter"):
         continue
@@ -464,26 +302,56 @@ for _, moduleName, _ in pkgutil.iter_modules(router.__path__, router.__name__ + 
 logger.info("router load done")
 
 
+@app.exception_handler(ServiceError)
+async def serviceExceptionHandler(request: Request, exc: ServiceError):
+    """Return mapped service errors without exposing driver context."""
+    response = buildMappedErrorResponse(exc, includeNoStore=True)
+    return response if response is not None else await globalExceptionHandler(request, exc)
+
+
 @app.exception_handler(Exception)
 async def globalExceptionHandler(request: Request, exc: Exception):
     """
     설명: 처리되지 않은 예외를 표준 에러 응답(JSON)으로 변환
     처리 규칙: 내부 예외 상세는 응답에서 숨기고 path/code만 포함한 500 응답을 반환
-    실패 동작: 로거 기록 실패는 무시하고 예외 핸들링 흐름을 유지
     반환값: status=500 표준 JSONResponse
     갱신일: 2026-02-28
     """
     requestId = getattr(request.state, "requestId", None)
-    try:
-        logger.exception(json.dumps({
-            "level": "ERROR",
-            "msg": "unhandled_exception",
-            "path": request.url.path,
-            "requestId": requestId,
-            "errorType": type(exc).__name__,
-        }, ensure_ascii=False))
-    except Exception:
-        pass
+    logger.exception(json.dumps({
+        "level": "ERROR",
+        "msg": "unhandled_exception",
+        "path": request.url.path,
+        "requestId": requestId,
+        "errorType": type(exc).__name__,
+    }, ensure_ascii=False))
+    return internalErrorResponse(request)
+
+
+@app.exception_handler(ResponseValidationError)
+async def responseValidationExceptionHandler(request: Request, exc: ResponseValidationError):
+    """Log schema-owned locations and error types, not validator input or a traceback."""
+    envelopeFields = ("status", "message", "result", "count", "code", "requestId")
+    issues = []
+    for issue in exc.errors():
+        location = issue["loc"]
+        # Nested locations can contain dynamic object keys and therefore values from the response.
+        field = location[1] if len(location) > 1 and location[0] == "response" else None
+        issues.append({
+            "loc": ["response", field] if field in envelopeFields else ["response"],
+            "type": issue["type"],
+        })
+    logger.error(json.dumps({
+        "msg": "response_validation_failed",
+        "requestId": getattr(request.state, "requestId", None),
+        "errors": issues,
+    }, ensure_ascii=False))
+    return internalErrorResponse(request)
+
+
+def internalErrorResponse(request: Request):
+    """Return the shared 500 envelope without exception detail."""
+    requestId = getattr(request.state, "requestId", None)
     content = errorResponse(
         message="internal server error",
         result={"path": request.url.path},
@@ -501,26 +369,14 @@ async def globalExceptionHandler(request: Request, exc: Exception):
     ))
 
 
-def sanitizeValidationErrors(errors: object) -> list[dict]:
-    """
-    설명: RequestValidationError의 errors()를 노출 가능한 형태로 정리
-    주의: 입력값(input) 등 민감정보가 포함될 수 있어 최소 필드만 반환
-    갱신일: 2026-01-15
-    """
-    if not isinstance(errors, list):
-        return []
-    safe: list[dict] = []
-    for item in errors:
-        if not isinstance(item, dict):
-            continue
-        safe.append(
-            {
-                "loc": item.get("loc"),
-                "msg": item.get("msg"),
-                "type": item.get("type"),
-            }
-        )
-    return safe
+def sanitizeValidationErrors(errors: Sequence[dict]) -> list[ValidationIssue]:
+    """Expose only structural diagnostics; body field names can be input too."""
+    return [
+        ValidationIssue(loc=["body"], msg="Invalid request body", type=error["type"])
+        if error["loc"] and error["loc"][0] == "body"
+        else ValidationIssue(loc=list(error["loc"]), msg=error["msg"], type=error["type"])
+        for error in errors
+    ]
 
 
 @app.exception_handler(RequestValidationError)
@@ -534,10 +390,10 @@ async def requestValidationExceptionHandler(request: Request, exc: RequestValida
     requestId = getattr(request.state, "requestId", None)
     content = errorResponse(
         message="invalid request",
-        result={
-            "path": request.url.path,
-            "detail": sanitizeValidationErrors(exc.errors()),
-        },
+        result=RequestValidationResult(
+            path=request.url.path,
+            detail=sanitizeValidationErrors(exc.errors()),
+        ),
         code="VALID_422_REQUEST",
     )
     if requestId:
@@ -552,8 +408,8 @@ async def requestValidationExceptionHandler(request: Request, exc: RequestValida
     ))
 
 
-@app.exception_handler(HTTPException)
-async def httpExceptionHandler(request: Request, exc: HTTPException):
+@app.exception_handler(StarletteHTTPException)
+async def httpExceptionHandler(request: Request, exc: StarletteHTTPException):
     """
     설명: HTTPException을 표준 에러 응답으로 변환하고 401 헤더 보강
     처리 규칙: detail dict의 message/code를 우선 사용하고 없으면 status 기반 기본 코드를 부여

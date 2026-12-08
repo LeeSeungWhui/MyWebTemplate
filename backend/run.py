@@ -5,14 +5,7 @@
 설명: 로컬 실행 엔트리. config.ini를 읽어 uvicorn 기동
 """
 
-import os
-import sys
-
 import uvicorn
-
-baseDir = os.path.dirname(__file__)
-if baseDir not in sys.path:
-    sys.path.insert(0, baseDir)
 
 from lib.Config import getConfig
 
@@ -32,7 +25,9 @@ if __name__ == "__main__":
 
     uvicorn.run(
         "server:app",
-        host="0.0.0.0",
+        host="127.0.0.1",
         port=serverConfig.getint("port", 4001),
+        proxy_headers=False,
+        access_log=False,
         reload=True,
     )

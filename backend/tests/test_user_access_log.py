@@ -16,8 +16,6 @@ def buildConfig(**sections):
 
 @pytest.fixture(autouse=True)
 def resetIpGeoState(monkeypatch):
-    userAccessLog.ipGeoCache.clear()
-    userAccessLog.ipGeoInFlight.clear()
     for envName in (
         "IP_GEO_ENABLED",
         "IP_GEO_TIMEOUT_MS",
@@ -25,9 +23,11 @@ def resetIpGeoState(monkeypatch):
         "IP_GEO_CACHE_MAX_ENTRIES",
     ):
         monkeypatch.delenv(envName, raising=False)
-    yield
-    userAccessLog.ipGeoCache.clear()
-    userAccessLog.ipGeoInFlight.clear()
+
+
+@pytest.fixture
+def ipGeoLookup():
+    return userAccessLog.IpGeoLookup()
 
 
 def testIpGeoTimeoutPrecedenceAndInvalidFallback(monkeypatch):
@@ -86,7 +86,7 @@ def testFailedIpGeoLogDoesNotExposeRawIp(monkeypatch):
     assert payload["reason"] == "RuntimeError"
 
 
-def testUserAccessLogPersistsBaseRowBeforeLocationEnrichment(monkeypatch):
+def testUserAccessLogPersistsBaseRowBeforeLocationEnrichment(monkeypatch, ipGeoLookup):
     events = []
 
     class FakeDb:
@@ -100,11 +100,12 @@ def testUserAccessLogPersistsBaseRowBeforeLocationEnrichment(monkeypatch):
         return ("US / California", "IP_GEO_REMOTE")
 
     monkeypatch.setattr(userAccessLog.DB, "getManager", lambda dbName: FakeDb())
-    monkeypatch.setattr(userAccessLog, "resolveIpLocation", fakeResolve)
+    monkeypatch.setattr(ipGeoLookup, "resolveIpLocation", fakeResolve)
     monkeypatch.setattr(userAccessLog.logger, "warning", lambda message: None)
 
     asyncio.run(
         userAccessLog.writeUserAccessLog(
+            ipGeoLookup=ipGeoLookup,
             username="person@example.com",
             requestId="request-2",
             method="GET",
@@ -133,7 +134,7 @@ def testUserAccessLogPersistsBaseRowBeforeLocationEnrichment(monkeypatch):
     }
 
 
-def testBaseInsertFailureStopsLocationLookup(monkeypatch):
+def testBaseInsertFailureStopsLocationLookup(monkeypatch, ipGeoLookup):
     resolved = False
 
     class FailingDb:
@@ -146,11 +147,12 @@ def testBaseInsertFailureStopsLocationLookup(monkeypatch):
         return ("PUBLIC_IP", "IP_PUBLIC")
 
     monkeypatch.setattr(userAccessLog.DB, "getManager", lambda dbName: FailingDb())
-    monkeypatch.setattr(userAccessLog, "resolveIpLocation", fakeResolve)
+    monkeypatch.setattr(ipGeoLookup, "resolveIpLocation", fakeResolve)
     monkeypatch.setattr(userAccessLog.logger, "warning", lambda message: None)
 
     asyncio.run(
         userAccessLog.writeUserAccessLog(
+            ipGeoLookup=ipGeoLookup,
             username="person@example.com",
             requestId="request-3",
             method="GET",
@@ -166,7 +168,7 @@ def testBaseInsertFailureStopsLocationLookup(monkeypatch):
     assert resolved is False
 
 
-def testSameIpMissUsesSingleFlightAndWaiterCancellationIsIsolated(monkeypatch):
+def testSameIpMissUsesSingleFlightAndWaiterCancellationIsIsolated(monkeypatch, ipGeoLookup):
     async def exercise():
         started = asyncio.Event()
         release = asyncio.Event()
@@ -183,9 +185,9 @@ def testSameIpMissUsesSingleFlightAndWaiterCancellationIsIsolated(monkeypatch):
         monkeypatch.setattr(userAccessLog, "getIpGeoCacheMaxEntries", lambda: 10)
         monkeypatch.setattr(userAccessLog, "getIpGeoFromRemote", fakeRemote)
 
-        cancelledWaiter = asyncio.create_task(userAccessLog.resolveIpLocation("8.8.8.8"))
+        cancelledWaiter = asyncio.create_task(ipGeoLookup.resolveIpLocation("8.8.8.8"))
         await started.wait()
-        survivingWaiter = asyncio.create_task(userAccessLog.resolveIpLocation("8.8.8.8"))
+        survivingWaiter = asyncio.create_task(ipGeoLookup.resolveIpLocation("8.8.8.8"))
         await asyncio.sleep(0)
         cancelledWaiter.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -193,15 +195,39 @@ def testSameIpMissUsesSingleFlightAndWaiterCancellationIsIsolated(monkeypatch):
         release.set()
 
         assert await survivingWaiter == ("US", "IP_GEO_REMOTE")
-        await asyncio.sleep(0)
-        await asyncio.sleep(0)
+        assert await ipGeoLookup.resolveIpLocation("8.8.8.8") == ("US", "IP_GEO_REMOTE")
         assert callCount == 1
-        assert not userAccessLog.ipGeoInFlight
+        assert not ipGeoLookup.inFlight
 
     asyncio.run(exercise())
 
 
-def testFailedSingleFlightIsRemoved(monkeypatch):
+def testClosingLookupCancelsRemoteWorkAndClearsCache(monkeypatch, ipGeoLookup):
+    async def exercise():
+        started = asyncio.Event()
+
+        async def blockedRemote(*args, **kwargs):
+            started.set()
+            await asyncio.Future()
+
+        monkeypatch.setattr(userAccessLog, "getIpGeoEnabled", lambda: True)
+        monkeypatch.setattr(userAccessLog, "getIpGeoFromRemote", blockedRemote)
+        waiter = asyncio.create_task(ipGeoLookup.resolveIpLocation("8.8.8.8"))
+        await asyncio.wait_for(started.wait(), timeout=1)
+        remoteTask, = ipGeoLookup.inFlight.values()
+        ipGeoLookup.cache["8.8.4.4"] = userAccessLog.IpGeoCacheEntry("US", 1)
+
+        await ipGeoLookup.close()
+
+        with pytest.raises(asyncio.CancelledError):
+            await waiter
+        assert remoteTask.cancelled()
+        assert not ipGeoLookup.inFlight and not ipGeoLookup.cache
+
+    asyncio.run(exercise())
+
+
+def testFailedSingleFlightIsRemoved(monkeypatch, ipGeoLookup):
     async def exercise():
         callCount = 0
 
@@ -209,72 +235,58 @@ def testFailedSingleFlightIsRemoved(monkeypatch):
             nonlocal callCount
             callCount += 1
             await asyncio.sleep(0)
-            raise RuntimeError("remote unavailable")
+            if callCount == 1:
+                raise RuntimeError("remote unavailable")
+            return {"country_code": "US"}
 
         monkeypatch.setattr(userAccessLog, "getIpGeoEnabled", lambda: True)
         monkeypatch.setattr(userAccessLog, "getIpGeoFromRemote", fakeRemote)
 
         results = await asyncio.gather(
-            userAccessLog.resolveIpLocation("8.8.4.4"),
-            userAccessLog.resolveIpLocation("8.8.4.4"),
+            ipGeoLookup.resolveIpLocation("8.8.4.4"),
+            ipGeoLookup.resolveIpLocation("8.8.4.4"),
         )
-        await asyncio.sleep(0)
-        await asyncio.sleep(0)
         assert results == [("PUBLIC_IP", "IP_GEO_FAIL")] * 2
         assert callCount == 1
-        assert not userAccessLog.ipGeoInFlight
+        assert await ipGeoLookup.resolveIpLocation("8.8.4.4") == ("US", "IP_GEO_REMOTE")
+        assert callCount == 2
 
     asyncio.run(exercise())
 
 
-def testCacheIsPublishedBeforeSingleFlightCleanupBoundary(monkeypatch):
+def testLookupCacheIsIsolatedPerApp(monkeypatch, ipGeoLookup):
     async def exercise():
         callCount = 0
-        cachePublishedAtCleanup = []
-        boundaryEntrants = []
-        originalCleanup = userAccessLog.scheduleIpGeoInFlightCleanup
-
+        otherLookup = userAccessLog.IpGeoLookup()
         async def fakeRemote(ipValue, requestId=None):
             nonlocal callCount
             callCount += 1
             await asyncio.sleep(0)
             return {"country_code": "KR"}
 
-        def boundaryCleanup(ipValue, task):
-            cachePublishedAtCleanup.append(ipValue in userAccessLog.ipGeoCache)
-            boundaryEntrants.append(asyncio.create_task(userAccessLog.resolveIpLocation(ipValue)))
-            originalCleanup(ipValue, task)
-
         monkeypatch.setattr(userAccessLog, "getIpGeoEnabled", lambda: True)
         monkeypatch.setattr(userAccessLog, "getIpGeoCacheMaxEntries", lambda: 10)
         monkeypatch.setattr(userAccessLog, "getIpGeoFromRemote", fakeRemote)
-        monkeypatch.setattr(userAccessLog, "scheduleIpGeoInFlightCleanup", boundaryCleanup)
-
-        assert await userAccessLog.resolveIpLocation("8.8.8.8") == ("KR", "IP_GEO_REMOTE")
-        await asyncio.sleep(0)
-        assert len(boundaryEntrants) == 1
-        assert await boundaryEntrants[0] == ("KR", "IP_GEO_REMOTE")
-        await asyncio.sleep(0)
-
-        assert cachePublishedAtCleanup == [True]
+        assert await ipGeoLookup.resolveIpLocation("8.8.8.8") == ("KR", "IP_GEO_REMOTE")
+        assert await ipGeoLookup.resolveIpLocation("8.8.8.8") == ("KR", "IP_GEO_REMOTE")
         assert callCount == 1
+        assert await otherLookup.resolveIpLocation("8.8.8.8") == ("KR", "IP_GEO_REMOTE")
+        assert callCount == 2
 
     asyncio.run(exercise())
 
 
-def testCacheSweepRemovesExpiredAndEvictsDeterministically():
-    userAccessLog.ipGeoCache.update(
+def testCacheSweepRemovesExpiredAndEvictsDeterministically(ipGeoLookup):
+    ipGeoLookup.cache.update(
         {
-            "8.8.8.8": {"expiresAtMs": 99},
-            "9.9.9.9": {"expiresAtMs": 500},
-            "1.1.1.1": {"expiresAtMs": 300},
-            "4.4.4.4": {"expiresAtMs": 400},
+            "8.8.8.8": userAccessLog.IpGeoCacheEntry("US", 99),
+            "9.9.9.9": userAccessLog.IpGeoCacheEntry("US", 500),
+            "1.1.1.1": userAccessLog.IpGeoCacheEntry("AU", 300),
+            "4.4.4.4": userAccessLog.IpGeoCacheEntry("US", 400),
         }
     )
-
-    userAccessLog.sweepIpGeoCache(nowMs=100, maxEntries=2)
-
-    assert list(sorted(userAccessLog.ipGeoCache)) == ["4.4.4.4", "9.9.9.9"]
+    ipGeoLookup.sweepCache(nowMs=100, maxEntries=2)
+    assert sorted(ipGeoLookup.cache) == ["4.4.4.4", "9.9.9.9"]
 
 
 def testCacheMaxEntriesConfigUsesPositiveBound(monkeypatch):

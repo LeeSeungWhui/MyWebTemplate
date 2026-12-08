@@ -21,7 +21,7 @@ def testTxLogsIncludeRequestIdAndSqlCount(caplog):
         accessToken = loginPayload["result"]["accessToken"]
 
         caplog.clear()
-        requestId = "rid-tx-1234"
+        requestId = "123e4567-e89b-42d3-a456-426614174000"
         response = client.post(
             "/api/v1/transaction/test/single",
             headers={

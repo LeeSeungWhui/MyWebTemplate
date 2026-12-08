@@ -5,49 +5,27 @@
 설명: 공통 응답 스키마/헬퍼. { status, message, result, count. , code. , requestId }
 """
 
-from typing import Any, Optional, Dict
+from typing import Any, Dict
 
 from pydantic import BaseModel
 
 from .RequestContext import getRequestId
 
 
-class StandardResponse(BaseModel):
-    status: bool = True
-    message: str = "success"
-    result: Optional[Any] = None
-    count: Optional[int] = None  # 리스트 응답일 때만 포함
-    code: Optional[str] = None
-    requestId: Optional[str] = None
-
-
-def dumpModel(model: BaseModel) -> Dict[str, Any]:
-    """
-    설명: Pydantic 모델을 dict로 직렬화
-    처리 규칙: model_dump(exclude_none=True)로 표준 응답 형태를 유지
-    반환값: exclude_none이 적용된 표준 dict 응답
-    갱신일: 2026-02-28
-    """
-    return model.model_dump(exclude_none=True)
-
-
-def successResponse(result: Any = None, message: str = "success") -> Dict[str, Any]:
-    """
-    설명: 성공 응답 본문 생성. 리스트일 경우 count 자동 포함
-    갱신일: 2025-11-12
-    """
-    count = len(result) if isinstance(result, list) else None
-    response = dumpModel(
-        StandardResponse(
-            status=True,
-            message=message,
-            result=result,
-            count=count,
-            requestId=getRequestId(),
-        )
-    )
-    # 성공 응답의 result는 OpenAPI 필수 필드이므로 None도 JSON null로 유지한다.
-    response.setdefault("result", None)
+def successResponse(result: Any = None, message: str = "success", *, count: int | None = None) -> Dict[str, Any]:
+    """Build the public success envelope, with explicit pagination count."""
+    if isinstance(result, list):
+        raise TypeError("Use a named result field for lists")
+    response = {
+        "status": True,
+        "message": message,
+        "result": result.model_dump() if isinstance(result, BaseModel) else result,
+    }
+    requestId = getRequestId()
+    if requestId is not None:
+        response["requestId"] = requestId
+    if count is not None:
+        response["count"] = count
     return response
 
 
@@ -63,12 +41,10 @@ def errorResponse(message: str = "error", result: Any = None, *, code: str) -> D
     if not code.strip():
         raise ValueError("code must not be blank")
 
-    return dumpModel(
-        StandardResponse(
-            status=False,
-            message=message,
-            result=result,
-            code=code,
-            requestId=getRequestId(),
-        )
-    )
+    response: dict[str, Any] = {"status": False, "message": message, "code": code}
+    if result is not None:
+        response["result"] = result.model_dump(exclude_unset=True) if isinstance(result, BaseModel) else result
+    requestId = getRequestId()
+    if requestId is not None:
+        response["requestId"] = requestId
+    return response

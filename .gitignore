@@ -48,6 +48,7 @@ coverage.xml
 *.py,cover
 .hypothesis/
 .pytest_cache/
+.ruff_cache/
 cover/
 
 # Translations
@@ -128,6 +129,10 @@ celerybeat.pid
 
 # Environments
 .env
+.env.*
+!.env.example
+!/deploy/**/*.env.example
+.expo/
 .venv
 env/
 venv/
@@ -136,12 +141,29 @@ env.bak/
 venv.bak/
 
 # Local configs (may contain secrets)
-backend/config.ini
-backend/config.test.ini
-frontend-web/config.ini
-.gemini/
-.playwright/
-.playwright-cli/
+/backend/config.ini
+/backend/config.test.ini
+/backend/.venv/
+/frontend-web/config.ini
+/frontend-web/config_prod.ini
+/frontend-web/config_dev.ini
+/config_prod.ini
+
+# Local agent state, scratch space and pre-v2 archives
+/.openclaw/
+/.gemini/
+/.playwright/
+/.playwright-cli/
+/HEARTBEAT.md
+/IDENTITY.md
+/SOUL.md
+/TOOLS.md
+/USER.md
+/ProductSpecTemplate/
+/codex-state/
+/docs_old/
+/docs_old_legacy_cu_20260306/
+/tmp/
 
 # Runtime logs (may contain secrets)
 backend/logs/
@@ -191,6 +213,16 @@ cython_debug/
 
 # Template development tools (not shipped)
 test-tools/
-scripts/*
-!scripts/cli/
-!scripts/cli/**
+/scripts/*
+!/scripts/cli/
+/scripts/cli/*
+/scripts/cli/bootstrap-agent-tools.sh
+/scripts/cli/delegate-codex-long.sh
+/scripts/cli/review-with-gemini.sh
+/scripts/cli/review-debate-with-gemini.sh
+/scripts/cli/generate-pst-shadow-docs.py
+/scripts/cli/preflight_pst_unit.sh
+/scripts/cli/lib/
+!/scripts/cli/doc_sync_check_pst.py
+!/scripts/cli/qa_case_sync_pst.py
+!/scripts/cli/seed_demo_user.py

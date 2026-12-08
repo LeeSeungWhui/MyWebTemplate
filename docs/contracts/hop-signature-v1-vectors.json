@@ -1,0 +1,58 @@
+{
+  "version": "v1",
+  "algorithm": "HMAC-SHA256 / unpadded base64url",
+  "note": "Public deterministic test keys; never use these in an environment.",
+  "vectors": [
+    {
+      "name": "public-v4-raw-query",
+      "kid": "raw-test",
+      "secretBase64url": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "input": {
+        "aud": "public-api",
+        "method": "get",
+        "pathWithQuery": "/api/v1/dashboard?q=%ED%95%9C+%2B%20",
+        "clientIp": "192.0.2.10",
+        "requestId": "123e4567-e89b-42d3-a456-426614174000",
+        "tsUnixSec": 1796691600,
+        "nonceHex": "000102030405060708090a0b0c0d0e0f"
+      },
+      "canonicalClientIp": "192.0.2.10",
+      "canonicalUtf8": "v1\npublic-api\nGET\n/api/v1/dashboard?q=%ED%95%9C+%2B%20\n192.0.2.10\n123e4567-e89b-42d3-a456-426614174000\n1796691600\n000102030405060708090a0b0c0d0e0f",
+      "signature": "N6-Vr2DCbIlBsl1JqWzkLIj2_BDBA-z6XiOjW2g5kmM"
+    },
+    {
+      "name": "session-v6-rfc5952",
+      "kid": "rotated-test",
+      "secretBase64url": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+      "input": {
+        "aud": "bff-session",
+        "method": "POST",
+        "pathWithQuery": "/internal/bff/session",
+        "clientIp": "2001:0DB8:0000:0000:0000:0000:0000:0123",
+        "requestId": "123e4567-e89b-42d3-b456-426614174001",
+        "tsUnixSec": 1796691601,
+        "nonceHex": "101112131415161718191a1b1c1d1e1f"
+      },
+      "canonicalClientIp": "2001:db8::123",
+      "canonicalUtf8": "v1\nbff-session\nPOST\n/internal/bff/session\n2001:db8::123\n123e4567-e89b-42d3-b456-426614174001\n1796691601\n101112131415161718191a1b1c1d1e1f",
+      "signature": "FkuLXWDYj_8T7N88XKdC62fggGvS4W7BqpRgCFlvbqQ"
+    },
+    {
+      "name": "public-v4-mapped",
+      "kid": "raw-test",
+      "secretBase64url": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "input": {
+        "aud": "public-api",
+        "method": "POST",
+        "pathWithQuery": "/api/v1/auth/logout",
+        "clientIp": "::FFFF:C633:6407",
+        "requestId": "123e4567-e89b-42d3-8456-426614174002",
+        "tsUnixSec": 1796691602,
+        "nonceHex": "202122232425262728292a2b2c2d2e2f"
+      },
+      "canonicalClientIp": "198.51.100.7",
+      "canonicalUtf8": "v1\npublic-api\nPOST\n/api/v1/auth/logout\n198.51.100.7\n123e4567-e89b-42d3-8456-426614174002\n1796691602\n202122232425262728292a2b2c2d2e2f",
+      "signature": "1p6vgKR3HTvvw2n9BO4FAeywzucO2XMreaBDWJ8yFZQ"
+    }
+  ]
+}

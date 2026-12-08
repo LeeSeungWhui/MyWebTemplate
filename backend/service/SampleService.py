@@ -15,7 +15,7 @@ from typing import Any
 from lib import Database as DB
 from lib.Casing import convertKeysToCamelCase
 from lib.Config import getConfig
-from lib.Idempotency import beginIdempotencyRequest, completeIdempotencyRequest, discardIdempotencyReservation
+from lib.Idempotency import runIdempotentWrite
 from lib.ServiceError import ServiceError
 from lib.Transaction import transaction
 
@@ -723,18 +723,14 @@ async def saveConfigJson(configKey: str, value: Any) -> Any:
 
 
 @transaction("main_db")
-async def ensureBootstrapStorage() -> None:
+async def seedSampleFixtures() -> None:
     """
-    설명: 공개 sample 전용 테이블/기본 시드/설정 JSON을 DB에 1회 보장
-    처리 규칙: create table 후 bootstrap version 키 존재 여부로 시드 실행 결정
-    부작용: T_SAMPLE_* 테이블 및 기본 데이터/설정 레코드 생성 가능
+    설명: 마이그레이션으로 준비된 sample 테이블에 기본 시드/설정 JSON을 한 번 등록
+    처리 규칙: bootstrap version 키 존재 여부로 시드 실행 결정
+    부작용: 기본 데이터/설정 레코드가 생성될 수 있다.
     갱신일: 2026-03-06
     """
     db = ensureDbManager()
-    await db.executeQuery("sampleBootstrap.createConfigTable")
-    await db.executeQuery("sampleBootstrap.createTaskTable")
-    await db.executeQuery("sampleBootstrap.createFormTable")
-    await db.executeQuery("sampleBootstrap.createAdminUserTable")
     versionRow = await db.fetchOneQuery(
         "sample.configByKey",
         {"configKey": SAMPLE_CONFIG_KEY["BOOTSTRAP_VERSION"]},
@@ -782,13 +778,28 @@ async def ensureBootstrapStorage() -> None:
 
 async def ensureBootstrap() -> None:
     """
-    설명: 공개 sample 전용 테이블/기본 시드/설정 JSON을 DB에 1회 보장
-    처리 규칙: create table 후 bootstrap version 키 존재 여부로 시드 실행 결정
-    부작용: T_SAMPLE_* 테이블 및 기본 데이터/설정 레코드 생성 가능
+    설명: 공개 sample 기본 시드가 중복 등록되지 않도록 직렬화
+    처리 규칙: 마이그레이션이 제공하는 테이블에 데이터와 설정만 쓴다.
     갱신일: 2026-03-06
     """
     async with BOOTSTRAP_LOCK:
-        await ensureBootstrapStorage()
+        await seedSampleFixtures()
+
+
+def readOnlySampleOverview() -> dict[str, int]:
+    """Return an empty demo overview without connecting to the database."""
+    return {"taskCount": 0, "adminUserCount": 0, "formSubmissionCount": 0}
+
+
+def readOnlySampleSettings() -> dict[str, Any]:
+    """Return public fixture settings using an explicit non-PII allowlist."""
+    return {
+        "systemSetting": {
+            key: DEFAULT_ADMIN_SETTING[key]
+            for key in ("siteName", "maintenanceMode", "sessionTimeout", "maxUploadMb")
+        },
+        "rolePermissionMap": readDefaultRolePermissionMap(),
+    }
 
 
 async def getSampleOverview() -> dict[str, Any]:
@@ -954,17 +965,15 @@ async def getSampleTaskDetail(taskId: Any) -> dict[str, Any]:
 
 
 @transaction("main_db")
-async def createSampleTaskInTransaction(payload: dict[str, Any], idempotencyKey: str | None = None) -> dict[str, Any]:
+async def createSampleTaskInTransaction(createPayload: dict[str, Any]) -> dict[str, Any]:
     """
     설명: 공개 sample 업무 신규 생성
     실패 동작: 생성 후 조회 실패 시 ServiceError("SAMPLE_500_CREATE_FAILED") 발생
     반환값: 생성된 공개 sample 업무 dict
     갱신일: 2026-03-06
     """
-    createPayload = toTaskPayload(payload)
     db = ensureDbManager()
-    await db.executeQuery("sample.taskCreate", createPayload)
-    createdRow = await db.fetchOneQuery("sample.taskFindCreatedCandidate", createPayload)
+    createdRow = await db.fetchOneQuery("sample.taskCreate", createPayload)
     if not createdRow:
         raise ServiceError("SAMPLE_500_CREATE_FAILED")
     return toTaskModel(createdRow)
@@ -978,20 +987,11 @@ async def createSampleTask(payload: dict[str, Any], idempotencyKey: str | None =
     갱신일: 2026-03-06
     """
     await ensureBootstrap()
-    scopeType = "sample.taskCreate"
     createPayload = toTaskPayload(payload)
-    replay = await beginIdempotencyRequest(scopeType, idempotencyKey, createPayload)
-    if replay.get("status") == "replay":
-        return replay.get("result") or {}
-    createdPendingEntry = replay.get("status") == "new"
-    try:
-        result = await createSampleTaskInTransaction(payload, idempotencyKey=None)
-    except Exception:
-        if createdPendingEntry:
-            await discardIdempotencyReservation(scopeType, idempotencyKey)
-        raise
-    await completeIdempotencyRequest(scopeType, idempotencyKey, result)
-    return result
+    return await runIdempotentWrite(
+        "sample.taskCreate", idempotencyKey, createPayload,
+        lambda: createSampleTaskInTransaction(createPayload),
+    )
 
 
 async def updateSampleTask(taskId: Any, payload: dict[str, Any]) -> dict[str, Any]:
@@ -1057,18 +1057,17 @@ async def getSampleFormMeta() -> dict[str, Any]:
 
 
 @transaction("main_db")
-async def submitSampleFormInTransaction(payload: dict[str, Any], idempotencyKey: str | None = None) -> dict[str, Any]:
+async def submitSampleFormInTransaction(createPayload: dict[str, Any]) -> dict[str, Any]:
     """
     설명: 공개 sample 복합 폼 제출값을 DB에 저장
     반환값: 저장된 최신 제출 행을 camelCase 모델로 반환
     갱신일: 2026-03-06
     """
-    await ensureBootstrap()
     db = ensureDbManager()
-    createPayload = toFormPayload(payload)
-    await db.executeQuery("sample.formSubmitCreate", createPayload)
-    latestRow = await db.fetchOneQuery("sample.formSubmitLatest")
-    return toFormSubmissionModel(latestRow) or {}
+    createdRow = await db.fetchOneQuery("sample.formSubmitCreate", createPayload)
+    if createdRow is None:
+        raise ServiceError("SAMPLE_500_CREATE_FAILED")
+    return toFormSubmissionModel(createdRow) or {}
 
 
 async def submitSampleForm(payload: dict[str, Any], idempotencyKey: str | None = None) -> dict[str, Any]:
@@ -1077,20 +1076,12 @@ async def submitSampleForm(payload: dict[str, Any], idempotencyKey: str | None =
     반환값: 저장된 최신 제출 행을 camelCase 모델로 반환
     갱신일: 2026-06-24
     """
-    scopeType = "sample.formSubmit"
+    await ensureBootstrap()
     createPayload = toFormPayload(payload)
-    replay = await beginIdempotencyRequest(scopeType, idempotencyKey, createPayload)
-    if replay.get("status") == "replay":
-        return replay.get("result") or {}
-    createdPendingEntry = replay.get("status") == "new"
-    try:
-        result = await submitSampleFormInTransaction(payload, idempotencyKey=None)
-    except Exception:
-        if createdPendingEntry:
-            await discardIdempotencyReservation(scopeType, idempotencyKey)
-        raise
-    await completeIdempotencyRequest(scopeType, idempotencyKey, result)
-    return result
+    return await runIdempotentWrite(
+        "sample.formSubmit", idempotencyKey, createPayload,
+        lambda: submitSampleFormInTransaction(createPayload),
+    )
 
 
 async def listSampleAdminUsers(
@@ -1134,14 +1125,13 @@ async def listSampleAdminUsers(
 
 
 @transaction("main_db")
-async def createSampleAdminUserInTransaction(payload: dict[str, Any], idempotencyKey: str | None = None) -> dict[str, Any]:
+async def createSampleAdminUserInTransaction(createPayload: dict[str, Any]) -> dict[str, Any]:
     """
     설명: 공개 sample 관리자 사용자 신규 생성
     실패 동작: 이메일 중복 시 ServiceError("SAMPLE_409_ALREADY_EXISTS") 발생
     반환값: 생성된 사용자 모델 dict
     갱신일: 2026-03-06
     """
-    createPayload = toAdminUserPayload(payload)
     db = ensureDbManager()
     for emailCandidate in readStoredAdminEmailCandidates(createPayload["email"]):
         duplicateRow = await db.fetchOneQuery("sample.adminUserExistsByEmail", {"email": emailCandidate})
@@ -1162,20 +1152,11 @@ async def createSampleAdminUser(payload: dict[str, Any], idempotencyKey: str | N
     갱신일: 2026-03-06
     """
     await ensureBootstrap()
-    scopeType = "sample.adminUserCreate"
     createPayload = toAdminUserPayload(payload)
-    replay = await beginIdempotencyRequest(scopeType, idempotencyKey, createPayload)
-    if replay.get("status") == "replay":
-        return replay.get("result") or {}
-    createdPendingEntry = replay.get("status") == "new"
-    try:
-        result = await createSampleAdminUserInTransaction(payload, idempotencyKey=None)
-    except Exception:
-        if createdPendingEntry:
-            await discardIdempotencyReservation(scopeType, idempotencyKey)
-        raise
-    await completeIdempotencyRequest(scopeType, idempotencyKey, result)
-    return result
+    return await runIdempotentWrite(
+        "sample.adminUserCreate", idempotencyKey, createPayload,
+        lambda: createSampleAdminUserInTransaction(createPayload),
+    )
 
 
 async def updateSampleAdminUser(userId: Any, payload: dict[str, Any]) -> dict[str, Any]:

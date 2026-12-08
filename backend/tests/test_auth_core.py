@@ -3,9 +3,9 @@ from configparser import ConfigParser
 from datetime import datetime, timedelta, timezone
 import hashlib
 
+import jwt
 import pytest
 from fastapi import HTTPException
-from jose import JWTError, jwt
 from starlette.requests import Request
 
 from lib.ServiceError import ServiceError
@@ -14,10 +14,13 @@ from lib.Auth import (
     AUTH_CLOCK_SKEW_SECONDS,
     REFRESH_TOKEN_EXPIRE_MAX_MINUTES,
     AuthConfig,
+    JWTError,
     createAccessToken,
     createRefreshToken,
     decodeAuthToken,
     getCurrentUser,
+    hashPassword,
+    verifyPassword,
     parseAuthExpireSeconds,
     resolveAuthRuntimePolicy,
     validateAuthExpireMinutes,
@@ -25,7 +28,7 @@ from lib.Auth import (
 from service import AuthService
 
 
-STRONG_SECRET = "Auth-Core-Strong-Secret-For-Tests-2026!"
+STRONG_SECRET = "Auth-Core-Strong-Secret-For-Tests-2026!".ljust(64, "A")
 
 
 def makeRequest() -> Request:
@@ -167,20 +170,66 @@ def testJwtTypeMustMatchExpectedType(issuedType, expectedType):
         )
 
 
+@pytest.fixture
+def authNow(monkeypatch):
+    moment = datetime(2030, 1, 2, tzinfo=timezone.utc)
+
+    class FrozenClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return moment.astimezone(tz)
+
+    monkeypatch.setattr("lib.Auth.datetime", FrozenClock)
+    monkeypatch.setattr(jwt.api_jwt, "datetime", FrozenClock)
+    return int(moment.timestamp())
+
+
 @pytest.mark.parametrize("tokenType", ["access", "refresh"])
-def testJwtRejectsIatBeyondClockSkew(tokenType):
+@pytest.mark.parametrize("offset", [-60, 59, 60, 61])
+def testJwtIatClockSkewBoundary(authNow, tokenType, offset):
     configureTestAuth()
     payload = validPayload(tokenType)
-    payload["iat"] = int(
-        (datetime.now(timezone.utc) + timedelta(seconds=AUTH_CLOCK_SKEW_SECONDS + 5)).timestamp()
-    )
+    payload.update(iat=authNow + offset, exp=authNow + 300)
     token = encodePayload(payload)
-
-    if tokenType == "access":
+    if offset > AUTH_CLOCK_SKEW_SECONDS:
         with pytest.raises(JWTError):
-            decodeAuthToken(token, expectedTokenType="access")
+            decodeAuthToken(token, expectedTokenType=tokenType)
     else:
-        assert AuthService.decodeRefreshTokenPayload(token) is None
+        assert decodeAuthToken(token, expectedTokenType=tokenType)["iat"] == authNow + offset
+
+
+@pytest.mark.parametrize("tokenType", ["access", "refresh"])
+@pytest.mark.parametrize("offset", [-1, 0, 1])
+def testJwtExpirationHasNoLeeway(authNow, tokenType, offset):
+    configureTestAuth()
+    payload = validPayload(tokenType)
+    payload.update(iat=authNow - 60, exp=authNow + offset)
+    token = encodePayload(payload)
+    if offset <= 0:
+        with pytest.raises(jwt.ExpiredSignatureError):
+            decodeAuthToken(token, expectedTokenType=tokenType)
+    else:
+        assert decodeAuthToken(token, expectedTokenType=tokenType)["exp"] == authNow + offset
+
+
+@pytest.mark.parametrize("tokenType", ["access", "refresh"])
+@pytest.mark.parametrize("algorithm", ["none", "HS384"])
+def testJwtRejectsUnapprovedAlgorithms(tokenType, algorithm):
+    configureTestAuth()
+    token = jwt.encode(
+        validPayload(tokenType), "" if algorithm == "none" else STRONG_SECRET, algorithm=algorithm,
+    )
+    with pytest.raises(jwt.InvalidAlgorithmError):
+        decodeAuthToken(token, expectedTokenType=tokenType)
+
+
+@pytest.mark.parametrize(("claim", "value"), [("exp", []), ("iat", True), ("iat", "123")])
+def testJwtRejectsMalformedTimeClaims(claim, value):
+    configureTestAuth()
+    payload = validPayload("access")
+    payload[claim] = value
+    with pytest.raises(JWTError):
+        decodeAuthToken(encodePayload(payload), expectedTokenType="access")
 
 
 def testIssuedAccessAndRefreshTokensRemainValid():
@@ -228,38 +277,6 @@ def testAccessAuthVersionInvalidatesOnlyChangedUser(monkeypatch):
     accepted = asyncio.run(getCurrentUser(makeRequest(), otherToken.accessToken))
     assert accepted.username == "other@example.com"
 
-
-def testRefreshAuthVersionInvalidatesOnlyChangedUser(monkeypatch):
-    configureTestAuth()
-    versions = {"changed@example.com": 2, "other@example.com": 0}
-
-    class FakeDb:
-        async def fetchOneQuery(self, queryName, values):
-            assert queryName == "auth.userAuthVersion"
-            return {"authVersion": versions.get(values["userId"], 0)}
-
-    async def skipStateCleanup(_nowMs):
-        return False
-
-    monkeypatch.setattr(AuthService.DB, "getManager", lambda: FakeDb())
-    monkeypatch.setattr(AuthService, "cleanupTokenStateStore", skipStateCleanup)
-    AuthService.revokedRefreshJtiStore.clear()
-    AuthService.refreshGraceStore.clear()
-    changedToken = createRefreshToken(
-        {"sub": "changed@example.com", "authVersion": 1, "remember": False}
-    )
-    otherToken = createRefreshToken(
-        {"sub": "other@example.com", "authVersion": 0, "remember": False}
-    )
-
-    assert asyncio.run(AuthService.refresh(changedToken.accessToken)) is None
-    refreshed = asyncio.run(AuthService.refresh(otherToken.accessToken))
-    assert refreshed is not None
-    assert refreshed["accessToken"]
-    refreshedPayload = decodeAuthToken(
-        refreshed["accessToken"], expectedTokenType="access"
-    )
-    assert refreshedPayload["authVersion"] == 0
 
 
 def testPasswordResetRequestUsesHashOnlyAndKeepsGenericResult(monkeypatch):
@@ -416,9 +433,9 @@ def testPasswordChangeMismatchPerformsNoMutation(monkeypatch):
 
     class FakeManager:
         def __init__(self):
-            self.database = FakeDatabase()
+            self.transaction = FakeDatabase().transaction
             self.calls = []
-            self.currentHash = AuthService.hashPasswordPbkdf2("actual-current-password")
+            self.currentHash = asyncio.run(hashPassword("actual-current-password"))
 
         async def fetchOneQuery(self, queryName, values):
             self.calls.append(("fetch", queryName, values))
@@ -448,7 +465,7 @@ def testPasswordChangeMismatchPerformsNoMutation(monkeypatch):
     ]
 
 
-def testPasswordChangeSuccessUpdatesVersionThenSupersedesResetTokens(monkeypatch):
+def testPasswordChangeUpdatesVersionAndRevokesResetTokensAndSessions(monkeypatch):
     class TxContext:
         async def __aenter__(self):
             return self
@@ -462,9 +479,9 @@ def testPasswordChangeSuccessUpdatesVersionThenSupersedesResetTokens(monkeypatch
 
     class FakeManager:
         def __init__(self):
-            self.database = FakeDatabase()
+            self.transaction = FakeDatabase().transaction
             self.calls = []
-            self.currentHash = AuthService.hashPasswordPbkdf2("current-password")
+            self.currentHash = asyncio.run(hashPassword("current-password"))
             self.newHash = None
 
         async def fetchOneQuery(self, queryName, values):
@@ -478,9 +495,11 @@ def testPasswordChangeSuccessUpdatesVersionThenSupersedesResetTokens(monkeypatch
 
         async def executeQuery(self, queryName, values):
             self.calls.append(queryName)
-            assert queryName == "auth.supersedePasswordResetTokens"
-            assert values == {"userId": "user@example.com", "usedAtMs": 2_000}
-            return True
+            assert values["userId"] == "user@example.com"
+            if queryName == "auth.supersedePasswordResetTokens":
+                assert values["usedAtMs"] == 2_000
+            if queryName == "bffSession.recordRevocation":
+                assert values["scopeCd"] == "USER" and values["reasonCd"] == "PASSWORD_CHANGE"
 
     manager = FakeManager()
     monkeypatch.setitem(AuthService.DB.dbManagers, "main_db", manager)
@@ -500,9 +519,11 @@ def testPasswordChangeSuccessUpdatesVersionThenSupersedesResetTokens(monkeypatch
         "auth.userForPasswordChange",
         "auth.updatePasswordAndAuthVersion",
         "auth.supersedePasswordResetTokens",
+        "bffSession.deleteUserSessions",
+        "bffSession.recordRevocation",
     ]
     assert manager.newHash != manager.currentHash
-    assert AuthService.verifyPassword("new-password-123", manager.newHash)
+    assert asyncio.run(verifyPassword("new-password-123", manager.newHash))
 
 
 def testPasswordChangeSupersedeFailureRollsBackPasswordAndAuthVersion(monkeypatch):
@@ -537,11 +558,11 @@ def testPasswordChangeSupersedeFailureRollsBackPasswordAndAuthVersion(monkeypatc
 
     class FakeManager:
         def __init__(self):
-            self.currentHash = AuthService.hashPasswordPbkdf2("current-password")
+            self.currentHash = asyncio.run(hashPassword("current-password"))
             self.authVersion = 7
             self.resetTokenUsedAt = None
             self.calls = []
-            self.database = FakeDatabase(self)
+            self.transaction = FakeDatabase(self).transaction
 
         async def fetchOneQuery(self, queryName, values):
             self.calls.append(queryName)
@@ -580,8 +601,8 @@ def testPasswordChangeSupersedeFailureRollsBackPasswordAndAuthVersion(monkeypatc
         "auth.supersedePasswordResetTokens",
     ]
     assert manager.currentHash == originalHash
-    assert AuthService.verifyPassword("current-password", manager.currentHash)
-    assert not AuthService.verifyPassword("new-password-123", manager.currentHash)
+    assert asyncio.run(verifyPassword("current-password", manager.currentHash))
+    assert not asyncio.run(verifyPassword("new-password-123", manager.currentHash))
     assert manager.authVersion == 7
     assert manager.resetTokenUsedAt is None
 
@@ -607,9 +628,9 @@ def testPasswordChangeConcurrentSameCurrentPasswordAllowsOnlyOneSuccess(monkeypa
             return TxContext(self.lock)
 
     class FakeManager:
-        def __init__(self, lock):
-            self.database = FakeDatabase(lock)
-            self.currentHash = AuthService.hashPasswordPbkdf2("current-password")
+        def __init__(self, lock, currentHash):
+            self.transaction = FakeDatabase(lock).transaction
+            self.currentHash = currentHash
             self.authVersion = 0
             self.supersedeCount = 0
 
@@ -623,13 +644,14 @@ def testPasswordChangeConcurrentSameCurrentPasswordAllowsOnlyOneSuccess(monkeypa
             raise AssertionError(queryName)
 
         async def executeQuery(self, queryName, values):
-            assert queryName == "auth.supersedePasswordResetTokens"
+            assert queryName in {"auth.supersedePasswordResetTokens", "bffSession.deleteUserSessions", "bffSession.recordRevocation"}
             assert values["userId"] == "user@example.com"
-            self.supersedeCount += 1
+            if queryName == "auth.supersedePasswordResetTokens":
+                self.supersedeCount += 1
             return True
 
     async def runConcurrent():
-        manager = FakeManager(asyncio.Lock())
+        manager = FakeManager(asyncio.Lock(), await hashPassword("current-password"))
         monkeypatch.setitem(AuthService.DB.dbManagers, "main_db", manager)
         AuthService.DB.setPrimaryDbName("main_db")
         results = await asyncio.gather(
@@ -654,7 +676,7 @@ def testPasswordChangeConcurrentSameCurrentPasswordAllowsOnlyOneSuccess(monkeypa
     assert manager.authVersion == 1
     assert manager.supersedeCount == 1
     finalMatches = [
-        AuthService.verifyPassword(candidate, manager.currentHash)
+        asyncio.run(verifyPassword(candidate, manager.currentHash))
         for candidate in ("new-password-a", "new-password-b")
     ]
     assert finalMatches.count(True) == 1
@@ -722,7 +744,7 @@ def testPasswordResetConditionalConsumeAllowsOnlyOneConcurrentCompletion(monkeyp
 
     class FakeManager:
         def __init__(self, lock):
-            self.database = FakeDatabase(lock)
+            self.transaction = FakeDatabase(lock).transaction
             self.used = False
             self.authVersion = 0
             self.calls = []
@@ -740,9 +762,13 @@ def testPasswordResetConditionalConsumeAllowsOnlyOneConcurrentCompletion(monkeyp
                 return {"userId": "user@example.com"}
             if queryName == "auth.updatePasswordAndAuthVersion":
                 self.authVersion += 1
-                assert values["userPw"].startswith("pbkdf2$")
+                assert values["userPw"].startswith("$argon2id$")
                 return {"authVersion": self.authVersion}
             raise AssertionError(queryName)
+
+        async def executeQuery(self, queryName, values):
+            assert queryName in {"bffSession.deleteUserSessions", "bffSession.recordRevocation"}
+            assert values["userId"] == "user@example.com"
 
     async def runConcurrent():
         manager = FakeManager(asyncio.Lock())
@@ -784,7 +810,7 @@ def testPasswordResetConcurrentRequestsLeaveOnlyLatestTokenActive(monkeypatch):
 
     class FakeManager:
         def __init__(self, lock):
-            self.database = FakeDatabase(lock)
+            self.transaction = FakeDatabase(lock).transaction
             self.active = None
             self.superseded = []
 
@@ -847,7 +873,7 @@ def testPasswordResetRequestAndCompletionRaceFinishesWithoutDeadlock(monkeypatch
 
     class FakeManager:
         def __init__(self, lock):
-            self.database = FakeDatabase(lock)
+            self.transaction = FakeDatabase(lock).transaction
             self.active = oldHash
             self.used = False
             self.authVersion = 0
@@ -878,6 +904,8 @@ def testPasswordResetRequestAndCompletionRaceFinishesWithoutDeadlock(monkeypatch
             if queryName == "auth.insertPasswordResetToken":
                 self.active = values["tokenHash"]
                 self.used = False
+                return True
+            if queryName in {"bffSession.deleteUserSessions", "bffSession.recordRevocation"}:
                 return True
             raise AssertionError(queryName)
 

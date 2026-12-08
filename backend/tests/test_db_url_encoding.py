@@ -1,3 +1,4 @@
+from configparser import ConfigParser
 import os
 import sys
 
@@ -8,7 +9,7 @@ if baseDir not in sys.path:
 
 
 def testBuildMysqlUrlEncodesUserInfo():
-    from server import buildNetworkDbUrl
+    from lib.Config import buildNetworkDbUrl
 
     dbUrl = buildNetworkDbUrl(
         scheme="mysql+aiomysql",
@@ -19,11 +20,14 @@ def testBuildMysqlUrlEncodesUserInfo():
         password="p@ss:wo/rd+space ok",
     )
 
-    assert dbUrl == "mysql+aiomysql://demo%40user:p%40ss%3Awo%2Frd%2Bspace+ok@localhost:3306/sample_db"
+    from sqlalchemy.engine import make_url
+
+    assert make_url(dbUrl).username == "demo@user"
+    assert make_url(dbUrl).password == "p@ss:wo/rd+space ok"
 
 
 def testBuildPostgresqlUrlEncodesUserInfo():
-    from server import buildNetworkDbUrl
+    from lib.Config import buildNetworkDbUrl
 
     dbUrl = buildNetworkDbUrl(
         scheme="postgresql",
@@ -38,7 +42,7 @@ def testBuildPostgresqlUrlEncodesUserInfo():
 
 
 def testBuildPostgresqlUrlWrapsIpv6Host():
-    from server import buildNetworkDbUrl
+    from lib.Config import buildNetworkDbUrl
 
     dbUrl = buildNetworkDbUrl(
         scheme="postgresql",
@@ -53,7 +57,7 @@ def testBuildPostgresqlUrlWrapsIpv6Host():
 
 
 def testBuildPostgresqlUrlKeepsBracketedIpv6Host():
-    from server import buildNetworkDbUrl
+    from lib.Config import buildNetworkDbUrl
 
     dbUrl = buildNetworkDbUrl(
         scheme="postgresql",
@@ -65,3 +69,17 @@ def testBuildPostgresqlUrlKeepsBracketedIpv6Host():
     )
 
     assert dbUrl == "postgresql://demo:secret@[::1]:5432/appdb"
+
+
+def testDatabaseTargetsExcludeMigratorEvenWhenItUsesThePrimaryName():
+    from sqlalchemy.engine import make_url
+    from lib.Config import getDatabaseTargets
+
+    config = ConfigParser()
+    config.read_dict({
+        "DATABASE": {"name": "main_db", "type": "postgresql", "database": "sample_test", "user": "app"},
+        "DATABASE_MIGRATOR": {"name": "main_db", "type": "postgresql", "database": "sample_test", "user": "migrator"},
+    })
+    urls = getDatabaseTargets(config)
+    assert list(urls) == ["main_db"]
+    assert make_url(urls["main_db"]).username == "app"
