@@ -8,7 +8,7 @@
 import { type ComponentPropsWithRef, useRef } from 'react';
 import { FieldFrame, fieldDescription } from './FieldFrame';
 
-const COMPOSITION_ENTER_GRACE_MS = 80;
+const IME_ENTER_FOLLOWUP_MS = 80;
 
 type InputProps = ComponentPropsWithRef<'input'> & {
   onChange?: never;
@@ -19,7 +19,7 @@ type InputProps = ComponentPropsWithRef<'input'> & {
   onValueChange: (value: string) => void;
 };
 
-/** @description 한글 조합 중과 직후의 Enter 제출을 막는 레이블·오류 연결 제어 입력 */
+/** @description IME 확정 Enter의 중복 제출을 막는 레이블·오류 연결 제어 입력 */
 function Input({
   id,
   label,
@@ -31,7 +31,8 @@ function Input({
   className,
   ...props
 }: InputProps) {
-  const compositionEndAtRef = useRef(-Infinity);
+  const imeEnterPendingRef = useRef(false);
+  const imeEnterCommitAtRef = useRef(-Infinity);
 
   return (
     <FieldFrame id={id} label={label} error={error}>
@@ -44,18 +45,30 @@ function Input({
         value={value}
         onChange={(event) => onValueChange(event.currentTarget.value)}
         onCompositionEnd={(event) => {
-          compositionEndAtRef.current = performance.now();
+          if (imeEnterPendingRef.current) {
+            imeEnterPendingRef.current = false;
+            // Use handler time because X11 key timestamps can precede compositionend.
+            imeEnterCommitAtRef.current = performance.now();
+          }
           onCompositionEnd?.(event);
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            const { isComposing, keyCode } = event.nativeEvent;
-            // X11 can timestamp the commit Enter before compositionend; use handler time.
-            const elapsed = performance.now() - compositionEndAtRef.current;
-            const justCommitted = elapsed >= 0 && elapsed < COMPOSITION_ENTER_GRACE_MS;
-            if (isComposing || keyCode === 229 || justCommitted) {
-              event.preventDefault();
-              compositionEndAtRef.current = -Infinity;
+          const { code, key } = event;
+          const { isComposing, keyCode } = event.nativeEvent;
+          if ((key === 'Process' || key === 'Enter') && (isComposing || keyCode === 229)) {
+            if (key === 'Process' && code === 'Enter') {
+              // ibus-hangul emits Process/229 Enter, compositionend, then forwarded Enter/13.
+              imeEnterPendingRef.current = true;
+            }
+            if (key === 'Enter') event.preventDefault();
+          } else {
+            imeEnterPendingRef.current = false;
+            if (key === 'Enter') {
+              const elapsed = performance.now() - imeEnterCommitAtRef.current;
+              if (elapsed >= 0 && elapsed < IME_ENTER_FOLLOWUP_MS) {
+                event.preventDefault();
+                imeEnterCommitAtRef.current = -Infinity;
+              }
             }
           }
           onKeyDown?.(event);

@@ -64,16 +64,13 @@ function click(element: HTMLElement): void {
 function press(
   element: HTMLElement,
   key: string,
-  composing = false,
-  keyCode = 0,
-  timeStamp?: number,
+  { timeStamp, ...init }: KeyboardEventInit & { timeStamp?: number } = {},
 ): KeyboardEvent {
   const event = new KeyboardEvent('keydown', {
     key,
-    keyCode,
-    isComposing: composing,
     bubbles: true,
     cancelable: true,
+    ...init,
   });
   if (timeStamp !== undefined) Object.defineProperty(event, 'timeStamp', { value: timeStamp });
   act(() => element.dispatchEvent(event));
@@ -172,8 +169,8 @@ test('all six inputs bind across rerenders, expose labels and preserve Korean co
   input.focus();
   changeValue(input, '한');
   expect(node('output').textContent).toMatch(/^한\|/);
-  expect(press(input, 'Enter', true).defaultPrevented).toBe(true);
-  expect(press(input, 'Enter', false, 229).defaultPrevented).toBe(true);
+  expect(press(input, 'Enter', { isComposing: true }).defaultPrevented).toBe(true);
+  expect(press(input, 'Enter', { keyCode: 229 }).defaultPrevented).toBe(true);
   expect(press(input, 'Enter').defaultPrevented).toBe(false);
   changeValue(input, '한글');
   expect(document.activeElement).toBe(input);
@@ -204,16 +201,28 @@ test('Input blocks only the commit Enter when the X11 key timestamp precedes com
   );
   const input = node<HTMLInputElement>('#task');
   input.focus();
-  const clock = vi.spyOn(performance, 'now').mockReturnValue(38042.5);
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(38041.4);
+  const processEnter = press(input, 'Process', {
+    code: 'Enter',
+    isComposing: true,
+    keyCode: 229,
+    timeStamp: 38038.2,
+  });
+  expect(processEnter.defaultPrevented).toBe(false);
+  clock.mockReturnValue(38042.5);
   const compositionEnd = endComposition(input, 38042.4);
 
   expect(onCompositionEnd).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ nativeEvent: compositionEnd }),
   );
   clock.mockReturnValue(38042.9);
-  expect(press(input, 'Enter', false, 13, 38038.2).defaultPrevented).toBe(true);
+  expect(
+    press(input, 'Enter', { code: 'Enter', keyCode: 13, timeStamp: 38038.2 }).defaultPrevented,
+  ).toBe(true);
   clock.mockReturnValue(38043.9);
-  expect(press(input, 'Enter', false, 13, 38043.8).defaultPrevented).toBe(false);
+  expect(
+    press(input, 'Enter', { code: 'Enter', keyCode: 13, timeStamp: 38043.8 }).defaultPrevented,
+  ).toBe(false);
 });
 
 test.each([
@@ -225,10 +234,26 @@ test.each([
   const input = node<HTMLInputElement>('#task');
   input.focus();
   const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  press(input, 'Process', { code: 'Enter', isComposing: true, keyCode: 229 });
   endComposition(input, 1000);
 
   clock.mockReturnValue(1000 + elapsed);
-  expect(press(input, 'Enter', false, 13, 1000).defaultPrevented).toBe(blocked);
+  expect(press(input, 'Enter', { code: 'Enter', keyCode: 13 }).defaultPrevented).toBe(blocked);
+});
+
+test.each([
+  { method: 'direct text insertion', code: undefined },
+  { method: 'space confirmation', code: 'Space' },
+])('Input allows an immediate search Enter after $method', ({ code }) => {
+  render(<Input id="task" label="업무" value="한글" onValueChange={vi.fn()} />);
+  const input = node<HTMLInputElement>('#task');
+  input.focus();
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  if (code) press(input, 'Process', { code, isComposing: true, keyCode: 229 });
+  endComposition(input, 1000);
+
+  clock.mockReturnValue(1005);
+  expect(press(input, 'Enter', { code: 'Enter', keyCode: 13 }).defaultPrevented).toBe(false);
 });
 
 test('Button prevents disabled submission and delegates enabled submission', () => {
