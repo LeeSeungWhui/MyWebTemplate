@@ -35,7 +35,6 @@ jobs:
       BACKEND_CONFIG: config.test.ini
       APP_ENV: test
       MYWEB_TEST_DB_MUTATION_APPROVED: "1"
-      LOG_DIR: ${{ runner.temp }}/myweb-backend-logs
     services:
       postgres:
         image: postgres:17
@@ -55,6 +54,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+      - name: Set isolated backend log directory
+        run: |
+          mkdir -p "$RUNNER_TEMP/myweb-backend-logs"
+          echo "LOG_DIR=$RUNNER_TEMP/myweb-backend-logs" >> "$GITHUB_ENV"
+
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
@@ -72,7 +76,7 @@ jobs:
       - name: Provision PostgreSQL test roles and ephemeral configuration
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
-          PG_PORT: ${{ job.services.postgres.ports[5432] }}
+          PG_PORT: ${{ job.services.postgres.ports['5432'] }}
         run: |
           source ./env.sh >/dev/null
           python - <<'PY'
@@ -215,6 +219,9 @@ jobs:
           args=(. --profile docs/hwi-work-profile.md --preset fastapi-backend-rule-preset --preset db-naming-rule-preset --all --fail-on-warn)
           if [[ -f "$gate" ]]; then
             python3 "$gate" "${args[@]}"
+          elif [[ "${HWI_REQUIRE_HOST_HARNESS:-0}" == 1 ]]; then
+            printf '::error::Required HWI rule-gate not found: %s\n' "$gate"
+            exit 1
           else
-            printf '::notice::HWI skill not installed; run locally: source ./env.sh && python3 %s %s\n' "$gate" "${args[*]}"
+            printf '::notice::HWI_HARNESS_STATUS=not_applicable_hosted_runner (rule-gate); run on an HWI host: source ./env.sh && python3 %s %s\n' "$gate" "${args[*]}"
           fi

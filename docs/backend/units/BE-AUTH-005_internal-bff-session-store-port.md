@@ -30,7 +30,6 @@ code_paths:
   - backend/lib/Transaction.py
   - backend/pyproject.toml
   - backend/query/bffSession.sql
-  - backend/requirements.txt
   - backend/router/AuthRouter.py
   - backend/server.py
   - backend/service/AuthService.py

@@ -17,6 +17,7 @@ UNIT_GLOBS = (
     "frontend-web/units/FE-WEB-*.md",
     "backend/units/BE-*.md",
 )
+ACTIVE_QUEUE_GLOB = "set/READY-SET-GO-CHECK-QUEUE-*.md"
 
 UNIT_ID_RE = re.compile(r"(?:FE-WEB|BE)-[A-Z-]+-\d{3}")
 TRACE_ROW_RE = re.compile(rf"^\|\s*({UNIT_ID_RE.pattern})\s*\|\s*([^|]+)\|\s*([^|]+)\|$")
@@ -25,7 +26,7 @@ TC_RANGE_RE = re.compile(r"\b(TC-[A-Z]+-)(\d{3})~(\d{3})\b")
 TC_DEFINITION_RE = re.compile(rf"^\|\s*{TC_ID_RE.pattern}\s*\|", re.MULTILINE)
 AC_ID_RE = re.compile(r"\b(AC-\d{2})\b")
 AC_RANGE_RE = re.compile(r"\bAC-(\d{2})~(\d{2})\b")
-AC_DECLARATION_RE = re.compile(rf"^[-*]\s+{AC_ID_RE.pattern}(?=[:(])", re.MULTILINE)
+AC_DECLARATION_RE = re.compile(rf"^[-*]\s+{AC_ID_RE.pattern}(?=[:(])(.*)$", re.MULTILINE)
 HEADING_RE = re.compile(r"^## (.+)$", re.MULTILINE)
 
 
@@ -98,6 +99,29 @@ def table_rows(text: str, header: tuple[str, ...]) -> Iterator[tuple[str, ...]]:
             yield cells
 
 
+def collect_active_units(docs_root: Path, errors: list[str]) -> set[str]:
+    queues = []
+    for path in sorted(docs_root.glob(ACTIVE_QUEUE_GLOB)):
+        metadata, _, body = parse_frontmatter(path)
+        if metadata and metadata.get("type") == "go_check_queue" and metadata.get("status") == "active":
+            queues.append(body)
+    if len(queues) != 1:
+        errors.append(f"expected one active Ready-Set Go-Check queue, found {len(queues)}")
+        return set()
+
+    units: set[str] = set()
+    for order, unit_id in table_rows(queues[0], ("order", "unit_id")):
+        if not order.isdecimal() or not UNIT_ID_RE.fullmatch(unit_id):
+            errors.append(f"invalid active queue row: {order} | {unit_id}")
+        elif unit_id in units:
+            errors.append(f"duplicate active queue Unit: {unit_id}")
+        else:
+            units.add(unit_id)
+    if not units:
+        errors.append("active Ready-Set Go-Check queue has no Units")
+    return units
+
+
 def parse_detailed_traceability(text: str) -> dict[str, dict[str, set[str]]]:
     trace: dict[str, dict[str, set[str]]] = {}
     for _, unit_id, ac_id, tc_text in table_rows(text, ("Queue", "Unit", "AC", "TC")):
@@ -114,7 +138,11 @@ def check_scenario(
     detail: dict[str, set[str]],
 ) -> list[str]:
     metadata, body = unit
-    declared = set(AC_DECLARATION_RE.findall(section(body, "12. 완료 기준")))
+    declared = {
+        ac_id: expand_case_tokens(description.rpartition("→")[2].split(" (", 1)[0])
+        if "→" in description else set()
+        for ac_id, description in AC_DECLARATION_RE.findall(section(body, "12. 완료 기준"))
+    }
     if not declared:
         return [f"{unit_id}: no AC declarations in ## 12. 완료 기준"]
 
@@ -123,6 +151,9 @@ def check_scenario(
     scenario_cases: set[str] = set()
     execution: dict[str, set[str]] = {}
     errors: list[str] = []
+    for ac_id, tc_ids in sorted(declared.items()):
+        if not tc_ids:
+            errors.append(f"{unit_id} {ac_id}: missing Unit AC arrow testcase")
     for row_id, ac_text, tc_text in table_rows(
         section(scenario.read_text(encoding="utf-8"), "실행 행: AC ↔ TC ↔ 단계"),
         ("row_id", "AC", "tc_id"),
@@ -139,9 +170,9 @@ def check_scenario(
             execution.setdefault(ac_id, set()).update(tc_ids)
 
     comparisons = [
-        ("QA execution AC", declared, set(execution)),
-        ("summary Traceability AC", declared, mapped_acs),
-        ("detailed Traceability AC", declared, set(detail)),
+        ("QA execution AC", set(declared), set(execution)),
+        ("summary Traceability AC", set(declared), mapped_acs),
+        ("detailed Traceability AC", set(declared), set(detail)),
         ("individual AC testcase", scenario_cases, {case for cases in execution.values() for case in cases}),
         ("verification testcase", scenario_cases, verified_cases),
         ("summary Traceability testcase", scenario_cases, mapped_cases),
@@ -149,6 +180,10 @@ def check_scenario(
     comparisons.extend(
         (f"{ac_id} Traceability testcase", execution[ac_id], detail[ac_id])
         for ac_id in sorted(execution.keys() & detail.keys())
+    )
+    comparisons.extend(
+        (f"{ac_id} Unit AC arrow testcase", declared[ac_id], execution[ac_id])
+        for ac_id in sorted(declared.keys() & execution.keys())
     )
     for label, expected, actual in comparisons:
         if missing := expected - actual:
@@ -175,6 +210,7 @@ def main() -> int:
 
     qa_text = qa_path.read_text(encoding="utf-8")
     actual_units, errors = collect_units(docs_root)
+    active_units = collect_active_units(docs_root, errors)
     mapped_units = parse_traceability_rows(qa_text)
     active_trace = section(qa_text, "AC Traceability (Unit ↔ Case)")
     active_summary = parse_traceability_rows(active_trace)
@@ -195,12 +231,25 @@ def main() -> int:
             if tc_id not in actual_tc_ids:
                 errors.append(f"{unit_id} references missing testcase id: {tc_id}")
 
+    for unit_id in sorted((active_summary.keys() | active_detail.keys()) - active_units):
+        errors.append(f"{unit_id}: active Traceability references a Unit outside the active queue")
+    for unit_id in sorted(actual_units.keys() - active_units):
+        if (docs_root / "qa" / f"QA-{unit_id}.md").is_file():
+            errors.append(f"{unit_id}: QA scenario references a Unit outside the active queue")
+
     scenario_count = 0
-    for unit_id, unit in sorted(actual_units.items()):
+    for unit_id in sorted(active_units):
+        unit = actual_units.get(unit_id)
+        summary = active_summary.get(unit_id)
         scenario = docs_root / "qa" / f"QA-{unit_id}.md"
-        if not scenario.is_file():
-            if unit_id in active_summary:
-                errors.append(f"{unit_id}: active QA scenario file is missing")
+        if unit is None:
+            errors.append(f"{unit_id}: active queue Unit document is missing")
+        if summary is None:
+            errors.append(f"{unit_id}: active queue Traceability summary is missing")
+        scenario_found = scenario.is_file()
+        if not scenario_found:
+            errors.append(f"{unit_id}: active queue QA scenario file is missing")
+        if unit is None or summary is None or not scenario_found:
             continue
         scenario_count += 1
         errors.extend(check_scenario(
@@ -208,7 +257,7 @@ def main() -> int:
             unit,
             scenario,
             active_catalog,
-            active_summary.get(unit_id, (set(), set())),
+            summary,
             active_detail.get(unit_id, {}),
         ))
 
@@ -224,6 +273,7 @@ def main() -> int:
     print(f"docs_dir: {docs_root}")
     print(f"units(found): {len(actual_units)}")
     print(f"traceability rows: {len(mapped_units)}")
+    print(f"active queue units: {len(active_units)}")
     print(f"active scenarios checked: {scenario_count}")
     print(f"testcases(found): {len(actual_tc_ids)}")
     print(f"errors: {len(errors)} warnings: {len(warnings)}")

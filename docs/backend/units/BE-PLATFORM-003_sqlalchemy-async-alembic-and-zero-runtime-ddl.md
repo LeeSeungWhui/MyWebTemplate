@@ -18,7 +18,6 @@ required_rules:
 code_paths:
   - backend/pyproject.toml
   - backend/uv.lock
-  - backend/requirements.txt
   - backend/ty-baseline.json
   - backend/alembic.ini
   - backend/alembic/**

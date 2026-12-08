@@ -17,6 +17,7 @@ from configparser import Error as ConfigError
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
 BACKEND_DIR = os.path.join(ROOT_DIR, "backend")
+DEFAULT_DEMO_PASSWORD = "password123"
 
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
@@ -83,9 +84,27 @@ def buildParser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Seed demo user for MyWebTemplate backend")
     parser.add_argument("--email", default="demo@demo.demo")
     parser.add_argument("--name", default="Demo User")
-    parser.add_argument("--password", default="password123")
+    password = parser.add_mutually_exclusive_group()
+    password.add_argument("--password-stdin", action="store_true", help="Read a password line from stdin (overrides env)")
+    password.add_argument("--password", help="Legacy argv password (overrides env; prefer stdin or MYWEB_DEMO_PASSWORD)")
     parser.add_argument("--role", default="user")
     return parser
+
+
+def resolvePassword(args: argparse.Namespace) -> str:
+    """Prefer an explicit CLI source to MYWEB_DEMO_PASSWORD; defaults are non-production only."""
+    production = os.getenv("APP_ENV", "").strip().lower() == "prod"
+    if args.password_stdin:
+        password = sys.stdin.readline().removesuffix("\n").removesuffix("\r")
+    elif args.password is not None:
+        password = args.password
+    else:
+        password = os.getenv("MYWEB_DEMO_PASSWORD")
+        if password is None and not production:
+            password = DEFAULT_DEMO_PASSWORD
+    if not password or (production and password == DEFAULT_DEMO_PASSWORD):
+        raise ValueError("A non-empty password is required; production also rejects the built-in demo password.")
+    return password
 
 
 def main() -> int:
@@ -94,12 +113,17 @@ def main() -> int:
     반환값: 프로세스 종료코드
     갱신일: 2026-04-08
     """
+    parser = buildParser()
+    args = parser.parse_args()
+    try:
+        args.password = resolvePassword(args)
+    except ValueError as exc:
+        parser.error(str(exc))
+
     from asyncpg import PostgresError
     from lib.ServiceError import ServiceError
     from sqlalchemy.exc import SQLAlchemyError
 
-    parser = buildParser()
-    args = parser.parse_args()
     try:
         return asyncio.run(runSeed(args))
     except (ConfigError, KeyError, OSError, PostgresError, RuntimeError, ServiceError, SQLAlchemyError, ValueError) as exc:

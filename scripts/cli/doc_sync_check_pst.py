@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
 import subprocess
 import sys
@@ -159,6 +160,7 @@ def run_git(repo_root: Path, *args: str) -> bytes:
         ["git", "-C", str(repo_root), *args],
         check=True,
         capture_output=True,
+        env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
     )
     return completed.stdout
 

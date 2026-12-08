@@ -17,11 +17,20 @@ required_rules:
   - docs/hwi-work-profile.md
 code_paths:
   - .gitignore
+  - frontend-web/.gitignore
   - env.sh
+  - pyproject.toml
   - .github/workflows/**
   - scripts/cli/doc_sync_check_pst.py
   - scripts/cli/qa_case_sync_pst.py
+  - scripts/cli/seed_demo_user.py
   - backend/config.example.ini
+  - backend/run.sh
+  - backend/tests/test_bff_session_store.py
+  - docs/hwi-work-profile.md
+  - frontend-web/apps/showcase/src/components/EasyEditor.tsx
+  - frontend-web/apps/showcase/src/components/PdfViewer.tsx
+  - frontend-web/apps/showcase/tests/components.test.tsx
   - README.md
 entrypoints:
   - README.md

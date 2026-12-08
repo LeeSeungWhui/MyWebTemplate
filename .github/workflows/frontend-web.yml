@@ -9,6 +9,7 @@ name: frontend-web
       - "docs/frontend-web/**"
       - "docs/backend/**"
       - "docs/ops/qa-master-test-cases.md"
+      - "docs/set/READY-SET-GO-CHECK-QUEUE-*.md"
       - "docs/hwi-work-profile.md"
       - "scripts/cli/**"
       - "env.sh"
@@ -173,13 +174,21 @@ jobs:
           gate="$skills/hwi-rule-gate/scripts/rule_gate.py"
           validator="$skills/hwi-work-harness/scripts/validate_project_adapter.py"
           args=(. --profile docs/hwi-work-profile.md)
+          if [[ "${HWI_REQUIRE_HOST_HARNESS:-0}" == 1 ]]; then
+            for tool in "$gate" "$validator"; do
+              if [[ ! -f "$tool" ]]; then
+                printf '::error::Required HWI script not found: %s\n' "$tool"
+                exit 1
+              fi
+            done
+          fi
           if [[ -f "$gate" ]]; then
             python3 "$gate" "${args[@]}" --all --fail-on-warn
           else
-            printf '::notice::HWI rule-gate not installed; run locally: source ./env.sh && python3 %s %s --all --fail-on-warn\n' "$gate" "${args[*]}"
+            printf '::notice::HWI_HARNESS_STATUS=not_applicable_hosted_runner (rule-gate); run on an HWI host: source ./env.sh && python3 %s %s --all --fail-on-warn\n' "$gate" "${args[*]}"
           fi
           if [[ -f "$validator" ]]; then
             "$hwi_python" "$validator" "${args[@]}" --policy-only
           else
-            printf '::notice::HWI validator not installed; run locally: source ./env.sh && %s %s %s --policy-only\n' "$hwi_python" "$validator" "${args[*]}"
+            printf '::notice::HWI_HARNESS_STATUS=not_applicable_hosted_runner (adapter); run on an HWI host: source ./env.sh && %s %s %s --policy-only\n' "$hwi_python" "$validator" "${args[*]}"
           fi

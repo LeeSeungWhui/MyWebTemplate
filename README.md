@@ -88,19 +88,34 @@ pnpm -C frontend-web --filter @myweb/api-codegen run verify-generated
 
 백엔드 통합 테스트는 실패·경고·skip 0이어야 한다. 테스트 스위트는 전용 DB의 데이터를 초기화하므로 다른 데이터를 넣지 않는다. 웹·Showcase 품질, 빌드, Compiler 및 경계 검사 명령은 [웹 CI](.github/workflows/frontend-web.yml)에 있다. HWI 스킬이 설치된 환경에서는 [프로필](docs/hwi-work-profile.md)의 전체 rule-gate와 어댑터 `--policy-only`도 실행한다. 새 클론의 정책 검사와 활성 체크아웃의 Ready-Set fingerprint 재검증은 별개다.
 
+GitHub-hosted `ubuntu-latest`에는 `~/.omp/agent/skills`가 없으므로 `hwi-rule-gate`와 `validate_project_adapter.py`는 `not_applicable_hosted_runner`다. hwiServer 로컬 Go/Check/Prove 또는 `HWI_REQUIRE_HOST_HARNESS=1` 러너의 HWI 검사가 정본 차단 게이트이며, 필수 스크립트가 없으면 실패한다.
+
+`doc_sync_check_pst.py`와 `validate_project_adapter.py --completion`은 `verified_source_revision == HEAD`를 요구한다. `HEAD`가 바뀌는 커밋 직후 메인이 활성 체크아웃의 Completion·Go-Check Queue·Row Closure Matrix 3개 `docs/set/READY-SET-*.md`를 현재 HEAD·소스 스냅샷으로 re-pin하고 두 검사를 실행한다. Git 문서가 유일 정본이다. 외부 scratch 생성기를 쓰거나 HEAD를 다시 바꾸는 단독 re-pin 커밋을 만들지 않는다.
+
 ### 4. 기동 및 로그인·목록 확인
 
-로컬 데모 암호는 별도로 입력한다. 명령 기록과 로그에 암호·토큰을 남기지 않는다.
+로컬 데모 암호는 argv 대신 환경변수 또는 stdin으로 넘긴다. `--password-stdin`과 호환용 `--password`는 함께 쓸 수 없으며, 둘 중 하나를 지정하면 `MYWEB_DEMO_PASSWORD`보다 우선한다. 운영 모드는 명시적 비밀번호가 필요하고 내장 테스트 암호를 거부한다.
 
 ```bash
-read -rs -p 'Local demo password: ' DEMO_PASSWORD; printf '\n'
-(cd backend && uv run --locked python ../scripts/cli/seed_demo_user.py --password "$DEMO_PASSWORD")
+IFS= read -rs -p 'Local demo password: ' MYWEB_DEMO_PASSWORD; printf '\n'
+(cd backend && MYWEB_DEMO_PASSWORD="$MYWEB_DEMO_PASSWORD" uv run --locked python ../scripts/cli/seed_demo_user.py)
+unset MYWEB_DEMO_PASSWORD
+```
+
+stdin을 쓰려면 위 시드 호출 대신 다음을 실행한다.
+
+```bash
+IFS= read -rs -p 'Local demo password: ' DEMO_PASSWORD; printf '\n'
+printf '%s\n' "$DEMO_PASSWORD" | (cd backend && uv run --locked python ../scripts/cli/seed_demo_user.py --password-stdin)
 unset DEMO_PASSWORD
+```
+
+```bash
 backend/run.sh start
 curl --fail --silent --show-error http://127.0.0.1:4101/readyz
 ```
 
-다음 스모크는 앱 JSON 인증으로 로그인해서 보호 목록을 읽고 상태 코드만 출력한다. 이메일에는 기본 시드의 `demo@demo.demo`를 입력한다.
+다음 스모크는 기본 시드 계정으로 앱 JSON 로그인 후 보호 목록을 읽고 상태 코드만 출력한다. 터미널에서 데모 암호를 입력한다.
 
 ```bash
 python3 - <<'PY'
@@ -110,7 +125,7 @@ from urllib.request import Request, urlopen
 
 origin = "http://127.0.0.1:4101"
 payload = json.dumps({
-    "username": input("Local demo email: "),
+    "username": "demo@demo.demo",
     "password": getpass.getpass("Local demo password: "),
 }).encode()
 with urlopen(Request(origin + "/api/v1/auth/app/login", payload,

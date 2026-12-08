@@ -18,7 +18,8 @@ code_paths:
   - backend/lib/**
   - backend/query/**
   - backend/server.py
-  - backend/requirements.txt
+  - backend/pyproject.toml
+  - backend/uv.lock
 entrypoints:
   - /healthz
   - /readyz

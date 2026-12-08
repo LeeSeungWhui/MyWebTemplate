@@ -19,7 +19,6 @@ code_paths:
   - backend/pyproject.toml
   - backend/uv.lock
   - backend/.python-version
-  - backend/requirements.txt
   - backend/ty-baseline.json
   - backend/server.py
   - backend/run.py
