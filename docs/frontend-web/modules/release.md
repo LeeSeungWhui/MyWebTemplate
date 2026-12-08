@@ -4,13 +4,13 @@ type: module
 domain: frontend-web
 name: Web+Backend v2 Final Prove & Release Gate
 spec_status: set
-build_status: planned
-verification_status: ready_for_go_check
+build_status: implemented
+verification_status: prove_pass
 priority: P0
 source_of_truth: docs
 owner: myweb-template
-updated_at: 2026-12-07
-last_verified_at: 2026-12-07
+updated_at: 2026-12-09
+last_verified_at: 2026-12-09
 required_rules:
   - docs/common-rules.md
   - docs/hwi-work-profile.md
@@ -20,6 +20,10 @@ code_paths:
   - deploy/**
   - scripts/cli/**
   - output/prove/**
+  - frontend-web/apps/web/src/components/Input.tsx
+  - frontend-web/apps/showcase/src/components/Input.tsx
+  - frontend-web/apps/web/tests/coreComponents.test.tsx
+  - frontend-web/apps/showcase/tests/inputIme.test.tsx
 entrypoints:
   - https://web.localhost:4443/
   - https://web.localhost:4443/login

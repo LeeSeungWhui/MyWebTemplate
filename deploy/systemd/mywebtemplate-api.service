@@ -24,7 +24,7 @@ LockPersonality=true
 CapabilityBoundingSet=
 SystemCallArchitectures=native
 InaccessiblePaths=-/bin/sh -/bin/bash -/usr/bin/wget -/usr/bin/curl -/usr/bin/crontab -/usr/bin/systemctl -/usr/bin/nohup -/usr/bin/nc -/usr/bin/ncat -/usr/bin/socat
-InaccessiblePaths=-${BACKEND_DIR}/alembic -${SEED_SCRIPT}
+InaccessiblePaths=-${BACKEND_DIR}/alembic -${SEED_SCRIPT} -/data/workspace
 NoExecPaths=/tmp /var/tmp /dev/shm
 
 [Install]

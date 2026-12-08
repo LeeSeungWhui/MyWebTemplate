@@ -56,7 +56,7 @@ Core와 API가 동일 SAN 인증서를 공유하면 HTTP/2 클라이언트가 �
           has_schema_privilege('myweb_app', 'public_v1_archive', 'USAGE') AS app_can_use_archive;
    ```
 
-   `PUBLIC` 권한 회수만으로 기존 역할에 직접 부여된 권한이나 역할 상속으로 받은 권한은 없어지지 않는다. 아카이브 소유자가 운영 앱 역할이 아닌지 확인하고, 기존 ACL을 복구용으로 보존한 뒤 필요 시 소유자 외 역할의 직접·상속 권한도 승인 범위에서 회수한다. 회수 후 검증 쿼리를 다시 실행한다. `app_can_create_public`, `app_can_create_archive`, `app_can_use_archive` 세 값이 **모두 `false`**가 아니면 마이그레이션이나 서비스 기동으로 넘어가지 않는다.
+   `PUBLIC` 권한 회수만으로 기존 역할에 직접 부여된 권한이나 역할 상속으로 받은 권한은 없어지지 않는다. 운영 DB(`mywebtemplate`)와 `public_v1_archive` 소유권은 로그인 불가 전용 역할(`myweb_owner` 등 `NOLOGIN`)로 이전하고, 이전 v1 로그인 역할의 `mywebtemplate` 접속·스키마 권한을 모두 회수하며 `ALTER ROLE myweb_app IN DATABASE mywebtemplate SET search_path = public;`과 `myweb_migrator` `search_path = public`을 고정한다. 기존 ACL을 복구용으로 보존한 뒤 검증 쿼리를 다시 실행한다. `app_can_create_public`, `app_can_create_archive`, `app_can_use_archive` 세 값이 **모두 `false`**가 아니면 마이그레이션이나 서비스 기동으로 넘어가지 않는다.
 
    API·세션 INI에는 DDL 불가 `myweb_app`의 `[DATABASE]`만 두고 `[DATABASE_MIGRATOR]`와 그 자격은 제공하지 않는다. 두 env의 `MYWEB_ALLOW_NON_TEST_DB` 값은 승인된 운영 연결에서만 `1`로 둔다. `backend/lib/Config.py`의 가드는 non-`_test` **연결 허용** 여부를 검사하며, 이 값은 DDL 권한을 부여하지 않는다. 전역 env나 로컬 테스트에는 설정하지 않는다. 상시 API·세션 unit의 샌드박스에서 Alembic 디렉터리와 seed 진입점은 접근할 수 없다.
 3. **다섯 unit(web, api, session, showcase, migrator) 모두 정확히 `APP_ENV=prod`**를 쓴다. `production`은 금지한다. Core는 정확히 `'prod'`일 때만 운영 환경 설정을 엄격하게 검증한다. 외부 `EnvironmentFile`은 쉘 스크립트가 아니다. `MYWEB_INTERNAL_HOP_KEYS_JSON` 같은 JSON은 값 전체를 **작은따옴표**로 감싼다(형태: `'{"키 식별자":"키 값"}'`). 이렇게 해야 바깥 따옴표만 제거되고 JSON 내부의 큰따옴표가 보존된다. 템플릿 치환 표기는 다음과 같으며, 생성된 파일과 실제 값은 저장소 밖에 둔다.
@@ -65,7 +65,7 @@ Core와 API가 동일 SAN 인증서를 공유하면 HTTP/2 클라이언트가 �
    MYWEB_INTERNAL_HOP_KEYS_JSON='${MYWEB_INTERNAL_HOP_KEYS_JSON}'
    ```
 
-   INI는 필요한 서비스 계정만 읽게 한다. 로그 디렉터리를 먼저 만들고 `ReadWritePaths`와 `LOG_DIR`를 일치시킨다.
+   INI는 필요한 서비스 계정(`User=myweb`, API·세션 전용)만 읽게 한다(`0640 root:myweb`). Core(`myweb-web`)와 Showcase(`myweb-showcase`)는 별도 OS 계정으로 분리하고 `InaccessiblePaths=-/etc/mywebtemplate -/data/workspace`로 DB·백엔드 INI 및 작업 트리 접근을 차단한다. 로그 디렉터리를 먼저 만들고 `ReadWritePaths`와 `LOG_DIR`를 일치시킨다.
 4. Core LIVE 빌드에는 `VITE_SHOWCASE_URL=https://showcase.hwiserver.duckdns.org`를, Showcase LIVE 빌드에는 `APP_ENV=prod SHOWCASE_ORIGIN=https://showcase.hwiserver.duckdns.org`를 준다. Showcase 런타임 origin은 빌드에 내장된 origin과 정확히 일치해야 한다. 다르면 기동이 실패한다. Showcase에는 별도 공개 origin 외에 Core나 백엔드·DB·세션 설정을 전달하지 않는다.
 
    `User=myweb`은 접근 권한 없는 비공개 사용자 홈(`0750`)을 통과하거나 소유자 전용 산출물(`0600`/`0700`)을 읽고 실행할 수 없다. Node, 잠금 파일로 구성한 Python `.venv`(인터프리터 링크 대상과 설치 모듈 포함), LIVE 빌드 산출물(서버 엔트리·청크·정적 파일)을 서비스가 읽을 수 있는 경로(예: `/opt/mywebtemplate-runtime/…`)에 스테이징한다. 공개 가능한 파일만 `umask 022`로 생성하거나 디렉터리·실행 파일 `0755`, 일반 파일 `0644`로 배치한다. 대안으로 systemd drop-in의 `BindReadOnlyPaths=`로 검증된 소스 경로를 서비스 네임스페이스의 읽기 전용 경로에 매핑한다. 바인드 마운트만으로 파일 모드가 바뀌지는 않으므로 대상 파일의 권한과 디렉터리 탐색 권한도 확인한다. 개인 홈이나 자격 파일에 공용 권한을 부여하지 않는다.
@@ -73,12 +73,17 @@ Core와 API가 동일 SAN 인증서를 공유하면 HTTP/2 클라이언트가 �
    `systemctl start` 전에 승인된 스테이징 경로를 변수에 지정해서 아래 검사를 수행한다. 읽기 전용 매핑을 사용하면 동일한 매핑을 적용한 사전 검증 네임스페이스에서 실행한다. migrator는 별도 계정에도 같은 실행·읽기 검사를 한다.
 
    ```bash
-   sudo -u myweb test -x "$NODE_BIN" &&
+   sudo -u myweb-web test -x "$NODE_BIN" &&
+   sudo -u myweb-web test -r "$CORE_DIR/dist/prod/nitro/server/index.mjs" &&
+   sudo -u myweb-showcase test -x "$NODE_BIN" &&
+   sudo -u myweb-showcase test -r "$SHOWCASE_DIR/dist/prod/nitro/server/index.mjs" &&
    sudo -u myweb test -x "$BACKEND_PYTHON" &&
    sudo -u myweb test -x "$BACKEND_DIR" &&
    sudo -u myweb test -r "$BACKEND_DIR/server.py" &&
-   sudo -u myweb test -r "$CORE_DIR/dist/prod/nitro/server/index.mjs" &&
-   sudo -u myweb test -r "$SHOWCASE_DIR/dist/prod/nitro/server/index.mjs"
+   ! sudo -u myweb-web test -r /etc/mywebtemplate/api.ini &&
+   ! sudo -u myweb-web test -r /etc/mywebtemplate/session.ini &&
+   ! sudo -u myweb-showcase test -r /etc/mywebtemplate/api.ini &&
+   ! sudo -u myweb-showcase test -r /etc/mywebtemplate/session.ini
    ```
 
    Core·Showcase unit의 `ExecStart`는 `NITRO_HOST`/`NITRO_PORT` env 예시가 비었거나 잘못돼도 각각 `127.0.0.1:4000`/`127.0.0.1:4010`을 덮어써서 고정한다. 두 unit은 `IPAddressDeny=any`와 `IPAddressAllow=localhost`로 cgroup의 IP 송수신도 loopback에 제한한다. API는 `4001`, 세션 전용 런처는 운영 모드에서 `4002`로 고정된다. 세션 env의 호스트/포트는 이 고정 계약을 나타내며 포트를 덮어쓰지 않는다.

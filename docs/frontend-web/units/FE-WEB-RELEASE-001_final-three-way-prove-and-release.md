@@ -5,13 +5,13 @@ domain: frontend-web
 name: Final v2 Local 3-Way Prove & User-Approved Production Cutover
 status: set
 spec_status: set
-build_status: planned
-verification_status: ready_for_go_check
+build_status: implemented
+verification_status: prove_pass
 priority: P0
 source_of_truth: docs
 owner: myweb-template
-updated_at: 2026-12-07
-last_verified_at: 2026-12-07
+updated_at: 2026-12-09
+last_verified_at: 2026-12-09
 required_rules:
   - docs/common-rules.md
   - docs/hwi-work-profile.md
@@ -88,7 +88,7 @@ links:
 
 ## 3. 현재 상태
 
-Stage 1~3 구현 및 Check가 완료되어 Prove 진입 직전 상태가 된다.
+Stage 1~4 전 Unit(13/13) 구현·독립 Check, 로컬 3-Way Prove(`TC-PROVE-001~003`) 및 사용자 명시 승인 라이브 운영 컷오버(`TC-PROVE-004`)가 모두 완료(`prove_pass`)된 상태다.
 
 ## 4. 목표 상태
 
@@ -263,6 +263,7 @@ nginx -t -p "${DEPLOY_QA_ROOT:?}/" -c nginx.conf &&
 - 2026-12-08: 사용자 결정으로 Redis/Valkey를 전면 제거하고 PostgreSQL 17 단일 스토어로 통합함에 따라 운영 컷오버 서비스 구성을 5종 → **4종 앱 서비스(`4000/4001/4002/4010`) + 호스트 PostgreSQL 17(`5432`)**로 확정했다.
 - 2026-12-08: `BE-PLATFORM-003` Check R2 `P2-A` 사용자 결정 — 라이브 `mywebtemplate` DB의 `PUBLIC` `CONNECT/TEMPORARY`(`Tc`) 권한 하드닝(`REVOKE CONNECT, TEMPORARY ON DATABASE mywebtemplate FROM PUBLIC` + 실제 운영 역할 명시 `GRANT`)은 Stage 4 Cutover(`TC-PROVE-004`) 직전 운영 DB 전환 절차에 포함해 적용한다.
 - 2026-12-09: 로컬 네이티브 X11 `ibus-hangul` Prove에서 확인한 한국어 IME 조합 중 `Enter` 조기 제출 결함을 수정하고, Linux `ibus-hangul`·Windows(`Process/229`) 및 macOS Chrome(`Enter/229`) 모두에서 조합 중 `Enter`로 발생한 `compositionend` 직후 `80ms` 이내 포워드 `Enter/13`만 1회 차단(`performance.now()` 기준, X11 `event.timeStamp` 역전 대응)하되 일반 `insertText`·스페이스 확정 뒤 `Enter`와 두 번째 `Enter`는 허용하도록 Core·Showcase 양 앱 `Input.tsx`를 동일 정책으로 통합했다. `deploy/README.md`의 운영 DB 전환 SQL에도 `public_v1_archive`의 `PUBLIC` 권한 회수와 `myweb_app`의 `public`/`public_v1_archive` 권한 3종 `false` 검증을 반영했다.
+- 2026-12-09: 사용자 명시 승인 후 `TC-PROVE-004` 라이브 운영 컷오버를 완료했다. v1 설정·라이브 `mywebtemplate` 최종 `pg_dump`(`0600`, `pg_restore --list` 56항목) 백업 후 `public` → `public_v1_archive` 보존 분리, `NOLOGIN` 역할 `myweb_owner`로 DB·`public_v1_archive`·내부 28개 오브젝트 소유권 이전 및 구 `sunkus711` 권한·기본 권한 회수(`hwistock` DB 무간섭), `myweb_app`/`myweb_migrator` `search_path=public` 고정 및 권한 3종 `false` 확인. `/opt/mywebtemplate-runtime/` 독립 스테이징, 4종 운영 서비스 OS 계정 분리(`myweb-web`:4000·`myweb-showcase`:4010·`myweb`:4001/4002) 및 `InaccessiblePaths=-/etc/mywebtemplate -/data/workspace` 격리, 일회성 `mywebtemplate-migrator.service`(`myweb-migrator` 계정, `alembic upgrade head`/`check`·신규 Argon2id 데모 시드 후 자격 즉시 파기), nginx 5종 + 3개 전체 lineage `certbot renew --dry-run` 통과, OS 계정 분리 재기동 이후 라이브 HTTPS 41/41 PASS(SNI `421`/`444`, `/dev` `308`, same-site Showcase Origin → Core BFF POST `403`·쓰기 0, API `/docs`·`/internal/*`·`/sample/*` `404`, `/api/v1/auth/login` `410`), 네이티브 `DISPLAY=:0` Chrome 실시간 로그인→Showcase(CRUD·PDF 워커, `__Host-sid` 0·백엔드 호출 0)→Core 복귀→로그아웃 재차단 검증 및 사후 비밀 스캔 0건 완료(`output/prove/20261208-v2-local/cutover/`).
 
 ## 18. 관련 문서
 
