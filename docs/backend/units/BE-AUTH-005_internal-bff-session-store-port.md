@@ -3,7 +3,7 @@ id: BE-AUTH-005
 type: unit
 domain: backend
 name: Private Loopback BffSessionStore Listener (4102/4002), 4002 Rate-Limit & Raw Cookie 410 Retirement
-status: check_passed
+status: set
 spec_status: set
 build_status: implemented
 verification_status: check_passed

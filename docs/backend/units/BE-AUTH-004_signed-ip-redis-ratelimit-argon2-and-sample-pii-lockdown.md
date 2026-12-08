@@ -3,7 +3,7 @@ id: BE-AUTH-004
 type: unit
 domain: backend
 name: Hop Signature v1, PostgreSQL 17 Atomic Rate-Limit/Nonce/Idempotency, /readyz, Argon2id/PyJWT & Sample PII Lockdown
-status: check_passed
+status: set
 spec_status: set
 build_status: implemented
 verification_status: check_passed

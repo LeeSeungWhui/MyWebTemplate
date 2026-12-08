@@ -3,7 +3,7 @@ id: FE-WEB-PUBLIC-002
 type: unit
 domain: frontend-web
 name: 'Separate-Host Showcase: Stage 3 Local Demo & Stage 4 Production Surface'
-status: check_passed
+status: set
 spec_status: set
 build_status: implemented
 verification_status: check_passed

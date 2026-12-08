@@ -3,7 +3,7 @@ id: BE-PLATFORM-003
 type: unit
 domain: backend
 name: SQLAlchemy 2.1 Async, Alembic 0001_v2_initial & Zero Runtime DDL
-status: check_passed
+status: set
 spec_status: set
 build_status: implemented
 verification_status: check_passed

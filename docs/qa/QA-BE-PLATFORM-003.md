@@ -5,7 +5,7 @@ unit_id: BE-PLATFORM-003
 type: qa_scenario
 domain: backend
 name: QA Scenario for BE-PLATFORM-003
-status: check_passed
+status: executed
 owner: myweb-template
 updated_at: 2026-12-08
 links:

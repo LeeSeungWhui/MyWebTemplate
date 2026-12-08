@@ -3,7 +3,7 @@ id: FE-WEB-DASHBOARD-002
 type: unit
 domain: frontend-web
 name: v2 Protected Dashboard, Tasks CRUD & Settings (System Tab Removed)
-status: check_passed
+status: set
 spec_status: set
 build_status: implemented
 verification_status: check_passed

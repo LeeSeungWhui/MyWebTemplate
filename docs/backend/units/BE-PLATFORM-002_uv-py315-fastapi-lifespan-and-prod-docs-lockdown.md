@@ -3,7 +3,7 @@ id: BE-PLATFORM-002
 type: unit
 domain: backend
 name: Backend uv/Python 3.15, FastAPI/Starlette Patch, Lifespan, Test-DB Guard & PROD Docs Lockdown
-status: check_passed
+status: set
 spec_status: set
 build_status: implemented
 verification_status: check_passed

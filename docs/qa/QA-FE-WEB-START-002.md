@@ -5,7 +5,7 @@ unit_id: FE-WEB-START-002
 type: qa_scenario
 domain: frontend-web
 name: QA Scenario for FE-WEB-START-002
-status: check_passed
+status: executed
 owner: myweb-template
 updated_at: 2026-12-08
 links:

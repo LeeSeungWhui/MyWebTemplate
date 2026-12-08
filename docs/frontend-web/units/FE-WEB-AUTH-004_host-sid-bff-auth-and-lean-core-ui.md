@@ -3,7 +3,7 @@ id: FE-WEB-AUTH-004
 type: unit
 domain: frontend-web
 name: v2 __Host-sid BFF Auth Cutover, Signed IP E2E, 5 Auth Routes & Lean Core UI
-status: check_passed
+status: set
 spec_status: set
 build_status: implemented
 verification_status: check_passed

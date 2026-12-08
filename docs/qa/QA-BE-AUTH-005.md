@@ -5,7 +5,7 @@ unit_id: BE-AUTH-005
 type: qa_scenario
 domain: backend
 name: QA Scenario for BE-AUTH-005
-status: set
+status: executed
 owner: myweb-template
 updated_at: 2026-12-08
 links:

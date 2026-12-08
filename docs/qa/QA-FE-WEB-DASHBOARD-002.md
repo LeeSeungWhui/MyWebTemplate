@@ -5,7 +5,7 @@ unit_id: FE-WEB-DASHBOARD-002
 type: qa_scenario
 domain: frontend-web
 name: QA Scenario for FE-WEB-DASHBOARD-002
-status: set
+status: executed
 owner: myweb-template
 updated_at: 2026-12-08
 links:

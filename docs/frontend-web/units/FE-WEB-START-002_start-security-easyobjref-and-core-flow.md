@@ -3,7 +3,7 @@ id: FE-WEB-START-002
 type: unit
 domain: frontend-web
 name: TanStack Start CSRF/CSP/BFF, Hop Signature v1, EasyObjRef, Artifact Harness & Core Flow
-status: check_passed
+status: set
 spec_status: set
 build_status: implemented
 verification_status: check_passed

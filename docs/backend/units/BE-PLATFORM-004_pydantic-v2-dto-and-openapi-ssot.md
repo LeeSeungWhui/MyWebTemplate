@@ -3,7 +3,7 @@ id: BE-PLATFORM-004
 type: unit
 domain: backend
 name: Pydantic v2 DTO Migration, OpenAPI SSOT, BE Rule-Gate 0/0/0 & FE SDK Sync
-status: check_passed
+status: set
 spec_status: set
 build_status: implemented
 verification_status: check_passed
