@@ -5,8 +5,8 @@
  * 설명: 요약 기간에 따라 숫자와 보조 설명을 바꾸는 통계 예제
  */
 
+import { Stat } from '@myweb/ui/Stat';
 import { CheckButton } from '../../components/CheckButton';
-import { Stat } from '../../components/Stat';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 /** @description 요약 기간에 따라 숫자와 보조 설명을 바꾸는 통계 예제 */

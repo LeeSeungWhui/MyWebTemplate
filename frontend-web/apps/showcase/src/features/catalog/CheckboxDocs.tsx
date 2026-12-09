@@ -5,7 +5,7 @@
  * 설명: 개별 동의와 비활성 체크박스의 네이티브 상태 비교
  */
 
-import { Checkbox } from '../../components/Checkbox';
+import { Checkbox } from '@myweb/ui/Checkbox';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 /** @description 개별 동의와 비활성 체크박스의 네이티브 상태 비교 */

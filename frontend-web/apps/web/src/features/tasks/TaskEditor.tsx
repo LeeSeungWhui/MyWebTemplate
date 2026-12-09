@@ -5,17 +5,17 @@
  * 설명: 업무 생성·수정 폼과 모달 내 조회 및 저장 상태
  */
 
+import { Alert } from '@myweb/ui/Alert';
+import { Button } from '@myweb/ui/Button';
+import { Input } from '@myweb/ui/Input';
+import { Modal } from '@myweb/ui/Modal';
+import { NumberInput } from '@myweb/ui/NumberInput';
+import { Select } from '@myweb/ui/Select';
+import { Skeleton } from '@myweb/ui/Skeleton';
+import { Textarea } from '@myweb/ui/Textarea';
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { Alert } from '../../components/Alert';
-import { Button } from '../../components/Button';
-import { Input } from '../../components/Input';
-import { Modal } from '../../components/Modal';
-import { NumberInput } from '../../components/NumberInput';
-import { Select } from '../../components/Select';
-import { Skeleton } from '../../components/Skeleton';
-import { Textarea } from '../../components/Textarea';
 import {
   createDataTemplateApiV1DashboardPostMutation,
   getDataTemplateDetailApiV1DashboardDataIdGetOptions,

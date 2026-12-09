@@ -5,9 +5,9 @@
  * 설명: 기본 패널과 네 방향의 슬라이드 진입·퇴장 및 접기 버튼 예제
  */
 
-import { Button } from '../../components/Button';
-import type { DrawerSide } from '../../components/DialogSurface';
-import { Drawer } from '../../components/Drawer';
+import { Button } from '@myweb/ui/Button';
+import type { DrawerSide } from '@myweb/ui/DialogSurface';
+import { Drawer } from '@myweb/ui/Drawer';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 const sides = [

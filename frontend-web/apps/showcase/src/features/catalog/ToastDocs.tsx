@@ -5,9 +5,9 @@
  * 설명: 여섯 위치에 단일 알림을 띄우고 닫는 네 가지 상태의 예제
  */
 
-import { Button } from '../../components/Button';
-import { Select } from '../../components/Select';
-import { Toast } from '../../components/Toast';
+import { Button } from '@myweb/ui/Button';
+import { Select } from '@myweb/ui/Select';
+import { Toast } from '@myweb/ui/Toast';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 import { demoToastMessage } from './catalogCopy';
 

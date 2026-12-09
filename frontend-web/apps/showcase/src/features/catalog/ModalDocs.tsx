@@ -5,8 +5,8 @@
  * 설명: 기본 모달과 세 크기 및 우상단 닫기 동작 비교
  */
 
-import { Button } from '../../components/Button';
-import { Modal } from '../../components/Modal';
+import { Button } from '@myweb/ui/Button';
+import { Modal } from '@myweb/ui/Modal';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 const sizes = [

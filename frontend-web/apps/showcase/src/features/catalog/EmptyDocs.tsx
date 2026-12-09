@@ -5,8 +5,8 @@
  * 설명: 데이터가 없을 때 안내와 복구 동작을 제공하는 예제
  */
 
-import { Button } from '../../components/Button';
-import { Empty } from '../../components/Empty';
+import { Button } from '@myweb/ui/Button';
+import { Empty } from '@myweb/ui/Empty';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 /** @description 데이터가 없을 때 안내와 복구 동작을 제공하는 예제 */

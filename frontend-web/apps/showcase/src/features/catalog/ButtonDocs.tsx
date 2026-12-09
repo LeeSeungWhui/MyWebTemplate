@@ -5,7 +5,7 @@
  * 설명: 기본·보조·위험 동작의 크기와 처리 중 비활성 상태 비교
  */
 
-import { Button } from '../../components/Button';
+import { Button } from '@myweb/ui/Button';
 import { CheckButton } from '../../components/CheckButton';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 

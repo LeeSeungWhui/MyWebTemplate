@@ -1,12 +1,12 @@
 /**
  * 파일명: vite.config.ts
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: Showcase Nitro·Tailwind·Compiler와 Start import protection
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
@@ -18,7 +18,18 @@ import { resolveShowcaseOrigin } from './src/lib/showcaseOrigins.ts';
 const views = new Set<string>();
 const compileErrors = new Set<string>();
 const unexpectedBailouts = new Set<string>();
+const uiRoot = resolve(import.meta.dirname, '../../packages/ui/src/components');
+const uiSuccesses = new Set<string>();
+const uiCompileErrors = new Set<string>();
+const uiUnexpectedBailouts = new Set<string>();
 const outputDir = resolve(import.meta.dirname, 'dist/prod');
+
+/** @description 공통 UI의 실제 소스 경로를 앱에 독립된 보고 키로 변환 */
+function uiSource(filename: string | null | undefined): string | undefined {
+  if (filename?.startsWith(`${uiRoot}/`) && filename.endsWith('.tsx')) {
+    return `packages/ui/src/components/${basename(filename)}`;
+  }
+}
 
 const compilerGate: Plugin = {
   name: 'showcase:compiler-runtime-gate',
@@ -26,11 +37,16 @@ const compilerGate: Plugin = {
   /** @description 클라이언트 결과에 포함된 Compiler 런타임과 소스 컴파일 증거 */
   generateBundle(_output, bundle) {
     if (this.environment.name !== 'client') return;
-    const hasRuntime = Object.values(bundle).some(
-      (artifact) =>
-        artifact.type === 'chunk' &&
-        artifact.moduleIds.some((id) => id.endsWith('/react/compiler-runtime.js')),
-    );
+    const uiReached = new Set<string>();
+    let hasRuntime = false;
+    for (const artifact of Object.values(bundle)) {
+      if (artifact.type !== 'chunk') continue;
+      for (const id of artifact.moduleIds) {
+        if (id.endsWith('/react/compiler-runtime.js')) hasRuntime = true;
+        const source = uiSource(id);
+        if (source) uiReached.add(source);
+      }
+    }
     if (!hasRuntime) this.error('React Compiler runtime missing from the Showcase client build');
     mkdirSync(outputDir, { recursive: true });
     writeFileSync(
@@ -45,6 +61,15 @@ const compilerGate: Plugin = {
           views: [...views].sort(),
           compileErrors: [...compileErrors].sort(),
           unexpectedBailouts: [...unexpectedBailouts].sort(),
+          ui: {
+            reached: [...uiReached].sort(),
+            successes: [...uiSuccesses].sort(),
+            CompileSuccess: uiSuccesses.size,
+            CompileError: uiCompileErrors.size,
+            unexpectedBailout: uiUnexpectedBailouts.size,
+            compileErrors: [...uiCompileErrors].sort(),
+            unexpectedBailouts: [...uiUnexpectedBailouts].sort(),
+          },
         },
         null,
         2,
@@ -65,6 +90,7 @@ export default defineConfig(({ command }) => {
       ),
     },
     server: { allowedHosts: ['showcase.localhost'], hmr: false },
+    ssr: { noExternal: ['@myweb/ui'] },
     plugins: [
       tailwindcss(),
       tanstackStart({
@@ -87,6 +113,16 @@ export default defineConfig(({ command }) => {
               /** @description Showcase 뷰의 Compiler 컴파일과 bailout 집계 */
               logEvent(filename, event) {
                 const file = filename?.split('/src/')[1];
+                const shared = uiSource(filename);
+                if (shared) {
+                  const sharedLocation = `${shared}:${'fnLoc' in event ? (event.fnLoc?.start.line ?? 0) : 0}`;
+                  if (event.kind === 'CompileSuccess' && event.fnName === basename(shared, '.tsx'))
+                    uiSuccesses.add(shared);
+                  if (event.kind === 'CompileError' || event.kind === 'PipelineError')
+                    uiCompileErrors.add(sharedLocation);
+                  if (event.kind === 'CompileSkip')
+                    uiUnexpectedBailouts.add(`${sharedLocation}:${event.reason}`);
+                }
                 if (!file) return;
                 const location = `${file}:${'fnLoc' in event ? (event.fnLoc?.start.line ?? 0) : 0}`;
                 if (event.kind === 'CompileSuccess' && file.endsWith('/-view.tsx'))

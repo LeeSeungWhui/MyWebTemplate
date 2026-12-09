@@ -5,9 +5,9 @@
  * 설명: 보호 화면의 안전한 오류 복구 경계
  */
 
+import { Alert } from '@myweb/ui/Alert';
+import { Button } from '@myweb/ui/Button';
 import { Link } from '@tanstack/react-router';
-import { Alert } from '../../components/Alert';
-import { Button } from '../../components/Button';
 import { safeProtectedIssue } from './protectedIssue';
 
 /** @description BFF 오류 코드와 요청 ID만 제한적으로 노출하는 보호 화면 */

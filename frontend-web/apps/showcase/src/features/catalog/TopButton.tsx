@@ -5,8 +5,8 @@
  * 설명: 긴 카탈로그에서 문서 시작점으로 돌아가는 이동 버튼
  */
 
+import { Icon } from '@myweb/ui/Icon';
 import { useEffect } from 'react';
-import { Icon } from '../../components/Icon';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 /** @description 스크롤 위치에 따라 노출하는 최상단 바로가기 */

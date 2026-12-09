@@ -5,7 +5,7 @@
  * 설명: 시간를 입력하는 네이티브 제어 필드
  */
 
-import { Input, type InputProps } from './Input';
+import { Input, type InputProps } from '@myweb/ui/Input';
 
 type TimeInputProps = InputProps & { type?: never };
 

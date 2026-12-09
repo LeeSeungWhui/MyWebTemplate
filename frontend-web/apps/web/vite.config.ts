@@ -1,12 +1,12 @@
 /**
  * 파일명: vite.config.ts
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: Core Start 빌드, React Compiler 정책 및 클라이언트 서버 경계
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
@@ -19,6 +19,17 @@ import { resolveShowcaseUrl } from './src/lib/showcaseUrl.ts';
 const coreViewSuccesses = new Set<string>();
 const compileErrors = new Set<string>();
 const unexpectedBailouts = new Set<string>();
+const uiRoot = resolve(import.meta.dirname, '../../packages/ui/src/components');
+const uiSuccesses = new Set<string>();
+const uiCompileErrors = new Set<string>();
+const uiUnexpectedBailouts = new Set<string>();
+
+/** @description 공통 UI의 실제 소스 경로를 앱에 독립된 보고 키로 변환 */
+function uiSource(filename: string | null | undefined): string | undefined {
+  if (filename?.startsWith(`${uiRoot}/`) && filename.endsWith('.tsx')) {
+    return `packages/ui/src/components/${basename(filename)}`;
+  }
+}
 
 /** @description Start 변환 전 origin-form 및 서버 함수 주소 제한 */
 const requestTargetBoundary: Plugin = {
@@ -52,11 +63,16 @@ function compilerRuntimeGate(outputDir: string, adapter: 'nitro' | 'srvx'): Plug
     generateBundle(_output, bundle) {
       if (this.environment.name !== 'client') return;
 
-      const hasCompilerRuntime = Object.values(bundle).some(
-        (artifact) =>
-          artifact.type === 'chunk' &&
-          artifact.moduleIds.some((moduleId) => moduleId.endsWith('/react/compiler-runtime.js')),
-      );
+      const uiReached = new Set<string>();
+      let hasCompilerRuntime = false;
+      for (const artifact of Object.values(bundle)) {
+        if (artifact.type !== 'chunk') continue;
+        for (const id of artifact.moduleIds) {
+          if (id.endsWith('/react/compiler-runtime.js')) hasCompilerRuntime = true;
+          const source = uiSource(id);
+          if (source) uiReached.add(source);
+        }
+      }
       if (!hasCompilerRuntime) this.error('React Compiler runtime missing from the client build');
       this.info('React Compiler runtime present in the client build');
       const reportPath = resolve(outputDir, 'compiler-report.json');
@@ -72,6 +88,15 @@ function compilerRuntimeGate(outputDir: string, adapter: 'nitro' | 'srvx'): Plug
             compilerRuntime: 'react/compiler-runtime',
             views: [...coreViewSuccesses].sort(),
             compileErrors: [...compileErrors].sort(),
+            ui: {
+              reached: [...uiReached].sort(),
+              successes: [...uiSuccesses].sort(),
+              CompileSuccess: uiSuccesses.size,
+              CompileError: uiCompileErrors.size,
+              unexpectedBailout: uiUnexpectedBailouts.size,
+              compileErrors: [...uiCompileErrors].sort(),
+              unexpectedBailouts: [...uiUnexpectedBailouts].sort(),
+            },
             unexpectedBailouts: [...unexpectedBailouts].sort(),
           },
           null,
@@ -93,6 +118,7 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     define: { 'import.meta.env.VITE_SHOWCASE_URL': JSON.stringify(showcaseUrl) },
+    ssr: { noExternal: ['@myweb/ui'] },
     // Nitro treats Vite's outDir as public input. Do not point it at the artifact parent.
     ...(usesNitro ? {} : { build: { outDir: outputDir } }),
     plugins: [
@@ -123,6 +149,16 @@ export default defineConfig(({ command, mode }) => {
                 const location = `${source}:${'fnLoc' in event ? (event.fnLoc?.start.line ?? 0) : 0}`;
                 if (event.kind === 'CompileSuccess' && source.endsWith('/-view.tsx')) {
                   coreViewSuccesses.add(`${source}:${event.fnName}`);
+                }
+                const shared = uiSource(filename);
+                if (shared) {
+                  const sharedLocation = `${shared}:${'fnLoc' in event ? (event.fnLoc?.start.line ?? 0) : 0}`;
+                  if (event.kind === 'CompileSuccess' && event.fnName === basename(shared, '.tsx'))
+                    uiSuccesses.add(shared);
+                  if (event.kind === 'CompileError' || event.kind === 'PipelineError')
+                    uiCompileErrors.add(sharedLocation);
+                  if (event.kind === 'CompileSkip')
+                    uiUnexpectedBailouts.add(`${sharedLocation}:${event.reason}`);
                 }
                 if (event.kind === 'CompileError' || event.kind === 'PipelineError') {
                   compileErrors.add(location);

@@ -63,6 +63,8 @@ code_paths:
   - frontend-web/apps/showcase/src/fixtures/**
   - frontend-web/apps/showcase/src/components/**
   - frontend-web/apps/showcase/src/styles/app.css
+  - frontend-web/packages/ui/src/components/**
+  - frontend-web/packages/ui/src/styles/base.css
   - frontend-web/apps/showcase/src/lib/theme.ts
   - frontend-web/apps/showcase/src/start.ts
   - frontend-web/apps/showcase/tests/**

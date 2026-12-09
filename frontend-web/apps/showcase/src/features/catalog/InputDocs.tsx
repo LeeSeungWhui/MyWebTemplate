@@ -5,7 +5,7 @@
  * 설명: 한 줄 제어 입력에서 문구 길이와 검증 오류를 즉시 확인하는 예제
  */
 
-import { Input } from '../../components/Input';
+import { Input } from '@myweb/ui/Input';
 import { bind } from '../../lib/easy/bind';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 

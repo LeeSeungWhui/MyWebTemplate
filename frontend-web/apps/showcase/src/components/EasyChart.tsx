@@ -5,9 +5,9 @@
  * 설명: Canvas2D 데모 차트와 마우스·키보드 데이터 탐색
  */
 
+import { Button } from '@myweb/ui/Button';
 import { useEffect, useEffectEvent, useId, useRef } from 'react';
 import { useEasyObjRef } from '../lib/easy/useEasyObjRef';
-import { Button } from './Button';
 
 type ChartSeries = { label: string; values: readonly number[] };
 type EasyChartProps = { title: string; labels: readonly string[]; series: readonly ChartSeries[] };

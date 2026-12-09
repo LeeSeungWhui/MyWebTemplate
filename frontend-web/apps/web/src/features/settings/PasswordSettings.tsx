@@ -5,10 +5,10 @@
  * 설명: 비밀번호 변경 검증, 제한 안내 및 인증 상태 정리
  */
 
+import { Alert } from '@myweb/ui/Alert';
+import { Button } from '@myweb/ui/Button';
+import { Input } from '@myweb/ui/Input';
 import { useForm } from '@tanstack/react-form';
-import { Alert } from '../../components/Alert';
-import { Button } from '../../components/Button';
-import { Input } from '../../components/Input';
 import type { ApiRouteContext } from '../../lib/api/client';
 import { changePasswordApiV1AuthPasswordChangePost } from '../../lib/api/generated/sdk.gen';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';

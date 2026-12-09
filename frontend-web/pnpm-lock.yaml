@@ -10,6 +10,9 @@ importers:
 
   apps/showcase:
     dependencies:
+      '@myweb/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@tanstack/react-form':
         specifier: 1.33.6
         version: 1.33.6(@tanstack/react-start@1.170.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.4)(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0)))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -89,6 +92,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@myweb/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@tanstack/react-form':
         specifier: 1.33.6
         version: 1.33.6(@tanstack/react-start@1.170.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.4)(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0)))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -204,6 +210,27 @@ importers:
       typescript:
         specifier: 6.0.3
         version: 6.0.3
+
+  packages/ui:
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 2.6.10
+        version: 2.6.10
+      '@myweb/eslint-runner':
+        specifier: workspace:*
+        version: link:../eslint-runner
+      '@myweb/ui-tsgo':
+        specifier: link:tools/tsgo
+        version: link:tools/tsgo
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
 
 packages:
 

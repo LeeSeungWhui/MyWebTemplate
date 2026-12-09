@@ -5,10 +5,10 @@
  * 설명: 실재 업무 ID별 보호 상세 조회
  */
 
+import { Alert } from '@myweb/ui/Alert';
+import { Button } from '@myweb/ui/Button';
+import { Skeleton } from '@myweb/ui/Skeleton';
 import { useQuery } from '@tanstack/react-query';
-import { Alert } from '../../components/Alert';
-import { Button } from '../../components/Button';
-import { Skeleton } from '../../components/Skeleton';
 import { getDataTemplateDetailApiV1DashboardDataIdGetOptions } from '../../lib/api/generated/@tanstack/react-query.gen';
 import type { Client } from '../../lib/api/generated/client';
 

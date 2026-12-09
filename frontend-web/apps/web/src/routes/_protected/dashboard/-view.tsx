@@ -5,11 +5,11 @@
  * 설명: 보호 대시보드의 업무 지표와 최근 목록
  */
 
+import { Badge } from '@myweb/ui/Badge';
+import { Empty } from '@myweb/ui/Empty';
+import { Stat } from '@myweb/ui/Stat';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Badge } from '../../../components/Badge';
-import { Empty } from '../../../components/Empty';
-import { Stat } from '../../../components/Stat';
 import { taskStatusLabels } from '../../../features/tasks/taskStatus';
 import { dataTemplateStatsApiV1DashboardStatsGetOptions } from '../../../lib/api/generated/@tanstack/react-query.gen';
 import type { Client } from '../../../lib/api/generated/client';

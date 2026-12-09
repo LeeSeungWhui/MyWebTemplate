@@ -5,7 +5,7 @@
  * 설명: 메뉴 항목 선택과 Escape 이후 트리거 복귀를 확인하는 예제
  */
 
-import { Dropdown } from '../../components/Dropdown';
+import { Dropdown } from '@myweb/ui/Dropdown';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 const actions = [

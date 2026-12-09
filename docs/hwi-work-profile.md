@@ -62,7 +62,7 @@ approval_required_for:
 - Frontend web workspace root: `frontend-web/`
 - Frontend web app root: `frontend-web/apps/web/`
 - Frontend web route root: `frontend-web/apps/web/src/routes/`
-- Frontend web component roots: `frontend-web/apps/web/src/components/`
+- Frontend web component roots: `frontend-web/packages/ui/src/components/` (공통 27개), `frontend-web/apps/showcase/src/components/` (Showcase 전용 13개)
 - Frontend web codegen package (TS 6 isolated): `frontend-web/packages/api-codegen/`
 - Frontend web showcase app (separate host, required for this release): `frontend-web/apps/showcase/`
 - Backend root: `backend/`
@@ -105,7 +105,7 @@ approval_required_for:
 - Additional app roots: frontend-web/apps/showcase
 - Route root: `frontend-web/apps/web/src/routes`
 - Additional route roots: frontend-web/apps/showcase/src/routes
-- Component roots: `frontend-web/apps/web/src/components`
+- Component roots: frontend-web/packages/ui/src/components, frontend-web/packages/ui/src/styles
 - Additional component roots: frontend-web/apps/showcase/src/components
 - Shared library roots: `frontend-web/apps/web/src/lib`
 - Generated API root: `frontend-web/apps/web/src/lib/api/generated`
@@ -127,7 +127,7 @@ approval_required_for:
 - `-view.tsx`는 `./index`를 import하지 않는다. `TSTART-FE-032`: 빈 섹션은 생략 가능하지만 뷰에 번호·한글 라벨 마커가 최소 1개 있어야 한다(형식 예: `/* 7. 렌더링 ==== */`). 존재하는 마커는 `1. 상수 → 2. 서버 데이터 → 3. UI·폼 → 4. 커스텀 훅 → 5. 함수 → 6. useEffect → 7. 렌더링` 중 정확한 번호·철자·오름차순·중복 없음(8~10 금지). 선언 종류·가독성은 `TC-ROUTE-001`에서 수동 대조한다.
 - SSR/브라우저 API transport 분기는 `src/lib/api/client.ts`의 `createIsomorphicFn` 한 곳뿐이다. 각 앱 `vite.config.ts`의 Start `importProtection: { behavior: 'error', client: { files: ['**/*.server.*', '**/server/**'] } }`, 서버 파일의 `import '@tanstack/react-start/server-only'`를 강제한다. 정적 Showcase에 Core transport나 세션/BFF를 새로 연결하지 않는다.
 - Core·Showcase의 SSR 요청마다 `src/start.ts` request middleware와 `src/server/**`가 새 CSP nonce를 만들고 그 응답 헤더와 요청 context에 같은 값을 넣는다. `src/router.tsx`의 `getRouter()`는 SSR에서만 `getGlobalStartContext()`로 이 요청의 nonce를 읽어 `createRouter` 생성 옵션 `ssr.nonce`에 한 번 주입한다. router 생성 후 옵션 변경, 전역 보관·재사용, 브라우저에서 새 nonce 생성 및 router/loader/view의 서버 모듈 직접 import는 금지한다.
-- 단일 프로필: additional roots가 실제로 없으면 Core만 검사한다(V2-001~010). V2-011부터 Showcase 디렉터리가 필수이고 두 앱 전체를 스캔한다. 별도 프로필이나 Core-only 결과는 인정하지 않는다. 두 앱 각각 web-quality, web-test, web-compiler-check (@myweb/web run compiler:check); showcase-quality, showcase-test, showcase-compiler-check (@myweb/showcase run compiler:check) 및 단일 프로필 `rule_gate --all --fail-on-warn` 통과. V2-011부터 apps/web·apps/showcase 모두의 스캔 파일/건수와 50개 TSTART 자동·수동 원장을 기록한다. 경고·오류·blocked 0; 한 앱 누락이나 --changed not_run은 PASS가 아니다.
+- 단일 프로필: V2-011부터 양 앱의 앱·라우트 루트, `packages/ui`의 공통 컴포넌트·스타일 및 Showcase 전용 컴포넌트를 모두 스캔한다. 별도 프로필이나 Core-only 결과는 인정하지 않는다. `ui-quality`, 두 앱 각각의 quality·test·compiler-check 및 단일 프로필 `rule_gate --all --fail-on-warn`을 통과해야 한다. 두 앱과 공유 루트의 스캔 파일/건수 및 50개 TSTART 자동·수동 원장을 기록한다. 경고·오류·blocked 0; 루트 누락이나 `--changed`의 `not_run`은 PASS가 아니다.
 - SSR 기본 true(생략); `_protected` 및 인증 페이지는 `ssr: false` 금지. 브라우저 전용 rich widget에만 명시적으로 허용하고 `pendingComponent`를 둔다. 페이지 3파일 예외가 아니다.
 - View section contract: 1. 상수 → 2. 서버 데이터 → 3. UI·폼 → 4. 커스텀 훅 → 5. 함수 → 6. useEffect → 7. 렌더링 (빈 섹션 생략 가능; -view.tsx 최소 1개, 사용한 번호·한글 라벨·순서 정확 일치)
 - Root entry file: `frontend-web/apps/web/src/routes/__root.tsx`
@@ -138,8 +138,8 @@ approval_required_for:
 - Applied URL state: TanStack Router `validateSearch` (Zod 4)
 - Submitted forms: TanStack Form + Zod 4 (explicit `schema.parse()` at submit boundary)
 - Local UI state: `TSTART-FE-036`: `const [<base>, <base>Ref] = useEasyObjRef(...)` + `const <base>Obj = <base>Ref.current` (`ui`, `uiRef`, `uiObj`); `const [<base>, <base>Ref] = useEasyListRef(...)` + `const <base>List = <base>Ref.current` (`task`, `taskRef`, `taskList`). 렌더는 snapshot, 이벤트 쓰기는 mutable alias, 초기값 factory·1단계 keyof 바인딩·안정 id 기반 수정. 호스트 036은 튜플과 선언된 ref.current alias의 이름을 판정한다. alias 선언의 존재·실제 쓰기·IME 바인딩은 TC-ROUTE-001 수동/AST 및 상호작용 증거로 확인한다.
-- Shared component priority: `frontend-web/apps/web/src/components/` Core 6 inputs + Core 16 UI primitives
-- Approved form/control roots: `frontend-web/apps/web/src/components/`
+- Shared component priority: `frontend-web/packages/ui/src/components/`의 27개 공통 UI를 두 앱에서 `@myweb/ui/<Name>`으로 소비한다. Showcase 전용 13개는 `frontend-web/apps/showcase/src/components/`에 남긴다.
+- Approved form/control roots: `frontend-web/packages/ui/src/components/`
 
 ### 5. API / BFF / Auth Contracts
 - Generated SDK entrypoint: `frontend-web/apps/web/src/lib/api/generated`
@@ -167,14 +167,16 @@ approval_required_for:
 - Styling baseline: Tailwind v4 utilities first, `px` units only, HWI anchors `1280px` / `1468px`, no inline `style={{...}}`, no runtime `<svg>` / data URIs
 - Visual direction & theme (User Confirmed 2026-12-07): Tailwind v4 `app.css`의 배경·표면·본문·경계·포커스 semantic tokens로 모던 클린 대시보드의 두 테마를 그린다. 사용자 토글은 `<html data-theme>`와 비인증 host-only 선호 쿠키 `mw-theme`(허용값 `light` 또는 `dark`, `Path=/; SameSite=Lax; Max-Age=31536000`, `Domain` 없음, HTTPS는 `Secure`)만 갱신한다. 각 호스트가 별도 저장한다. mw-theme은 인증·DB·localStorage 정본이 아니다. 브라우저가 같은 호스트 BFF에 쿠키를 실을 수 있지만 BFF는 이를 Backend/내부 세션으로 재전달하지 않는다. SSR은 매 요청 쿠키를 검증해 첫 HTML과 hydration 초기 상태에 같은 값만 사용하고 HTML은 `Cache-Control: private, no-store`. 미설정·잘못된 값은 속성을 생략해 외부 CSS `prefers-color-scheme`(미지원 기본 light)이 첫 페인트부터 고른다. JS 차단 시에도 같은 색이어야 한다. mount 후 테마 교정·인라인 부트스트랩·`style=`·CSP `'unsafe-inline'` 금지. Start hydration 스크립트는 응답마다 새 CSP nonce와 일치한다. Core·Showcase 모두 `Approved server-boundary paths`인 `src/lib/theme.ts`의 `createIsomorphicFn` 서버 분기(`.server(...)`)에서만 `@tanstack/react-start/server`의 `getCookie('mw-theme')`를 호출한다. 같은 분기에서 `../server/theme.server`(실제 `src/server/theme.server.ts`, `import '@tanstack/react-start/server-only'`)로 허용값을 검증한다. 브라우저는 SSR이 전달한 정규화 값만 인계받으며, 테마 읽기 RPC나 추가 HTTP 요청을 만들지 않는다. 두 앱 각각 `createServerFn` 0개: server function은 전면 거부(deny-by-default, 같은 origin도 예외 없음). 테마 SSR 읽기·공개 페이지·정적 자산 및 Core BFF HTTP route는 server function이 아니다. 두 앱 각각의 `src/lib/theme.ts`에 대해 정적·동적 import 명세를 소스/AST 원장에 기록한다. 허용 목록은 `@tanstack/react-start`, `@tanstack/react-start/server`, `../server/theme.server`뿐이다. `bffTransport.server` 등 다른 모듈·재수출·우회 import 0건. 호스트 048의 경로 승인만으로 이 목록을 입증할 수 없다. 테마 경계에는 `fetch()`(034)나 `accessToken`/`refreshToken`(011) 예외가 없다. Core·Showcase의 SSR 요청마다 `src/start.ts` request middleware와 `src/server/**`가 새 CSP nonce를 만들고 그 응답 헤더와 요청 context에 같은 값을 넣는다. `src/router.tsx`의 `getRouter()`는 SSR에서만 `getGlobalStartContext()`로 이 요청의 nonce를 읽어 `createRouter` 생성 옵션 `ssr.nonce`에 한 번 주입한다. router 생성 후 옵션 변경, 전역 보관·재사용, 브라우저에서 새 nonce 생성 및 router/loader/view의 서버 모듈 직접 import는 금지한다.
 - Root (`/`) entry UX (User Confirmed 2026-12-07): `/`는 게스트·로그인 모두 HTTP 200 공개 템플릿 소개 랜딩이다. 로그인(`/login`)·대시보드(`/dashboard`) CTA를 제공하고 로그인 상태로 직접 열거나 새로고침해도 `/`에 머문다. 보호 진입은 대시보드 CTA를 누를 때만 세션에 따라 처리한다.
-- Global CSS entrypoint: 두 앱 각각 src/styles/app.css를 각자의 src/routes/__root.tsx에서만 import한다. Core와 Showcase 번들 간 CSS/런타임 상태를 공유하지 않는다.
+- Global CSS entrypoint: 두 앱 각각 `src/routes/__root.tsx`에서 자기 `src/styles/app.css?url`만 import한다. 공통 토큰·기본 룰의 빌드타임 원본은 `frontend-web/packages/ui/src/styles/base.css`; `app.css`는 각 앱의 Tailwind 진입점이고 Showcase의 히어로·툴팁 토큰은 Showcase 진입점에만 둔다. CSS 산출물과 런타임 상태·배포는 호스트별로 분리한다.
 - File header required: yes (default author: `LSH`)
 - JSDoc policy: concrete noun-ending `@description` / `설명:` on runtime functions, components, and effects
 
 ### 7. Gates / Evidence
+- Shared UI quality: `pnpm -C frontend-web --filter @myweb/ui run quality` (Biome, 타입 인식 ESLint, TS 7). 공유 UI 컴포넌트는 React와 같은 디렉터리의 정적 컴포넌트 import만 허용한다.
 - Format/Lint: `biome check .` + `eslint src tests --max-warnings 0` (`eslint-plugin-react-hooks` 7.x + `@tanstack/eslint-plugin-query` + `@tanstack/eslint-plugin-router`)
 - Typecheck: `tsgo --noEmit` (TS 7.0.2) + codegen diff gate (`TS 6.0.3` isolated)
-- Compiler build gate: `vite build` (`CompileError === 0`, `react/compiler-runtime` present)
+- Compiler build gate: 기존 앱 뷰 집합과 `react/compiler-runtime`에 더해 클라이언트 번들에 도달한 UI 파일 전체의 동명 주 컴포넌트 성공을 1:1 확인한다. 빈 도달 집합, CompileError 및 예상 밖 bailout은 실패다.
+- UI artifact gate: LIVE·로컬 빌드의 CSS 및 체크아웃 밖 단독 Nitro 기동/SSR·CSS 응답을 검사한다. Showcase 물리 제거 후 Core OFF 클린 빌드에서 링크 0개·데모 경로 404·프로덕션 의존 트리 및 산출물의 Showcase/rich 자산 부재를 검증한다.
 - Rule gate: `hwi-rule-gate` (`tanstack-start-frontend-rule-preset`)
 - Warning policy: yes
 
@@ -255,12 +257,15 @@ All commands run after `source ./env.sh` in the same shell.
 | rule-gate-start-all | `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --preset tanstack-start-frontend-rule-preset --all --fail-on-warn` |
 | rule-gate-backend-all | `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --preset fastapi-backend-rule-preset --preset db-naming-rule-preset --all --fail-on-warn` |
 | rule-gate-baseline | `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --all --fail-on-warn` |
+| ui-quality | `pnpm -C frontend-web --filter @myweb/ui run quality` |
 | web-quality | `pnpm -C frontend-web --filter @myweb/web exec biome check . && pnpm -C frontend-web --filter @myweb/web exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/web exec tsgo --noEmit` |
 | web-test | `pnpm -C frontend-web --filter @myweb/web exec vitest run` |
 | web-compiler-check | `pnpm -C frontend-web --filter @myweb/web run compiler:check` |
 | showcase-quality | `pnpm -C frontend-web --filter @myweb/showcase exec biome check . && pnpm -C frontend-web --filter @myweb/showcase exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/showcase exec tsgo --noEmit` |
 | showcase-test | `pnpm -C frontend-web --filter @myweb/showcase exec vitest run` |
 | showcase-compiler-check | `pnpm -C frontend-web --filter @myweb/showcase run compiler:check` |
+| ui-artifact-css | `python3 -B scripts/cli/check_ui_artifact.py css NITRO_DIR --app web\|showcase` |
+| ui-artifact-ssr / consumer OFF | `python3 -B scripts/cli/check_ui_artifact.py ssr NITRO_DIR --app web\|showcase --showcase-url URL` (격리 복사본; Core OFF는 `--showcase-url '' --sbom FILE`) |
 | web-codegen-check | `pnpm -C frontend-web --filter @myweb/api-codegen run verify-generated` |
 | backend-test-safe | `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run pytest` (before `BE-PLATFORM-002`: `pytest`) |
 | backend-test-db | `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1 uv run pytest` (explicit DB-mutation approval required) |

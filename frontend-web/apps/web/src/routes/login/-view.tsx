@@ -5,12 +5,12 @@
  * 설명: TanStack Form과 Zod로 검증하는 Core 로그인 화면
  */
 
+import { Alert } from '@myweb/ui/Alert';
+import { Button } from '@myweb/ui/Button';
+import { Checkbox } from '@myweb/ui/Checkbox';
+import { Input } from '@myweb/ui/Input';
 import { useForm } from '@tanstack/react-form';
 import { Link } from '@tanstack/react-router';
-import { Alert } from '../../components/Alert';
-import { Button } from '../../components/Button';
-import { Checkbox } from '../../components/Checkbox';
-import { Input } from '../../components/Input';
 import { AuthScreen } from '../../features/auth/AuthScreen';
 import { authFailure, emailField, focusInvalidField } from '../../features/auth/formPolicy';
 import { type ApiRouteContext, loginWeb } from '../../lib/api/client';

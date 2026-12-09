@@ -5,11 +5,11 @@
  * 설명: Core HTML 문서 셸과 전역 스타일 로딩 경계
  */
 
+import { Button } from '@myweb/ui/Button';
+import { SkipToContent } from '@myweb/ui/SkipToContent';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createRootRouteWithContext, HeadContent, Link, Scripts } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useState } from 'react';
-import { Button } from '../components/Button';
-import { SkipToContent } from '../components/SkipToContent';
 import type { ApiRouteContext } from '../lib/api/client';
 import { applyTheme, readInitialTheme, type Theme } from '../lib/theme';
 import appStylesUrl from '../styles/app.css?url';

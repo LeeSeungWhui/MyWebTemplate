@@ -21,8 +21,7 @@ code_paths:
   - deploy/**
   - scripts/cli/**
   - output/prove/**
-  - frontend-web/apps/web/src/components/Input.tsx
-  - frontend-web/apps/showcase/src/components/Input.tsx
+  - frontend-web/packages/ui/src/components/Input.tsx
   - frontend-web/apps/web/tests/coreComponents.test.tsx
   - frontend-web/apps/showcase/tests/inputIme.test.tsx
 entrypoints:

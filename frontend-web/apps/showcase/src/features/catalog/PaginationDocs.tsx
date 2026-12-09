@@ -5,7 +5,7 @@
  * 설명: 페이지 번호로 표시 행이 달라지고 양 끝에서 이동이 제한되는 예제
  */
 
-import { Pagination } from '../../components/Pagination';
+import { Pagination } from '@myweb/ui/Pagination';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 const pages = ['1. 오늘 작업 검토', '2. 이번 주 작업 정리', '3. 다음 일정 등록'];

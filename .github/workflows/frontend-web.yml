@@ -29,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PYTHONDONTWRITEBYTECODE: "1"
+      GIT_OPTIONAL_LOCKS: "0"
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
@@ -46,6 +47,11 @@ jobs:
           source ./env.sh >/dev/null
           pnpm -C frontend-web install --frozen-lockfile
           pnpm -C frontend-web --filter @myweb/api-codegen run verify-generated
+
+      - name: Shared UI quality
+        run: |
+          source ./env.sh >/dev/null
+          pnpm -C frontend-web --filter @myweb/ui run quality
 
       - name: Core quality and unit tests
         run: |
@@ -65,48 +71,50 @@ jobs:
           "${showcase[@]}" exec tsgo --noEmit
           "${showcase[@]}" exec vitest run
 
-      - name: Core production build and SSR checks (release ON and consumer OFF)
+      - name: Core production build and isolated SSR (Showcase ON and consumer OFF)
         run: |
           source ./env.sh >/dev/null
           core=(pnpm -C frontend-web --filter @myweb/web)
-          dir=$(mktemp -d)
-          pid=
-          cleanup() {
-            if [[ -n "$pid" ]]; then
-              kill -TERM "$pid" 2>/dev/null || true
-              wait "$pid" || true
-            fi
-          }
-          trap 'cleanup; rm -rf -- "$dir"' EXIT
-          for url in http://showcase.localhost:4110 ''; do
-            VITE_SHOWCASE_URL="$url" "${core[@]}" run build:prod
-            "${core[@]}" run compiler:check
-            APP_ENV=test PUBLIC_ORIGIN=http://127.0.0.1:4100 NITRO_HOST=127.0.0.1 NITRO_PORT=4100 \
-              node frontend-web/apps/web/dist/prod/nitro/server/index.mjs >"$dir/core.log" 2>&1 &
-            pid=$!
-            curl --retry 20 --retry-connrefused --retry-delay 1 --max-time 3 -fsS \
-              http://127.0.0.1:4100/ -o "$dir/home.html"
-            if [[ -n "$url" ]]; then
-              grep -Fq "href=\"$url\"" "$dir/home.html"
-            else
-              if grep -Fq 'href="http://showcase.localhost:4110"' "$dir/home.html"; then
-                echo 'Unexpected Showcase link in the consumer build' >&2
-                exit 1
-              fi
-              for route in /component /portfolio /sample /sample/crud; do
-                test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:4100$route")" = 404
-              done
-            fi
-            cleanup
-            pid=
-          done
+          check=(python3 -B scripts/cli/check_ui_artifact.py)
+          url=http://showcase.localhost:4110
+          tmp_base="${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}"
+          mkdir -p "$tmp_base"
+          dir=$(mktemp -d "$tmp_base/myweb-ui-ci.XXXXXXXX")
+          trap 'rm -rf -- "$dir"' EXIT
+          VITE_SHOWCASE_URL="$url" "${core[@]}" run build:prod
+          "${core[@]}" run compiler:check
+          cp -a frontend-web/apps/web/dist/prod/nitro "$dir/nitro-on"
+          "${check[@]}" css "$dir/nitro-on" --app web
+          "${check[@]}" ssr "$dir/nitro-on" --app web --showcase-url "$url"
 
-      - name: Showcase production build and compiler check
+          mkdir "$dir/off"
+          tar -C frontend-web --exclude=./apps/showcase --exclude=node_modules \
+            --exclude=dist --exclude=.output --exclude=.nitro --exclude=.tanstack -cf - . |
+            tar -C "$dir/off" -xf -
+          pnpm -C "$dir/off" install --offline --frozen-lockfile --store-dir "$(pnpm -C frontend-web store path)"
+          off=(pnpm -C "$dir/off" --filter @myweb/web)
+          VITE_SHOWCASE_URL='' "${off[@]}" run build:prod
+          "${off[@]}" run compiler:check
+          "${off[@]}" list --prod --depth Infinity --json >"$dir/off-sbom.json"
+          artifact="$dir/nitro-off"
+          cp -a "$dir/off/apps/web/dist/prod/nitro" "$artifact"
+          "${check[@]}" css "$artifact" --app web
+          "${check[@]}" ssr "$artifact" --app web --showcase-url '' --sbom "$dir/off-sbom.json"
+
+      - name: Showcase production build, compiler and isolated SSR
         run: |
           source ./env.sh >/dev/null
           showcase=(pnpm -C frontend-web --filter @myweb/showcase)
           APP_ENV=prod SHOWCASE_ORIGIN=http://showcase.localhost:4110 "${showcase[@]}" run build:prod
           "${showcase[@]}" run compiler:check
+          tmp_base="${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}"
+          mkdir -p "$tmp_base"
+          dir=$(mktemp -d "$tmp_base/myweb-ui-ci.XXXXXXXX")
+          trap 'rm -rf -- "$dir"' EXIT
+          cp -a frontend-web/apps/showcase/dist/prod/nitro "$dir/nitro"
+          python3 -B scripts/cli/check_ui_artifact.py css "$dir/nitro" --app showcase
+          python3 -B scripts/cli/check_ui_artifact.py ssr "$dir/nitro" \
+            --app showcase --showcase-url http://showcase.localhost:4110
 
       - name: Check app boundaries, production route manifests, and QA traceability
         run: |
@@ -123,6 +131,14 @@ jobs:
               )
 
           apps = Path("frontend-web/apps")
+          ui = Path("frontend-web/packages/ui/src")
+          for path in ui.rglob("*.ts*"):
+              if re.search(
+                  r"\b(?:createServerFn|BACKEND_ORIGIN|BFF_SESSION_STORE_ORIGIN)\b"
+                  r"|\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\s*\(",
+                  path.read_text(encoding="utf-8"),
+              ):
+                  raise SystemExit(f"{path}: shared UI must not expose a server function or use upstream data")
           for name, expected_pages in (("web", 8), ("showcase", 9)):
               app = apps / name
               src = app / "src"

@@ -1,0 +1,50 @@
+{
+  "name": "@myweb/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./Alert": "./src/components/Alert.tsx",
+    "./AlertDialog": "./src/components/AlertDialog.tsx",
+    "./Badge": "./src/components/Badge.tsx",
+    "./Button": "./src/components/Button.tsx",
+    "./Card": "./src/components/Card.tsx",
+    "./Checkbox": "./src/components/Checkbox.tsx",
+    "./Confirm": "./src/components/Confirm.tsx",
+    "./DialogSurface": "./src/components/DialogSurface.tsx",
+    "./Drawer": "./src/components/Drawer.tsx",
+    "./Dropdown": "./src/components/Dropdown.tsx",
+    "./Empty": "./src/components/Empty.tsx",
+    "./FieldFrame": "./src/components/FieldFrame.tsx",
+    "./Icon": "./src/components/Icon.tsx",
+    "./Input": "./src/components/Input.tsx",
+    "./Loading": "./src/components/Loading.tsx",
+    "./Modal": "./src/components/Modal.tsx",
+    "./NumberInput": "./src/components/NumberInput.tsx",
+    "./OverlayIcon": "./src/components/OverlayIcon.tsx",
+    "./Pagination": "./src/components/Pagination.tsx",
+    "./Select": "./src/components/Select.tsx",
+    "./Skeleton": "./src/components/Skeleton.tsx",
+    "./SkipToContent": "./src/components/SkipToContent.tsx",
+    "./Stat": "./src/components/Stat.tsx",
+    "./Switch": "./src/components/Switch.tsx",
+    "./Tab": "./src/components/Tab.tsx",
+    "./Textarea": "./src/components/Textarea.tsx",
+    "./Toast": "./src/components/Toast.tsx",
+    "./styles/base.css": "./src/styles/base.css"
+  },
+  "scripts": {
+    "quality": "biome check . && eslint src --max-warnings 0 && tsgo --noEmit"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@myweb/eslint-runner": "workspace:*",
+    "@myweb/ui-tsgo": "link:tools/tsgo",
+    "@types/react": "19.3.3",
+    "react": "19.3.1",
+    "typescript": "7.0.2"
+  }
+}

@@ -5,8 +5,8 @@
  * 설명: 폼 초안과 안정 ID가 있는 목록을 Valtio 스냅샷과 쓰기 참조로 분리하는 예제
  */
 
-import { Button } from '../../components/Button';
-import { Input } from '../../components/Input';
+import { Button } from '@myweb/ui/Button';
+import { Input } from '@myweb/ui/Input';
 import { bind } from '../../lib/easy/bind';
 import { useEasyListRef } from '../../lib/easy/useEasyListRef';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';

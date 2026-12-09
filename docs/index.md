@@ -75,6 +75,7 @@ MyWebTemplate는 공개 퍼널, `__Host-sid` BFF 인증, 보호 대시보드, �
 
 - Frontend Web (`frontend-web/`):
   - `apps/web/`: TanStack Start Lean Core (TS 7 `tsgo`, React 19.3 + Compiler 1.0, Valtio 2 `useEasyObjRef`/`useEasyListRef`, Tailwind v4, Core 입력 6 + UI 16).
+  - `packages/ui/`: Core와 Showcase가 소비하는 공통 컴포넌트 27개와 빌드타임 `base.css`. 앱별 CSS 진입점·런타임·배포는 분리.
   - `packages/api-codegen/`: TS 6.0.3 격리 `@hey-api/openapi-ts` SDK 생성기.
   - `apps/showcase/`: 별도 호스트 데모·카탈로그(확장 8 + rich 3), Stage 3 `http://showcase.localhost:4110`, Stage 4 필수 `https://showcase.hwiserver.duckdns.org` → `127.0.0.1:4010`.
 - Backend (`backend/`): `uv` + Python 3.15(CI 3.14 매트릭스), FastAPI `lifespan`, SQLAlchemy 2.1 async + Alembic, PostgreSQL 17 단일 스토어(rate-limit·hop nonce·멱등성·refresh grace·`__Host-sid` AEAD 암호화 세션; Redis/Valkey 미사용), `pwdlib` Argon2id, PyJWT, Pydantic v2 DTO, 내부 전용 `BffSessionStore` 포트.

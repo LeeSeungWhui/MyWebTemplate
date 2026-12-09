@@ -5,11 +5,11 @@
  * 설명: 멱등 가입과 접근 가능한 필드 검증
  */
 
+import { Alert } from '@myweb/ui/Alert';
+import { Button } from '@myweb/ui/Button';
+import { Input } from '@myweb/ui/Input';
 import { useForm } from '@tanstack/react-form';
 import { Link } from '@tanstack/react-router';
-import { Alert } from '../../components/Alert';
-import { Button } from '../../components/Button';
-import { Input } from '../../components/Input';
 import { AuthScreen } from '../../features/auth/AuthScreen';
 import {
   authFailure,

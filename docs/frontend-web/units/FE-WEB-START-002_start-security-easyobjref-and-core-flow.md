@@ -36,7 +36,7 @@ code_paths:
   - frontend-web/apps/web/src/server/**
   - frontend-web/apps/web/src/lib/easy/**
   - frontend-web/apps/web/src/features/**
-  - frontend-web/apps/web/src/components/**
+  - frontend-web/packages/ui/src/components/**
   - frontend-web/apps/web/tools/**
   - frontend-web/apps/web/tests/**
   - docs/contracts/hop-signature-v1-vectors.json
@@ -117,7 +117,7 @@ nginx에 노출되지 않는 `127.0.0.1:4100`(Start 프로덕션 빌드)과 `127
 - `frontend-web/apps/web/src/server/**`
 - `frontend-web/apps/web/src/lib/easy/**`
 - `frontend-web/apps/web/src/features/**`
-- `frontend-web/apps/web/src/components/**`
+- `frontend-web/packages/ui/src/components/**`
 - `frontend-web/apps/web/tools/**`
 - `frontend-web/apps/web/tests/**`
 - `docs/contracts/hop-signature-v1-vectors.json`

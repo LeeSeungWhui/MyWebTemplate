@@ -5,10 +5,10 @@
  * 설명: 좁은 화면의 고정 목차 바와 포커스를 넘기는 목차 드로어
  */
 
+import { Button } from '@myweb/ui/Button';
+import { Drawer } from '@myweb/ui/Drawer';
+import { Icon } from '@myweb/ui/Icon';
 import { type MouseEvent, useEffect } from 'react';
-import { Button } from '../../components/Button';
-import { Drawer } from '../../components/Drawer';
-import { Icon } from '../../components/Icon';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 import { TableOfContents } from './TableOfContents';
 

@@ -65,6 +65,8 @@ code_paths:
   - frontend-web/apps/showcase/src/features/**
   - frontend-web/apps/showcase/src/components/**
   - frontend-web/apps/showcase/src/styles/app.css
+  - frontend-web/packages/ui/src/components/**
+  - frontend-web/packages/ui/src/styles/base.css
   - frontend-web/apps/showcase/src/lib/theme.ts
   - frontend-web/apps/showcase/src/start.ts
   - frontend-web/apps/showcase/tests/**
@@ -192,6 +194,8 @@ Stage 3/4 모두 필수 ON인 분리 Showcase, 확장 8종 + rich 3종(허용 �
 - `frontend-web/apps/showcase/src/features/**`
 - `frontend-web/apps/showcase/src/components/**`
 - `frontend-web/apps/showcase/src/styles/app.css`
+- `frontend-web/packages/ui/src/components/**`
+- `frontend-web/packages/ui/src/styles/base.css`
 - `frontend-web/apps/showcase/src/lib/theme.ts`
 - `frontend-web/apps/showcase/src/start.ts`
 - `frontend-web/apps/showcase/tests/**`

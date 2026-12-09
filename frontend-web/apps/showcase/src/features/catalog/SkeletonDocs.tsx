@@ -5,8 +5,8 @@
  * 설명: 콘텐츠가 도착하기 전과 후의 자리 표시 전환 예제
  */
 
+import { Skeleton } from '@myweb/ui/Skeleton';
 import { CheckButton } from '../../components/CheckButton';
-import { Skeleton } from '../../components/Skeleton';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 /** @description 콘텐츠가 도착하기 전과 후의 자리 표시 전환 예제 */

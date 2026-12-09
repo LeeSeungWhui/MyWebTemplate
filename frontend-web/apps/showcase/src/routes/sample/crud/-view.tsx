@@ -5,13 +5,13 @@
  * 설명: 업무 CRUD Showcase 화면
  */
 
+import { Button } from '@myweb/ui/Button';
+import { Confirm } from '@myweb/ui/Confirm';
+import { Input } from '@myweb/ui/Input';
+import { Select } from '@myweb/ui/Select';
 import { getRouteApi } from '@tanstack/react-router';
-import { Button } from '../../../components/Button';
-import { Confirm } from '../../../components/Confirm';
 import { DemoPage } from '../../../components/DemoPage';
 import { EasyTable, type TableColumn } from '../../../components/EasyTable';
-import { Input } from '../../../components/Input';
-import { Select } from '../../../components/Select';
 import { type WorkItem, workItems, workStatus } from '../../../fixtures/workItems';
 import { useEasyListRef } from '../../../lib/easy/useEasyListRef';
 import { useEasyObjRef } from '../../../lib/easy/useEasyObjRef';

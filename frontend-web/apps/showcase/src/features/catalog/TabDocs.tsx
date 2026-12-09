@@ -5,7 +5,7 @@
  * 설명: 방향키로 전환하는 관련 콘텐츠 패널 예제
  */
 
-import { Tab } from '../../components/Tab';
+import { Tab } from '@myweb/ui/Tab';
 
 const tabs = [
   { id: 'summary', label: '개요', content: <p>이 작업의 목적을 간단히 정리합니다.</p> },

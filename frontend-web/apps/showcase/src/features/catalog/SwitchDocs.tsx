@@ -5,7 +5,7 @@
  * 설명: 설정의 켜짐·꺼짐을 키보드와 포인터로 전환하는 예제
  */
 
-import { Switch } from '../../components/Switch';
+import { Switch } from '@myweb/ui/Switch';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 /** @description 설정의 켜짐·꺼짐을 키보드와 포인터로 전환하는 예제 */

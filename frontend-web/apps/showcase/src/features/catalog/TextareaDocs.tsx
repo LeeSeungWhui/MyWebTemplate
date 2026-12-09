@@ -5,7 +5,7 @@
  * 설명: 줄바꿈을 보존하는 여러 줄 입력과 실시간 문구 미리보기
  */
 
-import { Textarea } from '../../components/Textarea';
+import { Textarea } from '@myweb/ui/Textarea';
 import { bind } from '../../lib/easy/bind';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 

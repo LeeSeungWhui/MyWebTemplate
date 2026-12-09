@@ -5,9 +5,9 @@
  * 설명: 호버와 포커스 정보 안내 및 Escape 닫기
  */
 
+import { Button } from '@myweb/ui/Button';
 import { useId, useLayoutEffect } from 'react';
 import { useEasyObjRef } from '../lib/easy/useEasyObjRef';
-import { Button } from './Button';
 
 type TooltipProps = { label: string; text: string };
 

@@ -5,8 +5,8 @@
  * 설명: 기호 선택에 따라 텍스트 아이콘과 접근 가능 이름을 미리 보는 예제
  */
 
-import { Button } from '../../components/Button';
-import { Icon } from '../../components/Icon';
+import { Button } from '@myweb/ui/Button';
+import { Icon } from '@myweb/ui/Icon';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 const iconLabels = { check: '완료 기호', warning: '경고 기호', copy: '복사 기호' };

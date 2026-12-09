@@ -36,8 +36,8 @@ code_paths:
   - frontend-web/apps/web/src/routes/-loader.ts
   - frontend-web/apps/web/src/routes/-view.tsx
   - frontend-web/apps/web/src/styles/app.css
-  - frontend-web/apps/web/src/components/index.ts
-  - frontend-web/apps/web/src/components/SkipToContent.tsx
+  - frontend-web/packages/ui/src/components/SkipToContent.tsx
+  - frontend-web/packages/ui/src/styles/base.css
   - frontend-web/apps/web/src/lib/api/generated/**
   - frontend-web/apps/web/tests/home.test.tsx
   - docs/contracts/api-v1.openapi.json
@@ -77,7 +77,7 @@ links:
 - 착수 전 선행(메인 태스크 수행): `systemctl disable --now mywebtemplate-web.service mywebtemplate-api.service` 실행(재부팅 시 자동 재기동 방지), `ss -ltnp`로 `4000/4001/3000` 미바인드 확인, live `mywebtemplate` 기준선 1차 `pg_dump` 백업(`chmod 600` + `pg_restore --list` 무결성 확인)
 - `frontend-web/.gitignore`에 루트 비고정 `node_modules/`, `.output/`, `.tanstack/`, `.nitro/`, `dist/` 추가(심볼릭링크 `IsADirectoryError` 원천 차단)
 - `frontend-web/` 기존 Next.js/구 PDF 파일 제거 후 pnpm 워크스페이스(`package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`) 구성
-- `frontend-web/apps/web/` 최소 부트스트랩(`vite.config.ts` — `importProtection: { behavior: 'error', client: { files: ['**/*.server.*', '**/server/**'] } }` 포함, `tsconfig.json`, `biome.json`, `eslint.config.mjs`, Tailwind v4 `src/styles/app.css`, `src/routes/__root.tsx`, 홈 3파일 세트 `src/routes/{index.tsx,-loader.ts,-view.tsx}`, `src/components/index.ts`, `src/lib/api/generated/` — 모든 필수 룰게이트 폴더에 추적 파일 1개 이상 포함)
+- `frontend-web/apps/web/` 최소 부트스트랩(`vite.config.ts` — `importProtection: { behavior: 'error', client: { files: ['**/*.server.*', '**/server/**'] } }` 포함, `tsconfig.json`, `biome.json`, `eslint.config.mjs`, Tailwind v4 `src/styles/app.css`, `src/routes/__root.tsx`, 홈 3파일 세트 `src/routes/{index.tsx,-loader.ts,-view.tsx}`, `src/lib/api/generated/`). Core 공통 UI/기본 스타일 경로는 `frontend-web/packages/ui/src/{components,styles}/`다.
 - 현행 `backend/` 코드를 수정하지 않고 `BACKEND_CONFIG=config.test.ini` 환경에서 `attachOpenAPI(app, getConfig())` 호출 후 `app.openapi()`(또는 테스트 서버 `/openapi.json`)로 완전한 `docs/contracts/api-v1.openapi.json` 추출 (`components.schemas >= 50` 및 주요 POST `requestBody` 포함 검증)
 - `frontend-web/packages/api-codegen/` TS 6.0.3 격리 설정 및 `verify-generated.mjs` 구현 (2회 생성 diff 0, 변경 fixture 실패 검증)
 
@@ -111,7 +111,8 @@ links:
 - `frontend-web/apps/web/src/routes/-loader.ts`
 - `frontend-web/apps/web/src/routes/-view.tsx`
 - `frontend-web/apps/web/src/styles/app.css`
-- `frontend-web/apps/web/src/components/index.ts`
+- `frontend-web/packages/ui/src/components/SkipToContent.tsx`
+- `frontend-web/packages/ui/src/styles/base.css`
 - `frontend-web/apps/web/src/lib/api/generated/**`
 - `docs/contracts/api-v1.openapi.json`
 

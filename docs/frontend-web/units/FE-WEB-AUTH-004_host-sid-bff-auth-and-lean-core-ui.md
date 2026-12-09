@@ -35,12 +35,13 @@ code_paths:
   - frontend-web/apps/web/src/routes/reset-password/-view.tsx
   - frontend-web/apps/web/src/routes/__root.tsx
   - frontend-web/apps/web/src/styles/app.css
+  - frontend-web/packages/ui/src/styles/base.css
   - frontend-web/apps/web/src/start.ts
   - frontend-web/apps/web/src/lib/api/client.ts
   - frontend-web/apps/web/src/lib/theme.ts
   - frontend-web/apps/web/src/server/theme.server.ts
   - frontend-web/apps/web/src/features/auth/**
-  - frontend-web/apps/web/src/components/**
+  - frontend-web/packages/ui/src/components/**
 entrypoints:
   - /
   - /login
@@ -120,12 +121,13 @@ Stage 1 PoC(`FE-WEB-START-003`)가 임시 `webCookieAuth.server.ts` 쿠키 어�
 - `frontend-web/apps/web/src/routes/reset-password/-view.tsx`
 - `frontend-web/apps/web/src/routes/__root.tsx`
 - `frontend-web/apps/web/src/styles/app.css`
+- `frontend-web/packages/ui/src/styles/base.css`
 - `frontend-web/apps/web/src/start.ts`
 - `frontend-web/apps/web/src/lib/api/client.ts`
 - `frontend-web/apps/web/src/lib/theme.ts`
 - `frontend-web/apps/web/src/server/theme.server.ts`
 - `frontend-web/apps/web/src/features/auth/**`
-- `frontend-web/apps/web/src/components/**`
+- `frontend-web/packages/ui/src/components/**`
 
 ## 9. 우선 검토할 기존 자산
 

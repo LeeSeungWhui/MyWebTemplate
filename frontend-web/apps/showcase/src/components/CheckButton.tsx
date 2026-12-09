@@ -5,7 +5,7 @@
  * 설명: 눌림 상태를 안내하는 복수 선택 버튼
  */
 
-import { Button } from './Button';
+import { Button } from '@myweb/ui/Button';
 
 type CheckButtonProps = {
   label: string;

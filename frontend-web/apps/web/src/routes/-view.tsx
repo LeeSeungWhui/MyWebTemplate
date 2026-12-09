@@ -5,11 +5,11 @@
  * 설명: MyWebTemplate 공개 홈과 기반 구성 소개
  */
 
+import { Alert } from '@myweb/ui/Alert';
+import { Badge } from '@myweb/ui/Badge';
+import { Button } from '@myweb/ui/Button';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Alert } from '../components/Alert';
-import { Badge } from '../components/Badge';
-import { Button } from '../components/Button';
 import { webSessionOptions } from '../features/auth/sessionQuery';
 import { type ApiRouteContext, logoutWeb } from '../lib/api/client';
 import { useEasyObjRef } from '../lib/easy/useEasyObjRef';

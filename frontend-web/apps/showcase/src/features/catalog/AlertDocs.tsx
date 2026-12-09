@@ -5,9 +5,9 @@
  * 설명: 유형별 모달형 알림의 명시적 확인과 본문 인라인 배너 비교
  */
 
-import { Alert } from '../../components/Alert';
-import { AlertDialog } from '../../components/AlertDialog';
-import { Button } from '../../components/Button';
+import { Alert } from '@myweb/ui/Alert';
+import { AlertDialog } from '@myweb/ui/AlertDialog';
+import { Button } from '@myweb/ui/Button';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 const alerts = [

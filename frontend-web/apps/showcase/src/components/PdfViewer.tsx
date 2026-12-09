@@ -5,11 +5,11 @@
  * 설명: 동일 Origin PDF worker와 Canvas 문서 미리보기
  */
 
+import { Button } from '@myweb/ui/Button';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import type { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api';
 import { useEffect, useRef, useState } from 'react';
 import { useEasyObjRef } from '../lib/easy/useEasyObjRef';
-import { Button } from './Button';
 
 type PdfViewerProps = { title: string; loadBytes?: () => Uint8Array };
 

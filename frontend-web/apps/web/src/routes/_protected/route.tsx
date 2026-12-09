@@ -5,9 +5,9 @@
  * 설명: 인증된 Core 문서의 요청 시점 검증 및 내부 복귀 경계
  */
 
+import { Alert } from '@myweb/ui/Alert';
+import { Button } from '@myweb/ui/Button';
 import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router';
-import { Alert } from '../../components/Alert';
-import { Button } from '../../components/Button';
 import { webSessionOptions } from '../../features/auth/sessionQuery';
 import { ProtectedError } from '../../features/dashboard/ProtectedError';
 import { logoutWeb } from '../../lib/api/client';

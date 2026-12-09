@@ -5,7 +5,7 @@
  * 설명: 제목이 있는 콘텐츠 영역과 펼칠 수 있는 세부 정보 예제
  */
 
-import { Card } from '../../components/Card';
+import { Card } from '@myweb/ui/Card';
 
 /** @description 제목이 있는 콘텐츠 영역과 펼칠 수 있는 세부 정보 예제 */
 function CardDocs() {

@@ -5,11 +5,11 @@
  * 설명: 관리자 데모 Showcase 화면
  */
 
+import { Button } from '@myweb/ui/Button';
+import { Drawer } from '@myweb/ui/Drawer';
 import type { ReactNode } from 'react';
-import { Button } from '../../../components/Button';
 import { CheckButton } from '../../../components/CheckButton';
 import { DemoPage } from '../../../components/DemoPage';
-import { Drawer } from '../../../components/Drawer';
 import { EasyTable, type TableColumn } from '../../../components/EasyTable';
 import { type Member, members } from '../../../fixtures/workItems';
 import { useEasyListRef } from '../../../lib/easy/useEasyListRef';

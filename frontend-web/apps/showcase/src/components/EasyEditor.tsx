@@ -5,10 +5,10 @@
  * 설명: 서식 도구와 HTML 주입 없는 리치 미리보기
  */
 
+import { Button } from '@myweb/ui/Button';
+import { FieldFrame, fieldDescription } from '@myweb/ui/FieldFrame';
 import { type ReactNode, useId, useRef } from 'react';
 import { useEasyObjRef } from '../lib/easy/useEasyObjRef';
-import { Button } from './Button';
-import { FieldFrame, fieldDescription } from './FieldFrame';
 
 type EasyEditorProps = {
   label: string;

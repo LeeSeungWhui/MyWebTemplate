@@ -5,8 +5,8 @@
  * 설명: 신청 폼 Showcase 화면
  */
 
+import { Button } from '@myweb/ui/Button';
 import { useForm } from '@tanstack/react-form';
-import { Button } from '../../../components/Button';
 import { CheckButton } from '../../../components/CheckButton';
 import { Combobox } from '../../../components/Combobox';
 import { DateInput } from '../../../components/DateInput';

@@ -5,7 +5,7 @@
  * 설명: 제어형 네이티브 선택과 사용할 수 없는 옵션의 예제
  */
 
-import { Select } from '../../components/Select';
+import { Select } from '@myweb/ui/Select';
 import { bind } from '../../lib/easy/bind';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 

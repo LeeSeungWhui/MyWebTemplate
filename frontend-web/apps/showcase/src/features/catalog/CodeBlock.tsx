@@ -5,7 +5,7 @@
  * 설명: 실행 예제와 동일한 TSX 소스 및 클립보드 복사
  */
 
-import { Icon } from '../../components/Icon';
+import { Icon } from '@myweb/ui/Icon';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 /** @description Showcase 예제 원문 표시와 클립보드 복사 상태 안내 */

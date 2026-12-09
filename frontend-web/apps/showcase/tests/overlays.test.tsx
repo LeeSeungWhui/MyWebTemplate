@@ -6,32 +6,32 @@
  * 설명: 독립 Showcase 공용 UI의 접근성 및 동작 회귀 검증
  */
 
+import { Alert } from '@myweb/ui/Alert';
+import { AlertDialog } from '@myweb/ui/AlertDialog';
+import { Badge } from '@myweb/ui/Badge';
+import { Button } from '@myweb/ui/Button';
+import { Card } from '@myweb/ui/Card';
+import { Checkbox } from '@myweb/ui/Checkbox';
+import { Confirm } from '@myweb/ui/Confirm';
+import type { DrawerSide } from '@myweb/ui/DialogSurface';
+import { Drawer } from '@myweb/ui/Drawer';
+import { Dropdown } from '@myweb/ui/Dropdown';
+import { Empty } from '@myweb/ui/Empty';
+import { Icon } from '@myweb/ui/Icon';
+import { Loading } from '@myweb/ui/Loading';
+import { NumberInput } from '@myweb/ui/NumberInput';
+import { Pagination } from '@myweb/ui/Pagination';
+import { Skeleton } from '@myweb/ui/Skeleton';
+import { Stat } from '@myweb/ui/Stat';
+import { Switch } from '@myweb/ui/Switch';
+import { Tab } from '@myweb/ui/Tab';
+import { Textarea } from '@myweb/ui/Textarea';
+import { Toast } from '@myweb/ui/Toast';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { Alert } from '../src/components/Alert';
-import { AlertDialog } from '../src/components/AlertDialog';
-import { Badge } from '../src/components/Badge';
-import { Button } from '../src/components/Button';
-import { Card } from '../src/components/Card';
 import { CheckButton } from '../src/components/CheckButton';
-import { Checkbox } from '../src/components/Checkbox';
 import { Combobox } from '../src/components/Combobox';
-import { Confirm } from '../src/components/Confirm';
-import type { DrawerSide } from '../src/components/DialogSurface';
-import { Drawer } from '../src/components/Drawer';
-import { Dropdown } from '../src/components/Dropdown';
-import { Empty } from '../src/components/Empty';
-import { Icon } from '../src/components/Icon';
-import { Loading } from '../src/components/Loading';
-import { NumberInput } from '../src/components/NumberInput';
-import { Pagination } from '../src/components/Pagination';
-import { Skeleton } from '../src/components/Skeleton';
-import { Stat } from '../src/components/Stat';
-import { Switch } from '../src/components/Switch';
-import { Tab } from '../src/components/Tab';
-import { Textarea } from '../src/components/Textarea';
-import { Toast } from '../src/components/Toast';
 import { Tooltip } from '../src/components/Tooltip';
 
 let container: HTMLDivElement;

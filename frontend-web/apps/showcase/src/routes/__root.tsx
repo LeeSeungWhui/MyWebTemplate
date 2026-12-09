@@ -5,10 +5,10 @@
  * 설명: Showcase 문서, 테마 UI 및 공통 탐색
  */
 
+import { Button } from '@myweb/ui/Button';
+import { SkipToContent } from '@myweb/ui/SkipToContent';
 import { createRootRoute, HeadContent, Link, Scripts } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
-import { Button } from '../components/Button';
-import { SkipToContent } from '../components/SkipToContent';
 import { applyTheme, readInitialTheme, type Theme } from '../lib/theme';
 import appStylesUrl from '../styles/app.css?url';
 

@@ -5,8 +5,8 @@
  * 설명: 로딩 표시의 노출과 해제를 직접 전환하는 예제
  */
 
+import { Loading } from '@myweb/ui/Loading';
 import { CheckButton } from '../../components/CheckButton';
-import { Loading } from '../../components/Loading';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 /** @description 로딩 표시의 노출과 해제를 직접 전환하는 예제 */

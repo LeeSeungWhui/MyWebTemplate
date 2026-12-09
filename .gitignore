@@ -234,3 +234,4 @@ test-tools/
 !/scripts/cli/qa_case_sync_pst.py
 !/scripts/cli/seed_demo_user.py
 !/scripts/cli/render_deploy_qa.py
+!/scripts/cli/check_ui_artifact.py

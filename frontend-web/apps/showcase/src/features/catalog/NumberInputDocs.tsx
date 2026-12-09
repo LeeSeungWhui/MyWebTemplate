@@ -5,7 +5,7 @@
  * 설명: 빈 값과 소수를 원문 문자열로 유지하는 범위 입력의 예제
  */
 
-import { NumberInput } from '../../components/NumberInput';
+import { NumberInput } from '@myweb/ui/NumberInput';
 import { bind } from '../../lib/easy/bind';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 

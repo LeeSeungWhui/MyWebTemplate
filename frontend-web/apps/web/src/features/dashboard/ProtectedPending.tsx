@@ -5,7 +5,7 @@
  * 설명: 보호 페이지 공용 로딩 표시
  */
 
-import { Skeleton } from '../../components/Skeleton';
+import { Skeleton } from '@myweb/ui/Skeleton';
 
 /** @description 보호 페이지 로딩 중 접근성 상태와 본문 바로가기 대상 유지 */
 function ProtectedPending() {

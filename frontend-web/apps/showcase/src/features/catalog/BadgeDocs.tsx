@@ -5,8 +5,8 @@
  * 설명: 상태 선택에 따른 중립·성공·오류 배지의 비교
  */
 
-import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
+import { Badge } from '@myweb/ui/Badge';
+import { Button } from '@myweb/ui/Button';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 const states = [

@@ -5,12 +5,12 @@
  * 설명: 보호 프로필 및 알림 설정의 읽기·저장 경계
  */
 
+import { Button } from '@myweb/ui/Button';
+import { Input } from '@myweb/ui/Input';
+import { Switch } from '@myweb/ui/Switch';
+import { Toast } from '@myweb/ui/Toast';
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query';
-import { Button } from '../../components/Button';
-import { Input } from '../../components/Input';
-import { Switch } from '../../components/Switch';
-import { Toast } from '../../components/Toast';
 import type { ApiRouteContext } from '../../lib/api/client';
 import {
   getMyProfileApiV1ProfileMeGetOptions,

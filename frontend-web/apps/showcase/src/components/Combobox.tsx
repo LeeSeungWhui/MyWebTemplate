@@ -5,9 +5,9 @@
  * 설명: 한글 조합과 방향키 탐색을 지원하는 입력 후보
  */
 
+import { Input } from '@myweb/ui/Input';
 import { type KeyboardEvent, useEffect, useId } from 'react';
 import { useEasyObjRef } from '../lib/easy/useEasyObjRef';
-import { Input } from './Input';
 
 type ComboboxProps = {
   name?: string;

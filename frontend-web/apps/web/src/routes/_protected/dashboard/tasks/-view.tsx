@@ -5,16 +5,16 @@
  * 설명: 업무 조회, URL 필터 및 조합 중 입력을 보존하는 보호 화면
  */
 
+import { Badge } from '@myweb/ui/Badge';
+import { Button } from '@myweb/ui/Button';
+import { Confirm } from '@myweb/ui/Confirm';
+import { Empty } from '@myweb/ui/Empty';
+import { Input } from '@myweb/ui/Input';
+import { Pagination } from '@myweb/ui/Pagination';
+import { Select } from '@myweb/ui/Select';
+import { Toast } from '@myweb/ui/Toast';
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
-import { Badge } from '../../../../components/Badge';
-import { Button } from '../../../../components/Button';
-import { Confirm } from '../../../../components/Confirm';
-import { Empty } from '../../../../components/Empty';
-import { Input } from '../../../../components/Input';
-import { Pagination } from '../../../../components/Pagination';
-import { Select } from '../../../../components/Select';
-import { Toast } from '../../../../components/Toast';
 import { TaskDetails } from '../../../../features/tasks/TaskDetails';
 import { TaskEditor, TaskUpdateEditor } from '../../../../features/tasks/TaskEditor';
 import { refreshTaskQueries } from '../../../../features/tasks/taskQueries';

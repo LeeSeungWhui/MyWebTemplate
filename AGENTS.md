@@ -87,6 +87,7 @@ Do not delete legacy specs immediately. During Ready-Set, treat archived docs as
   - `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --changed --fail-on-warn`
   - `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --preset tanstack-start-frontend-rule-preset --all --fail-on-warn` (Stage 1 FE baseline)
   - `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --all --fail-on-warn` (Stage 2+ full baseline)
+  - Shared UI: `pnpm -C frontend-web --filter @myweb/ui run quality`
   - Core: `pnpm -C frontend-web --filter @myweb/web exec biome check . && pnpm -C frontend-web --filter @myweb/web exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/web exec tsgo --noEmit && pnpm -C frontend-web --filter @myweb/web exec vitest run && pnpm -C frontend-web --filter @myweb/web run compiler:check`
   - From V2-011, also run Showcase: `pnpm -C frontend-web --filter @myweb/showcase exec biome check . && pnpm -C frontend-web --filter @myweb/showcase exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/showcase exec tsgo --noEmit && pnpm -C frontend-web --filter @myweb/showcase exec vitest run && pnpm -C frontend-web --filter @myweb/showcase run compiler:check`
   - `pnpm -C frontend-web --filter @myweb/api-codegen run verify-generated`
@@ -96,14 +97,14 @@ Do not delete legacy specs immediately. During Ready-Set, treat archived docs as
 ## Framework Version Policy
 
 - Current Web + Backend v2 framework baseline and clean-rewrite decisions are recorded in `docs/architecture/framework-version-decision.md`.
-- Active v2 Web target: Node 26 LTS, TanStack Start + Vite 8 + React 19.3 + React Compiler 1.0 + Tailwind v4 + Valtio 2.3.2 (`useEasyObjRef`/`useEasyListRef`), TypeScript 7 (`tsgo`) in both `frontend-web/apps/web` and `frontend-web/apps/showcase` (from V2-011) and TypeScript 6 isolated in `frontend-web/packages/api-codegen`.
+- Active v2 Web target: Node 26 LTS, TanStack Start + Vite 8 + React 19.3 + React Compiler 1.0 + Tailwind v4 + Valtio 2.3.2 (`useEasyObjRef`/`useEasyListRef`), TypeScript 7 (`tsgo`) in `frontend-web/apps/web`, `frontend-web/apps/showcase` (from V2-011), and `frontend-web/packages/ui`; TypeScript 6 remains isolated in `frontend-web/packages/api-codegen`.
 - Active v2 Backend target: `uv`, Python 3.15 default (CI 3.14 compatibility matrix), FastAPI/Starlette latest security patch with `lifespan`, SQLAlchemy 2.1 async + `asyncpg` + Alembic (PostgreSQL 17 single store for rate-limit, hop nonce, idempotency, refresh grace, and AEAD BFF sessions; Redis/Valkey removed per 2026-12-08 decision), `pwdlib` Argon2id, PyJWT.
 - Legacy Next.js v1 is preserved at git tag `archive/v1-next`; no Next v1 coexistence or rollback path is maintained in v2.
 - App dependency updates remain deferred until App porting is explicitly reactivated.
 
 ## TanStack Start & Build Policy
 
-- Core (`frontend-web/apps/web`) and the separate Showcase (`frontend-web/apps/showcase`, introduced in V2-011) each use TanStack Start on Vite 8 (`@rolldown/plugin-babel` + `reactCompilerPreset()` before `@vitejs/plugin-react`). Use the single project profile: Core only through V2-010; V2-011 onward requires both app/route/component roots in the full rule gate and separate quality, Vitest and Compiler results for each app.
+- Core (`frontend-web/apps/web`) and the separate Showcase (`frontend-web/apps/showcase`, introduced in V2-011) each use TanStack Start on Vite 8 (`@rolldown/plugin-babel` + `reactCompilerPreset()` before `@vitejs/plugin-react`). The single project profile scans both app/route roots, `frontend-web/packages/ui/src/components`, `frontend-web/packages/ui/src/styles`, and the Showcase-only component root. Require shared UI quality plus separate quality, Vitest and Compiler results for each app.
 - Production server adapter (Nitro vs srvx) is decided in Stage 1 (`FE-WEB-START-003`) via the 7-gate PoC (`G1`–`G7`).
 - Formatting/general lint uses Biome; React Compiler/Hooks + TanStack Query/Router rules run via minimal blocking ESLint (`--max-warnings 0`) plus `hwi-rule-gate` (`tanstack-start-frontend-rule-preset`).
 

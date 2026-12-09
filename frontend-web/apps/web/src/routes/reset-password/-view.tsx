@@ -5,12 +5,12 @@
  * 설명: 일회용 비밀번호 재설정과 브라우저 방문 기록 보호
  */
 
+import { Alert } from '@myweb/ui/Alert';
+import { Button } from '@myweb/ui/Button';
+import { Input } from '@myweb/ui/Input';
 import { useForm } from '@tanstack/react-form';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
-import { Alert } from '../../components/Alert';
-import { Button } from '../../components/Button';
-import { Input } from '../../components/Input';
 import { AuthScreen } from '../../features/auth/AuthScreen';
 import { authFailure, focusInvalidField, passwordField } from '../../features/auth/formPolicy';
 import { consumeResetLink } from '../../features/auth/resetLink';

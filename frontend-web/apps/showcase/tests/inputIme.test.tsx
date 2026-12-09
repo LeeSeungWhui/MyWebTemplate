@@ -6,10 +6,10 @@
  * 설명: 플랫폼별 IME 확정 Enter 중복 제출 회귀 검증
  */
 
+import { Input } from '@myweb/ui/Input';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { Input } from '../src/components/Input';
 
 let container: HTMLDivElement;
 let root: Root;

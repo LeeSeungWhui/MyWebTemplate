@@ -5,8 +5,8 @@
  * 설명: 취소 또는 명시적 확인으로 끝나는 안내·경고·위험 확인창의 예제
  */
 
-import { Button } from '../../components/Button';
-import { Confirm } from '../../components/Confirm';
+import { Button } from '@myweb/ui/Button';
+import { Confirm } from '@myweb/ui/Confirm';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
 const choices = [
