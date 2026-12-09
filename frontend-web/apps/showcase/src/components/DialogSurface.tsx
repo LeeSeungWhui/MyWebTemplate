@@ -185,12 +185,14 @@ function DialogSurface({
       onClick={handleBackdropClick}
     >
       <div
-        className={`flex h-full max-h-[inherit] flex-col p-5 ${showCollapse ? sideLayout.padding : ''}`}
+        className={`flex h-full max-h-[inherit] flex-col ${showCollapse ? sideLayout.padding : ''}`}
       >
-        <div className="mb-4 flex shrink-0 items-start justify-between gap-4">
+        <div
+          className={`flex shrink-0 items-start justify-between gap-3 px-5 ${showCloseButton ? 'border-b border-line py-3.5' : 'pt-5 pb-3'}`}
+        >
           <h2
             id={titleId}
-            className="min-w-0 self-center text-heading font-semibold wrap-break-word break-keep"
+            className="min-w-0 text-heading font-semibold wrap-break-word break-keep"
           >
             {title}
           </h2>
@@ -199,13 +201,15 @@ function DialogSurface({
               type="button"
               onClick={onClose}
               aria-label="닫기"
-              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-transparent text-heading leading-none text-muted transition-colors hover:border-line hover:bg-page hover:text-content"
+              className="-mr-2 inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-transparent text-heading leading-none text-muted transition-colors hover:border-line hover:bg-page hover:text-content"
             >
               <Icon name="close" />
             </button>
           )}
         </div>
-        <div className="-m-1 min-h-0 overflow-y-auto p-1">{children}</div>
+        <div className={`min-h-0 flex-1 overflow-y-auto px-5 ${showCloseButton ? 'py-4' : 'pb-5'}`}>
+          {children}
+        </div>
         {showCollapse && (
           <button
             type="button"
