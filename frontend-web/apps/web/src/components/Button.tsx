@@ -14,6 +14,19 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   loading?: boolean;
 };
 
+const toneStyles = {
+  primary: 'border-transparent bg-accent text-on-accent shadow-xs hover:bg-accent-hover',
+  secondary:
+    'border-control bg-surface text-content shadow-xs hover:border-accent/60 hover:bg-surface-subtle hover:text-accent aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-accent',
+  danger: 'border-transparent bg-danger text-on-accent shadow-xs hover:bg-danger/90',
+};
+
+const sizeStyles = {
+  sm: 'min-h-9 px-3 py-1.5 text-sm',
+  md: 'min-h-10 px-4 py-2 text-sm',
+  lg: 'min-h-12 px-6 py-2.5 text-base',
+};
+
 /** @description 명시적인 폼 동작과 처리 중 중복 클릭 차단 */
 function Button({
   children,
@@ -33,7 +46,7 @@ function Button({
       aria-busy={loading ? true : props['aria-busy']}
       data-tone={tone}
       data-size={size}
-      className={`min-h-11 rounded-md border border-transparent bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-60 data-[size=sm]:min-h-9 data-[size=sm]:px-3 data-[size=sm]:py-1 data-[size=sm]:text-sm data-[size=lg]:min-h-12 data-[size=lg]:px-6 data-[size=lg]:py-3 data-[tone=secondary]:border-control data-[tone=secondary]:bg-surface data-[tone=secondary]:text-content data-[tone=secondary]:hover:text-accent data-[tone=danger]:bg-danger data-[tone=danger]:text-on-accent data-[tone=danger]:hover:bg-danger/90 aria-pressed:border-accent aria-pressed:text-accent ${className ?? ''}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-md border font-medium transition-colors duration-150 disabled:opacity-55 ${toneStyles[tone]} ${sizeStyles[size]} ${className ?? ''}`}
     >
       {loading ? '처리 중' : children}
     </button>

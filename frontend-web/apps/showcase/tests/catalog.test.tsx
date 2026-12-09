@@ -6,8 +6,11 @@
  * 설명: v1 목차와 v2 라이브 문서 카탈로그의 SSR 구조 검증
  */
 
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { TableOfContents } from '../src/features/catalog/TableOfContents';
 import { CatalogView } from '../src/routes/component/-view';
 
 const sectionIds = [
@@ -81,4 +84,33 @@ test('renders the full v1 section order and 33 matching links with live v2 examp
   );
   expect(markup).not.toContain(' style=');
   expect(document.querySelector('svg')).toBeNull();
+});
+
+test('marks the deep link, a new selection and browser hash changes in the table of contents', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const initialUrl = window.location.href;
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const current = () => container.querySelector('a[aria-current="location"]')?.getAttribute('href');
+  try {
+    window.history.replaceState(null, '', '#buttons');
+    act(() => root.render(<TableOfContents onNavigate={(event) => event.preventDefault()} />));
+    expect(current()).toBe('#buttons');
+
+    const table = container.querySelector<HTMLAnchorElement>('a[href="#tables"]');
+    act(() => table?.click());
+    expect(current()).toBe('#tables');
+    expect(window.location.hash).toBe('#buttons');
+
+    window.history.replaceState(null, '', '#easychart');
+    act(() => window.dispatchEvent(new HashChangeEvent('hashchange')));
+    expect(current()).toBe('#easychart');
+    expect(container.querySelectorAll('a[aria-current="location"]')).toHaveLength(1);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    window.history.replaceState(null, '', initialUrl);
+    vi.unstubAllGlobals();
+  }
 });

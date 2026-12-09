@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/Card.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: 제목이 있는 정보 표면
  */
 
@@ -15,9 +15,9 @@ function Card({ title, children }: CardProps) {
   return (
     <section
       aria-labelledby={titleId}
-      className="min-w-0 rounded-md border border-line bg-surface p-4"
+      className="min-w-0 rounded-lg border border-line bg-surface p-5 shadow-xs"
     >
-      <h2 id={titleId} className="mb-2 font-semibold wrap-break-word break-keep">
+      <h2 id={titleId} className="mb-3 text-base font-semibold wrap-break-word break-keep">
         {title}
       </h2>
       {children}

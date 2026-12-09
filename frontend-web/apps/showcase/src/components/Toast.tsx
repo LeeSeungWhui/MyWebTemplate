@@ -69,7 +69,7 @@ function Toast({ message, tone = 'info', position = 'bottom-right', onClose }: T
       ref={toastRef}
       data-toast-surface="true"
       data-position={position}
-      className={`fixed z-30 flex w-max max-w-[calc(100%-32px)] items-center gap-3 rounded-[12px] border border-line bg-surface p-3 text-content shadow-lg ${positions[position]}`}
+      className={`fixed z-30 flex w-max max-w-[calc(100%-32px)] items-center gap-3 rounded-lg border border-line bg-surface p-3.5 text-content shadow-xl ${positions[position]}`}
     >
       <OverlayIcon tone={tone} />
       <p role="status" className="min-w-0 text-sm whitespace-pre-line wrap-break-word break-keep">

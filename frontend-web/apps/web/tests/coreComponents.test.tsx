@@ -330,6 +330,42 @@ test('Button prevents disabled submission and delegates enabled submission', () 
   expect(submit).toHaveBeenCalledTimes(1);
 });
 
+test('pressed buttons keep primary foreground and use the selected treatment only for secondary', () => {
+  render(
+    <>
+      <Button type="button" aria-pressed>
+        고정
+      </Button>
+      <Button type="button" tone="secondary" aria-pressed>
+        라이트
+      </Button>
+    </>,
+  );
+  const primary = node('[data-tone="primary"][aria-pressed="true"]');
+  expect(primary.classList.contains('text-on-accent')).toBe(true);
+  expect(primary.classList.contains('aria-pressed:text-accent')).toBe(false);
+  const secondary = node('[data-tone="secondary"][aria-pressed="true"]');
+  expect(secondary.classList.contains('aria-pressed:bg-accent-soft')).toBe(true);
+  expect(secondary.classList.contains('aria-pressed:text-accent')).toBe(true);
+});
+
+test('a long task title keeps its wrapping utilities without a default nowrap override', () => {
+  const title = '최대길이업무제목'.repeat(25);
+  render(
+    <Button
+      type="button"
+      className="min-w-0 flex-1 justify-start text-left wrap-anywhere break-keep"
+    >
+      {title}
+    </Button>,
+  );
+  const button = node('button');
+  expect(button.textContent).toBe(title);
+  expect(button.classList.contains('wrap-anywhere')).toBe(true);
+  expect(button.classList.contains('break-keep')).toBe(true);
+  expect(button.classList.contains('whitespace-nowrap')).toBe(false);
+});
+
 test('Icon, Alert, Loading, Skeleton, Card, Badge, Empty and Stat expose the intended content', () => {
   render(
     <>
@@ -375,6 +411,10 @@ test('Tab updates selection, hides the previous panel and moves roving focus by 
   node('[role="tab"][aria-selected="true"]').focus();
   press(node('[role="tab"][aria-selected="true"]'), 'ArrowRight');
   expect(document.activeElement?.textContent).toBe('통계');
+  const selected = node('[role="tab"][aria-selected="true"]');
+  expect(selected.classList.contains('aria-selected:border-accent')).toBe(true);
+  expect(selected.tabIndex).toBe(0);
+  expect(node('[role="tab"][aria-selected="false"]').tabIndex).toBe(-1);
   expect(node('[role="tabpanel"]:not([hidden])').textContent).toBe('통계 본문');
   press(node('[role="tab"][aria-selected="true"]'), 'Home');
   expect(document.activeElement?.textContent).toBe('목록');
@@ -635,8 +675,11 @@ test('Dropdown keyboard activation, Escape, action and outside focus replace the
     </>,
   );
   const opener = node('[aria-haspopup="menu"]');
+  expect(opener.textContent).toBe('더 보기');
   opener.focus();
   press(opener, 'ArrowUp');
+  expect(node('[role="menu"]').classList.contains('left-0')).toBe(true);
+  expect(node('[role="menu"]').classList.contains('right-0')).toBe(false);
   expect(document.activeElement?.textContent).toBe('삭제');
   press(node('[role="menu"]'), 'Home');
   expect(document.activeElement?.textContent).toBe('이름 변경');

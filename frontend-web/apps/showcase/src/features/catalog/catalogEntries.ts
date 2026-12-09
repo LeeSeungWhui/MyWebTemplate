@@ -279,6 +279,7 @@ const catalogEntries = [
     props: [
       ['label', 'string', '여는 버튼과 메뉴의 접근 가능한 이름'],
       ['items', 'readonly { id; label; onSelect }[]', '안정 ID, 레이블, 선택 시 실행할 함수'],
+      ['align', "'left' | 'right'", '기본 left, right를 지정하면 트리거 우측에 맞춤'],
     ],
     Example: DropdownDocs,
     source: dropdownDocsSource,
@@ -307,7 +308,11 @@ const catalogEntries = [
       ['open / title / message', 'boolean / string? / string', '모달 표시 여부, 제목, 본문'],
       ['onClose / onConfirm', '() => void / (() => void)?', '확인 시 닫기 뒤 선택적 콜백 실행'],
       ['confirmLabel', 'string?', '하단 우측 확인 버튼의 문구'],
-      ['Alert / tone', "'info' | 'success' | 'error'", '상태 영역에 직접 렌더되는 인라인 배너'],
+      [
+        'Alert / tone',
+        "'info' | 'success' | 'warning' | 'error'",
+        '상태 영역에 직접 렌더되는 인라인 배너',
+      ],
     ],
     Example: AlertDocs,
     source: alertDocsSource,

@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/Radiobox.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: 접근 가능한 라디오 그룹과 옵션 구성
  */
 
@@ -20,7 +20,7 @@ type RadioboxProps = {
 function Radiobox({ name, label, value, options, onChange }: RadioboxProps) {
   return (
     <fieldset className="flex flex-wrap gap-2">
-      <legend className="mb-2 text-sm font-medium">{label}</legend>
+      <legend className="mb-2 text-sm font-medium text-content">{label}</legend>
       {options.map((option) => (
         <RadioButton
           key={option.value}

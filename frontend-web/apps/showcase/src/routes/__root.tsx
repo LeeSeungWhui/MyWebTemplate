@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/__root.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: Showcase 문서, 테마 UI 및 공통 탐색
  */
 
@@ -35,27 +35,40 @@ function RootDocument({ children }: { children: ReactNode }) {
               <Link to="/" className="font-semibold text-accent hover:underline">
                 MyWebTemplate Showcase
               </Link>
-              <Link to="/sample" className="hover:underline">
+              <Link
+                to="/sample"
+                className="rounded-md px-2.5 py-1.5 text-muted transition-colors hover:bg-surface-subtle hover:text-accent"
+              >
                 샘플
               </Link>
-              <Link to="/portfolio" className="hover:underline">
+              <Link
+                to="/portfolio"
+                className="rounded-md px-2.5 py-1.5 text-muted transition-colors hover:bg-surface-subtle hover:text-accent"
+              >
                 포트폴리오
               </Link>
-              <Link to="/component" className="hover:underline">
+              <Link
+                to="/component"
+                className="rounded-md px-2.5 py-1.5 text-muted transition-colors hover:bg-surface-subtle hover:text-accent"
+              >
                 컴포넌트
               </Link>
               <a
                 href={import.meta.env.VITE_SHOWCASE_CORE_ORIGIN}
                 referrerPolicy="no-referrer"
-                className="hover:underline"
+                className="rounded-md px-2.5 py-1.5 text-muted transition-colors hover:bg-surface-subtle hover:text-accent"
               >
                 Core로 돌아가기
               </a>
             </nav>
-            <fieldset aria-label="화면 테마" className="flex gap-2">
+            <fieldset
+              aria-label="화면 테마"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-subtle p-1 whitespace-nowrap"
+            >
               <Button
                 type="button"
                 tone="secondary"
+                size="sm"
                 aria-pressed={theme === 'light'}
                 onClick={() => selectTheme('light')}
               >
@@ -64,6 +77,7 @@ function RootDocument({ children }: { children: ReactNode }) {
               <Button
                 type="button"
                 tone="secondary"
+                size="sm"
                 aria-pressed={theme === 'dark'}
                 onClick={() => selectTheme('dark')}
               >

@@ -6,7 +6,6 @@
  */
 
 import { type KeyboardEvent, type ReactNode, useId, useState } from 'react';
-import { Button } from './Button';
 
 type TabItem = { id: string; label: string; content: ReactNode };
 type TabProps = { label: string; items: readonly TabItem[] };
@@ -30,24 +29,23 @@ function Tab({ label, items }: TabProps) {
     document.getElementById(`${listId}-tab-${nextId}`)?.focus();
   }
   return (
-    <div className="space-y-3">
-      <div role="tablist" aria-label={label} className="flex flex-wrap gap-2">
+    <div>
+      <div role="tablist" aria-label={label} className="flex flex-wrap gap-1 border-b border-line">
         {items.map((item, index) => (
-          <Button
+          <button
             key={item.id}
             id={`${listId}-tab-${item.id}`}
             type="button"
-            tone="secondary"
             role="tab"
             aria-controls={`${listId}-panel-${item.id}`}
             aria-selected={item.id === activeId}
             tabIndex={item.id === activeId ? 0 : -1}
-            className="aria-selected:border-accent aria-selected:text-accent"
+            className="relative -mb-px rounded-t-md border-b-2 border-transparent px-4 py-2.5 text-sm font-medium text-muted transition-colors hover:bg-surface-subtle/60 hover:text-content aria-selected:border-accent aria-selected:font-semibold aria-selected:text-accent"
             onClick={() => setSelectedId(item.id)}
             onKeyDown={(event) => move(event, index)}
           >
             {item.label}
-          </Button>
+          </button>
         ))}
       </div>
       {items.map((item) => (
@@ -58,6 +56,7 @@ function Tab({ label, items }: TabProps) {
           aria-labelledby={`${listId}-tab-${item.id}`}
           hidden={item.id !== activeId}
           tabIndex={item.id === activeId ? 0 : -1}
+          className="pt-3 text-sm text-content"
         >
           {item.content}
         </div>

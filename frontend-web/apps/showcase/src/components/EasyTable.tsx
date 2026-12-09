@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/EasyTable.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: 열 정의와 고유 행 식별자를 사용하는 데이터 표
  */
 
@@ -23,13 +23,15 @@ function EasyTable<Row extends { id: string }>({
   empty = '표시할 항목이 없습니다.',
 }: EasyTableProps<Row>) {
   return (
-    <div className="overflow-x-auto rounded-md border border-line bg-surface">
+    <div className="overflow-x-auto rounded-lg border border-line bg-surface shadow-xs">
       <table className="w-full min-w-[400px] border-collapse text-left text-sm">
-        <caption className="px-4 py-3 text-left font-semibold">{caption}</caption>
-        <thead className="bg-page">
+        <caption className="border-b border-line bg-surface px-4 py-3 text-left text-sm font-semibold text-content">
+          {caption}
+        </caption>
+        <thead className="border-b border-line bg-surface-subtle text-xs font-semibold tracking-wide text-muted uppercase">
           <tr>
             {columns.map((column) => (
-              <th key={column.id} scope="col" className="px-4 py-2">
+              <th key={column.id} scope="col" className="px-4 py-2.5">
                 {column.label}
               </th>
             ))}
@@ -37,9 +39,12 @@ function EasyTable<Row extends { id: string }>({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id} className="border-t border-line">
+            <tr
+              key={row.id}
+              className="border-t border-line/70 transition-colors hover:bg-surface-subtle/60"
+            >
               {columns.map((column) => (
-                <td key={column.id} className="px-4 py-2 wrap-anywhere">
+                <td key={column.id} className="px-4 py-3 text-sm wrap-anywhere tabular-nums">
                   {column.cell(row)}
                 </td>
               ))}
@@ -47,7 +52,7 @@ function EasyTable<Row extends { id: string }>({
           ))}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-4 text-muted">
+              <td colSpan={columns.length} className="px-4 py-8 text-center text-sm text-muted">
                 {empty}
               </td>
             </tr>

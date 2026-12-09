@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/EasyEditor.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: 서식 도구와 HTML 주입 없는 리치 미리보기
  */
 
@@ -84,73 +84,82 @@ function EasyEditor({ label, name, error, initial, value, onChange }: EasyEditor
   }
 
   return (
-    <section aria-label={label} className="grid gap-3 rounded-md border border-line bg-surface p-4">
-      <FieldFrame id={id} label={label} error={error}>
-        <fieldset className="flex flex-wrap gap-2">
-          <legend className="sr-only">서식 도구</legend>
-          {formatList.map((entry) => (
-            <Button
-              key={entry.label}
-              type="button"
-              tone="secondary"
-              onClick={() => format(entry.prefix, entry.suffix)}
-            >
-              {entry.label}
-            </Button>
-          ))}
+    <section
+      aria-label={label}
+      className="overflow-hidden rounded-lg border border-line bg-surface shadow-xs"
+    >
+      <fieldset className="flex flex-wrap items-center gap-1.5 border-b border-line bg-surface-subtle px-3 py-2">
+        <legend className="sr-only">서식 도구</legend>
+        {formatList.map((entry) => (
           <Button
+            key={entry.label}
             type="button"
+            size="sm"
             tone="secondary"
-            disabled={history.entries.length === 0}
-            onClick={undo}
+            onClick={() => format(entry.prefix, entry.suffix)}
           >
-            실행취소
+            {entry.label}
           </Button>
-          <Button
-            type="button"
-            tone="secondary"
-            disabled={value === initial}
-            onClick={() => update(initial)}
-          >
-            초기화
-          </Button>
-        </fieldset>
-        <textarea
-          id={id}
-          name={name}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={fieldDescription(id, error)}
-          ref={editorRef}
-          rows={5}
-          value={value}
-          maxLength={2000}
-          className="w-full rounded-md border border-control bg-page p-3 text-content aria-invalid:border-danger"
-          onChange={(event) => update(event.currentTarget.value)}
-        />
-      </FieldFrame>
-      <section
-        aria-label="편집 미리보기"
-        className="space-y-2 rounded-md border border-line p-3 wrap-anywhere"
-      >
-        <p className="font-semibold text-muted">미리보기</p>
-        {value.split('\n').map((line, index) => {
-          const key = `${index}:${line}`;
-          if (line.startsWith('# '))
-            return (
-              <h3 key={key} className="font-semibold text-heading">
-                {inlineText(line.slice(2))}
-              </h3>
-            );
-          if (line.startsWith('- '))
-            return (
-              <ul key={key} className="list-inside list-disc">
-                <li>{inlineText(line.slice(2))}</li>
-              </ul>
-            );
-          if (line) return <p key={key}>{inlineText(line)}</p>;
-          return null;
-        })}
-      </section>
+        ))}
+        <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
+        <Button
+          type="button"
+          size="sm"
+          tone="secondary"
+          disabled={history.entries.length === 0}
+          onClick={undo}
+        >
+          실행취소
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          tone="secondary"
+          disabled={value === initial}
+          onClick={() => update(initial)}
+        >
+          초기화
+        </Button>
+      </fieldset>
+      <div className="space-y-4 p-4">
+        <FieldFrame id={id} label={label} error={error}>
+          <textarea
+            id={id}
+            name={name}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={fieldDescription(id, error)}
+            ref={editorRef}
+            rows={5}
+            value={value}
+            maxLength={2000}
+            className="w-full resize-y rounded-md border border-control bg-surface p-3 text-base text-content focus:border-accent aria-invalid:border-danger tablet:text-sm"
+            onChange={(event) => update(event.currentTarget.value)}
+          />
+        </FieldFrame>
+        <section
+          aria-label="편집 미리보기"
+          className="space-y-2 rounded-md border border-line bg-page p-4 wrap-anywhere"
+        >
+          <p className="text-xs font-semibold tracking-wide text-muted uppercase">미리보기</p>
+          {value.split('\n').map((line, index) => {
+            const key = `${index}:${line}`;
+            if (line.startsWith('# '))
+              return (
+                <h3 key={key} className="font-semibold text-heading">
+                  {inlineText(line.slice(2))}
+                </h3>
+              );
+            if (line.startsWith('- '))
+              return (
+                <ul key={key} className="list-inside list-disc">
+                  <li>{inlineText(line.slice(2))}</li>
+                </ul>
+              );
+            if (line) return <p key={key}>{inlineText(line)}</p>;
+            return null;
+          })}
+        </section>
+      </div>
     </section>
   );
 }

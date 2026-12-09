@@ -178,7 +178,7 @@ function DialogSurface({
       aria-modal="true"
       data-variant={variant}
       data-side={isDrawer ? side : undefined}
-      className={`fixed overflow-hidden border border-line bg-surface p-0 text-content shadow-lg backdrop:bg-overlay ${panelLayout}`}
+      className={`fixed overflow-hidden border border-line bg-surface p-0 text-content shadow-xl backdrop:bg-overlay ${panelLayout}`}
       onCancel={handleCancel}
       onClose={handleNativeClose}
       onPointerDown={handleBackdropPointerDown}
@@ -201,7 +201,7 @@ function DialogSurface({
               type="button"
               onClick={onClose}
               aria-label="닫기"
-              className="-mr-2 inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-transparent text-heading leading-none text-muted transition-colors hover:border-line hover:bg-page hover:text-content"
+              className="-mr-2 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent text-heading leading-none text-muted transition-colors hover:border-line hover:bg-page hover:text-content"
             >
               <Icon name="close" />
             </button>

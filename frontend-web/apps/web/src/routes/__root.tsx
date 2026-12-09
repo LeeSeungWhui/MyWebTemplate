@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/__root.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: Core HTML 문서 셸과 전역 스타일 로딩 경계
  */
 
@@ -46,10 +46,14 @@ function RootDocument({ children }: RootDocumentProps) {
               <Link to="/" className="py-2 font-semibold text-accent hover:underline">
                 MyWebTemplate
               </Link>
-              <fieldset className="flex gap-2" aria-label="화면 테마">
+              <fieldset
+                aria-label="화면 테마"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-subtle p-1 whitespace-nowrap"
+              >
                 <Button
                   type="button"
                   tone="secondary"
+                  size="sm"
                   aria-pressed={theme === 'light'}
                   onClick={() => selectTheme('light')}
                 >
@@ -58,6 +62,7 @@ function RootDocument({ children }: RootDocumentProps) {
                 <Button
                   type="button"
                   tone="secondary"
+                  size="sm"
                   aria-pressed={theme === 'dark'}
                   onClick={() => selectTheme('dark')}
                 >

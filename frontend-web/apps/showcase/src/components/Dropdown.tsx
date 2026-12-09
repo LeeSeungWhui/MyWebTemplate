@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/Dropdown.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: 방향키와 Escape를 지원하는 동작 메뉴
  */
 
@@ -9,10 +9,10 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button } from './Button';
 
 type MenuItem = { id: string; label: string; onSelect: () => void };
-type DropdownProps = { label: string; items: readonly MenuItem[] };
+type DropdownProps = { label: string; items: readonly MenuItem[]; align?: 'left' | 'right' };
 
 /** @description 포커스를 순환시키고 선택·Escape·외부 포커스 이동 시 정리하는 메뉴 */
-function Dropdown({ label, items }: DropdownProps) {
+function Dropdown({ label, items, align = 'left' }: DropdownProps) {
   const menuId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -74,6 +74,10 @@ function Dropdown({ label, items }: DropdownProps) {
         }}
       >
         {label}
+        <span
+          aria-hidden="true"
+          className={`-mt-0.5 size-2 transition-transform after:block after:size-2 after:rotate-45 after:border-r-2 after:border-b-2 after:border-current ${isOpen ? 'rotate-180' : ''}`}
+        />
       </Button>
       {isOpen && (
         <div
@@ -81,7 +85,7 @@ function Dropdown({ label, items }: DropdownProps) {
           id={menuId}
           role="menu"
           aria-label={label}
-          className="absolute right-0 z-10 grid min-w-[160px] gap-1 rounded-md border border-line bg-surface p-2 shadow-lg"
+          className={`absolute z-10 mt-1.5 min-w-[180px] rounded-lg border border-line bg-surface p-1.5 shadow-lg ${align === 'left' ? 'left-0' : 'right-0'}`}
           onKeyDown={move}
           onBlur={(event) => {
             if (
@@ -92,12 +96,11 @@ function Dropdown({ label, items }: DropdownProps) {
           }}
         >
           {items.map((item) => (
-            <Button
+            <button
               key={item.id}
               type="button"
               role="menuitem"
-              tone="secondary"
-              className="text-left"
+              className="flex w-full items-center rounded-md px-3 py-2 text-left text-sm text-content transition-colors hover:bg-surface-subtle hover:text-accent focus-visible:bg-surface-subtle focus-visible:text-accent"
               tabIndex={-1}
               onClick={() => {
                 close();
@@ -105,7 +108,7 @@ function Dropdown({ label, items }: DropdownProps) {
               }}
             >
               {item.label}
-            </Button>
+            </button>
           ))}
         </div>
       )}

@@ -39,7 +39,7 @@ function TopButton() {
       aria-label="맨 위로 이동"
       hidden={!ui.visible}
       onClick={scrollToTop}
-      className="fixed right-5 bottom-5 z-[5] size-11 rounded-full bg-accent text-heading text-on-accent shadow-lg hover:bg-accent/90"
+      className="fixed right-5 bottom-5 z-[5] inline-flex size-11 items-center justify-center rounded-full border border-transparent bg-accent text-heading leading-none text-on-accent shadow-lg transition-all hover:bg-accent-hover motion-safe:hover:-translate-y-0.5"
     >
       <Icon name="up" />
     </button>

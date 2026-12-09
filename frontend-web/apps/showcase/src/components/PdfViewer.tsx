@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/PdfViewer.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: 동일 Origin PDF worker와 Canvas 문서 미리보기
  */
 
@@ -113,67 +113,79 @@ function PdfViewer({ title, loadBytes }: PdfViewerProps) {
       </p>
     );
   return (
-    <section aria-label={title} className="space-y-3 rounded-md border border-line bg-surface p-4">
-      <h2 className="font-semibold">{title}</h2>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          tone="secondary"
-          disabled={!document || ui.page <= 1}
-          onClick={() => {
-            uiObj.rendered = false;
-            uiObj.page -= 1;
-          }}
-        >
-          이전 페이지
-        </Button>
-        <Button
-          type="button"
-          tone="secondary"
-          disabled={!document || ui.page >= document.numPages}
-          onClick={() => {
-            uiObj.rendered = false;
-            uiObj.page += 1;
-          }}
-        >
-          다음 페이지
-        </Button>
-        <Button
-          type="button"
-          tone="secondary"
-          disabled={!document || ui.zoom <= 75}
-          onClick={() => {
-            uiObj.rendered = false;
-            uiObj.zoom -= 25;
-          }}
-        >
-          축소
-        </Button>
-        <Button
-          type="button"
-          tone="secondary"
-          disabled={!document || ui.zoom >= 175}
-          onClick={() => {
-            uiObj.rendered = false;
-            uiObj.zoom += 25;
-          }}
-        >
-          확대
-        </Button>
+    <section
+      aria-label={title}
+      className="min-w-0 overflow-hidden rounded-lg border border-line bg-surface shadow-xs"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-subtle px-4 py-2.5">
+        <h2 className="text-sm font-semibold text-content">{title}</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            tone="secondary"
+            disabled={!document || ui.page <= 1}
+            onClick={() => {
+              uiObj.rendered = false;
+              uiObj.page -= 1;
+            }}
+          >
+            이전 페이지
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            tone="secondary"
+            disabled={!document || ui.page >= document.numPages}
+            onClick={() => {
+              uiObj.rendered = false;
+              uiObj.page += 1;
+            }}
+          >
+            다음 페이지
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            tone="secondary"
+            disabled={!document || ui.zoom <= 75}
+            onClick={() => {
+              uiObj.rendered = false;
+              uiObj.zoom -= 25;
+            }}
+          >
+            축소
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            tone="secondary"
+            disabled={!document || ui.zoom >= 175}
+            onClick={() => {
+              uiObj.rendered = false;
+              uiObj.zoom += 25;
+            }}
+          >
+            확대
+          </Button>
+          <p
+            role="status"
+            className="rounded-md bg-surface px-2.5 py-1 text-xs font-medium text-muted tabular-nums"
+          >
+            {ui.rendered && document
+              ? `${ui.page} / ${document.numPages} 페이지 · ${ui.zoom}%`
+              : 'PDF 페이지를 표시하는 중입니다.'}
+          </p>
+        </div>
       </div>
-      <p role="status" className="text-sm text-muted">
-        {ui.rendered && document
-          ? `${ui.page} / ${document.numPages} 페이지 · ${ui.zoom}%`
-          : 'PDF 페이지를 표시하는 중입니다.'}
-      </p>
-      <div className="overflow-auto rounded-md bg-page p-2">
+      <div className="flex justify-center-safe overflow-auto bg-page p-4">
         <canvas
           ref={canvasRef}
           width={480}
           height={360}
           role="img"
           aria-label={`${title} ${ui.page} 페이지`}
-          className="block bg-white"
+          className="block shrink-0 rounded-sm bg-white shadow-md"
         />
       </div>
     </section>

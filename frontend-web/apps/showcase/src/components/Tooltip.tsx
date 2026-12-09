@@ -1,11 +1,11 @@
 /**
  * 파일명: src/components/Tooltip.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: 호버와 포커스 정보 안내 및 Escape 닫기
  */
 
-import { useEffect, useId } from 'react';
+import { useId, useLayoutEffect } from 'react';
 import { useEasyObjRef } from '../lib/easy/useEasyObjRef';
 import { Button } from './Button';
 
@@ -22,8 +22,8 @@ function Tooltip({ label, text }: TooltipProps) {
   const uiObj = uiRef.current;
   const isOpen = !ui.isDismissed && (ui.hasFocus || ui.hasPointer);
 
-  /** @description 툴팁이 보이는 동안 Escape를 닫기 동작으로 연결 */
-  useEffect(() => {
+  /** @description 툴팁이 표시되는 커밋부터 Escape로 바로 닫을 수 있도록 리스너 동기화 */
+  useLayoutEffect(() => {
     if (!isOpen) return;
     /** @description 포커스나 호버 중 Escape 안내 제거 */
     function handleEscape(event: KeyboardEvent): void {
@@ -38,7 +38,7 @@ function Tooltip({ label, text }: TooltipProps) {
       className="relative inline-block"
       onPointerEnter={() => {
         uiObj.hasPointer = true;
-        uiObj.isDismissed = false;
+        if (!uiObj.hasFocus) uiObj.isDismissed = false;
       }}
       onPointerLeave={() => {
         uiObj.hasPointer = false;
@@ -62,8 +62,12 @@ function Tooltip({ label, text }: TooltipProps) {
         id={id}
         role="tooltip"
         hidden={!isOpen}
-        className="absolute top-full left-0 z-10 w-[200px] rounded-md border border-line bg-surface p-2 text-sm shadow-md"
+        className="absolute top-full left-0 z-20 mt-2 w-[220px] rounded-md bg-tooltip-bg px-3 py-2 text-xs leading-relaxed text-tooltip-text shadow-lg before:absolute before:inset-x-0 before:-top-2 before:h-2"
       >
+        <span
+          aria-hidden="true"
+          className="absolute -top-1 left-4 size-2 rotate-45 bg-tooltip-bg"
+        />
         {text}
       </span>
     </span>

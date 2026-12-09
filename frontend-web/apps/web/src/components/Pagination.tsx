@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/Pagination.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: 현재 위치가 읽히는 페이지 이동
  */
 
@@ -16,17 +16,23 @@ function Pagination({ page, totalPages, onPageChange }: PaginationProps) {
       <Button
         type="button"
         tone="secondary"
+        size="sm"
         disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
       >
         이전
       </Button>
-      <span role="status" aria-current="page" className="px-2 text-sm">
+      <span
+        role="status"
+        aria-current="page"
+        className="rounded-md bg-surface-subtle px-3 py-1.5 text-sm font-medium text-content tabular-nums"
+      >
         {page} / {totalPages} 페이지
       </span>
       <Button
         type="button"
         tone="secondary"
+        size="sm"
         disabled={page >= totalPages}
         onClick={() => onPageChange(page + 1)}
       >

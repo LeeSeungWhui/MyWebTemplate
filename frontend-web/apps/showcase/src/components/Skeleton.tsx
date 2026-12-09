@@ -8,7 +8,10 @@
 /** @description 보조 기술에는 숨기고 움직임 선호를 따르는 자리 표시 */
 function Skeleton() {
   return (
-    <div aria-hidden="true" className="h-6 w-full rounded-md bg-line motion-safe:animate-pulse" />
+    <div
+      aria-hidden="true"
+      className="h-6 w-full rounded-md border border-line/50 bg-surface-subtle motion-safe:animate-pulse"
+    />
   );
 }
 

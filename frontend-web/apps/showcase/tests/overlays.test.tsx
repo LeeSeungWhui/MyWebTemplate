@@ -12,11 +12,15 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Alert } from '../src/components/Alert';
 import { AlertDialog } from '../src/components/AlertDialog';
 import { Badge } from '../src/components/Badge';
+import { Button } from '../src/components/Button';
 import { Card } from '../src/components/Card';
+import { CheckButton } from '../src/components/CheckButton';
 import { Checkbox } from '../src/components/Checkbox';
+import { Combobox } from '../src/components/Combobox';
 import { Confirm } from '../src/components/Confirm';
 import type { DrawerSide } from '../src/components/DialogSurface';
 import { Drawer } from '../src/components/Drawer';
+import { Dropdown } from '../src/components/Dropdown';
 import { Empty } from '../src/components/Empty';
 import { Icon } from '../src/components/Icon';
 import { Loading } from '../src/components/Loading';
@@ -28,6 +32,7 @@ import { Switch } from '../src/components/Switch';
 import { Tab } from '../src/components/Tab';
 import { Textarea } from '../src/components/Textarea';
 import { Toast } from '../src/components/Toast';
+import { Tooltip } from '../src/components/Tooltip';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -87,6 +92,7 @@ test('renders status, error, named card, empty content, statistics and decorativ
       </Card>
       <Empty title="결과 없음" description="다른 조건으로 검색해 주세요." />
       <Loading />
+      <Alert tone="warning">다시 확인해 주세요.</Alert>
       <Skeleton />
       <Icon name="copy" label="복사" />
       <Icon name="menu" />
@@ -100,6 +106,7 @@ test('renders status, error, named card, empty content, statistics and decorativ
   expect(card.querySelector('dl')?.textContent).toBe('완료15어제 9건');
   expect(node('[role="alert"]').textContent).toBe('연결 실패');
   expect(node('[role="status"]').textContent).toBe('불러오는 중입니다.');
+  expect(node('[role="status"][data-tone="warning"]').textContent).toBe('다시 확인해 주세요.');
   expect(node('div[aria-hidden="true"]').textContent).toBe('');
   expect(node('[role="img"][aria-label="복사"]').textContent).toBe('⧉');
   expect(node('[role="img"] + span[aria-hidden="true"]').textContent).toBe('☰');
@@ -145,6 +152,67 @@ test('preserves checkbox and switch interaction and native number and multiline 
   );
 });
 
+test('the check button toggles without adding a character to its label', () => {
+  const onChange = vi.fn();
+  render(<CheckButton label="관심 등록" checked={false} onChange={onChange} />);
+  const button = node('button[aria-pressed="false"]');
+  click(button);
+  expect(onChange).toHaveBeenCalledWith(true);
+  render(<CheckButton label="관심 등록" checked onChange={onChange} />);
+  expect(button.getAttribute('aria-pressed')).toBe('true');
+  expect(button.textContent).toBe('관심 등록');
+  expect(button.querySelector('[aria-hidden="true"]')?.textContent).toBe('');
+});
+
+test('an invalid combobox announces the field error and still selects a keyboard option', () => {
+  const onValueChange = vi.fn();
+  render(
+    <Combobox
+      label="담당 팀"
+      value=""
+      options={['개발', '기획']}
+      error="팀을 선택해 주세요."
+      onValueChange={onValueChange}
+    />,
+  );
+  const input = node('input[role="combobox"]');
+  const error = document.getElementById(input.getAttribute('aria-describedby') ?? '');
+  expect(error?.textContent).toBe('팀을 선택해 주세요.');
+  act(() => input.focus());
+  const popup = document.getElementById(input.getAttribute('aria-controls') ?? '')?.parentElement;
+  expect(popup?.classList.contains('row-start-2')).toBe(true);
+  expect(popup?.classList.contains('row-end-3')).toBe(true);
+  expect(popup?.classList.contains('col-start-1')).toBe(true);
+  press(input, 'ArrowDown');
+  const option = document.getElementById(input.getAttribute('aria-activedescendant') ?? '');
+  expect(option?.textContent).toBe('개발');
+  expect(option?.getAttribute('aria-selected')).toBe('true');
+  press(input, 'Enter');
+  expect(onValueChange).toHaveBeenCalledWith('개발');
+  expect(input.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(input);
+});
+
+test('Escape keeps a focused tooltip dismissed even when the pointer enters after a scroll', () => {
+  render(<Tooltip label="툴팁 도움말" text="저장 전에 내용을 확인하세요." />);
+  const trigger = node('button');
+  act(() => trigger.focus());
+  const tooltip = node('[role="tooltip"]');
+  expect(tooltip.hidden).toBe(false);
+  press(trigger, 'Escape');
+  expect(tooltip.hidden).toBe(true);
+  expect(document.activeElement).toBe(trigger);
+  act(() =>
+    trigger.dispatchEvent(
+      new PointerEvent('pointerover', { bubbles: true, relatedTarget: document.body }),
+    ),
+  );
+  expect(tooltip.hidden).toBe(true);
+  act(() => trigger.blur());
+  act(() => trigger.focus());
+  expect(tooltip.hidden).toBe(false);
+});
+
 /** @description 사용자 제어 페이지 이동 예제 */
 function PagesExample() {
   const [page, setPage] = useState(1);
@@ -168,6 +236,10 @@ test('changes keyboard tab selection and prevents pagination past the end', () =
   selected.focus();
   press(selected, 'ArrowRight');
   expect(document.activeElement?.textContent).toBe('주간');
+  const active = node('[role="tab"][aria-selected="true"]');
+  expect(active.textContent).toBe('주간');
+  expect(active.classList.contains('aria-selected:text-accent')).toBe(true);
+  expect(selected.getAttribute('aria-selected')).toBe('false');
   expect(node('[role="tabpanel"]:not([hidden])').textContent).toBe('주간 내역');
   const [previous, next] = node('nav[aria-label="페이지 이동"]').querySelectorAll('button');
   expect(previous.disabled).toBe(true);
@@ -175,6 +247,49 @@ test('changes keyboard tab selection and prevents pagination past the end', () =
   expect(node('[aria-current="page"]').textContent).toBe('2 / 2 페이지');
   expect(next.disabled).toBe(true);
 });
+
+test('a pressed primary keeps its foreground while a pressed secondary gets the selected tint', () => {
+  render(
+    <>
+      <Button type="button" aria-pressed>
+        적용
+      </Button>
+      <Button type="button" tone="secondary" aria-pressed>
+        다크
+      </Button>
+    </>,
+  );
+  const primary = node('[data-tone="primary"][aria-pressed="true"]');
+  expect(primary.classList.contains('text-on-accent')).toBe(true);
+  expect(primary.classList.contains('aria-pressed:text-accent')).toBe(false);
+  const secondary = node('[data-tone="secondary"][aria-pressed="true"]');
+  expect(secondary.classList.contains('aria-pressed:bg-accent-soft')).toBe(true);
+  expect(secondary.classList.contains('aria-pressed:text-accent')).toBe(true);
+});
+
+test.each([
+  { align: undefined, expected: 'left-0', opposite: 'right-0' },
+  { align: 'right', expected: 'right-0', opposite: 'left-0' },
+] as const)(
+  'aligns the open dropdown ($align) without adding text to its trigger',
+  ({ align, expected, opposite }) => {
+    render(
+      <Dropdown
+        {...(align ? { align } : {})}
+        label="메뉴 열기"
+        items={[{ id: 'edit', label: '편집', onSelect: vi.fn() }]}
+      />,
+    );
+    const trigger = node('button[aria-haspopup="menu"]');
+    expect(trigger.textContent).toBe('메뉴 열기');
+    click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const menu = node('[role="menu"]');
+    expect(menu.classList.contains(expected)).toBe(true);
+    expect(menu.classList.contains(opposite)).toBe(false);
+    expect(menu.querySelector('button[role="menuitem"]')?.textContent).toBe('편집');
+  },
+);
 
 test('AlertDialog prioritizes acknowledgement and Confirm prioritizes the safe action', () => {
   const close = vi.fn();

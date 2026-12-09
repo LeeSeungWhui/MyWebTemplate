@@ -25,25 +25,29 @@ function CodeBlock({ source, title }: { source: string; title: string }) {
   }
 
   return (
-    <figure className="min-w-0 overflow-hidden rounded-md border border-line bg-page">
-      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2">
-        <span className="text-sm font-semibold text-accent">구현 코드 · TSX</span>
-        <button
-          type="button"
-          aria-label={`${title} 코드 복사`}
-          onClick={copyCode}
-          className="inline-flex min-h-8 items-center gap-2 rounded-md border border-control px-3 text-sm text-content hover:bg-page hover:text-accent"
-        >
-          <Icon name="copy" />
-          복사
-        </button>
-        {ui.result && (
-          <span role="status" className="w-full text-sm text-content">
+    <figure className="min-w-0 overflow-hidden rounded-lg border border-line">
+      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-subtle px-4 py-2">
+        <span className="text-xs font-semibold tracking-wide text-accent">구현 코드 · TSX</span>
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+          <span
+            role="status"
+            title={ui.result}
+            className="truncate text-xs font-medium text-accent"
+          >
             {ui.result}
           </span>
-        )}
+          <button
+            type="button"
+            aria-label={`${title} 코드 복사`}
+            onClick={copyCode}
+            className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md border border-control bg-surface px-3 text-xs font-medium text-content shadow-xs transition-colors hover:border-accent/60 hover:bg-page hover:text-accent"
+          >
+            <Icon name="copy" />
+            복사
+          </button>
+        </div>
       </figcaption>
-      <pre className="max-h-[560px] overflow-auto p-4 font-mono text-sm text-content">
+      <pre className="max-h-[480px] overflow-auto bg-surface p-4 font-mono text-xs leading-relaxed text-content">
         <code>{code}</code>
       </pre>
     </figure>

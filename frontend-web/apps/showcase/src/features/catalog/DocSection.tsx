@@ -27,12 +27,12 @@ function DocSection({ entry, number }: { entry: CatalogEntry; number: number }) 
       id={id}
       aria-labelledby={titleId}
       tabIndex={-1}
-      className="scroll-mt-20 space-y-4 tablet:scroll-mt-6"
+      className="scroll-mt-20 space-y-5 outline-none tablet:scroll-mt-6"
     >
       <div className="flex items-start gap-3 border-b border-line pb-3">
         <span
           aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-semibold text-on-accent"
+          className="flex size-8 shrink-0 items-center justify-center rounded-md border border-accent-border bg-accent-soft text-xs font-bold text-accent tabular-nums"
         >
           {String(number).padStart(2, '0')}
         </span>
@@ -47,18 +47,24 @@ function DocSection({ entry, number }: { entry: CatalogEntry; number: number }) 
           {props.map(([name, type, detail]) => (
             <div
               key={name}
-              className="min-w-0 space-y-1 rounded-md border border-line bg-surface p-3 text-sm"
+              className="min-w-0 space-y-1 rounded-lg border border-line bg-surface p-3.5 text-sm shadow-xs"
             >
               <dt className="font-semibold text-accent wrap-anywhere">{name}</dt>
-              <dd className="font-mono text-muted wrap-anywhere">{type}</dd>
+              <dd className="inline-block rounded-sm bg-surface-subtle px-1.5 py-0.5 font-mono text-xs text-muted wrap-anywhere">
+                {type}
+              </dd>
               <dd className="text-content wrap-break-word break-keep">{detail}</dd>
             </div>
           ))}
         </dl>
       </div>
-      <div className="min-w-0 space-y-3 rounded-md border border-line bg-surface p-4">
-        <h3 className="text-sm font-semibold text-accent">동작 예시</h3>
-        <Example />
+      <div className="min-w-0 rounded-lg border border-line bg-page">
+        <h3 className="rounded-t-[11px] border-b border-line bg-surface-subtle px-4 py-2 text-xs font-semibold tracking-wide text-accent">
+          동작 예시
+        </h3>
+        <div className="p-5">
+          <Example />
+        </div>
       </div>
       <CodeBlock source={source} title={label} />
     </section>
