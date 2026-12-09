@@ -48,9 +48,9 @@ function MobileTableOfContents() {
   }, [ui.open, ui.target, uiRef]);
 
   return (
-    <div className="sticky top-0 z-30 border-b border-line bg-surface shadow-xs tablet:hidden">
-      <div className="flex items-center justify-between gap-3 px-5 py-2">
-        <span className="text-sm font-semibold text-content">UI 컴포넌트</span>
+    <div className="sticky top-0 z-30 -mx-5 border-b border-line bg-surface px-5 shadow-xs tablet:hidden">
+      <div className="flex items-center justify-between gap-3 py-2">
+        <span className="text-sm font-semibold tracking-normal text-content">UI 컴포넌트</span>
         <Button
           type="button"
           size="sm"

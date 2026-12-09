@@ -10,7 +10,7 @@ import { expect, test, vi } from 'vitest';
 import { CheckButton } from '../src/components/CheckButton';
 import { Combobox } from '../src/components/Combobox';
 import { DateInput } from '../src/components/DateInput';
-import { EasyChart } from '../src/components/EasyChart';
+import { EasyChart, getChartScale } from '../src/components/EasyChart';
 import { EasyEditor } from '../src/components/EasyEditor';
 import { EasyTable } from '../src/components/EasyTable';
 import { PdfViewer } from '../src/components/PdfViewer';
@@ -38,6 +38,7 @@ test('exposes checked state, group labeling, native input semantics and tooltip 
       <TimeInput id="when" label="시간" value="13:30" onValueChange={onChange} />
       <Combobox
         label="팀"
+        placeholder="팀 이름을 입력하세요"
         value=""
         options={['기획']}
         error="선택해 주세요."
@@ -46,13 +47,16 @@ test('exposes checked state, group labeling, native input semantics and tooltip 
       <Tooltip label="도움말" text="도움말 본문" />
     </>,
   );
-  expect(markup).toMatch(/aria-pressed="true"[^>]*>관심/);
+  expect(markup).toMatch(
+    /<button\b[^>]*aria-pressed="true"[^>]*><span aria-hidden="true"[^>]*><\/span>관심<\/button>/,
+  );
   expect(markup).toContain('<legend');
   expect(markup).toMatch(/type="radio"[^>]*name="group"/);
   expect(markup).toMatch(/type="radio"[^>]*name="notify"/);
   expect(markup).toMatch(/type="date"[^>]*value="2026-12-09"/);
   expect(markup).toMatch(/type="time"[^>]*value="13:30"/);
   expect(markup).toMatch(/role="combobox"[^>]*aria-expanded="false"[^>]*aria-invalid="true"/);
+  expect(markup).toMatch(/<input[^>]*placeholder="팀 이름을 입력하세요"/);
   expect(markup).toContain('role="tooltip" hidden');
   expect(markup).not.toContain(' style=');
 });
@@ -84,6 +88,48 @@ test('renders accessible table columns, chart values and escaped formatted edito
   expect(markup).toContain('<em>기울임</em>');
   expect(markup).toContain('&lt;script&gt;');
   expect(markup).not.toContain('<script>');
+});
+
+test('aligns a data column and its header to the same end edge', () => {
+  const markup = renderToStaticMarkup(
+    <EasyTable
+      caption="팀 조회"
+      rows={[{ id: 'dev', count: 16 }]}
+      columns={[{ id: 'count', label: '진행', align: 'end', cell: (row) => row.count }]}
+    />,
+  );
+  expect(markup).toMatch(/<th scope="col" class="[^"]*text-end">진행<\/th>/);
+  expect(markup).toMatch(/<td class="[^"]*text-end">16<\/td>/);
+});
+
+test.each([
+  [
+    [24, 38, 29, 42],
+    [0, 10, 20, 30, 40, 50],
+  ],
+  [
+    [18, 22, 21, 16],
+    [0, 5, 10, 15, 20, 25],
+  ],
+  [
+    [0, 0],
+    [0, 1, 2, 3, 4, 5],
+  ],
+])('uses five integer intervals for chart values %j', (values, expectedTicks) => {
+  const scale = getChartScale(920, values.length, values);
+  if (!scale) throw new Error('Expected a drawable chart');
+  const { step, ceiling } = scale;
+  const ticks = Array.from({ length: ceiling / step + 1 }, (_, index) => step * index);
+  expect(ticks).toEqual(expectedTicks);
+});
+
+test.each<[number, number, number[]]>([
+  [920, 4, []],
+  [920, 0, [42]],
+  [64, 4, [42]],
+  [0, 4, [42]],
+])('omits a chart scale if no data can be drawn (%i px, %i labels)', (width, count, values) => {
+  expect(getChartScale(width, count, values)).toBeUndefined();
 });
 
 test.each(['**굵게 시작', '** 별표 두개', '**'])('preserves unclosed bold markup: %s', (value) => {

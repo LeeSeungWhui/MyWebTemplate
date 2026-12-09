@@ -75,7 +75,8 @@ Stage 1 PoC의 읽기 전용 `/dashboard/tasks` 프로토타입만 존재한다.
 
 ## 5. 포함 범위
 
-- 레이아웃 인프라 `src/routes/_protected/route.tsx`(v2 모던 클린 대시보드 셸 + 라이트/다크모드 토글)와 별개로, 페이지마다 3파일: `src/routes/_protected/dashboard/{index.tsx,-loader.ts,-view.tsx}`, `src/routes/_protected/dashboard/tasks/{index.tsx,-loader.ts,-view.tsx}`, `src/routes/_protected/dashboard/settings/{index.tsx,-loader.ts,-view.tsx}`
+- 레이아웃 인프라 `src/routes/_protected/route.tsx`(v2 모던 클린 대시보드 셸 + 자동(OS)·라이트·다크 `ThemeToggle`)와 별개로, 페이지마다 3파일: `src/routes/_protected/dashboard/{index.tsx,-loader.ts,-view.tsx}`, `src/routes/_protected/dashboard/tasks/{index.tsx,-loader.ts,-view.tsx}`, `src/routes/_protected/dashboard/settings/{index.tsx,-loader.ts,-view.tsx}`
+- 공통 셸 헤더는 최소 64px이며 좁은 폭에서 내용에 맞춰 줄바꿈된다. 320px / 768px / 1280px / 1468px 너비에서 검수한다. 보호 셸은 셸 안에 사이드바와 본문을 담는 바깥 그리드를 두고 본문은 왼쪽에 정렬한다.
 - `src/features/{dashboard,tasks,settings}/`: TanStack Query + Router `validateSearch` + TanStack Form Zod `schema.parse()` + `useEasyObjRef`/`useEasyListRef`
 - 실제 백엔드 API 계약(`/api/v1/dashboard`, `/api/v1/dashboard/stats`, `/api/v1/dashboard/{dataId}`, `/api/v1/profile/me`, `/api/v1/auth/password-change`) 연동
 - 보호 설정에서 System 탭 및 공개 sample 호출 완전 제거, `?tab=system` → `profile` 정규화
@@ -149,7 +150,7 @@ Stage 1 PoC의 읽기 전용 `/dashboard/tasks` 프로토타입만 존재한다.
 - AC-03: 2계정 소유권 격리(A의 업무를 B가 조회/수정/삭제 불가)와 전체 로그인→대시보드/설정 탐색→로그아웃 재차단이 검증된다. → TC-VDASH-002, TC-VDASH-003 ([시나리오](../../qa/QA-FE-WEB-DASHBOARD-002.md#ac-03))
 - AC-04: `/dashboard/settings`에 System 탭이 없고 `?tab=system`이 `profile`로 정규화되며, 프로필 저장 시 sample API 호출이 0건이다. → TC-VDASH-003 ([시나리오](../../qa/QA-FE-WEB-DASHBOARD-002.md#ac-04))
 - AC-05: 비밀번호 변경 검증/포커스/중복 제출 차단/원자적 세션 무효화/`429` rate-limit 및 `/login` 복귀(`TC-VDASH-004`)가 통과한다. → TC-VDASH-004 ([시나리오](../../qa/QA-FE-WEB-DASHBOARD-002.md#ac-05))
-- AC-06: Core 랜딩에서 대시보드 CTA를 누르면 게스트는 안전한 로그인 경로, 로그인 사용자는 실제 `/dashboard`에 도착한다. 토글 후 tasks/settings 이동·새 탭·새로고침에도 첫 페인트와 hydration 테마가 같고 공개/보호 셸에서 키보드 토글·포커스·대비가 유지된다. → TC-VAUTH-005, TC-THEME-001 ([시나리오](../../qa/QA-FE-WEB-DASHBOARD-002.md#ac-06))
+- AC-06: Core 랜딩의 대시보드 CTA는 세션 상태와 무관하게 `/dashboard`를 가리킨다. 게스트는 보호 진입 시 안전한 복귀 경로를 가진 로그인 화면으로 이동하고, 회원은 대시보드로 진입한다. 공개/보호 셸의 자동(OS)·라이트·다크 키보드 선택, 눌림·포커스·대비 및 tasks/settings 이동·새 탭·새로고침 후 첫 페인트와 hydration의 일치를 확인한다. 보호 화면은 64px 헤더 아래 같은 셸의 바깥 그리드에 사이드바와 왼쪽 정렬 본문을 둔다. → TC-VAUTH-005, TC-THEME-001 ([시나리오](../../qa/QA-FE-WEB-DASHBOARD-002.md#ac-06))
 - AC-07: 보호 layout은 인프라로 두고 dashboard·tasks·settings 세 페이지는 각 3파일을 전수 대조한다. 요청별 Query, SDK Options, void loader, 타입 props 기본/형제 ID, 뷰의 최소 1개 한글 섹션 마커·순서·Easy 명명이 일치한다. Core smoke: web-quality, web-test, web-compiler-check (@myweb/web run compiler:check). V2-010에서는 아직 Showcase를 요구하지 않는다. → TC-ROUTE-001, TC-ROUTE-002 ([시나리오](../../qa/QA-FE-WEB-DASHBOARD-002.md#ac-07))
 
 ## 13. 검증

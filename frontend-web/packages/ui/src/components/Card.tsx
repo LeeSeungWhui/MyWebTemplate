@@ -7,22 +7,24 @@
 
 import { type ReactNode, useId } from 'react';
 
-type CardProps = { title: string; children: ReactNode };
+type CardProps = { title: string; children: ReactNode; action?: ReactNode };
+
+const surfaceClassName = 'rounded-lg border border-line bg-surface shadow-xs';
 
 /** @description 콘텐츠를 제목으로 식별할 수 있는 독립 섹션 */
-function Card({ title, children }: CardProps) {
+function Card({ title, children, action }: CardProps) {
   const titleId = useId();
   return (
-    <section
-      aria-labelledby={titleId}
-      className="min-w-0 rounded-lg border border-line bg-surface p-5 shadow-xs"
-    >
-      <h2 id={titleId} className="mb-3 text-base font-semibold wrap-break-word break-keep">
-        {title}
-      </h2>
+    <section aria-labelledby={titleId} className={`min-w-0 p-5 ${surfaceClassName}`}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 id={titleId} className="min-w-0 text-base font-semibold wrap-break-word break-keep">
+          {title}
+        </h2>
+        {action}
+      </div>
       {children}
     </section>
   );
 }
 
-export { Card };
+export { Card, surfaceClassName };

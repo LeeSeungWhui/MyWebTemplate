@@ -12,6 +12,7 @@ import { useEasyObjRef } from '../lib/easy/useEasyObjRef';
 type ComboboxProps = {
   name?: string;
   label: string;
+  placeholder?: string;
   value: string;
   options: readonly string[];
   onValueChange: (value: string) => void;
@@ -19,7 +20,15 @@ type ComboboxProps = {
 };
 
 /** @description 입력 포커스를 유지하며 후보를 검색·탐색·확정하는 콤보박스 */
-function Combobox({ name, label, value, options, onValueChange, error }: ComboboxProps) {
+function Combobox({
+  name,
+  label,
+  placeholder,
+  value,
+  options,
+  onValueChange,
+  error,
+}: ComboboxProps) {
   const inputId = useId();
   const listId = `${inputId}-list`;
   const [ui, uiRef] = useEasyObjRef(() => ({ isOpen: false, index: -1 }));
@@ -71,6 +80,7 @@ function Combobox({ name, label, value, options, onValueChange, error }: Combobo
         id={inputId}
         name={name}
         label={label}
+        placeholder={placeholder}
         role="combobox"
         autoComplete="off"
         aria-autocomplete="list"

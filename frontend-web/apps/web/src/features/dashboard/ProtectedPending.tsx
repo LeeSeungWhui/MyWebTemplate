@@ -10,11 +10,7 @@ import { Skeleton } from '@myweb/ui/Skeleton';
 /** @description 보호 페이지 로딩 중 접근성 상태와 본문 바로가기 대상 유지 */
 function ProtectedPending() {
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
-      className="mx-auto grid w-full max-w-[960px] gap-4 px-5 py-12 tablet:px-8"
-    >
+    <main id="main-content" tabIndex={-1} className="grid w-full min-w-0 max-w-content gap-4 py-12">
       <p role="status" className="text-sm text-muted">
         작업 공간을 불러오는 중입니다.
       </p>

@@ -68,7 +68,7 @@ function TableOfContents({ onNavigate }: TableOfContentsProps) {
               href={`#${id}`}
               onClick={(event) => navigate(event, id)}
               aria-current={ui.activeId === id ? 'location' : undefined}
-              className="flex items-start gap-2 rounded-md px-2 py-1.5 text-sm text-muted transition-colors hover:bg-surface-subtle hover:text-accent aria-[current=location]:bg-accent-soft aria-[current=location]:font-semibold aria-[current=location]:text-accent"
+              className="relative flex items-start gap-2 rounded-md px-2 py-1.5 text-sm text-muted transition-colors before:absolute before:inset-y-1 before:start-0 before:w-[3px] before:rounded-full hover:bg-surface-subtle hover:text-accent aria-[current=location]:bg-accent-soft aria-[current=location]:font-semibold aria-[current=location]:text-accent aria-[current=location]:before:bg-accent"
             >
               <span
                 aria-hidden="true"

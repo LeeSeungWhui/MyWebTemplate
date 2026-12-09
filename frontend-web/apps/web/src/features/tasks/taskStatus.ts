@@ -2,7 +2,7 @@
  * 파일명: src/features/tasks/taskStatus.ts
  * 작성자: LSH
  * 갱신일: 2026-12-08
- * 설명: 업무 상태의 생성 SDK 계약과 공통 표시 라벨
+ * 설명: 업무 상태의 생성 SDK 계약과 공통 상태·금액 표시
  */
 
 import { z } from '../../lib/schema';
@@ -15,9 +15,17 @@ const taskStatusLabels = {
   done: '완료',
   failed: '실패',
 };
+const taskStatusTones = {
+  ready: 'neutral',
+  pending: 'warning',
+  running: 'info',
+  done: 'success',
+  failed: 'error',
+} as const;
 const taskStatusOptions = taskStatusSchema.options.map((value) => ({
   value,
   label: taskStatusLabels[value],
 }));
+const taskAmountFormat = new Intl.NumberFormat('ko-KR', { maximumSignificantDigits: 21 });
 
-export { taskStatusLabels, taskStatusOptions, taskStatusSchema };
+export { taskAmountFormat, taskStatusLabels, taskStatusOptions, taskStatusSchema, taskStatusTones };

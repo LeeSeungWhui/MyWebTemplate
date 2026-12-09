@@ -180,9 +180,9 @@ const catalogEntries = [
   {
     id: 'checkbuttons',
     label: '체크버튼 (CheckButton)',
-    description: '다시 누르면 해제되는 aria-pressed 토글 버튼 예제',
+    description: '사각 표시와 aria-pressed로 상태를 전달하며 다시 누르면 해제되는 토글 예제',
     props: [
-      ['label', 'string', '버튼 레이블 및 접근 가능한 이름'],
+      ['label', 'ReactNode', '텍스트 또는 보조기기 전용 문구를 포함한 버튼 레이블'],
       ['checked / onChange', 'boolean / (checked: boolean) => void', '눌림 상태와 다음 값'],
       ['disabled', 'boolean?', '토글 액션 차단'],
     ],
@@ -261,6 +261,7 @@ const catalogEntries = [
     description: '팀 이름 검색과 한글 입력 및 키보드 옵션 선택 예제',
     props: [
       ['label / name', 'string / string?', '접근 가능한 검색 이름과 폼 필드 이름'],
+      ['placeholder', 'string?', '입력이 비어 있을 때 보여 주는 검색 예시'],
       ['options', 'readonly string[]', '입력값으로 검색할 단일 선택지 목록'],
       [
         'value / onValueChange',
@@ -365,10 +366,14 @@ const catalogEntries = [
   {
     id: 'badges',
     label: '배지 (Badge)',
-    description: '상태 선택에 따른 중립·성공·오류 배지의 비교',
+    description: '상태 선택에 따른 중립·정보·성공·경고·오류 배지의 비교',
     props: [
       ['children', 'ReactNode', '색만으로 구분하지 않는 짧은 상태 문구'],
-      ['tone', "'neutral' | 'success' | 'error'", '대기·완료·오류 상태의 강조 방식'],
+      [
+        'tone',
+        "'neutral' | 'info' | 'success' | 'warning' | 'error'",
+        '대기·안내·완료·주의·오류 상태의 강조 방식',
+      ],
     ],
     Example: BadgeDocs,
     source: badgeDocsSource,
@@ -412,10 +417,11 @@ const catalogEntries = [
   {
     id: 'cards',
     label: '카드 (Card)',
-    description: '제목이 있는 콘텐츠 영역과 펼칠 수 있는 세부 정보 예제',
+    description: '제목과 헤더 액션을 갖춘 카드에서 세부 정보를 펼치는 예제',
     props: [
       ['title', 'string', 'section의 접근 가능한 이름을 제공하는 제목'],
-      ['children', 'ReactNode', '업무 요약, 링크 또는 네이티브 접기 영역 등 콘텐츠'],
+      ['action', 'ReactNode?', '제목 옆에 둘 선택적 버튼이나 링크'],
+      ['children', 'ReactNode', '업무 요약이나 세부 정보 등의 본문'],
     ],
     Example: CardDocs,
     source: cardDocsSource,
@@ -427,6 +433,7 @@ const catalogEntries = [
     props: [
       ['caption', 'string', '표 목적을 말해 주는 접근 가능한 제목'],
       ['columns', 'readonly TableColumn<Row>[]', '열 ID·레이블·cell(row) 렌더 함수'],
+      ['columns[].align', "'end'?", '수량과 같은 숫자 열은 끝쪽에 정렬'],
       ['rows', 'readonly Row[]', '고유 id가 있는 표시 행'],
       ['empty', 'string?', '행이 없을 때 보여 주는 기본 또는 커스텀 문구'],
     ],
@@ -440,6 +447,7 @@ const catalogEntries = [
     props: [
       ['page', 'number', '1부터 시작하는 현재 페이지'],
       ['totalPages', 'number', '전체 페이지 수'],
+      ['label', 'string?', '여러 페이지 이동을 구분하는 탐색 이름 (기본: 페이지 이동)'],
       ['onPageChange', '(page: number) => void', '유효한 다음 페이지를 받아 화면이나 URL을 갱신'],
     ],
     Example: PaginationDocs,

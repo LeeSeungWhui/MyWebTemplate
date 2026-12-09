@@ -15,12 +15,17 @@ const readInitialTheme = createIsomorphicFn()
   .server((): Theme | undefined => parseTheme(getCookie('mw-theme')))
   .client((): undefined => undefined);
 
-/** @description 브라우저의 현재 문서 및 해당 호스트에만 테마 저장 */
-function applyTheme(theme: Theme): void {
-  document.documentElement.dataset.theme = theme;
+/** @description 현재 문서와 호스트 전용 테마 쿠키의 설정 또는 해제 */
+function applyTheme(next?: Theme): void {
+  if (next === undefined) {
+    document.documentElement.removeAttribute('data-theme');
+  } else {
+    document.documentElement.dataset.theme = next;
+  }
+  const maxAge = next === undefined ? 0 : 31536000;
   const secure = window.location.protocol === 'https:' ? '; Secure' : '';
   // biome-ignore lint/suspicious/noDocumentCookie: Max-Age and scheme-dependent Secure are required for this preference.
-  document.cookie = `mw-theme=${theme}; Path=/; SameSite=Lax; Max-Age=31536000${secure}`;
+  document.cookie = `mw-theme=${next ?? ''}; Path=/; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
 
 export type { Theme };

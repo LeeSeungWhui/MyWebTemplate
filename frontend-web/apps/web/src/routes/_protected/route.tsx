@@ -35,26 +35,34 @@ function ProtectedLayout() {
   }
 
   return (
-    <div className="mx-auto grid min-w-0 max-w-[1468px] tablet:grid-cols-[192px_minmax(0,1fr)] desktop:grid-cols-[224px_minmax(0,1fr)]">
-      <div className="border-b border-line bg-surface px-4 py-4 tablet:min-h-[calc(100dvh-60px)] tablet:border-r tablet:border-b-0 tablet:px-5 tablet:py-8">
-        <nav aria-label="작업 공간" className="grid gap-3 tablet:gap-6">
+    <div className="mx-auto grid w-full max-w-shell gap-x-6 px-5 tablet:grid-cols-[192px_minmax(0,1fr)] tablet:px-8 desktop:grid-cols-[224px_minmax(0,1fr)] desktop:gap-x-8">
+      <div className="space-y-4 border-line py-4 tablet:min-h-[calc(100dvh-var(--spacing-header))] tablet:border-r tablet:py-8 tablet:pr-4">
+        <nav aria-label="작업 공간">
           <ul className="flex flex-wrap gap-1 text-sm font-medium tablet:grid">
             {NAV_ITEMS.map(({ to, label }) => (
               <li key={to}>
                 <Link
                   to={to}
                   activeOptions={{ exact: true, includeSearch: false }}
-                  className="block rounded-md px-3 py-2 text-muted hover:bg-page hover:text-content aria-[current=page]:bg-page aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+                  className="relative block rounded-md px-3 py-2 text-muted before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full hover:bg-surface hover:text-content aria-[current=page]:font-semibold aria-[current=page]:text-accent aria-[current=page]:before:bg-accent"
                 >
                   {label}
                 </Link>
               </li>
             ))}
           </ul>
-          <Button type="button" tone="secondary" disabled={ui.isLoggingOut} onClick={logout}>
+        </nav>
+        <div className="border-t border-line pt-4">
+          <Button
+            type="button"
+            tone="secondary"
+            size="sm"
+            disabled={ui.isLoggingOut}
+            onClick={logout}
+          >
             {ui.isLoggingOut ? '로그아웃 중…' : '로그아웃'}
           </Button>
-        </nav>
+        </div>
         {ui.error && <Alert tone="error">{ui.error}</Alert>}
       </div>
       <Outlet />
@@ -85,5 +93,5 @@ export const Route = createFileRoute('/_protected')({
     });
   },
   component: ProtectedLayout,
-  errorComponent: ProtectedError,
+  errorComponent: ({ error }: { error: unknown }) => <ProtectedError error={error} standalone />,
 });

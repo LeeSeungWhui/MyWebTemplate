@@ -7,11 +7,15 @@
 
 import type { ReactNode } from 'react';
 
-type BadgeProps = { children: ReactNode; tone?: 'neutral' | 'success' | 'error' };
+export type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
+
+type BadgeProps = { children: ReactNode; tone?: BadgeTone };
 
 const toneStyles = {
   neutral: 'border-line bg-surface-subtle text-muted',
+  info: 'border-accent-border bg-accent-soft text-accent',
   success: 'border-success-border bg-success-soft text-success',
+  warning: 'border-warning-border bg-warning-soft text-warning',
   error: 'border-danger-border bg-danger-soft text-danger',
 };
 

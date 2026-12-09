@@ -5,6 +5,8 @@
  * 설명: URL과 연결된 프로필·알림·보안 설정 탐색
  */
 
+import { surfaceClassName } from '@myweb/ui/Card';
+import { tabClassName } from '@myweb/ui/Tab';
 import { Link } from '@tanstack/react-router';
 import { PasswordSettings } from '../../../../features/settings/PasswordSettings';
 import { ProfileSettings } from '../../../../features/settings/ProfileSettings';
@@ -27,15 +29,15 @@ function SettingsView({ context, tab }: SettingsViewProps) {
     <main
       id="main-content"
       tabIndex={-1}
-      className="mx-auto w-full min-w-0 max-w-[1160px] space-y-6 px-5 py-8 tablet:px-8 desktop:py-12"
+      className="w-full min-w-0 max-w-content space-y-6 py-8 desktop:py-12"
     >
-      <header className="space-y-2">
+      <div className="space-y-2">
         <p className="text-sm font-semibold text-accent">작업 공간</p>
         <h1 className="text-title font-semibold">설정</h1>
         <p className="text-muted wrap-break-word break-keep">
           계정 정보, 알림, 비밀번호를 관리하세요.
         </p>
-      </header>
+      </div>
       <nav aria-label="설정 탭" className="flex flex-wrap gap-1 border-b border-line">
         {settingsTabs.map((entry) => (
           <Link
@@ -44,7 +46,7 @@ function SettingsView({ context, tab }: SettingsViewProps) {
             search={{ tab: entry.tab }}
             activeOptions={{ exact: true }}
             aria-current={entry.tab === tab ? 'page' : undefined}
-            className="rounded-t-md border-b-2 border-transparent px-3 py-3 text-sm font-medium text-muted hover:text-content aria-[current=page]:border-accent aria-[current=page]:text-accent"
+            className={tabClassName}
           >
             {entry.label}
           </Link>
@@ -52,7 +54,7 @@ function SettingsView({ context, tab }: SettingsViewProps) {
       </nav>
       <section
         aria-label="선택한 설정"
-        className="max-w-[540px] rounded-md border border-line bg-surface p-4 tablet:p-6"
+        className={`max-w-[540px] p-4 tablet:p-6 ${surfaceClassName}`}
       >
         {tab === 'security' ? (
           <PasswordSettings context={context} />

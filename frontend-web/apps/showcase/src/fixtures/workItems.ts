@@ -5,12 +5,14 @@
  * 설명: CRUD 업무와 관리자 구성원의 새로고침 기준
  */
 
-type WorkItem = { id: string; title: string; status: string };
+const workStatusTone = { 대기: 'warning', 진행: 'info', 완료: 'success' } as const;
+type WorkStatus = keyof typeof workStatusTone;
+type WorkItem = { id: string; title: string; status: WorkStatus };
 const workStatus = [
   { label: '대기', value: '대기' },
   { label: '진행', value: '진행' },
   { label: '완료', value: '완료' },
-];
+] as const;
 const workItems: readonly WorkItem[] = [
   { id: 'brief', title: '프로젝트 브리프 정리', status: '완료' },
   { id: 'review', title: '디자인 검토', status: '진행' },
@@ -27,4 +29,4 @@ const members: readonly Member[] = [
 ];
 
 export type { Member, WorkItem };
-export { members, workItems, workStatus };
+export { members, workItems, workStatus, workStatusTone };

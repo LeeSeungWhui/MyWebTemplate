@@ -72,7 +72,11 @@ function SignupView({ context }: { context: ApiRouteContext }) {
 
   /* 7. 렌더링 ==== */
   return (
-    <AuthScreen title="회원가입" description="업무 화면을 이용할 계정을 만드세요.">
+    <AuthScreen
+      title="회원가입"
+      description="업무 화면을 이용할 계정을 만드세요."
+      links={<Link to="/login">로그인으로 이동</Link>}
+    >
       {ui.completed ? (
         <Alert tone="success">가입을 완료했습니다. 로그인해 주세요.</Alert>
       ) : (
@@ -114,9 +118,6 @@ function SignupView({ context }: { context: ApiRouteContext }) {
           </form.Subscribe>
         </form>
       )}
-      <Link to="/login" className="justify-self-start py-1 font-medium text-accent underline">
-        로그인으로 이동
-      </Link>
     </AuthScreen>
   );
 }

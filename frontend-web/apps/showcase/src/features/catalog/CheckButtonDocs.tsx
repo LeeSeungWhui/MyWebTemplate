@@ -2,13 +2,13 @@
  * 파일명: src/features/catalog/CheckButtonDocs.tsx
  * 작성자: LSH
  * 갱신일: 2026-12-09
- * 설명: 다시 누르면 해제되는 aria-pressed 토글 버튼 예제
+ * 설명: 장식 기호 없이 눌림 상태를 전달하는 토글 버튼 예제
  */
 
 import { CheckButton } from '../../components/CheckButton';
 import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
-/** @description 다시 누르면 해제되는 aria-pressed 토글 버튼 예제 */
+/** @description 다시 누르면 해제되며 사각 표시와 aria-pressed로 상태를 전달 */
 function CheckButtonDocs() {
   const [ui, uiRef] = useEasyObjRef(() => ({ checked: false }));
   const uiObj = uiRef.current;

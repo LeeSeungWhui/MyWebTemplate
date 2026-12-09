@@ -12,9 +12,7 @@ function CatalogHero() {
       aria-labelledby="catalog-title"
       className="space-y-3 rounded-lg border border-line/40 bg-hero-surface p-6 text-hero-content shadow-sm tablet:p-8"
     >
-      <p className="text-xs font-semibold tracking-widest text-hero-muted">
-        IMPLEMENTATION CATALOG
-      </p>
+      <p className="text-xs font-semibold tracking-normal text-hero-muted">구현 카탈로그</p>
       <h1 id="catalog-title" className="text-title font-semibold wrap-break-word break-keep">
         컴포넌트 카탈로그
       </h1>

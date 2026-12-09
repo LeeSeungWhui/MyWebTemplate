@@ -91,6 +91,7 @@ async function browserJourney(browser, account) {
     ignoreHTTPSErrors: true,
     viewport: { width: 1280, height: 820 },
     colorScheme: 'light',
+    deviceScaleFactor: 2,
   });
   context.setDefaultTimeout(5000);
   const journal = await observeCsp(context);
@@ -139,9 +140,51 @@ async function browserJourney(browser, account) {
       await link.click();
       await page.waitForURL(`${showcaseOrigin}/`);
     }
+    let dashboardChart;
     for (const [path, title] of routes) {
       await inspectDocument(page, await page.goto(showcaseOrigin + path), title, nonces);
+      if (path === '/') {
+        const main = page.getByRole('main');
+        for (const [name, href] of [
+          ['컴포넌트 카탈로그', '/component'],
+          ['포트폴리오 사례', '/portfolio'],
+        ]) {
+          check(
+            (await main.getByRole('link', { name, exact: true }).getAttribute('href')) === href,
+            `Showcase home link: ${name}`,
+          );
+        }
+      }
       await inspectDocument(page, await page.reload(), title, nonces);
+      if (path === '/sample/dashboard') {
+        const metrics = page.getByRole('region', { name: '업무 지표', exact: true });
+        const statRows = await metrics
+          .locator('dl')
+          .evaluateAll((rows) =>
+            rows.map((row) => [...row.children].map((item) => item.textContent)),
+          );
+        check(
+          JSON.stringify(statRows) ===
+            JSON.stringify([
+              ['완료 업무', '42', '전월 대비 +13건'],
+              ['진행 업무', '16', '전월 대비 -5건'],
+              ['참여 팀', '3'],
+            ]),
+          'Showcase dashboard fixture totals and month deltas',
+        );
+        const chart = page.getByRole('img', { name: '월별 업무', exact: true });
+        const wideChart = await chart.evaluate((canvas) => canvas.clientWidth);
+        await page.setViewportSize({ width: 320, height: 820 });
+        try {
+          check(
+            (await chart.evaluate((canvas) => canvas.clientWidth)) < wideChart,
+            'dashboard chart narrows with the viewport',
+          );
+          dashboardChart = await chartBehavior(page, '월별 업무');
+        } finally {
+          await page.setViewportSize({ width: 1280, height: 820 });
+        }
+      }
     }
     await button(page, '다크').focus();
     await page.keyboard.press('Enter');
@@ -155,6 +198,7 @@ async function browserJourney(browser, account) {
       'Showcase cookie SSR theme',
     );
     const behaviors = { catalog: await catalog(page, context) };
+    behaviors.dashboardChart = dashboardChart;
     behaviors.portfolio = await portfolioSpa(page);
     await page.goto(`${showcaseOrigin}/sample/crud`);
     behaviors.crud = await crud(page);
@@ -299,13 +343,14 @@ function pdfWorker(page) {
 /** @description 같은 문서에서 Link로 포트폴리오 사이 이동 및 PDF worker 회수 */
 async function portfolioSpa(page) {
   const documentStart = await page.evaluate(() => performance.timeOrigin);
-  await page.getByRole('link', { name: '포트폴리오', exact: true }).click();
+  const menu = page.getByRole('navigation', { name: '주 메뉴', exact: true });
+  await menu.getByRole('link', { name: '포트폴리오', exact: true }).click();
   await page.getByRole('heading', { name: 'Showcase 포트폴리오', exact: true }).waitFor();
   await page.getByRole('link', { name: '제안서 미리보기', exact: true }).click();
   await page.getByText('1 / 2 페이지 · 100%', { exact: true }).waitFor();
   const worker = pdfWorker(page);
   const closed = once(worker, 'close', { signal: AbortSignal.timeout(5000) });
-  await Promise.all([closed, page.getByRole('link', { name: '샘플', exact: true }).click()]);
+  await Promise.all([closed, menu.getByRole('link', { name: '샘플', exact: true }).click()]);
   await page.waitForURL(`${showcaseOrigin}/sample`);
   return {
     sameDocument: observed(
@@ -407,12 +452,20 @@ async function form(page) {
     (await noteError.count()) === 0,
     'valid submission clears note error',
   );
+  await note.fill('');
+  await button(page, '데모 제출').click();
+  await noteError.waitFor();
+  const invalidResubmitClearedSuccess = observed(
+    (await result.count()) === 0,
+    'invalid form resubmission clears the previous success summary',
+  );
   await page.reload();
   return {
     rejectedIncomplete,
     noteInvalid,
     noteErrorCleared,
     acceptedValid,
+    invalidResubmitClearedSuccess,
     reloadRestored: observed(
       (await team.inputValue()) === '' &&
         (await page.getByText('데모 접수: ', { exact: false }).count()) === 0,
@@ -529,38 +582,123 @@ async function catalog(page, context) {
       emptyTable: await empty.isVisible(),
     },
     overlays,
-    chart: await chartBehavior(page),
+    chart: await chartBehavior(page, '카탈로그 차트'),
     editor: await editorBehavior(page),
     pdf: await pdfBehavior(page),
   };
 }
 
+/** @description 테마 막대색으로 여러 연속 행이 채워진 구간을 찾아 CSS 좌표로 변환 */
+function findChartBars(chart) {
+  return chart.evaluate(async (canvas) => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const { width, height } = canvas;
+    const bounds = canvas.getBoundingClientRect();
+    const pixels = new Uint32Array(
+      canvas.getContext('2d').getImageData(0, 0, width, height).data.buffer,
+    );
+    const palette = getComputedStyle(document.documentElement);
+    const swatch = document.createElement('canvas');
+    swatch.width = 2;
+    swatch.height = 1;
+    const pen = swatch.getContext('2d');
+    pen.fillStyle = palette.getPropertyValue('--accent').trim();
+    pen.fillRect(0, 0, 1, 1);
+    pen.fillStyle = palette.getPropertyValue('--accent-hover').trim();
+    pen.fillRect(1, 0, 1, 1);
+    const swatchPixels = pen.getImageData(0, 0, 2, 1).data;
+    if (swatchPixels[3] !== 255 || swatchPixels[7] !== 255) {
+      throw new Error('Chart accents must both be opaque');
+    }
+    const [accent, highlight] = new Uint32Array(swatchPixels.buffer);
+    const minRows = Math.max(4, Math.ceil(height / 30));
+    const minColumns = Math.max(4, Math.ceil(width / 40));
+    const run = new Uint32Array(width);
+    const best = new Uint32Array(width);
+    const bottom = new Uint32Array(width);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const pixel = pixels[y * width + x];
+        const matches = pixel === accent || pixel === highlight;
+        run[x] = matches ? run[x] + 1 : 0;
+        if (run[x] > best[x]) {
+          best[x] = run[x];
+          bottom[x] = y;
+        }
+      }
+    }
+    const bars = [];
+    for (let x = 0; x < width; ) {
+      if (best[x] < minRows) {
+        x += 1;
+        continue;
+      }
+      const start = x;
+      while (x < width && best[x] >= minRows) x += 1;
+      if (x - start < minColumns) continue;
+      const center = Math.floor((start + x) / 2);
+      const middle = bottom[center] - (best[center] - 1) / 2;
+      bars.push({
+        x: bounds.left + ((center + 0.5) * bounds.width) / width,
+        y: bounds.top + ((middle + 0.5) * bounds.height) / height,
+      });
+    }
+    return {
+      bars,
+      backingMatchesDpr:
+        Math.abs(width - bounds.width * devicePixelRatio) <= devicePixelRatio &&
+        Math.abs(height - bounds.height * devicePixelRatio) <= devicePixelRatio,
+    };
+  });
+}
+
 /** @description 차트 계열·키보드 데이터·별도 호버 지점·Canvas 픽셀 증거 */
-async function chartBehavior(page) {
-  const series = button(page, '진행 업무');
+async function chartBehavior(page, title) {
+  const figure = page.getByRole('figure', { name: title, exact: true });
+  const series = button(figure, '진행 업무');
   await series.click();
   const seriesSelected = observed(
     (await series.getAttribute('aria-pressed')) === 'true',
     'chart series selected',
   );
-  await button(page, '9월: 18').focus();
-  const keyboardValue = page.getByText('9월 · 진행 업무 18', { exact: true });
+  const september = button(figure, '9월: 18');
+  const october = button(figure, '10월: 22');
+  await september.focus();
+  const keyboardValue = figure.getByText('9월 · 진행 업무 18', { exact: true });
   await keyboardValue.waitFor();
   const keyboardTip = await keyboardValue.textContent();
-  const chart = page.getByRole('img', { name: '카탈로그 차트' });
-  await chart.hover({ position: { x: 235, y: 180 } });
-  const hoverValue = page.getByText('10월 · 진행 업무 22', { exact: true });
+  check((await september.getAttribute('aria-pressed')) === 'true', 'chart keyboard point pressed');
+
+  const chart = figure.getByRole('img', { name: title, exact: true });
+  await chart.scrollIntoViewIfNeeded();
+  const { bars, backingMatchesDpr } = await findChartBars(chart);
+  const pixelsPainted = observed(bars.length === 4, 'chart Canvas has four filled bars');
+  check(backingMatchesDpr, 'chart backing pixels follow CSS bounds and device pixel ratio');
+  check((await figure.locator('[style]').count()) === 0, 'chart renders without inline styles');
+  await page.mouse.move(bars[1].x, bars[1].y);
+  const hoverValue = figure.getByText('10월 · 진행 업무 22', { exact: true });
   await hoverValue.waitFor();
+  const hoverTip = await hoverValue.textContent();
+  check((await october.getAttribute('aria-pressed')) === 'true', 'chart hovered point pressed');
+
+  const idle = figure.getByText('막대 위에 마우스를 올리거나 기간 버튼을 선택해 주세요.', {
+    exact: true,
+  });
+  await series.hover();
+  await idle.waitFor();
+  check((await october.getAttribute('aria-pressed')) === 'false', 'chart pointer leave cleared');
+  await october.focus();
+  await hoverValue.waitFor();
+  await page.keyboard.press('Escape');
+  await idle.waitFor();
+  check((await october.getAttribute('aria-pressed')) === 'false', 'chart Escape cleared');
   return {
     seriesSelected,
     keyboardTip,
-    hoverTip: await hoverValue.textContent(),
-    pixelsPainted: observed(
-      await chart.evaluate(
-        (canvas) => canvas.getContext('2d').getImageData(80, 200, 1, 1).data[3] !== 0,
-      ),
-      'chart Canvas data painted',
-    ),
+    hoverTip,
+    pixelsPainted,
+    backingMatchesDpr,
+    clearedOnLeaveAndEscape: true,
   };
 }
 
@@ -665,6 +803,10 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
           );
           const themeBrowser = observeBrowserCsp(browser);
           const theme = await verifyTheme(themeBrowser, showcaseOrigin);
+          check(
+            theme.invalidCookieClearedInAuto,
+            'Showcase reselecting auto clears invalid cookie',
+          );
           const themeCsp = themeBrowser.summary(showcaseOrigin);
           check(
             themeCsp.documents > 0 && themeCsp.violations === 0,

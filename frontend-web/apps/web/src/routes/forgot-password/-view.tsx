@@ -53,6 +53,7 @@ function ForgotPasswordView({ context }: { context: ApiRouteContext }) {
     <AuthScreen
       title="비밀번호를 잊으셨나요?"
       description="가입할 때 사용한 이메일 주소를 입력해 주세요."
+      links={<Link to="/login">로그인으로 이동</Link>}
     >
       <form
         id={FORM_ID}
@@ -92,9 +93,6 @@ function ForgotPasswordView({ context }: { context: ApiRouteContext }) {
       <p className="text-sm text-muted wrap-break-word break-keep">
         샘플 환경에서는 실제 메일을 발송하지 않습니다.
       </p>
-      <Link to="/login" className="justify-self-start py-1 font-medium text-accent underline">
-        로그인으로 이동
-      </Link>
     </AuthScreen>
   );
 }

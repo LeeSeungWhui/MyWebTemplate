@@ -5,9 +5,10 @@
  * 설명: 홈 Showcase 화면
  */
 
+import { Link } from '@tanstack/react-router';
 import { DemoLinks } from '../components/DemoLinks';
 import { DemoPage } from '../components/DemoPage';
-import { showcaseLinks } from '../fixtures/overview';
+import { referenceLinks, sampleLinks } from '../fixtures/overview';
 
 /** @description 홈 정적 데모 및 상호작용 화면 */
 function HomeView() {
@@ -22,7 +23,22 @@ function HomeView() {
         <h2 id="demo-pages" className="text-heading font-semibold">
           데모 둘러보기
         </h2>
-        <DemoLinks links={showcaseLinks} />
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">샘플 화면</h3>
+            <Link
+              to="/sample"
+              className="inline-flex min-h-8 items-center text-sm font-medium text-accent hover:underline"
+            >
+              전체 보기 →
+            </Link>
+          </div>
+          <DemoLinks links={sampleLinks} />
+        </div>
+        <div className="space-y-3">
+          <h3 className="font-semibold">참고 자료</h3>
+          <DemoLinks links={referenceLinks} />
+        </div>
       </section>
     </DemoPage>
   );

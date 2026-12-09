@@ -20,6 +20,7 @@ function PaginationDocs() {
       <Pagination
         page={ui.page}
         totalPages={pages.length}
+        label="예제 작업 페이지 이동"
         onPageChange={(page) => {
           uiObj.page = page;
         }}

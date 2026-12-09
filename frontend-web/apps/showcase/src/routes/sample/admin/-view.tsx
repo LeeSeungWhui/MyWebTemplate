@@ -49,7 +49,12 @@ function AdminView() {
       team: row.team,
       roleAction: (
         <CheckButton
-          label={`${row.name} 관리자`}
+          label={
+            <>
+              <span className="sr-only">{row.name} </span>
+              관리자
+            </>
+          }
           checked={row.isAdmin}
           onChange={(value) => {
             const entry = memberList.find((entry) => entry.id === row.id);

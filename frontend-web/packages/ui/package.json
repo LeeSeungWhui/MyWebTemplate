@@ -30,6 +30,7 @@
     "./Switch": "./src/components/Switch.tsx",
     "./Tab": "./src/components/Tab.tsx",
     "./Textarea": "./src/components/Textarea.tsx",
+    "./ThemeToggle": "./src/components/ThemeToggle.tsx",
     "./Toast": "./src/components/Toast.tsx",
     "./styles/base.css": "./src/styles/base.css"
   },

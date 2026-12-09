@@ -15,13 +15,13 @@ function DemoPage({ label, title, description, children }: DemoPageProps) {
     <main
       id="main-content"
       tabIndex={-1}
-      className="mx-auto w-full max-w-[1280px] space-y-8 px-5 py-8 tablet:px-8 tablet:py-12"
+      className="mx-auto w-full max-w-shell space-y-8 px-5 py-8 tablet:px-8 tablet:py-12"
     >
-      <header className="space-y-3 border-b border-line pb-6">
+      <div className="space-y-3 border-b border-line pb-6">
         <p className="text-sm font-semibold text-accent">{label}</p>
         <h1 className="text-title font-semibold wrap-break-word break-keep">{title}</h1>
         <p className="max-w-[660px] wrap-break-word break-keep text-muted">{description}</p>
-      </header>
+      </div>
       {children}
     </main>
   );

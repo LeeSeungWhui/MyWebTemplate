@@ -55,7 +55,16 @@ function LoginView({ context, nextPath }: LoginViewProps) {
 
   /* 7. 렌더링 ==== */
   return (
-    <AuthScreen title="로그인" description="로그인하여 업무 목록을 확인하세요.">
+    <AuthScreen
+      title="로그인"
+      description="로그인하여 업무 목록을 확인하세요."
+      links={
+        <>
+          <Link to="/signup">회원가입</Link>
+          <Link to="/forgot-password">비밀번호 찾기</Link>
+        </>
+      }
+    >
       <form
         id={FORM_ID}
         noValidate
@@ -112,14 +121,6 @@ function LoginView({ context, nextPath }: LoginViewProps) {
           )}
         </form.Subscribe>
       </form>
-      <div className="flex flex-wrap gap-4 text-sm text-accent">
-        <Link to="/signup" className="py-1 underline">
-          회원가입
-        </Link>
-        <Link to="/forgot-password" className="py-1 underline">
-          비밀번호 찾기
-        </Link>
-      </div>
     </AuthScreen>
   );
 }

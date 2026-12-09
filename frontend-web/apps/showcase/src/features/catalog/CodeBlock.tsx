@@ -27,7 +27,7 @@ function CodeBlock({ source, title }: { source: string; title: string }) {
   return (
     <figure className="min-w-0 overflow-hidden rounded-lg border border-line">
       <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-subtle px-4 py-2">
-        <span className="text-xs font-semibold tracking-wide text-accent">구현 코드 · TSX</span>
+        <span className="text-xs font-semibold tracking-normal text-accent">구현 코드 · TSX</span>
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
           <span
             role="status"

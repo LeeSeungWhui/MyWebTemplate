@@ -65,6 +65,71 @@ function countErrors(page, expectedHttp, expectedDiagnostics = []) {
   return counts;
 }
 
+/** @description 자동 테마의 명시·오염 쿠키 정리와 OS 색상 복귀 확인 */
+async function verifyAutoTheme(page) {
+  const context = page.context();
+  const url = page.url();
+  const readThemeCookie = async () =>
+    (await context.cookies(url)).find((cookie) => cookie.name === 'mw-theme');
+  const assertAuto = async (tab, scheme) => {
+    const html = tab.locator('html');
+    check((await html.getAttribute('data-theme')) === null, 'auto removes data-theme');
+    for (const [name, pressed] of [
+      ['자동', 'true'],
+      ['라이트', 'false'],
+      ['다크', 'false'],
+    ]) {
+      check(
+        (await tab.getByRole('button', { name, exact: true }).getAttribute('aria-pressed')) ===
+          pressed,
+        `auto theme pressed state: ${name}`,
+      );
+    }
+    check(
+      (await html.evaluate((element) => getComputedStyle(element).colorScheme)) === scheme,
+      `auto follows OS ${scheme}`,
+    );
+  };
+
+  check(await readThemeCookie(), 'explicit theme cookie before auto');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.getByRole('button', { name: '자동', exact: true }).press('Space');
+  await page.waitForFunction(() => !document.documentElement.hasAttribute('data-theme'));
+  await assertAuto(page, 'light');
+  check(!(await readThemeCookie()), 'auto deletes explicit theme cookie');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await assertAuto(page, 'dark');
+  await page.reload();
+  await assertAuto(page, 'dark');
+
+  const other = await context.newPage();
+  try {
+    await other.emulateMedia({ colorScheme: 'dark' });
+    await other.goto(url);
+    await assertAuto(other, 'dark');
+    check(!(await readThemeCookie()), 'auto new documents leave theme cookie unset');
+  } finally {
+    await other.close();
+  }
+
+  const cookieUrl = new URL(url);
+  await context.addCookies([
+    {
+      name: 'mw-theme',
+      value: 'invalid',
+      url: cookieUrl.origin,
+      sameSite: 'Lax',
+      secure: cookieUrl.protocol === 'https:',
+    },
+  ]);
+  await page.reload();
+  check((await readThemeCookie())?.value === 'invalid', 'invalid theme cookie survives reload');
+  await assertAuto(page, 'dark');
+  await page.getByRole('button', { name: '자동', exact: true }).click();
+  check(!(await readThemeCookie()), 'reselecting auto deletes the invalid theme cookie');
+  await assertAuto(page, 'dark');
+}
+
 /** @description JavaScript 차단 시 첫 색과 JS 허용 시 hydration 색상 대조 */
 async function verifyTheme(browser, origin = webOrigin) {
   const { hostname, protocol } = new URL(origin);
@@ -169,6 +234,8 @@ async function verifyTheme(browser, origin = webOrigin) {
     );
     await light.press('Space');
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+    await second.close();
+    await verifyAutoTheme(page);
     check(
       await html.evaluate((element) => element.scrollWidth <= element.clientWidth),
       '1468 px viewport fits',
@@ -181,7 +248,9 @@ async function verifyTheme(browser, origin = webOrigin) {
     return {
       jsDisabledCases: results,
       delayedHydrationColorUnchanged: true,
-      keyboardToggles: 2,
+      keyboardToggles: 3,
+      autoFollowsOs: true,
+      invalidCookieClearedInAuto: true,
       themeReadingRequests: 0,
       ...errors,
     };
@@ -622,6 +691,7 @@ async function verifyAccountRoutes(tls, browser, account, seedReset) {
 
 export {
   verifyAccountRoutes,
+  verifyAutoTheme,
   verifyComposition,
   verifyHeaders,
   verifyIsolation,

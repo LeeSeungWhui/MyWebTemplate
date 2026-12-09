@@ -5,14 +5,17 @@
  * 설명: 업무 CRUD Showcase 화면
  */
 
+import { Badge } from '@myweb/ui/Badge';
 import { Button } from '@myweb/ui/Button';
+import { surfaceClassName } from '@myweb/ui/Card';
 import { Confirm } from '@myweb/ui/Confirm';
 import { Input } from '@myweb/ui/Input';
+import { Pagination } from '@myweb/ui/Pagination';
 import { Select } from '@myweb/ui/Select';
 import { getRouteApi } from '@tanstack/react-router';
 import { DemoPage } from '../../../components/DemoPage';
 import { EasyTable, type TableColumn } from '../../../components/EasyTable';
-import { type WorkItem, workItems, workStatus } from '../../../fixtures/workItems';
+import { type WorkItem, workItems, workStatus, workStatusTone } from '../../../fixtures/workItems';
 import { useEasyListRef } from '../../../lib/easy/useEasyListRef';
 import { useEasyObjRef } from '../../../lib/easy/useEasyObjRef';
 
@@ -28,7 +31,7 @@ function CrudView() {
     editId: '',
     deleteId: '',
     title: '',
-    status: '대기',
+    status: '대기' as WorkItem['status'],
     error: '',
   }));
   const uiObj = uiRef.current;
@@ -74,6 +77,7 @@ function CrudView() {
     uiObj.keyword = undefined;
     void navigate({ search: {}, replace: true });
     edit();
+    document.getElementById('task-title')?.focus();
   }
 
   /** @description 확인한 업무 ID의 목록 제거 */
@@ -86,15 +90,21 @@ function CrudView() {
 
   const columns: TableColumn<WorkItem>[] = [
     { id: 'title', label: '제목', cell: (row) => row.title },
-    { id: 'status', label: '상태', cell: (row) => row.status },
+    {
+      id: 'status',
+      label: '상태',
+      cell: (row) => <Badge tone={workStatusTone[row.status]}>{row.status}</Badge>,
+    },
     {
       id: 'actions',
       label: '작업',
+      align: 'end',
       cell: (row) => (
-        <div className="flex gap-2">
+        <div className="flex justify-end gap-2">
           <Button
             type="button"
             tone="secondary"
+            size="sm"
             aria-label={`${row.title} 수정`}
             onClick={() => {
               edit(row);
@@ -106,6 +116,7 @@ function CrudView() {
           <Button
             type="button"
             tone="secondary"
+            size="sm"
             aria-label={`${row.title} 삭제`}
             onClick={() => {
               uiObj.deleteId = row.id;
@@ -125,91 +136,85 @@ function CrudView() {
       title="업무 CRUD"
       description="검색·필터와 업무 추가·수정·삭제를 시험해 보세요. 이 페이지를 새로고침하면 예제 업무가 복원됩니다."
     >
-      <section aria-label="업무 편집" className="grid items-end gap-3 tablet:grid-cols-3">
-        <Input
-          id="task-title"
-          label="업무 제목"
-          value={ui.title}
-          maxLength={100}
-          error={ui.error}
-          onValueChange={(value) => {
-            uiObj.title = value;
-            uiObj.error = '';
-          }}
-        />
-        <Select
-          id="task-status"
-          label="업무 상태"
-          options={workStatus}
-          value={ui.status}
-          onValueChange={(value) => {
-            uiObj.status = value;
-          }}
-        />
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={save}>
-            {ui.editId ? '업무 저장' : '업무 추가'}
-          </Button>
-          {ui.editId && (
-            <Button type="button" tone="secondary" onClick={() => edit()}>
-              편집 취소
+      <div className="grid min-w-0 items-start gap-5 desktop:grid-cols-[minmax(0,1fr)_360px]">
+        <section
+          aria-label="업무 편집"
+          className={`grid min-w-0 gap-3 p-5 desktop:col-start-2 desktop:row-start-1 ${surfaceClassName}`}
+        >
+          <h2 className="text-base font-semibold">업무 편집</h2>
+          <Input
+            id="task-title"
+            label="업무 제목"
+            value={ui.title}
+            maxLength={100}
+            error={ui.error}
+            onValueChange={(value) => {
+              uiObj.title = value;
+              uiObj.error = '';
+            }}
+          />
+          <Select
+            id="task-status"
+            label="업무 상태"
+            options={workStatus}
+            value={ui.status}
+            onValueChange={(value) => {
+              const status = workStatus.find((option) => option.value === value);
+              if (status) uiObj.status = status.value;
+            }}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" onClick={save}>
+              {ui.editId ? '업무 저장' : '업무 추가'}
             </Button>
-          )}
+            {ui.editId && (
+              <Button type="button" tone="secondary" onClick={() => edit()}>
+                편집 취소
+              </Button>
+            )}
+          </div>
+        </section>
+        <div className="grid min-w-0 gap-3 desktop:col-start-1 desktop:row-start-1">
+          <div className="grid gap-3 tablet:grid-cols-2">
+            <Input
+              id="task-search"
+              label="업무 검색"
+              type="search"
+              maxLength={100}
+              value={ui.keyword ?? search.keyword ?? ''}
+              onValueChange={(value) => {
+                uiObj.keyword = value;
+                void navigate({
+                  search: (previous) => ({ ...previous, keyword: value, page: 1 }),
+                  replace: true,
+                });
+              }}
+            />
+            <Select
+              id="task-filter"
+              label="상태 필터"
+              options={filters}
+              value={search.status ?? ''}
+              onValueChange={(value) => {
+                if (value === '' || value === '대기' || value === '진행' || value === '완료') {
+                  void navigate({
+                    search: (previous) => ({ ...previous, status: value, page: 1 }),
+                  });
+                }
+              }}
+            />
+          </div>
+          <EasyTable caption="데모 업무" columns={columns} rows={displayed} />
+          <Pagination
+            label="업무 페이지"
+            page={page}
+            totalPages={totalPages}
+            onPageChange={(nextPage) => {
+              void navigate({ search: (previous) => ({ ...previous, page: nextPage }) });
+            }}
+          />
         </div>
-      </section>
-      <div className="grid gap-3 tablet:grid-cols-2">
-        <Input
-          id="task-search"
-          label="업무 검색"
-          type="search"
-          maxLength={100}
-          value={ui.keyword ?? search.keyword ?? ''}
-          onValueChange={(value) => {
-            uiObj.keyword = value;
-            void navigate({
-              search: (previous) => ({ ...previous, keyword: value, page: 1 }),
-              replace: true,
-            });
-          }}
-        />
-        <Select
-          id="task-filter"
-          label="상태 필터"
-          options={filters}
-          value={search.status ?? ''}
-          onValueChange={(value) => {
-            if (value === '' || value === '대기' || value === '진행' || value === '완료') {
-              void navigate({ search: (previous) => ({ ...previous, status: value, page: 1 }) });
-            }
-          }}
-        />
       </div>
-      <EasyTable caption="데모 업무" columns={columns} rows={displayed} />
-      <nav aria-label="업무 페이지" className="flex flex-wrap items-center gap-3">
-        <Button
-          type="button"
-          tone="secondary"
-          disabled={page === 1}
-          onClick={() => {
-            void navigate({ search: (previous) => ({ ...previous, page: page - 1 }) });
-          }}
-        >
-          이전
-        </Button>
-        <span role="status" className="text-sm">
-          {page} / {totalPages} 페이지
-        </span>
-        <Button
-          type="button"
-          tone="secondary"
-          disabled={page === totalPages}
-          onClick={() => {
-            void navigate({ search: (previous) => ({ ...previous, page: page + 1 }) });
-          }}
-        >
-          다음
-        </Button>
-      </nav>
       <Confirm
         open={Boolean(ui.deleteId)}
         title="업무 삭제"

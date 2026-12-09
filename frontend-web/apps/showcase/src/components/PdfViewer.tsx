@@ -6,6 +6,7 @@
  */
 
 import { Button } from '@myweb/ui/Button';
+import { surfaceClassName } from '@myweb/ui/Card';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import type { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api';
 import { useEffect, useRef, useState } from 'react';
@@ -113,10 +114,7 @@ function PdfViewer({ title, loadBytes }: PdfViewerProps) {
       </p>
     );
   return (
-    <section
-      aria-label={title}
-      className="min-w-0 overflow-hidden rounded-lg border border-line bg-surface shadow-xs"
-    >
+    <section aria-label={title} className={`min-w-0 overflow-hidden ${surfaceClassName}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-subtle px-4 py-2.5">
         <h2 className="text-sm font-semibold text-content">{title}</h2>
         <div className="flex flex-wrap items-center gap-2">

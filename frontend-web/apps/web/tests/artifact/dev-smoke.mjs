@@ -11,6 +11,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { ArtifactFailure, check } from './fixtures.mjs';
+import { verifyAutoTheme } from './flows.mjs';
 import { webListener } from './tls.mjs';
 
 /** @description 현재 격리 개발 포트가 다른 실행에 의해 사용 중인지 확인 */
@@ -104,12 +105,15 @@ try {
   step = 'form hydration';
   await page.getByRole('button', { name: '로그인', exact: true }).click();
   await page.getByText('올바른 이메일 주소를 입력해 주세요.').waitFor({ timeout: 6_000 });
+  step = 'auto theme';
+  await verifyAutoTheme(page);
   Object.assign(report, {
     command: 'pnpm dev',
     viteClient: 200,
     reactRefresh: 200,
     hydratedForm: true,
     hydratedTheme: true,
+    autoFollowsOs: true,
     consoleCounts,
   });
   check(

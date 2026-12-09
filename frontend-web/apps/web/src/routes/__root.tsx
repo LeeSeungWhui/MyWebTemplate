@@ -5,8 +5,8 @@
  * 설명: Core HTML 문서 셸과 전역 스타일 로딩 경계
  */
 
-import { Button } from '@myweb/ui/Button';
 import { SkipToContent } from '@myweb/ui/SkipToContent';
+import { ThemeToggle } from '@myweb/ui/ThemeToggle';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createRootRouteWithContext, HeadContent, Link, Scripts } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -24,10 +24,10 @@ function RootDocument({ children }: RootDocumentProps) {
   const initialTheme = Route.useLoaderData();
   const [theme, setTheme] = useState(initialTheme);
 
-  /** @description 키보드로 선택한 테마의 문서·쿠키·토글 상태 동기화 */
-  function selectTheme(value: Theme): void {
-    applyTheme(value);
-    setTheme(value);
+  /** @description 선택한 테마의 문서·쿠키·토글 상태 동기화 */
+  function handleTheme(next?: Theme): void {
+    applyTheme(next);
+    setTheme(next);
   }
 
   /** @description 다른 탭의 신원 변경으로 현재 보호 화면 재검증 */
@@ -41,34 +41,12 @@ function RootDocument({ children }: RootDocumentProps) {
       <body className="min-h-dvh bg-page font-sans text-content antialiased">
         <QueryClientProvider client={queryClient}>
           <SkipToContent />
-          <header className="border-b border-line bg-surface">
-            <div className="mx-auto flex max-w-[1468px] flex-wrap items-center justify-between gap-2 px-5 py-2 tablet:px-8">
+          <header className="flex min-h-header items-center border-b border-line bg-surface">
+            <div className="mx-auto flex w-full max-w-shell flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-2 tablet:flex-nowrap tablet:px-8">
               <Link to="/" className="py-2 font-semibold text-accent hover:underline">
                 MyWebTemplate
               </Link>
-              <fieldset
-                aria-label="화면 테마"
-                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-subtle p-1 whitespace-nowrap"
-              >
-                <Button
-                  type="button"
-                  tone="secondary"
-                  size="sm"
-                  aria-pressed={theme === 'light'}
-                  onClick={() => selectTheme('light')}
-                >
-                  라이트
-                </Button>
-                <Button
-                  type="button"
-                  tone="secondary"
-                  size="sm"
-                  aria-pressed={theme === 'dark'}
-                  onClick={() => selectTheme('dark')}
-                >
-                  다크
-                </Button>
-              </fieldset>
+              <ThemeToggle value={theme} onSelect={handleTheme} />
             </div>
           </header>
           {children}

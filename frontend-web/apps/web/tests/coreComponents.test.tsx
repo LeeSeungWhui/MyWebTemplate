@@ -9,7 +9,7 @@
 import { Alert } from '@myweb/ui/Alert';
 import { AlertDialog } from '@myweb/ui/AlertDialog';
 import { Badge } from '@myweb/ui/Badge';
-import { Button } from '@myweb/ui/Button';
+import { Button, buttonClassName } from '@myweb/ui/Button';
 import { Card } from '@myweb/ui/Card';
 import { Checkbox } from '@myweb/ui/Checkbox';
 import { Confirm } from '@myweb/ui/Confirm';
@@ -29,10 +29,16 @@ import { Stat } from '@myweb/ui/Stat';
 import { Switch } from '@myweb/ui/Switch';
 import { Tab } from '@myweb/ui/Tab';
 import { Textarea } from '@myweb/ui/Textarea';
+import { ThemeToggle } from '@myweb/ui/ThemeToggle';
 import { Toast } from '@myweb/ui/Toast';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { TaskDetails } from '../src/features/tasks/TaskDetails';
+import { getDataTemplateDetailApiV1DashboardDataIdGetQueryKey } from '../src/lib/api/generated/@tanstack/react-query.gen';
+import { createClient } from '../src/lib/api/generated/client';
+import type { DashboardItemResponse } from '../src/lib/api/generated/types.gen';
 import { bind } from '../src/lib/easy/bind';
 import { useEasyObjRef } from '../src/lib/easy/useEasyObjRef';
 
@@ -107,6 +113,7 @@ function Controls() {
         id="word"
         label="단어"
         error="값을 입력해 주세요."
+        placeholder="단어 입력"
         aria-describedby="word-hint"
         {...bind(ui, () => uiRef, 'text')}
       />
@@ -114,6 +121,7 @@ function Controls() {
         id="memo"
         label="메모"
         error="메모 오류"
+        placeholder="메모 입력"
         aria-describedby="memo-hint"
         {...bind(ui, () => uiRef, 'memo')}
       />
@@ -183,6 +191,10 @@ test('all six inputs bind across rerenders, expose labels and preserve Korean co
   changeValue(input, '한글');
   expect(document.activeElement).toBe(input);
   const memo = node<HTMLTextAreaElement>('#memo');
+  for (const control of [input, memo]) {
+    expect(control.classList.contains('placeholder:text-muted')).toBe(true);
+    expect(control.classList.contains('placeholder:text-muted/70')).toBe(false);
+  }
   changeValue(memo, '한글\n두 줄');
   changeValue(node<HTMLInputElement>('#number'), '42.5');
   const select = node<HTMLSelectElement>('#select');
@@ -349,7 +361,59 @@ test('pressed buttons keep primary foreground and use the selected treatment onl
   expect(secondary.classList.contains('aria-pressed:text-accent')).toBe(true);
 });
 
-test('a long task title keeps its wrapping utilities without a default nowrap override', () => {
+test('buttonClassName supports a link with a secondary tone, a custom class and small sizing', () => {
+  render(
+    <a
+      href="/dashboard"
+      className={buttonClassName({ tone: 'secondary', size: 'sm', className: 'w-full' })}
+    >
+      대시보드
+    </a>,
+  );
+  const link = node('a');
+  expect([...link.classList]).toEqual(
+    expect.arrayContaining(['rounded-md', 'min-h-9', 'w-full', 'aria-pressed:bg-accent-soft']),
+  );
+  expect(buttonClassName().split(' ')).toEqual(
+    expect.arrayContaining(['min-h-10', 'bg-accent', 'text-on-accent']),
+  );
+});
+
+test('ThemeToggle has one controlled selection and supports native activation and reselecting auto', () => {
+  const onSelect = vi.fn();
+  render(<ThemeToggle onSelect={onSelect} />);
+  const group = node('fieldset');
+  const [auto, light, dark] = group.querySelectorAll('button');
+  expect(group.querySelector('legend')?.textContent).toBe('화면 테마');
+  expect(
+    Array.from(group.querySelectorAll('button'), (button) => [button.type, button.textContent]),
+  ).toEqual([
+    ['button', '자동'],
+    ['button', '라이트'],
+    ['button', '다크'],
+  ]);
+  expect([...group.querySelectorAll('[aria-pressed="true"]')]).toEqual([auto]);
+  click(auto);
+  expect(onSelect).toHaveBeenNthCalledWith(1, undefined);
+
+  light.focus();
+  expect(document.activeElement).toBe(light);
+  // Happy DOM does not synthesize the native button click after Enter.
+  act(() => light.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })));
+  expect(onSelect).toHaveBeenNthCalledWith(2, 'light');
+  expect([...group.querySelectorAll('[aria-pressed="true"]')]).toEqual([auto]);
+  render(<ThemeToggle value="light" onSelect={onSelect} />);
+  expect([...group.querySelectorAll('[aria-pressed="true"]')]).toEqual([light]);
+
+  click(dark);
+  expect(onSelect).toHaveBeenNthCalledWith(3, 'dark');
+  render(<ThemeToggle value="dark" onSelect={onSelect} />);
+  expect([...group.querySelectorAll('[aria-pressed="true"]')]).toEqual([dark]);
+  click(auto);
+  expect(onSelect).toHaveBeenNthCalledWith(4, undefined);
+});
+
+test('Button preserves caller wrapping utilities without a default nowrap override', () => {
   const title = '최대길이업무제목'.repeat(25);
   render(
     <Button
@@ -365,6 +429,41 @@ test('a long task title keeps its wrapping utilities without a default nowrap ov
   expect(button.classList.contains('break-keep')).toBe(true);
   expect(button.classList.contains('whitespace-nowrap')).toBe(false);
 });
+
+test.each([
+  [12_345.678901, '12,345.678901'],
+  [-1_234.56789, '-1,234.56789'],
+  [0, '0'],
+])(
+  'task detail formats %s without rounding away decimals or appending currency',
+  (amount, expected) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    const client = createClient({ baseUrl: 'http://test.invalid' });
+    queryClient.setQueryData<DashboardItemResponse>(
+      getDataTemplateDetailApiV1DashboardDataIdGetQueryKey({ client, path: { dataId: 1 } }),
+      {
+        status: true,
+        message: '',
+        result: {
+          id: 1,
+          title: '업무',
+          description: '',
+          status: 'ready',
+          amount,
+          tags: [],
+          createdAt: null,
+        },
+      },
+    );
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TaskDetails client={client} dataId={1} />
+      </QueryClientProvider>,
+    );
+    expect(container.textContent).toContain(`금액: ${expected}`);
+    expect(container.textContent).not.toContain(`${expected}원`);
+  },
+);
 
 test('Icon, Alert, Loading, Skeleton, Card, Badge, Empty and Stat expose the intended content', () => {
   render(
@@ -398,6 +497,31 @@ test('Icon, Alert, Loading, Skeleton, Card, Badge, Empty and Stat expose the int
   expect(node('div[aria-hidden="true"]').textContent).toBe('');
 });
 
+test('Card keeps a header action outside its section name', () => {
+  render(
+    <Card title="작업 현황" action={<Button type="button">새 작업</Button>}>
+      본문
+    </Card>,
+  );
+  const card = node('section');
+  const heading = node('h2');
+  const action = node('button');
+  expect(card.getAttribute('aria-labelledby')).toBe(heading.id);
+  expect(heading.textContent).toBe('작업 현황');
+  expect(action.parentElement).toBe(heading.parentElement);
+  expect(action.textContent).toBe('새 작업');
+});
+
+test.each([
+  ['info', '안내', 'border-accent-border', 'bg-accent-soft', 'text-accent'],
+  ['warning', '주의', 'border-warning-border', 'bg-warning-soft', 'text-warning'],
+] as const)('Badge renders the %s palette', (tone, label, ...classes) => {
+  render(<Badge tone={tone}>{label}</Badge>);
+  const badge = node(`[data-tone="${tone}"]`);
+  expect(badge.textContent).toBe(label);
+  expect([...badge.classList]).toEqual(expect.arrayContaining(classes));
+});
+
 test('Tab updates selection, hides the previous panel and moves roving focus by key', () => {
   render(
     <Tab
@@ -421,14 +545,17 @@ test('Tab updates selection, hides the previous panel and moves roving focus by 
   expect(node('[role="tabpanel"][hidden]').textContent).toBe('통계 본문');
 });
 
-function PageExample() {
+function PageExample({ label }: { label?: string }) {
   const [page, setPage] = useState(1);
-  return <Pagination page={page} totalPages={2} onPageChange={setPage} />;
+  return <Pagination page={page} totalPages={2} label={label} onPageChange={setPage} />;
 }
 
-test('Pagination cannot leave either edge and announces the active page', () => {
-  render(<PageExample />);
-  const [previous, next] = container.querySelectorAll('button');
+test.each([
+  [undefined, '페이지 이동'],
+  ['업무 페이지', '업무 페이지'],
+])('Pagination preserves its edges and uses navigation label %s', (label, expectedLabel) => {
+  render(<PageExample label={label} />);
+  const [previous, next] = node(`nav[aria-label="${expectedLabel}"]`).querySelectorAll('button');
   expect(previous.disabled).toBe(true);
   click(next);
   expect(next.disabled).toBe(true);

@@ -45,7 +45,7 @@ links:
 
 TanStack Start + Vite 8 + React 19.3 + Compiler 1.0 + Tailwind v4 + Valtio 2.3.2. `apps/web`와 분리된 `apps/showcase`는 모두 TS 7, `packages/api-codegen`만 TS 6이다. Core `apps/web/src/routes/`와 Showcase `apps/showcase/src/routes/`의 **모든 페이지**에 같은 규격을 적용한다. `/`는 routes 바로 아래, 나머지는 각 디렉터리에 `index.tsx`, `-loader.ts`, `-view.tsx`를 둔다. 플랫 페이지는 0개. 페이지가 아닌 `__root.tsx`, 레이아웃 `route.tsx`, `api/**`, `-*` 코로케이션 헬퍼/폴더만 제외한다.
 
-두 앱의 공통 컴포넌트 27개와 `base.css` 원본은 `frontend-web/packages/ui/src/`에 둔다. Showcase 전용 컴포넌트 13개와 호스트별 CSS 진입점·런타임·배포는 각 앱에 남긴다. 공통 UI는 프로필의 `ui-quality` 및 양 앱 Compiler·아티팩트 게이트로 검증한다.
+두 앱의 공통 컴포넌트 28개와 `base.css` 원본은 `frontend-web/packages/ui/src/`에 둔다. Showcase 전용 컴포넌트 13개와 호스트별 CSS 진입점·런타임·배포는 각 앱에 남긴다. 공통 UI는 프로필의 `ui-quality` 및 양 앱 Compiler·아티팩트 게이트로 검증한다.
 
 `/`는 게스트·로그인 모두 HTTP 200 공개 템플릿 소개 랜딩이다. 로그인(`/login`)·대시보드(`/dashboard`) CTA를 제공하고 로그인 상태로 직접 열거나 새로고침해도 `/`에 머문다. 보호 진입은 대시보드 CTA를 누를 때만 세션에 따라 처리한다. 디자인/테마: `docs/frontend-web/page-design-spec.md`. Stage 3 `http://showcase.localhost:4110`와 Stage 4 `https://showcase.hwiserver.duckdns.org` 공개는 필수다. v1(`archive/v1-next`, RS-001~009) 보존, App 보류.
 

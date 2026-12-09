@@ -5,6 +5,7 @@
  * 설명: 신청 폼 Showcase 화면
  */
 
+import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
 import { useForm } from '@tanstack/react-form';
 import { CheckButton } from '../../../components/CheckButton';
@@ -55,6 +56,7 @@ function FormView() {
     },
     /** @description 오류 요약을 안내하고 첫 잘못된 필드에 포커스 */
     onSubmitInvalid: ({ formApi }) => {
+      uiObj.summary = '';
       uiObj.error = '표시된 필드를 확인해 주세요.';
       const first = Object.keys(formApi.getAllErrors().fields)[0];
       const element = first && document.getElementsByName(first)[0];
@@ -71,97 +73,103 @@ function FormView() {
     >
       <form
         noValidate
-        className="grid max-w-[820px] gap-4"
+        className="grid max-w-[1040px] gap-5"
         onSubmit={(event) => {
           event.preventDefault();
           void form.handleSubmit();
         }}
       >
-        <form.Field name="team">
-          {(field) => (
-            <Combobox
-              name={field.name}
-              label="담당 팀"
-              value={field.state.value}
-              options={channelOptions}
-              onValueChange={field.handleChange}
-              error={field.state.meta.errors[0]?.message}
-            />
-          )}
-        </form.Field>
-        <form.Field name="priority">
-          {(field) => (
-            <Radiobox
-              label="우선순위"
-              name={field.name}
-              value={field.state.value}
-              options={priorityOptions}
-              onChange={field.handleChange}
-            />
-          )}
-        </form.Field>
-        <div className="grid gap-3 tablet:grid-cols-2">
-          <form.Field name="date">
+        <section className="grid gap-3 border-b border-line pb-5 desktop:grid-cols-[240px_minmax(0,1fr)]">
+          <h2 className="text-base font-semibold">요청 정보</h2>
+          <div className="grid min-w-0 gap-4">
+            <form.Field name="team">
+              {(field) => (
+                <Combobox
+                  name={field.name}
+                  label="담당 팀"
+                  placeholder="팀 이름을 입력해 주세요"
+                  value={field.state.value}
+                  options={channelOptions}
+                  onValueChange={field.handleChange}
+                  error={field.state.meta.errors[0]?.message}
+                />
+              )}
+            </form.Field>
+            <form.Field name="priority">
+              {(field) => (
+                <Radiobox
+                  label="우선순위"
+                  name={field.name}
+                  value={field.state.value}
+                  options={priorityOptions}
+                  onChange={field.handleChange}
+                />
+              )}
+            </form.Field>
+          </div>
+        </section>
+        <section className="grid gap-3 border-b border-line pb-5 desktop:grid-cols-[240px_minmax(0,1fr)]">
+          <h2 className="text-base font-semibold">희망 일정</h2>
+          <div className="grid min-w-0 gap-4">
+            <div className="grid gap-3 tablet:grid-cols-2">
+              <form.Field name="date">
+                {(field) => (
+                  <DateInput
+                    id="request-date"
+                    name={field.name}
+                    label="희망 날짜"
+                    value={field.state.value}
+                    onValueChange={field.handleChange}
+                    error={field.state.meta.errors[0]?.message}
+                  />
+                )}
+              </form.Field>
+              <form.Field name="time">
+                {(field) => (
+                  <TimeInput
+                    id="request-time"
+                    name={field.name}
+                    label="희망 시간"
+                    value={field.state.value}
+                    onValueChange={field.handleChange}
+                    error={field.state.meta.errors[0]?.message}
+                  />
+                )}
+              </form.Field>
+            </div>
+            <form.Field name="isReminder">
+              {(field) => (
+                <div>
+                  <CheckButton
+                    label="리마인더 설정"
+                    checked={field.state.value}
+                    onChange={field.handleChange}
+                  />
+                </div>
+              )}
+            </form.Field>
+          </div>
+        </section>
+        <section className="grid gap-3 border-b border-line pb-5 desktop:grid-cols-[240px_minmax(0,1fr)]">
+          <h2 className="text-base font-semibold">신청 내용</h2>
+          <form.Field name="note">
             {(field) => (
-              <DateInput
-                id="request-date"
+              <EasyEditor
+                label="신청 메모"
                 name={field.name}
-                label="희망 날짜"
-                value={field.state.value}
-                onValueChange={field.handleChange}
                 error={field.state.meta.errors[0]?.message}
-              />
-            )}
-          </form.Field>
-          <form.Field name="time">
-            {(field) => (
-              <TimeInput
-                id="request-time"
-                name={field.name}
-                label="희망 시간"
+                initial={editorSeed}
                 value={field.state.value}
-                onValueChange={field.handleChange}
-                error={field.state.meta.errors[0]?.message}
-              />
-            )}
-          </form.Field>
-        </div>
-        <form.Field name="isReminder">
-          {(field) => (
-            <div>
-              <CheckButton
-                label="리마인더 설정"
-                checked={field.state.value}
                 onChange={field.handleChange}
               />
-            </div>
-          )}
-        </form.Field>
-        <form.Field name="note">
-          {(field) => (
-            <EasyEditor
-              label="신청 메모"
-              name={field.name}
-              error={field.state.meta.errors[0]?.message}
-              initial={editorSeed}
-              value={field.state.value}
-              onChange={field.handleChange}
-            />
-          )}
-        </form.Field>
-        {ui.error && (
-          <p role="alert" className="text-danger">
-            {ui.error}
-          </p>
-        )}
+            )}
+          </form.Field>
+        </section>
+        {ui.error && <Alert tone="error">{ui.error}</Alert>}
         <div>
           <Button type="submit">데모 제출</Button>
         </div>
-        {ui.summary && (
-          <p role="status" className="rounded-md border border-line bg-surface p-3 text-success">
-            데모 접수: {ui.summary}
-          </p>
-        )}
+        {ui.summary && <Alert tone="success">데모 접수: {ui.summary}</Alert>}
       </form>
     </DemoPage>
   );

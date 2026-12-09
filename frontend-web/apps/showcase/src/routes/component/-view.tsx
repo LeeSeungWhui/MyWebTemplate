@@ -16,14 +16,14 @@ import { TopButton } from '../../features/catalog/TopButton';
 function CatalogView() {
   /* 7. 렌더링 ==== */
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1468px] bg-page text-content">
+    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-shell px-5 tablet:px-8">
       <MobileTableOfContents />
       <div className="tablet:flex">
-        <aside className="hidden w-64 shrink-0 border-r border-line bg-surface px-4 py-5 tablet:sticky tablet:top-0 tablet:block tablet:h-dvh tablet:overflow-y-auto tablet:overscroll-contain">
-          <h2 className="mb-3 px-2 text-xs font-semibold tracking-wide text-muted">목차</h2>
+        <aside className="hidden w-64 shrink-0 border-r border-line px-6 py-5 tablet:sticky tablet:top-0 tablet:block tablet:h-dvh tablet:overflow-y-auto tablet:overscroll-contain">
+          <h2 className="mb-3 px-2 text-xs font-semibold tracking-normal text-muted">목차</h2>
           <TableOfContents />
         </aside>
-        <div className="min-w-0 flex-1 space-y-12 px-5 py-8 tablet:space-y-14 tablet:px-8">
+        <div className="min-w-0 flex-1 space-y-12 py-8 tablet:space-y-14 tablet:pl-8">
           <CatalogHero />
           {catalogEntries.map((entry, index) => (
             <DocSection key={entry.id} entry={entry} number={index + 1} />

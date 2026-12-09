@@ -16,7 +16,7 @@ import {
   tasksPath,
   webOrigin,
 } from './fixtures.mjs';
-import { verifyComposition } from './flows.mjs';
+import { verifyAutoTheme, verifyComposition } from './flows.mjs';
 
 const taskApi = `${bffPrefix}/api/v1/dashboard`;
 const changeApi = `${bffPrefix}/api/v1/auth/password-change`;
@@ -495,7 +495,7 @@ async function verifyTheme(page, context, browser, cookie) {
     'protected dark keyboard toggle',
   );
   const paths = ['/dashboard', tasksPath, settingsPath];
-  const widths = [320, 1280, 1468];
+  const widths = [320, 768, 1280, 1468];
   for (const [index, path] of paths.entries()) {
     const label = ['대시보드', '업무', '설정'][index];
     await page
@@ -551,11 +551,13 @@ async function verifyTheme(page, context, browser, cookie) {
     (await page.locator('html').getAttribute('data-theme')) === 'light',
     'protected light keyboard toggle persists',
   );
+  await verifyAutoTheme(page);
   return {
     visited: paths.length,
     widths,
     darkNewTab: true,
     firstPaintMatched: true,
+    autoFollowsOs: true,
     bannerCount: 1,
   };
 }

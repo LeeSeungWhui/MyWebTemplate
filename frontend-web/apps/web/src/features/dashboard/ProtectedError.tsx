@@ -11,14 +11,16 @@ import { Link } from '@tanstack/react-router';
 import { safeProtectedIssue } from './protectedIssue';
 
 /** @description BFF 오류 코드와 요청 ID만 제한적으로 노출하는 보호 화면 */
-function ProtectedError({ error }: { error: unknown }) {
+function ProtectedError({ error, standalone = false }: { error: unknown; standalone?: boolean }) {
   const { code, requestId } = safeProtectedIssue(error);
 
   return (
     <main
       id="main-content"
       tabIndex={-1}
-      className="mx-auto w-full max-w-[720px] space-y-4 px-5 py-12"
+      className={`w-full min-w-0 space-y-4 py-12 ${
+        standalone ? 'mx-auto max-w-shell px-5 tablet:px-8' : 'max-w-content'
+      }`}
     >
       <h1 className="text-heading font-semibold">작업 공간을 열 수 없습니다.</h1>
       <Alert tone="error">잠시 후 다시 시도해 주세요.</Alert>

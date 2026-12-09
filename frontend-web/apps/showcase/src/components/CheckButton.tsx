@@ -6,9 +6,10 @@
  */
 
 import { Button } from '@myweb/ui/Button';
+import type { ReactNode } from 'react';
 
 type CheckButtonProps = {
-  label: string;
+  label: ReactNode;
   checked: boolean;
   disabled?: boolean;
   onChange: (checked: boolean) => void;
@@ -24,11 +25,11 @@ function CheckButton({ label, checked, disabled, onChange }: CheckButtonProps) {
       aria-pressed={checked}
       onClick={() => onChange(!checked)}
     >
-      {label}
       <span
         aria-hidden="true"
-        className={`order-first grid size-3.5 shrink-0 place-items-center rounded-full border border-current ${checked ? 'after:h-2 after:w-1 after:-translate-y-px after:rotate-45 after:border-r-2 after:border-b-2 after:border-current' : ''}`}
+        className={`grid size-3.5 shrink-0 place-items-center rounded-[3px] border border-current ${checked ? 'after:h-2 after:w-1 after:-translate-y-px after:rotate-45 after:border-r-2 after:border-b-2 after:border-current' : ''}`}
       />
+      {label}
     </Button>
   );
 }

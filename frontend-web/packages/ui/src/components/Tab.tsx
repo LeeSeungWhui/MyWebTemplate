@@ -10,6 +10,9 @@ import { type KeyboardEvent, type ReactNode, useId, useState } from 'react';
 type TabItem = { id: string; label: string; content: ReactNode };
 type TabProps = { label: string; items: readonly TabItem[] };
 
+const tabClassName =
+  'relative -mb-px rounded-t-md border-b-2 border-transparent px-4 py-2.5 text-sm font-medium text-muted transition-colors hover:bg-surface-subtle/60 hover:text-content aria-selected:border-accent aria-selected:font-semibold aria-selected:text-accent aria-[current=page]:border-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent';
+
 /** @description 선택된 탭만 Tab 순서에 포함하고 방향키와 Home·End로 전환 */
 function Tab({ label, items }: TabProps) {
   const listId = useId();
@@ -40,7 +43,7 @@ function Tab({ label, items }: TabProps) {
             aria-controls={`${listId}-panel-${item.id}`}
             aria-selected={item.id === activeId}
             tabIndex={item.id === activeId ? 0 : -1}
-            className="relative -mb-px rounded-t-md border-b-2 border-transparent px-4 py-2.5 text-sm font-medium text-muted transition-colors hover:bg-surface-subtle/60 hover:text-content aria-selected:border-accent aria-selected:font-semibold aria-selected:text-accent"
+            className={tabClassName}
             onClick={() => setSelectedId(item.id)}
             onKeyDown={(event) => move(event, index)}
           >
@@ -65,4 +68,4 @@ function Tab({ label, items }: TabProps) {
   );
 }
 
-export { Tab };
+export { Tab, tabClassName };

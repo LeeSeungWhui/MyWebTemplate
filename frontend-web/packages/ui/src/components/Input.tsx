@@ -42,7 +42,7 @@ function Input({
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={fieldDescription(id, error, props['aria-describedby'])}
-        className={`min-h-10 w-full min-w-0 rounded-md border border-control bg-surface px-3 py-2 text-base text-content shadow-xs transition-colors placeholder:text-muted/70 hover:border-accent/60 focus:border-accent disabled:bg-surface-subtle disabled:opacity-60 aria-invalid:border-danger aria-invalid:bg-danger-soft/30 tablet:text-sm ${className ?? ''}`}
+        className={`min-h-10 w-full min-w-0 rounded-md border border-control bg-surface px-3 py-2 text-base text-content shadow-xs transition-colors placeholder:text-muted hover:border-accent/60 focus:border-accent disabled:bg-surface-subtle disabled:opacity-60 aria-invalid:border-danger aria-invalid:bg-danger-soft/30 tablet:text-sm ${className ?? ''}`}
         value={value}
         onChange={(event) => onValueChange(event.currentTarget.value)}
         onCompositionEnd={(event) => {

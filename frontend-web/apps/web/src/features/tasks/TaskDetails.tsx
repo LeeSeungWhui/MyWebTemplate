@@ -11,6 +11,7 @@ import { Skeleton } from '@myweb/ui/Skeleton';
 import { useQuery } from '@tanstack/react-query';
 import { getDataTemplateDetailApiV1DashboardDataIdGetOptions } from '../../lib/api/generated/@tanstack/react-query.gen';
 import type { Client } from '../../lib/api/generated/client';
+import { taskAmountFormat } from './taskStatus';
 
 /** @description 펼친 한 행의 제목과 독립적인 상세 조회·복구 상태 */
 function TaskDetails({ client, dataId }: { client: Client; dataId: number }) {
@@ -33,7 +34,7 @@ function TaskDetails({ client, dataId }: { client: Client; dataId: number }) {
       <p className="whitespace-pre-wrap wrap-anywhere break-keep">
         {details.data.result.description || '등록된 설명이 없습니다.'}
       </p>
-      <p>금액: {details.data.result.amount}</p>
+      <p>금액: {taskAmountFormat.format(details.data.result.amount)}</p>
     </div>
   );
 }

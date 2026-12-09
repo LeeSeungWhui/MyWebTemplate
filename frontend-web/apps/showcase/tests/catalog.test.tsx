@@ -58,12 +58,14 @@ test('renders the full v1 section order and 33 matching links with live v2 examp
   expect(Array.from(document.querySelectorAll('h1'), (node) => node.textContent)).toEqual([
     '컴포넌트 카탈로그',
   ]);
+  expect(main?.textContent).toContain('구현 카탈로그');
   const toc = document.querySelector('nav[aria-label="컴포넌트 목차"]');
   expect(toc).not.toBeNull();
   expect(Array.from(toc?.querySelectorAll('a') ?? [], (node) => node.hash)).toEqual(
     sectionIds.map((id) => `#${id}`),
   );
   const sections = [...document.querySelectorAll('section[id]')];
+  expect(sections).toHaveLength(33);
   expect(sections.map((section) => section.id)).toEqual(sectionIds);
   for (const section of sections) {
     const heading = document.getElementById(section.getAttribute('aria-labelledby') ?? '');
@@ -75,6 +77,12 @@ test('renders the full v1 section order and 33 matching links with live v2 examp
       section.id,
     ).not.toBeNull();
   }
+  expect(document.querySelector('#comboboxes input')?.getAttribute('placeholder')).toBe(
+    '팀 이름을 검색해 주세요',
+  );
+  expect(document.querySelector('#pagination nav')?.getAttribute('aria-label')).toBe(
+    '예제 작업 페이지 이동',
+  );
   const dataClass = document.querySelector('section#dataclass code')?.textContent;
   expect(dataClass).toContain('useEasyObjRef');
   expect(dataClass).toContain('useEasyListRef');

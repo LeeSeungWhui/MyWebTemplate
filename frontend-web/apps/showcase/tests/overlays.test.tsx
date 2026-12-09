@@ -33,6 +33,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { CheckButton } from '../src/components/CheckButton';
 import { Combobox } from '../src/components/Combobox';
 import { Tooltip } from '../src/components/Tooltip';
+import { AdminView } from '../src/routes/sample/admin/-view';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -156,12 +157,47 @@ test('the check button toggles without adding a character to its label', () => {
   const onChange = vi.fn();
   render(<CheckButton label="관심 등록" checked={false} onChange={onChange} />);
   const button = node('button[aria-pressed="false"]');
+  expect(button.textContent).toBe('관심 등록');
+  expect(button.querySelector('[aria-hidden="true"]')?.textContent).toBe('');
   click(button);
   expect(onChange).toHaveBeenCalledWith(true);
   render(<CheckButton label="관심 등록" checked onChange={onChange} />);
   expect(button.getAttribute('aria-pressed')).toBe('true');
   expect(button.textContent).toBe('관심 등록');
   expect(button.querySelector('[aria-hidden="true"]')?.textContent).toBe('');
+  click(button);
+  expect(onChange).toHaveBeenLastCalledWith(false);
+});
+
+test('admin role buttons retain member names for assistive technology and expose updated details', () => {
+  render(<AdminView />);
+  const name = [...container.querySelectorAll('button[aria-pressed] .sr-only')].find(
+    (label) => label.textContent === '정한울 ',
+  );
+  const role = name?.closest('button');
+  if (!role) throw new Error('Missing member-specific role button');
+  expect(role.textContent).toBe('정한울 관리자');
+  expect(role.querySelector('[aria-hidden="true"]')?.textContent).toBe('');
+  expect(role.getAttribute('aria-pressed')).toBe('false');
+  click(role);
+  expect(role.getAttribute('aria-pressed')).toBe('true');
+
+  const opener = node('button[aria-label="정한울 상세"]');
+  opener.focus();
+  click(opener);
+  const dialog = node<HTMLDialogElement>('dialog[open]');
+  expect(dialog.querySelector('h2')?.textContent).toBe('구성원 상세');
+  expect([...dialog.querySelectorAll('dl dt, dl dd')].map((item) => item.textContent)).toEqual([
+    '이름',
+    '정한울',
+    '팀',
+    '개발',
+    '역할',
+    '관리자',
+  ]);
+  click(node('dialog button[aria-label="닫기"]'));
+  expect(dialog.open).toBe(false);
+  expect(document.activeElement).toBe(opener);
 });
 
 test('an invalid combobox announces the field error and still selects a keyboard option', () => {

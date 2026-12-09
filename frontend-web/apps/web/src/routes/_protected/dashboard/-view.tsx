@@ -6,11 +6,16 @@
  */
 
 import { Badge } from '@myweb/ui/Badge';
+import { surfaceClassName } from '@myweb/ui/Card';
 import { Empty } from '@myweb/ui/Empty';
 import { Stat } from '@myweb/ui/Stat';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { taskStatusLabels } from '../../../features/tasks/taskStatus';
+import {
+  taskAmountFormat,
+  taskStatusLabels,
+  taskStatusTones,
+} from '../../../features/tasks/taskStatus';
 import { dataTemplateStatsApiV1DashboardStatsGetOptions } from '../../../lib/api/generated/@tanstack/react-query.gen';
 import type { Client } from '../../../lib/api/generated/client';
 import { recentTaskOptions } from './-loader';
@@ -35,15 +40,15 @@ function DashboardView({ client }: { client: Client }) {
     <main
       id="main-content"
       tabIndex={-1}
-      className="mx-auto w-full min-w-0 max-w-[1160px] space-y-8 px-5 py-8 tablet:px-8 desktop:py-12"
+      className="w-full min-w-0 max-w-content space-y-8 py-8 desktop:py-12"
     >
-      <header className="space-y-2">
+      <div className="space-y-2">
         <p className="text-sm font-semibold text-accent">작업 공간</p>
         <h1 className="text-title font-semibold">대시보드</h1>
         <p className="text-muted wrap-break-word break-keep">
           업무 현황과 최근에 등록한 항목을 확인하세요.
         </p>
-      </header>
+      </div>
       <section aria-label="업무 요약" className="grid grid-cols-2 gap-3 desktop:grid-cols-4">
         <Stat label="전체 업무" value={totalCount} />
         <Stat
@@ -54,7 +59,7 @@ function DashboardView({ client }: { client: Client }) {
           label="진행 중"
           value={statusSummaryList.find(({ status }) => status === 'running')?.count ?? 0}
         />
-        <Stat label="합계 금액" value={totalAmount} />
+        <Stat label="합계 금액" value={taskAmountFormat.format(totalAmount)} />
       </section>
       <section aria-labelledby="recent-tasks" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -71,14 +76,14 @@ function DashboardView({ client }: { client: Client }) {
             description="업무 목록에서 첫 업무를 등록해 보세요."
           />
         ) : (
-          <ul className="divide-y divide-line rounded-md border border-line bg-surface">
+          <ul className={`divide-y divide-line ${surfaceClassName}`}>
             {recentList.map((row) => (
               <li
                 key={row.id}
                 className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
               >
                 <span className="min-w-0 wrap-anywhere break-keep">{row.title}</span>
-                <Badge>{taskStatusLabels[row.status]}</Badge>
+                <Badge tone={taskStatusTones[row.status]}>{taskStatusLabels[row.status]}</Badge>
               </li>
             ))}
           </ul>

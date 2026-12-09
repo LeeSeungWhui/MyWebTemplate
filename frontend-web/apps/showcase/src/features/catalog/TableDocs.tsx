@@ -20,6 +20,7 @@ const columns: TableColumn<(typeof teamSummary)[number]>[] = [
   {
     id: 'done',
     label: '완료',
+    align: 'end',
     /** @description 완료 업무 수 셀 표시 */
     cell: (row) => row.completed,
   },

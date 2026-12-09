@@ -15,7 +15,12 @@ function ComboboxDocs() {
   const [ui, uiRef] = useEasyObjRef(() => ({ team: '' }));
   return (
     <div className="space-y-2">
-      <Combobox label="예제 팀 검색" options={channelOptions} {...bind(ui, () => uiRef, 'team')} />
+      <Combobox
+        label="예제 팀 검색"
+        placeholder="팀 이름을 검색해 주세요"
+        options={channelOptions}
+        {...bind(ui, () => uiRef, 'team')}
+      />
       <p className="text-sm text-muted">방향키로 항목을 탐색하고 Enter로 선택할 수 있습니다.</p>
     </div>
   );

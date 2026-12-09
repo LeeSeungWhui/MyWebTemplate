@@ -5,21 +5,24 @@
  * 설명: Showcase 문서, 테마 UI 및 공통 탐색
  */
 
-import { Button } from '@myweb/ui/Button';
 import { SkipToContent } from '@myweb/ui/SkipToContent';
+import { ThemeToggle } from '@myweb/ui/ThemeToggle';
 import { createRootRoute, HeadContent, Link, Scripts } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { applyTheme, readInitialTheme, type Theme } from '../lib/theme';
 import appStylesUrl from '../styles/app.css?url';
+
+const menuLinkClassName =
+  'rounded-md px-2.5 py-1.5 text-muted transition-colors hover:bg-surface-subtle hover:text-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent';
 
 /** @description SSR 테마 인계와 문서 공통 탐색 */
 function RootDocument({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme | undefined>(Route.useLoaderData());
 
   /** @description 선택한 호스트 테마의 쿠키 및 UI 반영 */
-  function selectTheme(value: Theme): void {
-    applyTheme(value);
-    setTheme(value);
+  function handleTheme(next?: Theme): void {
+    applyTheme(next);
+    setTheme(next);
   }
 
   return (
@@ -29,61 +32,41 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body className="min-h-dvh bg-page font-sans text-content antialiased">
         <SkipToContent />
-        <header className="border-b border-line bg-surface">
-          <div className="mx-auto flex max-w-[1468px] flex-wrap items-center justify-between gap-4 px-5 py-3 tablet:px-8">
-            <nav aria-label="주 메뉴" className="flex flex-wrap items-center gap-4 text-sm">
-              <Link to="/" className="font-semibold text-accent hover:underline">
+        <header className="flex min-h-header items-center border-b border-line bg-surface">
+          <div className="mx-auto flex w-full max-w-shell flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-2 tablet:px-8 desktop:flex-nowrap">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Link
+                to="/"
+                activeOptions={{ exact: true }}
+                className="py-2 font-semibold text-accent hover:underline"
+              >
                 MyWebTemplate Showcase
               </Link>
-              <Link
-                to="/sample"
-                className="rounded-md px-2.5 py-1.5 text-muted transition-colors hover:bg-surface-subtle hover:text-accent"
+              <nav
+                aria-label="주 메뉴"
+                className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm"
               >
-                샘플
-              </Link>
-              <Link
-                to="/portfolio"
-                className="rounded-md px-2.5 py-1.5 text-muted transition-colors hover:bg-surface-subtle hover:text-accent"
-              >
-                포트폴리오
-              </Link>
-              <Link
-                to="/component"
-                className="rounded-md px-2.5 py-1.5 text-muted transition-colors hover:bg-surface-subtle hover:text-accent"
-              >
-                컴포넌트
-              </Link>
+                <Link to="/sample" className={menuLinkClassName}>
+                  샘플
+                </Link>
+                <Link to="/portfolio" className={menuLinkClassName}>
+                  포트폴리오
+                </Link>
+                <Link to="/component" className={menuLinkClassName}>
+                  컴포넌트
+                </Link>
+              </nav>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
               <a
                 href={import.meta.env.VITE_SHOWCASE_CORE_ORIGIN}
                 referrerPolicy="no-referrer"
-                className="rounded-md px-2.5 py-1.5 text-muted transition-colors hover:bg-surface-subtle hover:text-accent"
+                className="rounded-md px-2.5 py-1.5 whitespace-nowrap text-muted transition-colors hover:bg-surface-subtle hover:text-accent"
               >
                 Core로 돌아가기
               </a>
-            </nav>
-            <fieldset
-              aria-label="화면 테마"
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-subtle p-1 whitespace-nowrap"
-            >
-              <Button
-                type="button"
-                tone="secondary"
-                size="sm"
-                aria-pressed={theme === 'light'}
-                onClick={() => selectTheme('light')}
-              >
-                라이트
-              </Button>
-              <Button
-                type="button"
-                tone="secondary"
-                size="sm"
-                aria-pressed={theme === 'dark'}
-                onClick={() => selectTheme('dark')}
-              >
-                다크
-              </Button>
-            </fieldset>
+              <ThemeToggle value={theme} onSelect={handleTheme} />
+            </div>
           </div>
         </header>
         {children}

@@ -77,7 +77,16 @@ function ResetPasswordView({ context }: { context: ApiRouteContext }) {
 
   /* 7. 렌더링 ==== */
   return (
-    <AuthScreen title="비밀번호 재설정" description="재설정 링크로 새 비밀번호를 설정하세요.">
+    <AuthScreen
+      title="비밀번호 재설정"
+      description="재설정 링크로 새 비밀번호를 설정하세요."
+      links={
+        <>
+          <Link to="/forgot-password">새 링크 요청</Link>
+          <Link to="/login">로그인으로 이동</Link>
+        </>
+      }
+    >
       {ui.completed && (
         <Alert tone="success">비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.</Alert>
       )}
@@ -115,14 +124,6 @@ function ResetPasswordView({ context }: { context: ApiRouteContext }) {
           </form.Subscribe>
         </form>
       )}
-      <div className="flex flex-wrap gap-4 text-sm text-accent">
-        <Link to="/forgot-password" className="py-1 underline">
-          새 링크 요청
-        </Link>
-        <Link to="/login" className="py-1 underline">
-          로그인으로 이동
-        </Link>
-      </div>
     </AuthScreen>
   );
 }

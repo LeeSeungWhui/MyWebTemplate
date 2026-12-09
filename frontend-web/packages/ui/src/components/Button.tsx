@@ -7,12 +7,17 @@
 
 import type { ComponentPropsWithRef } from 'react';
 
-type ButtonProps = ComponentPropsWithRef<'button'> & {
-  type: 'button' | 'submit' | 'reset';
+interface ButtonStyleOptions {
   tone?: 'primary' | 'secondary' | 'danger';
   size?: 'sm' | 'md' | 'lg';
-  loading?: boolean;
-};
+  className?: string;
+}
+
+type ButtonProps = ComponentPropsWithRef<'button'> &
+  ButtonStyleOptions & {
+    type: 'button' | 'submit' | 'reset';
+    loading?: boolean;
+  };
 
 const toneStyles = {
   primary: 'border-transparent bg-accent text-on-accent shadow-xs hover:bg-accent-hover',
@@ -26,6 +31,15 @@ const sizeStyles = {
   md: 'min-h-10 px-4 py-2 text-sm',
   lg: 'min-h-12 px-6 py-2.5 text-base',
 };
+
+/** @description 네이티브 버튼과 링크에서 공유하는 버튼 클래스 조합 */
+function buttonClassName({
+  tone = 'primary',
+  size = 'md',
+  className,
+}: ButtonStyleOptions = {}): string {
+  return `inline-flex items-center justify-center gap-2 rounded-md border font-medium transition-colors duration-150 disabled:opacity-55 ${toneStyles[tone]} ${sizeStyles[size]} ${className ?? ''}`;
+}
 
 /** @description 명시적인 폼 동작과 처리 중 중복 클릭 차단 */
 function Button({
@@ -46,7 +60,7 @@ function Button({
       aria-busy={loading ? true : props['aria-busy']}
       data-tone={tone}
       data-size={size}
-      className={`inline-flex items-center justify-center gap-2 rounded-md border font-medium transition-colors duration-150 disabled:opacity-55 ${toneStyles[tone]} ${sizeStyles[size]} ${className ?? ''}`}
+      className={buttonClassName({ tone, size, className })}
     >
       {loading ? '처리 중' : children}
     </button>
@@ -54,4 +68,4 @@ function Button({
 }
 
 export type { ButtonProps };
-export { Button };
+export { Button, buttonClassName };

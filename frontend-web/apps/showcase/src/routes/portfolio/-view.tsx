@@ -5,6 +5,8 @@
  * 설명: 포트폴리오 Showcase 화면
  */
 
+import { buttonClassName } from '@myweb/ui/Button';
+import { surfaceClassName } from '@myweb/ui/Card';
 import { Link } from '@tanstack/react-router';
 import { DemoPage } from '../../components/DemoPage';
 import { portfolioProjects } from '../../fixtures/overview';
@@ -20,20 +22,20 @@ function PortfolioView() {
     >
       <ul className="grid gap-3 tablet:grid-cols-3">
         {portfolioProjects.map((project) => (
-          <li
-            key={project.title}
-            className="space-y-2 rounded-md border border-line bg-surface p-4"
-          >
-            <p className="text-sm font-semibold text-accent">{project.subtitle}</p>
-            <h2 className="text-heading font-semibold">{project.title}</h2>
-            <p className="text-muted break-keep">{project.description}</p>
+          <li key={project.title} className={`min-w-0 ${surfaceClassName}`}>
+            <Link
+              to={project.to}
+              aria-label={project.title}
+              className="block h-full space-y-2 rounded-lg p-5 hover:text-accent"
+            >
+              <p className="text-sm font-semibold text-accent">{project.subtitle}</p>
+              <h2 className="text-heading font-semibold">{project.title}</h2>
+              <p className="text-muted wrap-break-word break-keep">{project.description}</p>
+            </Link>
           </li>
         ))}
       </ul>
-      <Link
-        to="/sample/portfolio"
-        className="inline-block min-h-11 py-2 font-medium text-accent underline"
-      >
+      <Link to="/sample/portfolio" className={buttonClassName()}>
         제안서 미리보기
       </Link>
     </DemoPage>

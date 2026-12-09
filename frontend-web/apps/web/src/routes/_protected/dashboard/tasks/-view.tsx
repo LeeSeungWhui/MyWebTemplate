@@ -7,6 +7,7 @@
 
 import { Badge } from '@myweb/ui/Badge';
 import { Button } from '@myweb/ui/Button';
+import { surfaceClassName } from '@myweb/ui/Card';
 import { Confirm } from '@myweb/ui/Confirm';
 import { Empty } from '@myweb/ui/Empty';
 import { Input } from '@myweb/ui/Input';
@@ -22,6 +23,7 @@ import {
   taskStatusLabels,
   taskStatusOptions,
   taskStatusSchema,
+  taskStatusTones,
 } from '../../../../features/tasks/taskStatus';
 import type { ApiRouteContext } from '../../../../lib/api/client';
 import {
@@ -141,9 +143,9 @@ function TasksView({ context, search, onSearch }: TasksViewProps) {
     <main
       id="main-content"
       tabIndex={-1}
-      className="mx-auto w-full min-w-0 max-w-[1160px] space-y-6 px-5 py-8 tablet:px-8 desktop:py-12"
+      className="w-full min-w-0 max-w-content space-y-6 py-8 desktop:py-12"
     >
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2">
           <p className="text-sm font-semibold text-accent">작업 공간</p>
           <h1 className="text-title font-semibold">업무 목록</h1>
@@ -160,9 +162,9 @@ function TasksView({ context, search, onSearch }: TasksViewProps) {
         >
           업무 추가
         </Button>
-      </header>
+      </div>
       <form
-        className="grid items-end gap-3 border-y border-line py-4 tablet:grid-cols-[minmax(140px,1fr)_minmax(116px,auto)_minmax(84px,auto)_auto]"
+        className="grid items-end gap-3 border-y border-line py-4 tablet:grid-cols-2 desktop:grid-cols-[minmax(140px,1fr)_minmax(116px,auto)_minmax(84px,auto)_auto]"
         onSubmit={applyFilter}
       >
         <Input id="task-filter" label="업무 검색" maxLength={100} {...keywordField} />
@@ -190,35 +192,36 @@ function TasksView({ context, search, onSearch }: TasksViewProps) {
             description="필터를 변경하거나 새 업무를 추가하세요."
           />
         ) : (
-          <ul className="grid gap-2">
+          <ul className={`divide-y divide-line ${surfaceClassName}`}>
             {dataTemplateList.map((row) => {
               const isExpanded = task.some((entry) => entry.id === row.id);
               const detailsId = `task-details-${row.id}`;
               return (
-                <li
-                  key={row.id}
-                  className="grid min-w-0 gap-3 rounded-md border border-line bg-surface p-3"
-                >
-                  <div className="flex flex-wrap items-start gap-2">
-                    <Button
+                <li key={row.id} className="grid min-w-0 gap-3 p-3 tablet:px-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
                       type="button"
-                      tone="secondary"
-                      className="min-w-0 flex-1 justify-start text-left wrap-anywhere break-keep"
+                      className="min-h-9 min-w-0 flex-1 rounded-sm text-left font-semibold wrap-anywhere break-keep hover:text-accent aria-expanded:text-accent"
                       aria-expanded={isExpanded}
                       aria-controls={detailsId}
                       onClick={() => toggleDetails(row.id)}
                     >
                       {row.title}
-                    </Button>
-                    <Badge>{taskStatusLabels[row.status]}</Badge>
+                    </button>
+                    <Badge tone={taskStatusTones[row.status]}>{taskStatusLabels[row.status]}</Badge>
                   </div>
-                  <div id={detailsId} hidden={!isExpanded}>
+                  <div
+                    id={detailsId}
+                    hidden={!isExpanded}
+                    className="rounded-md bg-surface-subtle p-3"
+                  >
                     {isExpanded && <TaskDetails client={client} dataId={row.id} />}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
                       tone="secondary"
+                      size="sm"
                       disabled={deleteMutation.isPending}
                       aria-label={`${row.title} 수정`}
                       onClick={() => {
@@ -230,6 +233,7 @@ function TasksView({ context, search, onSearch }: TasksViewProps) {
                     <Button
                       type="button"
                       tone="secondary"
+                      size="sm"
                       disabled={deleteMutation.isPending}
                       aria-label={`${row.title} 삭제`}
                       onClick={() => {
