@@ -99,6 +99,7 @@ function TaskEditor({ client, initial, onClose, onSaved }: TaskFormProps) {
     <Modal
       open
       title={initial ? '업무 수정' : '업무 추가'}
+      closeOnBackdrop={false}
       onClose={() => {
         if (!form.state.isSubmitting) onClose();
       }}
@@ -182,7 +183,7 @@ function TaskUpdateEditor({ dataId, ...props }: TaskEditorProps & { dataId: numb
   );
   if (details.isSuccess) return <TaskEditor {...props} initial={details.data.result} />;
   return (
-    <Modal open title="업무 수정" onClose={props.onClose}>
+    <Modal open title="업무 수정" closeOnBackdrop={false} onClose={props.onClose}>
       {details.isPending ? (
         <Skeleton />
       ) : (

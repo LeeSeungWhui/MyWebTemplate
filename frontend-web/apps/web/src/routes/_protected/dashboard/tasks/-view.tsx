@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/_protected/dashboard/tasks/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: 업무 조회, URL 필터 및 조합 중 입력을 보존하는 보호 화면
  */
 
@@ -263,18 +263,17 @@ function TasksView({ context, search, onSearch }: TasksViewProps) {
           onSaved={savedTask}
         />
       )}
-      {ui.dialog?.kind === 'delete' && (
-        <Confirm
-          open
-          title="업무 삭제"
-          message="이 업무를 삭제하면 되돌릴 수 없습니다."
-          confirmLabel="업무 삭제 확인"
-          onClose={closeDialog}
-          onConfirm={() => {
-            if (ui.dialog?.kind === 'delete') void deleteTask(ui.dialog.id);
-          }}
-        />
-      )}
+      <Confirm
+        open={ui.dialog?.kind === 'delete'}
+        title="업무 삭제"
+        message="이 업무를 삭제하면 되돌릴 수 없습니다."
+        tone="danger"
+        confirmLabel="업무 삭제 확인"
+        onClose={closeDialog}
+        onConfirm={() => {
+          if (ui.dialog?.kind === 'delete') void deleteTask(ui.dialog.id);
+        }}
+      />
       <Toast
         message={ui.toast}
         onClose={() => {

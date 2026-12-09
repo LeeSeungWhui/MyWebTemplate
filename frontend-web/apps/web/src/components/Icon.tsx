@@ -1,11 +1,22 @@
 /**
  * 파일명: src/components/Icon.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: 작은 상태와 방향 표시
  */
 
-const symbols = { check: '✓', close: '×', previous: '‹', next: '›', info: 'ℹ', warning: '!' };
+const symbols = {
+  check: '✓',
+  close: '×',
+  previous: '‹',
+  next: '›',
+  info: 'ℹ',
+  warning: '!',
+  error: '✕',
+  up: '↑',
+  copy: '⧉',
+  menu: '☰',
+};
 
 type IconProps = { name: keyof typeof symbols; label?: string };
 

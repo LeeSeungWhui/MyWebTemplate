@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/routes.test.ts
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: 생성된 라우트에서 아홉 화면의 초기 SSR 콘텐츠 검증
  */
 
@@ -23,7 +23,7 @@ test.each([
   ['/sample/admin', '윤바다'],
   ['/sample/portfolio', '리포트 제안서'],
   ['/portfolio', 'Weekly Pulse'],
-  ['/component', '오버레이 갤러리'],
+  ['/component', '컴포넌트 카탈로그'],
 ])('renders real fixture content for %s', async (path, marker) => {
   const history = createMemoryHistory({ initialEntries: [path] });
   const router = createRouter({ routeTree, history });

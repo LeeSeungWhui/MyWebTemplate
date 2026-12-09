@@ -2,7 +2,7 @@
 /**
  * 파일명: tests/coreComponents.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: Lean Core 컴포넌트의 접근성 및 입력 상호작용 검사
  */
 
@@ -10,11 +10,13 @@ import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Alert } from '../src/components/Alert';
+import { AlertDialog } from '../src/components/AlertDialog';
 import { Badge } from '../src/components/Badge';
 import { Button } from '../src/components/Button';
 import { Card } from '../src/components/Card';
 import { Checkbox } from '../src/components/Checkbox';
 import { Confirm } from '../src/components/Confirm';
+import type { DrawerSide } from '../src/components/DialogSurface';
 import { Drawer } from '../src/components/Drawer';
 import { Dropdown } from '../src/components/Dropdown';
 import { Empty } from '../src/components/Empty';
@@ -61,6 +63,12 @@ function node<T extends HTMLElement>(query: string): T {
 function click(element: HTMLElement): void {
   act(() => element.click());
 }
+
+/** @description 클릭 전에 포인터가 눌린 DOM 요소 지정 */
+function pointerDown(element: HTMLElement): void {
+  act(() => element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+}
+
 function press(
   element: HTMLElement,
   key: string,
@@ -306,10 +314,17 @@ test('Button prevents disabled submission and delegates enabled submission', () 
       <Button type="submit" disabled>
         금지
       </Button>
+      <Button type="submit" size="sm" tone="danger" loading>
+        삭제
+      </Button>
       <Button type="submit">제출</Button>
     </form>,
   );
   click(node('button[disabled]'));
+  const pending = node<HTMLButtonElement>('button[aria-busy="true"]');
+  expect(pending.disabled).toBe(true);
+  expect(pending.textContent).toBe('처리 중');
+  click(pending);
   expect(submit).not.toHaveBeenCalled();
   click(node('button:not([disabled])'));
   expect(submit).toHaveBeenCalledTimes(1);
@@ -382,48 +397,228 @@ test('Pagination cannot leave either edge and announces the active page', () => 
   expect(node('[role="status"]').textContent).toBe('1 / 2 페이지');
 });
 
-function OverlayExample({ kind, confirmed }: { kind: string; confirmed: () => void }) {
+/** @description 대화상자의 모든 열기·닫기 경로를 노출하는 제어 예제 */
+function OverlayExample({
+  kind,
+  confirmed,
+  side,
+  closeOnBackdrop,
+  onDismiss,
+}: {
+  kind: 'modal' | 'drawer' | 'confirm' | 'alert';
+  confirmed: () => void;
+  side?: DrawerSide;
+  closeOnBackdrop?: boolean;
+  onDismiss?: () => void;
+}) {
   const [open, setOpen] = useState(false);
-  const props = { open, title: '대화 제목', onClose: () => setOpen(false) };
+  /** @description 제어 열림 상태 해제 */
+  function onClose(): void {
+    onDismiss?.();
+    setOpen(false);
+  }
+  const props = { open, title: '대화 제목', onClose };
   return (
     <>
       <Button type="button" onClick={() => setOpen(true)}>
         열기
       </Button>
-      {kind === 'modal' && <Modal {...props}>본문</Modal>}
-      {kind === 'drawer' && <Drawer {...props}>본문</Drawer>}
+      {kind === 'modal' && (
+        <Modal {...props} closeOnBackdrop={closeOnBackdrop}>
+          <input aria-label="초안" defaultValue="초안" />
+        </Modal>
+      )}
+      {kind === 'drawer' && (
+        <Drawer {...props} side={side} collapseButton closeOnBackdrop={closeOnBackdrop}>
+          <p>본문</p>
+        </Drawer>
+      )}
       {kind === 'confirm' && <Confirm {...props} message="검토해 주세요." onConfirm={confirmed} />}
+      {kind === 'alert' && (
+        <AlertDialog open={open} message="처리했습니다." onClose={onClose} onConfirm={confirmed} />
+      )}
     </>
   );
 }
 
-test.each(['modal', 'confirm', 'drawer'])(
-  '%s closes on synthetic cancel or the close control and restores focus',
+test.each(['modal', 'drawer'] as const)(
+  '%s stays mounted during close and restores focus from Escape and its header control',
   (kind) => {
-    const confirmed = vi.fn();
-    render(<OverlayExample kind={kind} confirmed={confirmed} />);
+    render(<OverlayExample kind={kind} confirmed={vi.fn()} />);
+    const opener = node('button');
+    const dialog = node<HTMLDialogElement>('dialog');
+    const close = node('dialog button[aria-label="닫기"]');
+    expect(dialog.open).toBe(false);
+    opener.focus();
+    click(opener);
+    expect(dialog.open).toBe(true);
+    expect(document.activeElement).toBe(close);
+    const cancel = new Event('cancel', { bubbles: true, cancelable: true });
+    act(() => dialog.dispatchEvent(cancel));
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(dialog.open).toBe(false);
+    expect(document.activeElement).toBe(opener);
+    click(opener);
+    click(close);
+    expect(container.querySelector('dialog[open]')).toBeNull();
+    expect(container.querySelector('dialog')).toBe(dialog);
+    expect(document.activeElement).toBe(opener);
+  },
+);
+
+test('Modal ignores a drag from its input to the backdrop but closes on a backdrop click', () => {
+  render(<OverlayExample kind="modal" confirmed={vi.fn()} />);
+  click(node('button'));
+  const dialog = node<HTMLDialogElement>('dialog[open]');
+  pointerDown(node('dialog input'));
+  click(dialog);
+  expect(dialog.open).toBe(true);
+  pointerDown(dialog);
+  click(dialog);
+  expect(dialog.open).toBe(false);
+});
+
+test('A native Modal close updates its parent without echoing an effect-driven close', () => {
+  const dismissed = vi.fn();
+  render(<OverlayExample kind="modal" confirmed={vi.fn()} onDismiss={dismissed} />);
+  const opener = node('button');
+  opener.focus();
+  click(opener);
+  const dialog = node<HTMLDialogElement>('dialog[open]');
+  act(() => dialog.close());
+  expect(dismissed).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(opener);
+  click(opener);
+  expect(dialog.open).toBe(true);
+  act(() => dialog.dispatchEvent(new Event('close')));
+  expect(dialog.open).toBe(true);
+  expect(dismissed).toHaveBeenCalledTimes(1);
+  click(node('dialog button[aria-label="닫기"]'));
+  expect(dialog.open).toBe(false);
+  expect(dismissed).toHaveBeenCalledTimes(2);
+});
+
+test('Modal retains its form draft and respects backdrop opt-out', () => {
+  render(<OverlayExample kind="modal" closeOnBackdrop={false} confirmed={vi.fn()} />);
+  const opener = node('button');
+  const dialog = node<HTMLDialogElement>('dialog');
+  click(opener);
+  const draft = node<HTMLInputElement>('dialog input');
+  draft.value = '수정한 초안';
+  click(draft);
+  pointerDown(dialog);
+  click(dialog);
+  expect(dialog.open).toBe(true);
+  click(node('dialog button[aria-label="닫기"]'));
+  expect(dialog.open).toBe(false);
+  expect(dialog.contains(draft)).toBe(true);
+  click(opener);
+  expect(node<HTMLInputElement>('dialog[open] input').value).toBe('수정한 초안');
+});
+
+test.each(['left', 'right', 'top', 'bottom'] as const)(
+  'Drawer %s closes from its backdrop or collapse control, but not its body',
+  (side) => {
+    render(<OverlayExample kind="drawer" side={side} confirmed={vi.fn()} />);
     const opener = node('button');
     opener.focus();
     click(opener);
-    const dialog = node<HTMLDialogElement>('dialog');
+    const dialog = node<HTMLDialogElement>('dialog[open]');
+    expect(dialog.dataset.side).toBe(side);
+    click(node('dialog p'));
     expect(dialog.open).toBe(true);
-    expect(document.activeElement?.textContent).toBe('닫기');
-    act(() => dialog.dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true })));
-    expect(container.querySelector('dialog')).toBeNull();
+    pointerDown(dialog);
+    click(dialog);
+    expect(dialog.open).toBe(false);
     expect(document.activeElement).toBe(opener);
     click(opener);
-    click(node('dialog button'));
-    expect(container.querySelector('dialog')).toBeNull();
+    click(node('dialog button[aria-label="드로어 접기"]'));
+    expect(dialog.open).toBe(false);
     expect(document.activeElement).toBe(opener);
-    expect(confirmed).not.toHaveBeenCalled();
-    if (kind === 'confirm') {
-      click(opener);
-      click(node('dialog button:last-child:not([data-tone="secondary"])'));
-      expect(confirmed).toHaveBeenCalledTimes(1);
-      expect(container.querySelector('dialog')).toBeNull();
-    }
   },
 );
+
+test('Unmounting an open Drawer restores focus without an explicit close action', () => {
+  const closed = vi.fn();
+  render([
+    <button type="button" key="opener">
+      열기
+    </button>,
+  ]);
+  const opener = node('button');
+  opener.focus();
+  render([
+    <button type="button" key="opener">
+      열기
+    </button>,
+    <Drawer open title="작업" onClose={closed} key="drawer">
+      본문
+    </Drawer>,
+  ]);
+  const dialog = node<HTMLDialogElement>('dialog[open]');
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('닫기');
+  render([
+    <button type="button" key="opener">
+      열기
+    </button>,
+  ]);
+  expect(dialog.open).toBe(false);
+  expect(document.activeElement).toBe(opener);
+  expect(closed).not.toHaveBeenCalled();
+});
+
+test('Confirm focuses cancel, ignores its backdrop, and confirms only from the footer action', () => {
+  const confirmed = vi.fn();
+  render(<OverlayExample kind="confirm" confirmed={confirmed} />);
+  const opener = node('button');
+  opener.focus();
+  click(opener);
+  const dialog = node<HTMLDialogElement>('dialog[open][role="alertdialog"]');
+  const message = node('dialog p');
+  expect(message.id).not.toBe('');
+  expect(message.textContent).toBe('검토해 주세요.');
+  expect(dialog.getAttribute('aria-describedby')).toBe(message.id);
+  const [cancel, confirm] = dialog.querySelectorAll('button');
+  expect(dialog.querySelector('[aria-label="닫기"]')).toBeNull();
+  expect(cancel.textContent).toBe('취소');
+  expect(confirm.textContent).toBe('확인');
+  expect(document.activeElement).toBe(cancel);
+  pointerDown(dialog);
+  click(dialog);
+  expect(dialog.open).toBe(true);
+  click(cancel);
+  expect(dialog.open).toBe(false);
+  expect(confirmed).not.toHaveBeenCalled();
+  click(opener);
+  click(confirm);
+  expect(dialog.open).toBe(false);
+  expect(confirmed).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(opener);
+});
+
+test('AlertDialog has one confirmation action and no backdrop dismissal', () => {
+  const confirmed = vi.fn();
+  render(<OverlayExample kind="alert" confirmed={confirmed} />);
+  const opener = node('button');
+  opener.focus();
+  click(opener);
+  const dialog = node<HTMLDialogElement>('dialog[open][role="alertdialog"]');
+  expect(node('dialog h2').textContent).toBe('알림');
+  const message = node('dialog p');
+  expect(message.id).not.toBe('');
+  expect(message.textContent).toBe('처리했습니다.');
+  expect(dialog.getAttribute('aria-describedby')).toBe(message.id);
+  const actions = dialog.querySelectorAll('button');
+  expect(Array.from(actions, (action) => action.textContent)).toEqual(['확인']);
+  expect(document.activeElement).toBe(actions[0]);
+  pointerDown(dialog);
+  click(dialog);
+  expect(dialog.open).toBe(true);
+  click(actions[0]);
+  expect(dialog.open).toBe(false);
+  expect(confirmed).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(opener);
+});
 
 test('Dropdown keyboard activation, Escape, action and outside focus replace the live menu', () => {
   const selected = vi.fn();
@@ -483,6 +678,7 @@ test('Toast does not steal focus and cleans its DOM and Escape listener', () => 
   opener.focus();
   click(opener);
   expect(node('[role="status"]').textContent).toBe('저장했습니다.');
+  expect(node('[data-toast-surface]').classList.contains('z-30')).toBe(true);
   expect(document.activeElement).toBe(opener);
   const closeButton = node('[role="status"] + button');
   closeButton.focus();

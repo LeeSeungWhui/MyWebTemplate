@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/sample/admin/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-09
  * 설명: 관리자 데모 Showcase 화면
  */
 
@@ -34,7 +34,7 @@ function AdminView() {
   ];
 
   /* 3. UI·폼 ==== */
-  const [ui, uiRef] = useEasyObjRef(() => ({ detailId: '' }));
+  const [ui, uiRef] = useEasyObjRef(() => ({ detailId: '', detailOpen: false }));
   const uiObj = uiRef.current;
   const [member, memberRef] = useEasyListRef(() => members.map((member) => ({ ...member })));
   const memberList = memberRef.current;
@@ -64,6 +64,7 @@ function AdminView() {
           aria-label={`${row.name} 상세`}
           onClick={() => {
             uiObj.detailId = row.id;
+            uiObj.detailOpen = true;
           }}
         >
           상세
@@ -81,10 +82,10 @@ function AdminView() {
     >
       <EasyTable caption="구성원 권한" rows={member.map(memberRow)} columns={columns} />
       <Drawer
-        open={Boolean(detail)}
+        open={ui.detailOpen && Boolean(detail)}
         title="구성원 상세"
         onClose={() => {
-          uiObj.detailId = '';
+          uiObj.detailOpen = false;
         }}
       >
         {detail && (
