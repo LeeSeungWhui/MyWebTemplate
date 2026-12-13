@@ -1,51 +1,53 @@
 /**
  * 파일명: src/features/catalog/EmptyDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 데이터가 없을 때 안내와 복구 동작을 제공하는 예제
  */
 
 import { Button } from '@myweb/ui/Button';
 import { Empty } from '@myweb/ui/Empty';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
+import { type JSX, useState } from 'react';
 
-/** @description 데이터가 없을 때 안내와 복구 동작을 제공하는 예제 */
-function EmptyDocs() {
-  const [ui, uiRef] = useEasyObjRef(() => ({ restricted: true }));
-  const uiObj = uiRef.current;
-  if (!ui.restricted) {
+/**
+ * @description 데이터가 없을 때 안내와 복구 동작을 제공하는 예제
+ * @returns 필터 복구 동작이 있는 빈 상태
+ * @throws 없음
+ */
+const EmptyDocs = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [isRestricted, setIsRestricted] = useState(true);
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
+  if (!isRestricted) {
     return (
       <div className="space-y-2">
         <p role="status" className="text-sm text-success">
           조건을 초기화해 예제 업무 1건을 표시했습니다.
         </p>
-        <Button
-          type="button"
-          tone="secondary"
-          onClick={() => {
-            uiObj.restricted = true;
-          }}
-        >
+        <Button type="button" tone="secondary" onClick={() => setIsRestricted(true)}>
           조건 다시 적용
         </Button>
       </div>
     );
   }
   return (
-    <Empty
-      title="현재 필터의 결과 없음"
-      description="필터를 초기화하면 예제 업무가 다시 표시됩니다."
-    >
-      <Button
-        type="button"
-        onClick={() => {
-          uiObj.restricted = false;
-        }}
-      >
+    <Empty title="현재 필터의 결과 없음" description="필터를 초기화하면 예제 업무가 다시 표시됩니다.">
+      <Button type="button" onClick={() => setIsRestricted(false)}>
         필터 초기화
       </Button>
     </Empty>
   );
-}
+};
 
 export { EmptyDocs };

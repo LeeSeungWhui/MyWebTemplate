@@ -16,6 +16,8 @@ links:
 
 # QA Scenario: FE-WEB-RELEASE-001
 
+- 2026-12-12 갱신: V2-013의 실행 기준과 `PASS`는 당시 기록으로 보존한다. [새 표준 검증](QA-FE-WEB-START-004.md)은 V2-014와 이후 별도 승인된 릴리스 행에만 적용한다.
+
 - Unit: `docs/frontend-web/units/FE-WEB-RELEASE-001_final-three-way-prove-and-release.md` · Stage 4 / `V2-013`
 - [QA master](../ops/qa-master-test-cases.md) · TC-PROVE-001, TC-PROVE-002, TC-PROVE-003, TC-PROVE-004, TC-RELEASE-001
 - 대상: Core 4100 / https://web.localhost:4443, API 4101, 내부 4102(도입 이후), http://showcase.localhost:4110(V2-011부터). BACKEND_CONFIG=config.test.ini / mywebtemplate_test (PostgreSQL 17 단일 스토어; Redis/Valkey 미사용). 운영 접근은 승인된 TC-PROVE-004만. `frontend-app/**` 제외.

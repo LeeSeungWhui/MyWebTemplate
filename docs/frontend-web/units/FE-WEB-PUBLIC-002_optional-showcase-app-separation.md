@@ -282,6 +282,8 @@ source ./env.sh && pnpm -C frontend-web --filter @myweb/web exec biome check . &
 - 2026-12-08: `FE-WEB-AUTH-004` (`V2-009`) 및 `FE-WEB-DASHBOARD-002` (`V2-010`) Check R1 인계 — ① Core `tests/artifact/bffBoundary.test.ts` 및 `dashboard.mjs`에 비밀번호 변경 성공(200) 만료 헤더 / 실패(400·422·429·503) `Set-Cookie` 부재 회귀 단언 추가(`V2-010` P2-1). ② Showcase가 전 APP_ENV fixture-only로 분리됨에 따라 Core BFF `originPolicy.server.ts`에 잔존한 미사용 `/api/v1/sample/*` 허용 경로 정리. ③ Showcase `/component` 카탈로그에서 오버레이 전체(`Modal`/`Confirm`/`Drawer`/`Dropdown`/`Tooltip`/`Toast`)의 실제 브라우저 Escape·포커스 복구 스모크 포함(`V2-009` P2-1). ④ `artifact:test` 결과 JSON에 실행 시작 시각(`startedAt`)도 기록해 증거 재현성 강화.
 - 2026-12-08: `V2-011` 독립 Check R1(`CONDITIONAL_PASS`, P2 7) → Coder R2 → 독립 Check R2(`CONDITIONAL_PASS`, P0 0 / P1 0 / P2 1) → 메인 최종 검증 PASS. 영수증: `output/review/20261208-v2-011-fe-web-public-002-check-review.md`. R2에서 양 앱 Zod JIT 차단(`src/lib/schema.ts` + ESLint `no-restricted-imports`), 조작 중 CSP 수집·worker close 실측, `EasyEditor` `name`/`error`/`aria-invalid` 연결, Showcase 빌드 시 `SHOWCASE_ORIGIN` 주입 + 런타임 불일치/오타 `APP_ENV` fail-closed 차단, Core `VITE_SHOWCASE_URL` 2-Origin 빌드 검증을 완료했다. 비차단 `P2-N1`(`EasyEditor.tsx` 짝수 인덱스 표식 오인 방지 1줄 + 테스트)과 `O1`(`PdfViewer.tsx` 미사용 `isEvalSupported` 옵션 제거 및 명시 타이핑)은 `V2-012`로 인계한다. 운영 same-site Core BFF Origin POST 403 검증 및 Stage 4 LIVE Origin 별도 빌드(`NITRO_PORT=4010`)는 `V2-013` 체크리스트로 인계한다. Showcase `src/lib/theme.ts`의 1줄 Biome `noDocumentCookie` 억제는 Core `V2-009` 결정과 동일하게 수용한다.
 
+- 2026-12-12: Showcase는 9개 라우트·33개 카탈로그 섹션을 유지하면서 `extendForm` 확장 어댑터, `controls` raw control 루트, `useState`/`useImmer`, `rem` 전용 스타일로 전환하고 `valtio` 의존을 0건으로 만들었다. backend 호출 0·fixture-only 경계는 그대로다(`FE-WEB-START-004`).
+
 ## 18. 관련 문서
 
 - `docs/index.md`

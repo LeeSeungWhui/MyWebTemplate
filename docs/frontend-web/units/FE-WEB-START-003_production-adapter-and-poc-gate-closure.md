@@ -149,6 +149,8 @@ source ./env.sh && pnpm -C frontend-web --filter @myweb/web run build:nitro && p
 - 2026-12-07: `output/go-check/fe-web-start-003/poc-gate-verdict.json` (`all_passed: true`)을 Stage 2 진입 하드 게이트로 확정.
 - 2026-12-08: Go 구현(`ba52e133-d271-448e-b445-09b07f7a6c7c`) + 독립 Check 리뷰(`f74d0839-f6ed-4ff8-a51a-5f742b9bb925`, PASS 0 P0 / 0 P1 / 6 P2, Stage 2 진입 동의) + 메인 최종 검증 완료. Nitro vs srvx 동률 PASS → Nitro 채택(`build:prod`), `G1`–`G7` 전 항목 PASS(`all_passed: true`), 빌드 경고 0건. 비차단 P2-A/B/C/E는 Stage 3 첫 FE Unit(`V2-009` `FE-WEB-AUTH-004`)에서, P2-F(`docs/contracts/**` 추적)는 `V2-012`에서 일괄 해소.
 
+- 2026-12-12: 빌드 어댑터(`build:prod` = Nitro)와 `G1`–`G7` 판정은 유지된다. 규칙 정본만 `tanstack-start-rule-preset`으로 바뀌었고, `px`-only·Valtio Easy 계약은 `FE-WEB-START-004`에서 대체됐다. 이후 컴파일러/아티팩트 기준은 Core 8뷰 + Showcase 9뷰 + 도달 UI/form 어댑터다.
+
 ## 18. 관련 문서
 
 - `docs/index.md`

@@ -7,15 +7,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
-import {
-  ArtifactFailure,
-  authCookiePair,
-  bffPrefix,
-  check,
-  loginRequest,
-  tasksPath,
-  webOrigin,
-} from './fixtures.mjs';
+import { ArtifactFailure, authCookiePair, bffPrefix, check, loginRequest, tasksPath, webOrigin } from './fixtures.mjs';
 import { verifyAutoTheme, verifyComposition } from './flows.mjs';
 
 const taskApi = `${bffPrefix}/api/v1/dashboard`;
@@ -80,9 +72,7 @@ function observe(context, diagnostics, consoleKinds) {
       if (message.type() === 'warning') diagnostics.consoleWarnings += 1;
       if (message.type() !== 'error') return;
       const location = message.location().url;
-      const status = /Failed to load resource: the server responded with a status of (\d+)/.exec(
-        message.text(),
-      )?.[1];
+      const status = /Failed to load resource: the server responded with a status of (\d+)/.exec(message.text())?.[1];
       if (
         (location.startsWith(webOrigin + changeApi) && ['400', '429'].includes(status)) ||
         (location === `${webOrigin}/dashboard` && ['500', '503'].includes(status))
@@ -105,8 +95,7 @@ function observe(context, diagnostics, consoleKinds) {
 /** @description 요청·응답 관찰 뒤에만 상태 전환을 확인하는 폼 조작 */
 async function submit(page, action, path, method) {
   const response = page.waitForResponse(
-    (candidate) =>
-      new URL(candidate.url()).pathname === path && candidate.request().method() === method,
+    (candidate) => new URL(candidate.url()).pathname === path && candidate.request().method() === method,
   );
   await action.click();
   return response;
@@ -135,8 +124,7 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   await verifyComposition(context, page, titleField, title);
   await verifyComposition(context, page, details, description, false);
   check(
-    (await titleField.inputValue()) === title &&
-      (await details.inputValue()).trim() === description,
+    (await titleField.inputValue()) === title && (await details.inputValue()).trim() === description,
     'long Korean title and description survive IME',
   );
   await page.getByLabel('금액').fill('12.5');
@@ -150,8 +138,7 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
     await route.continue();
   });
   const added = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === taskApi && response.request().method() === 'POST',
+    (response) => new URL(response.url()).pathname === taskApi && response.request().method() === 'POST',
   );
   await page.getByRole('button', { name: '업무 저장' }).click();
   const pendingSave = page.getByRole('button', { name: '저장 중…' });
@@ -184,37 +171,33 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   const edit = page.getByRole('button', { name: `${title} 수정`, exact: true });
   await edit.click();
   await titleField.waitFor();
+  const updateApi = `${detailApi}/update`;
+  const deleteApi = `${detailApi}/delete`;
   const editedTitle = `${title} 수정됨`;
   await titleField.fill(editedTitle);
   await page.getByLabel('업무 상태').selectOption('done');
   check(
-    (
-      await submit(page, page.getByRole('button', { name: '업무 저장' }), detailApi, 'PUT')
-    ).status() === 200,
+    (await submit(page, page.getByRole('button', { name: '업무 저장' }), updateApi, 'POST')).status() === 200,
     'A browser updates live task',
   );
   const deleteButton = page.getByRole('button', { name: `${editedTitle} 삭제`, exact: true });
   await deleteButton.waitFor();
   const statuses = [];
-  for (const method of ['GET', 'PUT', 'DELETE']) {
-    const denied = await api(
-      tls,
-      detailApi,
-      cookieB,
-      method,
-      method === 'PUT' ? { title: '타 사용자 수정 시도' } : undefined,
-    );
+  for (const [method, path, body] of [
+    ['GET', detailApi, undefined],
+    ['POST', updateApi, { title: '타 사용자 수정 시도' }],
+    ['POST', deleteApi, undefined],
+  ]) {
+    const denied = await api(tls, path, cookieB, method, body);
     statuses.push(denied.status);
     await denied.body?.cancel();
-    check(denied.status === 404, `B ${method} cannot access live A task (HTTP ${denied.status})`);
+    check(denied.status === 404, `B ${method} ${path} cannot access live A task (HTTP ${denied.status})`);
   }
   const unchanged = await api(tls, detailApi, cookieA);
   check(unchanged.status === 200, 'A can still read same live ID');
   const { result: ownerRead } = await unchanged.json();
   check(
-    ownerRead.title === editedTitle &&
-      ownerRead.status === 'done' &&
-      ownerRead.description === description,
+    ownerRead.title === editedTitle && ownerRead.status === 'done' && ownerRead.description === description,
     'A task unchanged after B requests',
   );
   await deleteButton.click();
@@ -222,9 +205,7 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   await dismissOverlay(page, confirm, deleteButton);
   await deleteButton.click();
   check(
-    (
-      await submit(page, page.getByRole('button', { name: '업무 삭제 확인' }), detailApi, 'DELETE')
-    ).status() === 200,
+    (await submit(page, page.getByRole('button', { name: '업무 삭제 확인' }), deleteApi, 'POST')).status() === 200,
     'A confirms deletion',
   );
   await deleteButton.waitFor({ state: 'detached' });
@@ -235,6 +216,10 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   await page.waitForURL((url) => url.searchParams.get('pageSize') === '1');
   await page.getByRole('button', { name: '다음' }).click();
   await page.waitForURL((url) => url.searchParams.get('page') === '2');
+  check(
+    (await page.getByLabel('업무 검색').inputValue()) === '한글',
+    'page-only navigation preserves the submitted filter draft',
+  );
   const secondPage = context.newPage();
   await page.reload();
   await page.getByText('2 / 2 페이지', { exact: true }).waitFor();
@@ -244,9 +229,7 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   await verifyComposition(context, page, page.getByLabel('업무 검색'));
   await page.getByLabel('상태 필터').selectOption('ready');
   await page.getByRole('button', { name: '필터 적용' }).click();
-  await page.waitForURL(
-    (url) => url.searchParams.get('q') === '한글' && url.searchParams.get('status') === 'ready',
-  );
+  await page.waitForURL((url) => url.searchParams.get('q') === '한글' && url.searchParams.get('status') === 'ready');
   await restored.goto(page.url());
   await page.reload();
   check(
@@ -275,10 +258,7 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
 async function verifySettings(tls, page, cookie, phase) {
   phase('system tab');
   await page.goto(`${webOrigin}${settingsPath}?tab=system`);
-  check(
-    new URL(page.url()).searchParams.get('tab') === 'profile',
-    'system setting redirects to canonical profile',
-  );
+  check(new URL(page.url()).searchParams.get('tab') === 'profile', 'system setting redirects to canonical profile');
   const nav = page.getByRole('navigation', { name: '설정 탭' });
   check(
     (await nav.getByRole('link').count()) === 3 &&
@@ -287,16 +267,13 @@ async function verifySettings(tls, page, cookie, phase) {
   );
   phase('invalid tab');
   await page.goto(`${webOrigin}${settingsPath}?tab=unknown`);
-  check(
-    new URL(page.url()).searchParams.get('tab') === 'profile',
-    'unknown tab redirects to canonical profile',
-  );
+  check(new URL(page.url()).searchParams.get('tab') === 'profile', 'unknown tab redirects to canonical profile');
   phase('profile field');
   const name = page.getByLabel('이름', { exact: true });
   await name.fill('  변경된 프로필  ');
   const save = page.getByRole('button', { name: '프로필 저장' });
   phase('profile request');
-  check((await submit(page, save, profileApi, 'PUT')).status() === 200, 'profile save HTTP 200');
+  check((await submit(page, save, `${profileApi}/update`, 'POST')).status() === 200, 'profile save HTTP 200');
   phase('profile toast');
   await page.getByText('설정을 저장했습니다.', { exact: true }).waitFor();
   await page.keyboard.press('Escape');
@@ -317,7 +294,7 @@ async function verifySettings(tls, page, cookie, phase) {
   check((await email.isChecked()) === enabled, 'keyboard toggles email notification');
   check(
     (
-      await submit(page, page.getByRole('button', { name: '알림 설정 저장' }), profileApi, 'PUT')
+      await submit(page, page.getByRole('button', { name: '알림 설정 저장' }), `${profileApi}/update`, 'POST')
     ).status() === 200,
     'notification save HTTP 200',
   );
@@ -337,24 +314,17 @@ async function verifySettings(tls, page, cookie, phase) {
 }
 
 /** @description 동일 로그인 이름으로 이전·새 비밀번호 확인 상태만 확인 */
-async function verifyPasswordChange({
-  tls,
-  page,
-  client,
-  account,
-  cookie,
-  extraCookie,
-  controlCookie,
-  dbOperation,
-}) {
+async function verifyPasswordChange({ tls, page, client, account, cookie, extraCookie, controlCookie, dbOperation }) {
   const reset = randomBytes(32).toString('base64url');
   dbOperation('reset-token', [account.username, reset, false]);
   const before = dbOperation('password-state', [account.username]);
-  check(
-    before.sessions >= 2 && before.activeResets === 1,
-    'positive pre-change session and reset fixtures',
-  );
+  check(before.sessions >= 2 && before.activeResets === 1, 'positive pre-change session and reset fixtures');
+  let profileRequestCount = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === profileApi) profileRequestCount += 1;
+  });
   await page.goto(webOrigin + securityPath);
+  check(profileRequestCount === 0, 'security tab issues no profile request');
   await page.getByRole('heading', { name: '설정' }).waitFor();
   const current = page.getByLabel('현재 비밀번호', { exact: true });
   const replacement = page.getByLabel('새 비밀번호', { exact: true });
@@ -374,10 +344,7 @@ async function verifyPasswordChange({
   await confirmation.fill(newPassword);
   const rejected = await submit(page, save, changeApi, 'POST');
   check(rejected.status() === 400, 'wrong password HTTP 400');
-  check(
-    !(await rejected.headersArray()).some(({ name }) => name === 'set-cookie'),
-    '400 keeps SID',
-  );
+  check(!(await rejected.headersArray()).some(({ name }) => name === 'set-cookie'), '400 keeps SID');
   await page.getByText('현재 비밀번호가 일치하지 않습니다.', { exact: true }).waitFor();
   await page.waitForFunction(() => document.activeElement?.id === 'current-password');
   check(
@@ -393,29 +360,21 @@ async function verifyPasswordChange({
     await route.continue();
   });
   await current.fill(account.password);
-  const changed = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === changeApi,
-  );
+  const changed = page.waitForResponse((response) => new URL(response.url()).pathname === changeApi);
   await save.click();
   const pending = page.getByRole('button', { name: '변경 중…' });
   await pending.waitFor();
   check(await pending.isDisabled(), 'pending security submit disabled');
   await confirmation.press('Enter');
   const changedResponse = await changed;
-  check(
-    changedResponse.status() === 200 && requests === 1,
-    'successful password change submitted once',
-  );
+  check(changedResponse.status() === 200 && requests === 1, 'successful password change submitted once');
   const cookieHeader = new Headers();
   for (const entry of await changedResponse.headersArray()) {
     if (entry.name.toLowerCase() === 'set-cookie') cookieHeader.append('set-cookie', entry.value);
   }
   authCookiePair(cookieHeader, { expired: true });
   await page.waitForURL((url) => url.pathname === '/login');
-  check(
-    !(await client.cookies()).some(({ name }) => name === '__Host-sid'),
-    'browser removed expired SID',
-  );
+  check(!(await client.cookies()).some(({ name }) => name === '__Host-sid'), 'browser removed expired SID');
   const after = dbOperation('password-state', [account.username]);
   check(
     after.version === before.version + 1 &&
@@ -471,10 +430,7 @@ async function verifyRateLimit(page) {
   const save = page.getByRole('button', { name: '비밀번호 변경', exact: true });
   for (let count = 0; count <= 10; count += 1) {
     const response = await submit(page, save, changeApi, 'POST');
-    check(
-      !(await response.headersArray()).some(({ name }) => name === 'set-cookie'),
-      'failure keeps SID',
-    );
+    check(!(await response.headersArray()).some(({ name }) => name === 'set-cookie'), 'failure keeps SID');
     if (response.status() === 429) {
       const delay = await response.headerValue('retry-after');
       check(/^\d+$/.test(delay ?? ''), 'real 429 retains Retry-After');
@@ -490,28 +446,16 @@ async function verifyRateLimit(page) {
 async function verifyTheme(page, context, browser, cookie) {
   await page.getByRole('button', { name: '다크', exact: true }).focus();
   await page.keyboard.press('Enter');
-  check(
-    (await page.locator('html').getAttribute('data-theme')) === 'dark',
-    'protected dark keyboard toggle',
-  );
+  check((await page.locator('html').getAttribute('data-theme')) === 'dark', 'protected dark keyboard toggle');
   const paths = ['/dashboard', tasksPath, settingsPath];
   const widths = [320, 768, 1280, 1468];
   for (const [index, path] of paths.entries()) {
     const label = ['대시보드', '업무', '설정'][index];
-    await page
-      .getByRole('navigation', { name: '작업 공간' })
-      .getByRole('link', { name: label, exact: true })
-      .click();
+    await page.getByRole('navigation', { name: '작업 공간' }).getByRole('link', { name: label, exact: true }).click();
     await page.waitForURL((url) => url.pathname === path);
-    check(
-      (await page.locator('html').getAttribute('data-theme')) === 'dark',
-      'dark theme survives route navigation',
-    );
+    check((await page.locator('html').getAttribute('data-theme')) === 'dark', 'dark theme survives route navigation');
     await page.reload();
-    check(
-      (await page.locator('html').getAttribute('data-theme')) === 'dark',
-      'dark theme survives route reload',
-    );
+    check((await page.locator('html').getAttribute('data-theme')) === 'dark', 'dark theme survives route reload');
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       check(
@@ -532,12 +476,9 @@ async function verifyTheme(page, context, browser, cookie) {
     await painted.addCookies([{ name: 'mw-theme', value: 'dark', url: webOrigin, secure: true }]);
     const first = await painted.newPage();
     await first.goto(webOrigin + tasksPath);
-    const color = await first
-      .locator('body')
-      .evaluate((body) => getComputedStyle(body).backgroundColor);
+    const color = await first.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
     check(
-      color ===
-        (await other.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor)),
+      color === (await other.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor)),
       'protected first paint and hydrated colors agree',
     );
   } finally {
@@ -595,12 +536,7 @@ async function verifyOutage(tls, cookie, setSessionMode) {
 }
 
 /** @description 준비된 테스트 환경에서 완료한 흐름만 안전한 수치로 기록 */
-async function verifyDashboard(
-  tls,
-  browser,
-  accounts,
-  { setSessionMode, setDashboardFault, dbOperation },
-) {
+async function verifyDashboard(tls, browser, accounts, { setSessionMode, setDashboardFault, dbOperation }) {
   const [account, control] = accounts;
   const cookie = await loginRequest(tls, account);
   const extraCookie = await loginRequest(tls, account);
@@ -624,9 +560,7 @@ async function verifyDashboard(
     const landing = await guest.newPage();
     check((await landing.goto(webOrigin))?.status() === 200, 'guest home HTTP 200');
     await landing.getByRole('link', { name: '대시보드', exact: true }).click();
-    await landing.waitForURL(
-      (url) => url.pathname === '/login' && url.searchParams.get('returnTo') === '/dashboard',
-    );
+    await landing.waitForURL((url) => url.pathname === '/login' && url.searchParams.get('returnTo') === '/dashboard');
     const page = await member.newPage();
     check((await page.goto(webOrigin))?.status() === 200, 'member home HTTP 200');
     await page.getByRole('link', { name: '대시보드', exact: true }).click();
@@ -692,9 +626,7 @@ async function verifyDashboard(
     await controlPage.getByRole('button', { name: '로그아웃', exact: true }).click();
     await controlPage.waitForURL((url) => url.pathname === '/login');
     await controlPage.goto(webOrigin + tasksPath);
-    await controlPage.waitForURL(
-      (url) => url.pathname === '/login' && url.searchParams.get('returnTo') === tasksPath,
-    );
+    await controlPage.waitForURL((url) => url.pathname === '/login' && url.searchParams.get('returnTo') === tasksPath);
     result.logout = { protectedReentryBlocked: true };
     check(result.tasks.status !== 'FAIL', 'task smoke failed');
     step = 'browser diagnostics';

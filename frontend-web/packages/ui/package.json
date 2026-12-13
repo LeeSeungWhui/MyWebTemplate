@@ -32,18 +32,25 @@
     "./Textarea": "./src/components/Textarea.tsx",
     "./ThemeToggle": "./src/components/ThemeToggle.tsx",
     "./Toast": "./src/components/Toast.tsx",
+    "./buttonClassName": "./src/components/buttonClassName.ts",
+    "./fieldDescription": "./src/components/fieldDescription.ts",
+    "./form": "./src/form/useAppForm.ts",
+    "./surfaceClassName": "./src/components/surfaceClassName.ts",
+    "./tabClassName": "./src/components/tabClassName.ts",
     "./styles/base.css": "./src/styles/base.css"
   },
   "scripts": {
-    "quality": "biome check . && eslint src --max-warnings 0 && tsgo --noEmit"
+    "quality": "biome check . --error-on-warnings && eslint src --max-warnings 0 && tsgo --noEmit"
   },
   "peerDependencies": {
+    "@tanstack/react-form": "1.33.6",
     "react": "19.3.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@myweb/eslint-runner": "workspace:*",
     "@myweb/ui-tsgo": "link:tools/tsgo",
+    "@tanstack/react-form": "1.33.6",
     "@types/react": "19.3.3",
     "react": "19.3.1",
     "typescript": "7.0.2"

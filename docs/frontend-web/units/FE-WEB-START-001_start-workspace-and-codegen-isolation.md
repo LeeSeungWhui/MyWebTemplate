@@ -183,6 +183,8 @@ source ./env.sh && pnpm -C frontend-web --filter @myweb/web exec biome check . &
 - 2026-12-07: `attachOpenAPI` 호출 기반 완전한 OpenAPI 추출 계약으로 보정.
 - 2026-12-08: Go 구현(`4b26d7a4-54d4-4aeb-bbdc-290e79af7a4b`) + 독립 Check 리뷰(`9b3a9199-0d36-4beb-a9ca-a309b9680d4f`, PASS 0 P0 / 0 P1 / 5 P2) + 메인 최종 검증 완료. 비차단 P2-1(ESLint Babel 파서 `no-void-query-fn`·TS 7 peer 정리) 및 P2-2(`sdk.mjs` `baseUrl: false`)는 Query·transport 도입 전 `V2-002` 착수 시 함께 처리. `tools/tsgo`는 TS 7.0.2 `tsc` 바이너리 shim, Vitest는 Start/Compiler 플러그인과 분리 구성됨을 기록.
 
+- 2026-12-12: FE 규칙 정본을 `tanstack-start-rule-preset`(React Common Base v1.1 `RC-00`–`RC-29` + TanStack Start Extension v1.0 `TS-01`–`TS-10`)으로 전환했다. 본 Unit의 `TSTART-FE-032`/`TSTART-FE-036` 서술은 그 시점의 역사 기록이며, 활성 계약과 후속 Batch 경계는 `FE-WEB-START-004`가 소유한다.
+
 ## 18. 관련 문서
 
 - `docs/index.md`

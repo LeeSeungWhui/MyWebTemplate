@@ -188,6 +188,8 @@ source ./env.sh && pnpm -C frontend-web --filter @myweb/web exec biome check . &
 - 2026-12-08: `FE-WEB-AUTH-004` (`V2-009`) Check R1 P2 인계 묶음 반영 — ① **P2-5:** `src/routes/_protected/route.tsx`의 중복 `<header>` 배너를 제거해 루트 헤더와 1개 랜드마크로 통합. ② **P2-2:** 세션 저장소 503 장애 시 공개 랜딩 `/`은 HTTP 200 + 안전 배너 유지(AC-07), 보호 경로는 503 + `__Host-sid` 보존 유지(AC-05). ③ **P2-3/P2-4:** `Input`/`Textarea`/`Select` `aria-describedby` ID 병합 및 `Input.tsx` 한글 IME `keyCode === 229` 보강. ④ **P2-6:** `bffTransport.server.ts` `/auth/session` 429 `copyRetryAfter` 추가. ⑤ **P2-1/P2-9:** `coreComponents.test.tsx` 합성 `cancel` 테스트명 정정, `authPolicy.test.ts`·`coreComponents.test.tsx` HWI 헤더 추가, 빈 `frontend-web/apps/web/adapters/` 디렉터리 제거, 그리고 `/dashboard/tasks`·`/dashboard/settings`의 실제 브라우저 오버레이(Modal/Confirm/Toast) Escape·포커스 복구 스모크 포함.
 - 2026-12-08: `FE-WEB-DASHBOARD-002` (`V2-010`) 독립 Check R1 PASS (`P0 0 / P1 0 / P2 1`, `ready_for_prove: yes`, `output/review/20261208-v2-010-fe-web-dashboard-002-check-review.md`). V2-009 인계 7건 전원 해소, Core 8페이지 3파일 규격·Compiler 8/8·TLS 스모크 4/4·룰게이트 3종 0/0/0 확인. 비차단 `P2-1`(비밀번호 변경 실패 시 `Set-Cookie` 부재 회귀 단언 추가) 및 Core BFF 미사용 `/api/v1/sample/*` 허용목록 정리는 `FE-WEB-PUBLIC-002` (`V2-011`)로 인계.
 
+- 2026-12-12: tasks/settings 상태는 `useImmer`(중첩·목록·dialog·expansion)와 `useState`(스칼라)로, 폼은 `@myweb/ui/form` `useAppForm`으로, 공개 HTTP는 GET/POST(`/{id}/update`, bodyless `/{id}/delete`)로 전환됐다. Valtio Easy 계약은 superseded이며 활성 계약은 `FE-WEB-START-004`다.
+
 ## 18. 관련 문서
 
 - `docs/index.md`

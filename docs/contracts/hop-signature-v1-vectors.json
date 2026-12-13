@@ -53,6 +53,40 @@
       "canonicalClientIp": "198.51.100.7",
       "canonicalUtf8": "v1\npublic-api\nPOST\n/api/v1/auth/logout\n198.51.100.7\n123e4567-e89b-42d3-8456-426614174002\n1796691602\n202122232425262728292a2b2c2d2e2f",
       "signature": "1p6vgKR3HTvvw2n9BO4FAeywzucO2XMreaBDWJ8yFZQ"
+    },
+    {
+      "name": "public-v4-action-update",
+      "kid": "raw-test",
+      "secretBase64url": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "input": {
+        "aud": "public-api",
+        "method": "POST",
+        "pathWithQuery": "/api/v1/dashboard/42/update",
+        "clientIp": "198.51.100.7",
+        "requestId": "123e4567-e89b-42d3-8456-426614174003",
+        "tsUnixSec": 1796691603,
+        "nonceHex": "303132333435363738393a3b3c3d3e3f"
+      },
+      "canonicalClientIp": "198.51.100.7",
+      "canonicalUtf8": "v1\npublic-api\nPOST\n/api/v1/dashboard/42/update\n198.51.100.7\n123e4567-e89b-42d3-8456-426614174003\n1796691603\n303132333435363738393a3b3c3d3e3f",
+      "signature": "eVu6Yxe6kOKarKJqPm_Z4ZNzWwXUw54gSOosJ52vL9Y"
+    },
+    {
+      "name": "public-v4-action-delete",
+      "kid": "raw-test",
+      "secretBase64url": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "input": {
+        "aud": "public-api",
+        "method": "POST",
+        "pathWithQuery": "/api/v1/dashboard/42/delete",
+        "clientIp": "198.51.100.7",
+        "requestId": "123e4567-e89b-42d3-9456-426614174004",
+        "tsUnixSec": 1796691604,
+        "nonceHex": "404142434445464748494a4b4c4d4e4f"
+      },
+      "canonicalClientIp": "198.51.100.7",
+      "canonicalUtf8": "v1\npublic-api\nPOST\n/api/v1/dashboard/42/delete\n198.51.100.7\n123e4567-e89b-42d3-9456-426614174004\n1796691604\n404142434445464748494a4b4c4d4e4f",
+      "signature": "5Zn9hYxMHoiyd8MjrTyMSpMgLc2Qe8XpGwwZ6aQATlc"
     }
   ]
 }

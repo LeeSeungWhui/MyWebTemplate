@@ -1,29 +1,43 @@
 /**
  * 파일명: src/features/catalog/RadioboxDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 연결된 라디오 그룹에서 키보드로 우선순위 하나를 선택하는 예제
  */
 
+import { type JSX, useState } from 'react';
 import { Radiobox } from '../../components/Radiobox';
-import { priorityOptions } from '../../fixtures/overview';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
+import { showcaseFixtureObj } from '../../fixtures/overview';
 
-/** @description 연결된 라디오 그룹에서 키보드로 우선순위 하나를 선택하는 예제 */
-function RadioboxDocs() {
-  const [ui, uiRef] = useEasyObjRef(() => ({ priority: 'normal' }));
-  const uiObj = uiRef.current;
+/**
+ * @description 연결된 라디오 그룹에서 키보드로 우선순위 하나를 선택하는 예제
+ * @returns 우선순위 라디오 그룹
+ * @throws 없음
+ */
+const RadioboxDocs = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [priorityValue, setPriorityValue] = useState('normal');
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <Radiobox
       name="catalog-priority"
       label="우선순위 선택"
-      value={ui.priority}
-      options={priorityOptions}
-      onChange={(value) => {
-        uiObj.priority = value;
-      }}
+      value={priorityValue}
+      options={showcaseFixtureObj.priorityOptionList}
+      onChange={setPriorityValue}
     />
   );
-}
+};
 
 export { RadioboxDocs };

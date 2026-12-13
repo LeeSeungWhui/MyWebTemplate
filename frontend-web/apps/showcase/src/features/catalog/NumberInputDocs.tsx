@@ -1,17 +1,33 @@
 /**
  * 파일명: src/features/catalog/NumberInputDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 빈 값과 소수를 원문 문자열로 유지하는 범위 입력의 예제
  */
 
 import { NumberInput } from '@myweb/ui/NumberInput';
-import { bind } from '../../lib/easy/bind';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
+import { type JSX, useState } from 'react';
 
-/** @description 빈 값과 소수를 원문 문자열로 유지하는 범위 입력의 예제 */
-function NumberInputDocs() {
-  const [ui, uiRef] = useEasyObjRef(() => ({ percent: '12.5' }));
+/**
+ * @description 빈 값과 소수를 원문 문자열로 유지하는 범위 입력의 예제
+ * @returns 진행률 숫자 입력과 원문 안내
+ * @throws 없음
+ */
+const NumberInputDocs = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [percentText, setPercentText] = useState('12.5');
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <div className="space-y-2">
       <NumberInput
@@ -20,11 +36,12 @@ function NumberInputDocs() {
         min={0}
         max={100}
         step={0.5}
-        {...bind(ui, () => uiRef, 'percent')}
+        value={percentText}
+        onValueChange={setPercentText}
       />
-      <p className="text-sm text-muted">입력 원문: {ui.percent || '빈 값'}</p>
+      <p className="text-sm text-muted">입력 원문: {percentText || '빈 값'}</p>
     </div>
   );
-}
+};
 
 export { NumberInputDocs };

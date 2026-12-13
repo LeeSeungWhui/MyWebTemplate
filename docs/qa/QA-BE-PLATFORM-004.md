@@ -16,6 +16,8 @@ links:
 
 # QA Scenario: BE-PLATFORM-004
 
+- 2026-12-12 갱신: 실행 당시 `PASS` 행은 역사 증거로 유지한다. 공개 GET/POST 전용(`/{id}/update`, bodyless `/{id}/delete`) 및 오류 봉투 정규화의 현행 계약은 [QA-FE-WEB-START-004](QA-FE-WEB-START-004.md)(`TC-RCTS-002`, `TC-RCTS-003`)를 따른다.
+
 - Unit: `docs/backend/units/BE-PLATFORM-004_pydantic-v2-dto-and-openapi-ssot.md` · Stage 2 / `V2-007`
 - [QA master](../ops/qa-master-test-cases.md) · TC-BEASYNC-008, TC-BEASYNC-009, TC-ROUTE-002
 - 대상: Core 4100 / https://web.localhost:4443, API 4101, 내부 4102(도입 이후), http://showcase.localhost:4110(V2-011부터). BACKEND_CONFIG=config.test.ini / mywebtemplate_test (PostgreSQL 17 단일 스토어; Redis/Valkey 미사용). 운영 접근은 승인된 TC-PROVE-004만. `frontend-app/**` 제외.

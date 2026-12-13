@@ -1,178 +1,170 @@
 /**
  * 파일명: src/routes/sample/form/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
- * 설명: 신청 폼 Showcase 화면
+ * 갱신일: 2026-12-12
+ * 설명: 확장 폼 어댑터로 검증하는 Showcase 업무 신청 화면
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { Button } from '@myweb/ui/Button';
-import { useForm } from '@tanstack/react-form';
-import { CheckButton } from '../../../components/CheckButton';
-import { Combobox } from '../../../components/Combobox';
-import { DateInput } from '../../../components/DateInput';
+import { focusInvalidField } from '@myweb/ui/form';
+import { type JSX, useState } from 'react';
 import { DemoPage } from '../../../components/DemoPage';
-import { EasyEditor } from '../../../components/EasyEditor';
-import { Radiobox } from '../../../components/Radiobox';
-import { TimeInput } from '../../../components/TimeInput';
-import { channelOptions, editorSeed, priorityOptions } from '../../../fixtures/overview';
-import { useEasyObjRef } from '../../../lib/easy/useEasyObjRef';
+import { showcaseFixtureObj } from '../../../fixtures/overview';
+import { useAppForm } from '../../../lib/form/useAppForm';
 import { z } from '../../../lib/schema';
 
 const formSchema = z.object({
-  team: z.enum(channelOptions, { error: '목록에서 팀을 선택해 주세요.' }),
+  team: z.enum(showcaseFixtureObj.channelOptionList, { error: '목록에서 팀을 선택해 주세요.' }),
   priority: z.enum(['normal', 'urgent']),
   date: z.iso.date({ error: '날짜를 입력해 주세요.' }),
   time: z.iso.time({ precision: -1, error: '시간을 입력해 주세요.' }),
   isReminder: z.boolean(),
-  note: z
-    .string()
-    .trim()
-    .min(1, '신청 메모를 입력해 주세요.')
-    .max(2000, '신청 메모는 2000자 이하여야 합니다.'),
+  note: z.string().trim().min(1, '신청 메모를 입력해 주세요.').max(2000, '신청 메모는 2000자 이하여야 합니다.'),
 });
-const initial = {
+const SAMPLE_FORM_ID = 'sample-form';
+
+/** 신청 폼 값 계약 */
+interface FormValues {
+  /** 담당 팀 */
+  team: string;
+  /** 우선순위 */
+  priority: 'normal' | 'urgent';
+  /** 희망 날짜 */
+  date: string;
+  /** 희망 시간 */
+  time: string;
+  /** 리마인더 설정 여부 */
+  isReminder: boolean;
+  /** 신청 메모 */
+  note: string;
+}
+
+const INITIAL_FORM_VALUES: FormValues = {
   team: '',
   priority: 'normal',
   date: '',
   time: '',
   isReminder: false,
-  note: editorSeed,
+  note: showcaseFixtureObj.editorSeed,
 };
 
-/** @description 신청 폼 정적 데모 및 상호작용 화면 */
-function FormView() {
-  /* 3. UI·폼 ==== */
-  const [ui, uiRef] = useEasyObjRef(() => ({ summary: '', error: '' }));
-  const uiObj = uiRef.current;
-  const form = useForm({
-    defaultValues: initial,
+/**
+ * @description 확장 어댑터와 Zod 검증을 사용하는 업무 신청 정적 데모 화면
+ * @returns 서버 전송 없는 업무 신청 폼
+ * @throws 없음
+ */
+const FormView = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [summaryMessage, setSummaryMessage] = useState('');
+  const [feedbackError, setFeedbackError] = useState('');
+  const form = useAppForm({
+    defaultValues: INITIAL_FORM_VALUES,
     validators: { onSubmit: formSchema },
+    /** @description 오류를 안내하고 첫 잘못된 필드로 포커스 */
+    onSubmitInvalid: () => {
+      setSummaryMessage('');
+      setFeedbackError('표시된 필드를 확인해 주세요.');
+      focusInvalidField(SAMPLE_FORM_ID);
+    },
     /** @description Zod 검사 뒤 저장 결과를 현재 화면 메모리에만 기록 */
     onSubmit: ({ value }) => {
-      const parsed = formSchema.parse(value);
-      uiObj.error = '';
-      uiObj.summary = `${parsed.team} · ${parsed.date} ${parsed.time} · ${parsed.priority === 'urgent' ? '긴급' : '일반'}${parsed.isReminder ? ' · 리마인더' : ''}`;
-    },
-    /** @description 오류 요약을 안내하고 첫 잘못된 필드에 포커스 */
-    onSubmitInvalid: ({ formApi }) => {
-      uiObj.summary = '';
-      uiObj.error = '표시된 필드를 확인해 주세요.';
-      const first = Object.keys(formApi.getAllErrors().fields)[0];
-      const element = first && document.getElementsByName(first)[0];
-      if (element instanceof HTMLElement) element.focus();
+      const parsedValue = formSchema.parse(value);
+      setFeedbackError('');
+      setSummaryMessage(
+        `${parsedValue.team} · ${parsedValue.date} ${parsedValue.time} · ${parsedValue.priority === 'urgent' ? '긴급' : '일반'}${parsedValue.isReminder ? ' · 리마인더' : ''}`,
+      );
     },
   });
 
-  /* 7. 렌더링 ==== */
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <DemoPage
       label="샘플 03 · 입력"
       title="업무 신청 폼"
       description="유효성 검증과 다양한 제어 입력을 시험해 보세요. 이 폼은 서버로 전송되지 않습니다."
     >
-      <form
-        noValidate
-        className="grid max-w-[1040px] gap-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void form.handleSubmit();
-        }}
-      >
-        <section className="grid gap-3 border-b border-line pb-5 desktop:grid-cols-[240px_minmax(0,1fr)]">
-          <h2 className="text-base font-semibold">요청 정보</h2>
-          <div className="grid min-w-0 gap-4">
-            <form.Field name="team">
-              {(field) => (
-                <Combobox
-                  name={field.name}
-                  label="담당 팀"
-                  placeholder="팀 이름을 입력해 주세요"
-                  value={field.state.value}
-                  options={channelOptions}
-                  onValueChange={field.handleChange}
-                  error={field.state.meta.errors[0]?.message}
-                />
-              )}
-            </form.Field>
-            <form.Field name="priority">
-              {(field) => (
-                <Radiobox
-                  label="우선순위"
-                  name={field.name}
-                  value={field.state.value}
-                  options={priorityOptions}
-                  onChange={field.handleChange}
-                />
-              )}
-            </form.Field>
-          </div>
-        </section>
-        <section className="grid gap-3 border-b border-line pb-5 desktop:grid-cols-[240px_minmax(0,1fr)]">
-          <h2 className="text-base font-semibold">희망 일정</h2>
-          <div className="grid min-w-0 gap-4">
-            <div className="grid gap-3 tablet:grid-cols-2">
-              <form.Field name="date">
+      <form.AppForm>
+        <form
+          id={SAMPLE_FORM_ID}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (form.state.isSubmitting) return;
+            void form.handleSubmit();
+          }}
+          className="grid max-w-[65rem] gap-5"
+        >
+          <section className="grid gap-3 border-b border-line pb-5 desktop:grid-cols-[15rem_minmax(0,1fr)]">
+            <h2 className="text-base font-semibold">요청 정보</h2>
+            <div className="grid min-w-0 gap-4">
+              <form.AppField name="team">
                 {(field) => (
-                  <DateInput
-                    id="request-date"
-                    name={field.name}
-                    label="희망 날짜"
-                    value={field.state.value}
-                    onValueChange={field.handleChange}
-                    error={field.state.meta.errors[0]?.message}
+                  <field.Combobox
+                    id="request-team"
+                    label="담당 팀"
+                    placeholder="팀 이름을 입력해 주세요"
+                    options={showcaseFixtureObj.channelOptionList}
                   />
                 )}
-              </form.Field>
-              <form.Field name="time">
+              </form.AppField>
+              <form.AppField name="priority">
                 {(field) => (
-                  <TimeInput
-                    id="request-time"
-                    name={field.name}
-                    label="희망 시간"
-                    value={field.state.value}
-                    onValueChange={field.handleChange}
-                    error={field.state.meta.errors[0]?.message}
+                  <field.Radiobox
+                    id="request-priority"
+                    label="우선순위"
+                    options={showcaseFixtureObj.priorityOptionList}
                   />
                 )}
-              </form.Field>
+              </form.AppField>
             </div>
-            <form.Field name="isReminder">
+          </section>
+          <section className="grid gap-3 border-b border-line pb-5 desktop:grid-cols-[15rem_minmax(0,1fr)]">
+            <h2 className="text-base font-semibold">희망 일정</h2>
+            <div className="grid min-w-0 gap-4">
+              <div className="grid gap-3 tablet:grid-cols-2">
+                <form.AppField name="date">
+                  {(field) => <field.DateInput id="request-date" label="희망 날짜" />}
+                </form.AppField>
+                <form.AppField name="time">
+                  {(field) => <field.TimeInput id="request-time" label="희망 시간" />}
+                </form.AppField>
+              </div>
+              <form.AppField name="isReminder">
+                {(field) => (
+                  <div>
+                    <field.CheckButton id="request-reminder" label="리마인더 설정" />
+                  </div>
+                )}
+              </form.AppField>
+            </div>
+          </section>
+          <section className="grid gap-3 border-b border-line pb-5 desktop:grid-cols-[15rem_minmax(0,1fr)]">
+            <h2 className="text-base font-semibold">신청 내용</h2>
+            <form.AppField name="note">
               {(field) => (
-                <div>
-                  <CheckButton
-                    label="리마인더 설정"
-                    checked={field.state.value}
-                    onChange={field.handleChange}
-                  />
-                </div>
+                <field.EasyEditor id="request-note" label="신청 메모" initial={showcaseFixtureObj.editorSeed} />
               )}
-            </form.Field>
+            </form.AppField>
+          </section>
+          {feedbackError && <Alert tone="error">{feedbackError}</Alert>}
+          <div>
+            <form.SubmitButton label="데모 제출" pendingLabel="제출 중…" />
           </div>
-        </section>
-        <section className="grid gap-3 border-b border-line pb-5 desktop:grid-cols-[240px_minmax(0,1fr)]">
-          <h2 className="text-base font-semibold">신청 내용</h2>
-          <form.Field name="note">
-            {(field) => (
-              <EasyEditor
-                label="신청 메모"
-                name={field.name}
-                error={field.state.meta.errors[0]?.message}
-                initial={editorSeed}
-                value={field.state.value}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-        </section>
-        {ui.error && <Alert tone="error">{ui.error}</Alert>}
-        <div>
-          <Button type="submit">데모 제출</Button>
-        </div>
-        {ui.summary && <Alert tone="success">데모 접수: {ui.summary}</Alert>}
-      </form>
+          {summaryMessage && <Alert tone="success">데모 접수: {summaryMessage}</Alert>}
+        </form>
+      </form.AppForm>
     </DemoPage>
   );
-}
+};
 
 export { FormView };

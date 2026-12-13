@@ -1,32 +1,46 @@
 /**
  * 파일명: src/features/catalog/PaginationDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 페이지 번호로 표시 행이 달라지고 양 끝에서 이동이 제한되는 예제
  */
 
 import { Pagination } from '@myweb/ui/Pagination';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
+import { type JSX, useState } from 'react';
 
-const pages = ['1. 오늘 작업 검토', '2. 이번 주 작업 정리', '3. 다음 일정 등록'];
+const PAGE_TEXT_LIST = ['1. 오늘 작업 검토', '2. 이번 주 작업 정리', '3. 다음 일정 등록'];
 
-/** @description 페이지 번호로 표시 행이 달라지고 양 끝에서 이동이 제한되는 예제 */
-function PaginationDocs() {
-  const [ui, uiRef] = useEasyObjRef(() => ({ page: 1 }));
-  const uiObj = uiRef.current;
+/**
+ * @description 페이지 번호로 표시 행이 달라지고 양 끝에서 이동이 제한되는 예제
+ * @returns 현재 페이지 내용과 페이지 이동 컨트롤
+ * @throws 없음
+ */
+const PaginationDocs = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [pageNumber, setPageNumber] = useState(1);
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <div className="space-y-3">
-      <p className="border-b border-line pb-3 text-sm text-content">{pages[ui.page - 1]}</p>
+      <p className="border-b border-line pb-3 text-sm text-content">{PAGE_TEXT_LIST[pageNumber - 1]}</p>
       <Pagination
-        page={ui.page}
-        totalPages={pages.length}
+        page={pageNumber}
+        totalPages={PAGE_TEXT_LIST.length}
         label="예제 작업 페이지 이동"
-        onPageChange={(page) => {
-          uiObj.page = page;
-        }}
+        onPageChange={setPageNumber}
       />
     </div>
   );
-}
+};
 
 export { PaginationDocs };

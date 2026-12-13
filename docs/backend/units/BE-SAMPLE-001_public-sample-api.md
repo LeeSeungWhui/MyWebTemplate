@@ -103,6 +103,8 @@ FE-WEB-PUBLIC과 연계해 smoke한다.
 
 2026-07-13: 신규 초기화 환경의 업무 시드 날짜는 초기화 기준일의 최근 12일 범위로 생성한다. 기존 운영 DB는 수정하지 않으며, `dashboard.recentList`에서는 저장 제목과 기존 2026-02 시드 날짜가 모두 정확히 일치하는 행만 현재 기준 상대 날짜로 표시 보정한다. 사용자 생성·수정 행과 일반 업무 목록의 저장 날짜/검색 계약은 유지한다.
 
+- 2026-12-12 현재 이 Unit은 **역사 기록**이다. 활성 HTTP/DTO·오류 계약과 sample 표면은 `BE-PLATFORM-004` 및 `docs/contracts/api-v1.openapi.json`이 정본이며, sample 갱신·삭제도 `POST /{id}/update`·`POST /{id}/delete`만 쓴다(`FE-WEB-START-004`). 아래 v1 시점의 `PUT`/`DELETE` 목록은 그 당시 증거로 보존한다.
+
 ## 18. 관련 문서
 
 `BE-SAMPLE`, `FE-WEB-PUBLIC`, `QA-WEB-BACKEND-SMOKE`.

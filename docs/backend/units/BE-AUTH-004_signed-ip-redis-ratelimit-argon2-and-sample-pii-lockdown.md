@@ -196,6 +196,8 @@ source ./env.sh && cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYW
 - 2026-12-08 (Check R1 PASS — `output/review/20261208-v2-006-be-auth-004-check-review.md`): 독립 리뷰어 R1(`30f8c167`, Opus 5.5 XHigh) 판정 **PASS (`P0 0 / P1 0 / P2 5`)**, 조건부 `ready_for_prove` 동의. `P2-5` 문서 드리프트는 메인 문서 동기화로 즉시 반영. 잔여 P2 4건(`P2-1` 기동 시 `MYWEB_STATE_TAG_SECRET`/PG dialect 검증 및 설정 오류 코드 분리, `P2-2` 회귀·동시성 테스트 6건 보강, `P2-3` `verifyPassword` `PwdlibError` 처리, `P2-4` `0002_runtime_state_store` 컬럼명 `DB-NAME-003` 예외 등록 vs `HIT_CNT` 개명 결정)은 사용자 보고 및 결정에 따라 처리한다.
 - 2026-12-08 (Check R2 PASS — 사용자 확정 "0002 완전 순정 어휘 + R2 보강"): 사용자 지시에 따라 `0002_runtime_state_store` 전 컬럼·인덱스·SQL bind/alias를 `DB-NAME-001`~`010` 순정 어휘(`*_ID`/`*_CNT`/`*_DT`/`EXPIRE_DT`, 프로필 예외 0건)로 전환하고 R1 `P2-1`~`P2-5` 5건을 모두 보강 완료. 새 독립 리뷰어 R2(`81c23116`, Opus 5.5 XHigh) 판정 **PASS (`P0 0 / P1 0 / P2 3`)**, 승인 PG 17.12 pytest **739/739 (skip 0)**, `db-naming --all` 0/0/0(예외 0), BE+DB `--all` 기존 3건만. R2 잔여 소형 P2 3건은 후속 Unit으로 명시 인계: `P2-2`(`runtimeState.sql` DB 함수 2곳 대문자화)와 `P2-3`(`/readyz` 설정 오류 분기 `db: "skipped"`) → `BE-PLATFORM-004` (`V2-007`), `P2-1`(`frontend-web/apps/web/tools/artifact-test.mjs` `MYWEB_STATE_TAG_SECRET` 주입) → `FE-WEB-AUTH-004` (`V2-009`).
 
+- 2026-12-12: 인증 계열 공개 operation은 계속 `GET`(세션·me)과 `POST`(login/signup/reset/password-change)만 쓰며, Hop Signature canonical method도 uppercase `GET`/`POST`로 한정된다. Sample PII 차단·Argon2id/PyJWT 계약은 변경 없다(`FE-WEB-START-004`).
+
 ## 18. 관련 문서
 
 - `docs/index.md`

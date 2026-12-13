@@ -36,8 +36,9 @@ with TestClient(app) as client:
     overview = client.get(sample + '/overview')
     settings = client.get(sample + '/admin/settings')
     writes = [client.request(method, sample + path, json={}).status_code for method, path in (
-        ('POST', '/tasks'), ('PUT', '/tasks/1'), ('DELETE', '/tasks/1'), ('POST', '/forms'),
-        ('POST', '/admin/users'), ('PUT', '/admin/users/1'), ('PUT', '/admin/settings'),
+        ('POST', '/tasks'), ('POST', '/tasks/1/update'), ('POST', '/tasks/1/delete'), ('POST', '/forms'),
+        ('POST', '/admin/users'), ('POST', '/admin/users/1/update'), ('POST', '/admin/settings/update'),
+        ('PUT', '/tasks/1'), ('DELETE', '/tasks/1'), ('PUT', '/admin/users/1'), ('PUT', '/admin/settings'),
     )]
     payloads = overview.text + settings.text
     print(json.dumps({

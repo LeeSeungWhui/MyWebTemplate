@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/artifact/showcase.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-13
  * 설명: 독립 Showcase 빌드와 Core TLS 인증의 Go 전용 격리 검증
  */
 
@@ -70,9 +70,7 @@ async function withShowcase(appEnv, callback) {
     }
     check(ready, 'Showcase fixture-only artifact readiness');
     const result = await callback();
-    const outbound = (await readFile(trace, 'utf8'))
-      .split('\n')
-      .filter((line) => /connect\(.*AF_INET/.test(line));
+    const outbound = (await readFile(trace, 'utf8')).split('\n').filter((line) => /connect\(.*AF_INET/.test(line));
     check(outbound.length === 0, 'Showcase SSR outbound IPv4/IPv6 connect count');
     return { appEnv, ssrTcpConnect: outbound.length, ...result };
   } finally {
@@ -103,8 +101,7 @@ async function browserJourney(browser, account) {
   const diagnostics = [];
   const nonces = new Set();
   page.on('console', (event) => {
-    if (active && ['warning', 'error'].includes(event.type()))
-      diagnostics.push(event.text().split(':')[0]);
+    if (active && ['warning', 'error'].includes(event.type())) diagnostics.push(event.text().split(':')[0]);
   });
   page.on('pageerror', (error) => {
     if (active) diagnostics.push(error.name);
@@ -160,9 +157,7 @@ async function browserJourney(browser, account) {
         const metrics = page.getByRole('region', { name: '업무 지표', exact: true });
         const statRows = await metrics
           .locator('dl')
-          .evaluateAll((rows) =>
-            rows.map((row) => [...row.children].map((item) => item.textContent)),
-          );
+          .evaluateAll((rows) => rows.map((row) => [...row.children].map((item) => item.textContent)));
         check(
           JSON.stringify(statRows) ===
             JSON.stringify([
@@ -188,15 +183,9 @@ async function browserJourney(browser, account) {
     }
     await button(page, '다크').focus();
     await page.keyboard.press('Enter');
-    check(
-      (await page.locator('html').getAttribute('data-theme')) === 'dark',
-      'Showcase keyboard theme',
-    );
+    check((await page.locator('html').getAttribute('data-theme')) === 'dark', 'Showcase keyboard theme');
     await page.reload();
-    check(
-      (await page.locator('html').getAttribute('data-theme')) === 'dark',
-      'Showcase cookie SSR theme',
-    );
+    check((await page.locator('html').getAttribute('data-theme')) === 'dark', 'Showcase cookie SSR theme');
     const behaviors = { catalog: await catalog(page, context) };
     behaviors.dashboardChart = dashboardChart;
     behaviors.portfolio = await portfolioSpa(page);
@@ -209,9 +198,7 @@ async function browserJourney(browser, account) {
     await page.waitForLoadState('networkidle');
     const sidRequestCount = (
       await Promise.all(
-        requests.map(async (request) =>
-          /(?:^|;\s*)__Host-sid=/.test((await request.headerValue('cookie')) ?? ''),
-        ),
+        requests.map(async (request) => /(?:^|;\s*)__Host-sid=/.test((await request.headerValue('cookie')) ?? '')),
       )
     ).filter(Boolean).length;
     const sidResponseCount = (
@@ -225,10 +212,7 @@ async function browserJourney(browser, account) {
     ).filter(Boolean).length;
     const external = requests.filter((request) => new URL(request.url()).origin !== showcaseOrigin);
     check(!external.length, 'Showcase all browser requests same origin');
-    check(
-      !sidRequestCount && !sidResponseCount,
-      'Showcase all observer requests and responses carry zero SID',
-    );
+    check(!sidRequestCount && !sidResponseCount, 'Showcase all observer requests and responses carry zero SID');
     check(!diagnostics.length, `Showcase console: ${diagnostics.join(', ')}`);
     check(
       workers.length && workers.every((origin) => origin === showcaseOrigin),
@@ -238,10 +222,7 @@ async function browserJourney(browser, account) {
       active = false;
       await page.getByRole('link', { name: 'Core로 돌아가기', exact: true }).click();
       await page.waitForURL(`${webOrigin}/`);
-      check(
-        (await page.locator('html').getAttribute('data-theme')) === 'light',
-        'Core theme unchanged',
-      );
+      check((await page.locator('html').getAttribute('data-theme')) === 'light', 'Core theme unchanged');
       coreAfter = await positiveCore(page);
       await page.goto(webOrigin);
       await button(page, '로그아웃').click();
@@ -250,10 +231,7 @@ async function browserJourney(browser, account) {
       check(coreSignedOut === 401, 'Core protected API blocked after logout');
     }
     const csp = cspStats(journal, showcaseOrigin);
-    check(
-      csp.paths.length === routes.length && csp.violations === 0,
-      `Showcase CSP journal ${JSON.stringify(csp)}`,
-    );
+    check(csp.paths.length === routes.length && csp.violations === 0, `Showcase CSP journal ${JSON.stringify(csp)}`);
     return {
       routes: routes.length,
       directAndReload: routes.length * 2,
@@ -304,19 +282,13 @@ async function inspectDocument(page, response, title, nonces) {
       !/unsafe-inline|blob:/.test(policy),
     'strict Showcase CSP',
   );
-  check(
-    (await response.headerValue('cache-control')) === 'private, no-store',
-    'Showcase cache policy',
-  );
+  check((await response.headerValue('cache-control')) === 'private, no-store', 'Showcase cache policy');
   const scripts = [...markup.matchAll(/<script\b([^>]*)>/g)];
   check(
     scripts.length && scripts.every((match) => match[1].includes(`nonce="${nonce}"`)),
     `SSR HTML CSP script nonce match: ${title}`,
   );
-  check(
-    markup.includes(title) && !/\sstyle="/.test(markup),
-    `SSR title and no inline styles: ${title}`,
-  );
+  check(markup.includes(title) && !/\sstyle="/.test(markup), `SSR title and no inline styles: ${title}`);
   await page.getByRole('heading', { name: title, level: 1, exact: true }).waitFor();
 }
 
@@ -333,9 +305,7 @@ function observed(value, label) {
 
 /** @description 해당 페이지에서 현재 로딩한 전용 PDF worker 확인 */
 function pdfWorker(page) {
-  const candidates = page
-    .workers()
-    .filter((worker) => /\/assets\/pdf\.worker[^/]+\.js$/.test(worker.url()));
+  const candidates = page.workers().filter((worker) => /\/assets\/pdf\.worker[^/]+\.js$/.test(worker.url()));
   check(candidates.length === 1, 'exactly one active PDF worker');
   return candidates[0];
 }
@@ -357,10 +327,7 @@ async function portfolioSpa(page) {
       documentStart === (await page.evaluate(() => performance.timeOrigin)),
       'Link navigation stayed in the same document',
     ),
-    workerClosed: observed(
-      !page.workers().includes(worker),
-      'portfolio PDF worker closed on SPA navigation',
-    ),
+    workerClosed: observed(!page.workers().includes(worker), 'portfolio PDF worker closed on SPA navigation'),
   };
 }
 
@@ -376,20 +343,41 @@ async function crud(page) {
   await page.getByLabel('업무 제목').fill('편집된 데모 업무');
   await page.getByLabel('업무 상태').selectOption('완료');
   await button(page, '업무 저장').click();
-  await page.getByLabel('업무 검색').fill('편집된');
-  await page.getByLabel('상태 필터').selectOption('완료');
+  await button(page, '업무 추가').waitFor();
+  const keyword = page.getByLabel('업무 검색');
+  const status = page.getByLabel('상태 필터');
+  await keyword.fill('편집된');
+  await status.selectOption('완료');
+  await button(page, '검색').click();
+  await page.waitForURL(
+    (url) =>
+      url.pathname === '/sample/crud' &&
+      url.searchParams.get('keyword') === '편집된' &&
+      url.searchParams.get('status') === '완료',
+  );
   const edited = button(page, '편집된 데모 업무 삭제');
   await edited.waitFor();
+  const rows = page.getByRole('table', { name: '데모 업무' }).locator('tbody tr');
+  await rows.nth(1).waitFor({ state: 'detached' });
+  check(
+    (await rows.count()) === 1 && (await rows.first().getByRole('cell', { name: '완료', exact: true }).isVisible()),
+    'one matching completed row',
+  );
   const matchedEditedRow = await edited.isVisible();
-  await button(page, '편집된 데모 업무 삭제').click();
+  await edited.click();
   await button(page, '삭제 확인').click();
   const empty = page.getByText('표시할 항목이 없습니다.');
   await empty.waitFor();
   const emptyAfterDelete = await empty.isVisible();
-  await page.getByLabel('상태 필터').selectOption('');
+  check(
+    (await keyword.inputValue()) === '편집된' && (await status.inputValue()) === '완료',
+    'delete keeps the applied filters',
+  );
   await page.getByLabel('업무 제목').fill('다시 로드하면 제거');
   await button(page, '업무 추가').click();
   await button(page, '다시 로드하면 제거 수정').waitFor();
+  await page.waitForURL((url) => url.pathname === '/sample/crud' && url.search === '');
+  check((await keyword.inputValue()) === '' && (await status.inputValue()) === '', 'add resets both filter drafts');
   await page.reload();
   await button(page, '프로젝트 브리프 정리 수정').waitFor();
   return {
@@ -410,9 +398,11 @@ async function form(page) {
   await errorSummary.waitFor();
   const rejectedIncomplete = await errorSummary.isVisible();
   const team = page.getByRole('combobox', { name: '담당 팀' });
+  await page.waitForFunction(() => document.activeElement?.id === 'request-team');
   await team.fill('개');
   await team.press('ArrowDown');
   await team.press('Enter');
+  check((await team.inputValue()) === '개발', 'form confirms the selected team');
   await page.getByLabel('희망 날짜').fill('2026-12-09');
   await page.getByLabel('희망 시간').fill('13:30');
   await page.getByRole('radio', { name: '일반' }).press('ArrowRight');
@@ -423,15 +413,14 @@ async function form(page) {
   await button(page, '데모 제출').click();
   const noteError = page.getByRole('alert').filter({ hasText: '신청 메모를 입력해 주세요.' });
   await noteError.waitFor();
+  await page.waitForFunction(() => document.activeElement?.id === 'request-note');
   const noteInvalid = await note.evaluate((field) => {
     const description = field.getAttribute('aria-describedby');
     return {
       name: field.getAttribute('name'),
       invalid: field.getAttribute('aria-invalid') === 'true',
       focused: field === document.activeElement,
-      describedError: description
-        ? document.getElementById(description)?.textContent?.trim()
-        : null,
+      describedError: description ? document.getElementById(description)?.textContent?.trim() : null,
     };
   });
   check(
@@ -448,10 +437,7 @@ async function form(page) {
   });
   await result.waitFor();
   const acceptedValid = await result.isVisible();
-  const noteErrorCleared = observed(
-    (await noteError.count()) === 0,
-    'valid submission clears note error',
-  );
+  const noteErrorCleared = observed((await noteError.count()) === 0, 'valid submission clears note error');
   await note.fill('');
   await button(page, '데모 제출').click();
   await noteError.waitFor();
@@ -467,8 +453,7 @@ async function form(page) {
     acceptedValid,
     invalidResubmitClearedSuccess,
     reloadRestored: observed(
-      (await team.inputValue()) === '' &&
-        (await page.getByText('데모 접수: ', { exact: false }).count()) === 0,
+      (await team.inputValue()) === '' && (await page.getByText('데모 접수: ', { exact: false }).count()) === 0,
       'Form reload restores fixture',
     ),
   };
@@ -484,10 +469,7 @@ async function admin(page) {
   return {
     toggled,
     drawer,
-    reloadRestored: observed(
-      (await role.getAttribute('aria-pressed')) === 'false',
-      'admin reload restores fixture',
-    ),
+    reloadRestored: observed((await role.getAttribute('aria-pressed')) === 'false', 'admin reload restores fixture'),
   };
 }
 
@@ -519,10 +501,7 @@ async function catalog(page, context) {
     'CheckButton keyboard state',
   );
   await page.getByRole('radio', { name: '일반' }).press('ArrowRight');
-  const radiobox = observed(
-    await page.getByRole('radio', { name: '긴급' }).isChecked(),
-    'Radiobox arrow key',
-  );
+  const radiobox = observed(await page.getByRole('radio', { name: '긴급' }).isChecked(), 'Radiobox arrow key');
   await page.getByRole('radio', { name: '이메일 알림' }).press('ArrowRight');
   const radioButton = observed(
     await page.getByRole('radio', { name: '화면 알림' }).isChecked(),
@@ -534,10 +513,7 @@ async function catalog(page, context) {
   await time.fill('11:10');
   const dateInput = await date.inputValue();
   const timeInput = await time.inputValue();
-  check(
-    dateInput === '2026-12-09' && timeInput === '11:10',
-    'DateInput and TimeInput retain the entered values',
-  );
+  check(dateInput === '2026-12-09' && timeInput === '11:10', 'DateInput and TimeInput retain the entered values');
   const combo = page.getByRole('combobox', { name: '예제 팀 검색' });
   await verifyComposition(context, page, combo, '디자');
   await combo.press('ArrowDown');
@@ -594,9 +570,7 @@ function findChartBars(chart) {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const { width, height } = canvas;
     const bounds = canvas.getBoundingClientRect();
-    const pixels = new Uint32Array(
-      canvas.getContext('2d').getImageData(0, 0, width, height).data.buffer,
-    );
+    const pixels = new Uint32Array(canvas.getContext('2d').getImageData(0, 0, width, height).data.buffer);
     const palette = getComputedStyle(document.documentElement);
     const swatch = document.createElement('canvas');
     swatch.width = 2;
@@ -657,10 +631,7 @@ async function chartBehavior(page, title) {
   const figure = page.getByRole('figure', { name: title, exact: true });
   const series = button(figure, '진행 업무');
   await series.click();
-  const seriesSelected = observed(
-    (await series.getAttribute('aria-pressed')) === 'true',
-    'chart series selected',
-  );
+  const seriesSelected = observed((await series.getAttribute('aria-pressed')) === 'true', 'chart series selected');
   const september = button(figure, '9월: 18');
   const october = button(figure, '10월: 22');
   await september.focus();
@@ -722,10 +693,7 @@ async function editorBehavior(page) {
     await formatted.waitFor();
     const rendered = await formatted.isVisible();
     await button(page, '실행취소').click();
-    const undone = observed(
-      (await editor.inputValue()) === '실제 미리보기',
-      `editor Undo: ${label}`,
-    );
+    const undone = observed((await editor.inputValue()) === '실제 미리보기', `editor Undo: ${label}`);
     formatting.push({ label, tag, rendered, undone });
   }
   await editor.fill('**굵게 시작');
@@ -746,9 +714,7 @@ async function pdfBehavior(page) {
   const worker = pdfWorker(page);
   const canvas = page.getByRole('img', { name: '카탈로그 PDF 1 페이지' });
   const pixelsPainted = observed(
-    await canvas.evaluate(
-      (element) => element.getContext('2d').getImageData(40, 50, 1, 1).data[1] < 200,
-    ),
+    await canvas.evaluate((element) => element.getContext('2d').getImageData(40, 50, 1, 1).data[1] < 200),
     'PDF Canvas page drawn',
   );
   await button(page, '다음 페이지').click();
@@ -781,11 +747,9 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   let outcome;
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
   try {
-    const listeners = execFileSync(
-      'ss',
-      ['-H', '-ltn', '( sport = :4101 or sport = :4102 or sport = :4110 )'],
-      { encoding: 'utf8' },
-    );
+    const listeners = execFileSync('ss', ['-H', '-ltn', '( sport = :4101 or sport = :4102 or sport = :4110 )'], {
+      encoding: 'utf8',
+    });
     check(!listeners.trim(), 'backend and Showcase listeners initially off');
     const results = [];
     for (const env of ['dev', 'test', 'prod']) {
@@ -797,16 +761,10 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
             headers: { origin: showcaseOrigin },
           });
           await response.body?.cancel();
-          check(
-            response.status === 404,
-            'Showcase same-origin server functions denied before route',
-          );
+          check(response.status === 404, 'Showcase same-origin server functions denied before route');
           const themeBrowser = observeBrowserCsp(browser);
           const theme = await verifyTheme(themeBrowser, showcaseOrigin);
-          check(
-            theme.invalidCookieClearedInAuto,
-            'Showcase reselecting auto clears invalid cookie',
-          );
+          check(theme.invalidCookieClearedInAuto, 'Showcase reselecting auto clears invalid cookie');
           const themeCsp = themeBrowser.summary(showcaseOrigin);
           check(
             themeCsp.documents > 0 && themeCsp.violations === 0,
@@ -824,16 +782,13 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   } catch (error) {
     outcome = {
       status: 'FAIL',
-      reason:
-        error instanceof ArtifactFailure ? error.message : String(error.message).split('\n')[0],
+      reason: error instanceof ArtifactFailure ? error.message : String(error.message).split('\n')[0],
     };
     process.exitCode = 1;
   } finally {
     await browser.close();
   }
-  console.log(
-    JSON.stringify({ startedAt, ...outcome, finishedAt: new Date().toISOString() }, null, 2),
-  );
+  console.log(JSON.stringify({ startedAt, ...outcome, finishedAt: new Date().toISOString() }, null, 2));
 }
 
 export { verifyShowcasePair };

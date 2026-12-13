@@ -4,13 +4,21 @@ MyWebTemplate v2는 웹 서비스의 로그인, 대시보드, 업무 목록과 U
 
 | 경로 | 역할 |
 | --- | --- |
-| `frontend-web/apps/web` | Core: TanStack Start, Vite 8, React 19.3 + React Compiler, Tailwind v4, Valtio, TypeScript 7 |
+| `frontend-web/apps/web` | Core: TanStack Start, Vite 8, React 19.3 + React Compiler, Tailwind v4, `useState`/`useImmer`/`Zustand`, TypeScript 7 |
 | `frontend-web/apps/showcase` | 별도 호스트의 UI·CRUD 데모. 로컬 픽스처만 사용하며 Core 세션·API·DB와 연결하지 않음 |
 | `frontend-web/packages/api-codegen` | OpenAPI에서 Core SDK를 생성. TypeScript 6은 이 패키지에만 격리 |
 | `backend` | `uv`, Python 3.15(3.14 호환), FastAPI async, SQLAlchemy 2.1 + `asyncpg`, Alembic, PostgreSQL 17 단일 스토어 |
 | `frontend-app` | Web + Backend 확정 이후 포팅 예정. 현재 빌드·CI 대상 아님 |
 
 Next.js v1은 `archive/v1-next` 태그로 보존한다. v2는 Next.js, SQLite 또는 Redis에 의존하지 않는다.
+
+## 현재 FE 계약 (2026-12-12)
+
+- 규칙 정본: `tanstack-start-rule-preset` = React Common Base v1.1(`RC-00`–`RC-29`) + TanStack Start Extension v1.0(`TS-01`–`TS-10`). 유효 40개 ID, checklist 39개. Legacy `tanstack-start-frontend-rule-preset`은 사용하지 않는다.
+- HTTP: 공개 업무 operation은 `GET`/`POST`만. 갱신 `/{id}/update`, 삭제 bodyless `/{id}/delete`. 그 밖의 메서드는 BFF가 405로 거절한다.
+- API: `Api.loadData`(loader) / `Api.useGet` / `Api.usePost` 3-method facade + 중앙 `{code,message}` 오류 알람 + BFF safe error projection.
+- 폼·상태·스타일: `@myweb/ui/form` `useAppForm`(+Showcase `extendForm`), `useState`/`useImmer`/SSR 격리 `Zustand`, `rem` 전용(1–2px hairline 예외), 모든 컴포넌트 7섹션 마커.
+- 검증: `biome check . --error-on-warnings`, `eslint --max-warnings 0`, `tsgo`, `vitest`, 3-preset rule gate, Core OFF SBOM `--retired valtio`.
 
 ## 새 체크아웃 Quickstart (로컬 격리 환경)
 

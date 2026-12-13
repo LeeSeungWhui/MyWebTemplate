@@ -1,57 +1,58 @@
 /**
  * 파일명: src/lib/auth/session.ts
  * 작성자: LSH
- * 갱신일: 2026-12-08
- * 설명: Core 세션 변경 통지와 승인된 내부 복귀 경로 정책
+ * 갱신일: 2026-12-12
+ * 설명: 탭 간 신원 변경 통지와 요청별 캐시·알림 초기화
  */
 
 import type { QueryClient } from '@tanstack/react-query';
+import type { StoreApi } from 'zustand/vanilla';
+import type { NotificationState } from '../ui/notificationStore';
 
 const AUTH_CHANNEL = 'myweb:identity';
-const DASHBOARD_PAGE = '/dashboard';
-const returnPaths = {
-  [DASHBOARD_PAGE]: true,
-  '/dashboard/tasks': true,
-  '/dashboard/settings': true,
-};
 
-/** @description 허용된 보호 페이지의 경로 및 검색값만 유지하는 복귀 위치 */
-function sanitizeInternalPath(value: string | undefined): string {
-  if (!value || /[\\#]|[^!-~]/.test(value)) return DASHBOARD_PAGE;
-  const [path] = value.split('?', 1);
-  return Object.hasOwn(returnPaths, path) ? value : DASHBOARD_PAGE;
+/** 신원 변경 통지 계약 */
+interface IdentityChanges {
+  /** 다른 문서의 변경 수신 등록 */
+  subscribe: (onChange: () => void) => () => void;
+  /** 현재 문서와 다른 문서의 상태 초기화 */
+  notify: () => void;
 }
 
-type IdentityChanges = {
-  subscribe: (onChange: () => void) => () => void;
-  notify: () => void;
-};
-
-/** @description 탭마다 하나의 채널로 신원 변경 전파 및 본인 통지로 인한 이동 취소 방지 */
-function createIdentityChanges(queryClient: QueryClient): IdentityChanges {
-  let channel: BroadcastChannel | undefined;
+/**
+ * @description 탭마다 하나의 채널로 신원 변경 전파 및 본인 통지로 인한 이동 취소 방지
+ * @param queryClient - 요청별 Query 캐시
+ * @param notificationStore - 요청 트리 알림 스토어
+ * @returns 신원 변경 통지 핸들
+ * @throws 없음
+ */
+const createIdentityChanges = (
+  queryClient: QueryClient,
+  notificationStore: StoreApi<NotificationState>,
+): IdentityChanges => {
+  let authChannel: BroadcastChannel | undefined;
   return {
-    /** @description 현재 문서의 단일 수신 연결과 타 탭 캐시 폐기 */
-    subscribe(onChange) {
-      const opened = new BroadcastChannel(AUTH_CHANNEL);
-      channel = opened;
-      opened.onmessage = ({ data }) => {
-        if (data !== 'changed') return;
+    subscribe: (onChange: () => void): (() => void) => {
+      const openedChannel = new BroadcastChannel(AUTH_CHANNEL);
+      authChannel = openedChannel;
+      openedChannel.onmessage = ({ data: messageData }) => {
+        if (messageData !== 'changed') return;
         queryClient.clear();
+        notificationStore.getState().clearNotifications();
         onChange();
       };
       return () => {
-        opened.close();
-        channel = undefined;
+        openedChannel.close();
+        authChannel = undefined;
       };
     },
-    /** @description 현재 캐시를 비우고 동일 채널에서 다른 문서에만 통지 */
-    notify() {
+    notify: (): void => {
       queryClient.clear();
-      channel?.postMessage('changed');
+      notificationStore.getState().clearNotifications();
+      authChannel?.postMessage('changed');
     },
   };
-}
+};
 
 export type { IdentityChanges };
-export { createIdentityChanges, sanitizeInternalPath };
+export { createIdentityChanges };

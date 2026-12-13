@@ -164,6 +164,8 @@ source ./env.sh && python3 scripts/cli/qa_case_sync_pst.py . && /home/hwi/.hwi/r
 - 2026-12-08: `BE-AUTH-004` (`V2-006`) Check R2 메모 — `backend/config.example.ini`의 PostgreSQL 기본값 및 `[DATABASE_MIGRATOR]` 예시는 `V2-006` R2에서 선행 반영 완료. 본 Unit에서는 clean-clone quickstart 기준 최종 일치 여부 및 `MYWEB_STATE_TAG_SECRET` 문서·CI env 정합성까지 검증한다.
 - 2026-12-08: `V2-012` (`BE-PLATFORM-005`) Go + R1/R2 독립 Check 완료(`output/review/20261208-v2-012-be-platform-005-check-review.md`, R2 `CONDITIONAL_PASS` P0 0 / P1 0 / P2 3; `N-1` `READY-SET-COMPLETION:98` `archive/v1-next` SHA 복원 및 `N-3` 본문 §8 동기화 즉시 완료, `N-2` `seed_demo_user.py` `resolveRuntimeMode(config)` 정렬 및 re-pin frontmatter-only 문구는 `V2-013` Go 선행 보강으로 인계). 로컬 커밋 `1f36327` (`git push` 없음), `actionlint` v1.7.12 오류 0, Python 3.14.5·3.15.2 각각 766/766 PASS(skip 0, warn 0), 클린 클론 + 활성 체크아웃 re-pin 전 게이트 0/0/0 확인.
 
+- 2026-12-12: CI·재현성 기준에 `biome check . --error-on-warnings`, 39개 RC/TS 원장, Core OFF `check_ui_artifact.py ssr ... --sbom ... --retired valtio`, doc/QA sync가 추가됐다. GitHub-hosted 러너의 `not_applicable_hosted_runner` 정책과 hwiServer 로컬 차단 게이트 우선 원칙은 그대로다.
+
 ## 18. 관련 문서
 
 - `docs/index.md`

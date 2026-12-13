@@ -16,10 +16,10 @@ def testDetectLocalePreservesHeaderOrderForEqualQuality():
     assert detectLocale(LocaleRequest("en;q=0.7, ko;q=0.7")) == "en"
 
 
-def testDetectLocaleFallsBackToEnglishForUnsupportedRanges():
-    assert detectLocale(LocaleRequest("*")) == "en"
-    assert detectLocale(LocaleRequest("ja-JP, fr;q=0.8")) == "en"
-    assert detectLocale(LocaleRequest("ko;q=invalid, en;q=0")) == "en"
+def testDetectLocaleDefaultsToKoreanUnlessExcluded():
+    for value in (None, "", "*", "ja-JP, fr;q=0.8", "ko;q=invalid, en;q=0", "en;q=0"):
+        assert detectLocale(LocaleRequest(value)) == "ko"
+    assert detectLocale(LocaleRequest("ko;q=0")) == "en"
 
 
 def testDetectLocaleRejectsMalformedRangesAndDuplicateQuality():
@@ -46,6 +46,10 @@ def testAuthMessageCatalogContainsExactEnglishAndKoreanValues():
         ),
         "error.server_error": ("server error", "서버 오류가 발생했습니다"),
         "auth.user_exists": ("user already exists", "이미 가입된 사용자입니다"),
+        "auth.current_password_invalid": ("current password is invalid", "현재 비밀번호가 올바르지 않습니다"),
+        "auth.password_reset_invalid": (
+            "password reset link is invalid or expired", "비밀번호 재설정 링크가 올바르지 않거나 만료되었습니다",
+        ),
         "auth.refresh_missing": ("refresh token missing", "리프레시 토큰이 없습니다"),
         "auth.refresh_invalid": (
             "invalid refresh token",

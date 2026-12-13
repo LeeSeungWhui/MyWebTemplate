@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 import uvicorn
 from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
@@ -33,6 +34,16 @@ from service import AuthService
 
 LOOPBACK_HOST = "127.0.0.1"
 PRIVATE_PREFIX = "/internal/bff-session"
+PRIVATE_STATUS_CODES = {404: "HTTP_404_NOT_FOUND", 405: "HTTP_405_METHOD_NOT_ALLOWED", 500: "HTTP_500_INTERNAL"}
+PRIVATE_STATUS_MESSAGES = {
+    400: "요청이 올바르지 않습니다",
+    404: "요청한 리소스를 찾을 수 없습니다",
+    405: "허용되지 않은 요청 방식입니다",
+    422: "잘못된 입력입니다",
+    500: "서버 오류가 발생했습니다",
+    503: "서비스를 일시적으로 사용할 수 없습니다",
+}
+DEFAULT_PRIVATE_MESSAGE = "요청을 처리할 수 없습니다"
 
 
 def validateSessionConfiguration(config: ConfigParser) -> tuple[str, str, SessionKeys] | None:
@@ -82,9 +93,19 @@ def privateError(status: int, code: str, message: str, *, headers: Mapping[str, 
     return JSONResponse(status_code=status, content=errorResponse(message=message, code=code), headers=headers)
 
 
+def privateStatusDefaults(status: int) -> tuple[str, str]:
+    """Resolve the controlled private code and message for an HTTP status."""
+    return (
+        PRIVATE_STATUS_CODES.get(status, f"HTTP_{status}"),
+        PRIVATE_STATUS_MESSAGES.get(status, DEFAULT_PRIVATE_MESSAGE),
+    )
+
+
 def unauthorized() -> JSONResponse:
     """Converge invalid credentials, expired sessions and revoked SIDs."""
-    return privateError(401, "AUTH_401_INVALID", "invalid credentials or session", headers={"WWW-Authenticate": "Bearer"})
+    return privateError(
+        401, "AUTH_401_INVALID", "인증 정보 또는 세션이 올바르지 않습니다", headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
 class SessionPayloadRoute(JsonPayloadRoute):
@@ -115,14 +136,14 @@ async def enforcePrivateHop(request: Request, call_next: RequestResponseEndpoint
     except ServiceError as exc:
         if exc.code == "DB_NOT_READY":
             exc = ServiceError("AUTH_503_DB_NOT_READY")
-        response = buildMappedErrorResponse(exc, includeNoStore=True) or privateError(500, "HTTP_500_INTERNAL", "internal server error")
+        response = buildMappedErrorResponse(exc, includeNoStore=True) or privateError(500, "HTTP_500_INTERNAL", "서버 오류가 발생했습니다")
     except RuntimeStateConfigurationError:
-        response = privateError(503, "AUTH_503_RUNTIME_CONFIG", "runtime state configuration is invalid")
+        response = privateError(503, "AUTH_503_RUNTIME_CONFIG", "서버 설정이 올바르지 않습니다")
     except SQLAlchemyError:
-        response = privateError(503, "AUTH_503_DB_NOT_READY", "database not ready")
+        response = privateError(503, "AUTH_503_DB_NOT_READY", "데이터베이스가 준비되지 않았습니다")
     except Exception as exc:
         logger.error("private session request failed: requestId=%s error=%s", requestId, type(exc).__name__)
-        response = privateError(500, "HTTP_500_INTERNAL", "internal server error")
+        response = privateError(500, "HTTP_500_INTERNAL", "서버 오류가 발생했습니다")
     finally:
         resetRequestId(context)
     response.headers["Cache-Control"] = "no-store"
@@ -133,7 +154,14 @@ async def enforcePrivateHop(request: Request, call_next: RequestResponseEndpoint
 @app.exception_handler(HTTPException)
 async def protocolError(request: Request, exc: HTTPException) -> JSONResponse:
     """Retain HTTP protocol headers without returning framework error bodies."""
-    return privateError(exc.status_code, f"HTTP_{exc.status_code}", str(exc.detail), headers=exc.headers)
+    code, message = privateStatusDefaults(exc.status_code)
+    return privateError(exc.status_code, code, message, headers=exc.headers)
+
+
+@app.exception_handler(RequestValidationError)
+async def privateValidationError(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Keep private validation failures on the shared safe envelope."""
+    return privateError(422, "AUTH_422_INVALID_INPUT", "잘못된 입력입니다")
 
 
 @router.post("/login", response_model=SuccessResponse[BffLoginResult], response_model_exclude_unset=True)

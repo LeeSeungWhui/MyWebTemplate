@@ -328,6 +328,7 @@ def testPasswordResetCompleteConvergesInvalidTokenAndValidatesBody(monkeypatch):
 
     assert invalidResponse.status_code == 400
     assert invalidResponse.json()["code"] == "AUTH_400_RESET_INVALID_OR_EXPIRED"
+    assert invalidResponse.json()["message"] == "비밀번호 재설정 링크가 올바르지 않거나 만료되었습니다"
     assert malformedResponse.status_code == 422
     assert malformedResponse.json()["code"] == "AUTH_422_INVALID_INPUT"
 
@@ -414,6 +415,7 @@ def testPasswordChangeMismatchPrechecksCanonicalUserAndIpThenCommits(monkeypatch
 
     assert response.status_code == 400
     assert response.json()["code"] == "AUTH_400_CURRENT_PASSWORD_INVALID"
+    assert response.json()["message"] == "현재 비밀번호가 올바르지 않습니다"
     assert events == [
         ("reserve", "testclient", "demo@example.com", "auth.password_change"),
         ("service", "  DEMO@EXAMPLE.COM  ", "wrong-password"),

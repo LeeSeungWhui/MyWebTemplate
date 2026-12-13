@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { appLoginApiV1AuthAppLoginPost, appLogoutApiV1AuthAppLogoutPost, appRefreshApiV1AuthAppRefreshPost, changePasswordApiV1AuthPasswordChangePost, completePasswordResetApiV1AuthPasswordResetCompletePost, completePasswordResetApiV1AuthPasswordResetCompletePost2, createDataTemplateApiV1DashboardPost, createSampleAdminUserApiV1SampleAdminUsersPost, createSampleTaskApiV1SampleTasksPost, dataTemplateStatsApiV1DashboardStatsGet, deleteDataTemplateApiV1DashboardDataIdDelete, deleteSampleTaskApiV1SampleTasksTaskIdDelete, getDataTemplateDetailApiV1DashboardDataIdGet, getMyProfileApiV1ProfileMeGet, getSampleAdminSettingsApiV1SampleAdminSettingsGet, getSampleDashboardApiV1SampleDashboardGet, getSampleFormMetaApiV1SampleFormsMetaGet, getSampleOverviewApiV1SampleOverviewGet, getSampleTaskDetailApiV1SampleTasksTaskIdGet, healthzHealthzGet, listDataTemplatesApiV1DashboardGet, listSampleAdminUsersApiV1SampleAdminUsersGet, listSampleTasksApiV1SampleTasksGet, loginApiV1AuthLoginPost, logoutApiV1AuthLogoutPost, meApiV1AuthMeGet, type Options, readyzReadyzGet, refreshApiV1AuthRefreshPost, requestPasswordResetApiV1AuthPasswordResetRequestPost, requestPasswordResetApiV1AuthPasswordResetRequestPost2, requestPasswordResetApiV1AuthPasswordResetRequestPost3, signupApiV1AuthSignupPost, submitSampleFormApiV1SampleFormsPost, testSingleApiV1TransactionTestSinglePost, testUniqueViolationApiV1TransactionTestUniqueViolationPost, updateDataTemplateApiV1DashboardDataIdPut, updateMyProfileApiV1ProfileMePut, updateSampleAdminSettingsApiV1SampleAdminSettingsPut, updateSampleAdminUserApiV1SampleAdminUsersUserIdPut, updateSampleTaskApiV1SampleTasksTaskIdPut } from '../sdk.gen';
-import type { AppLoginApiV1AuthAppLoginPostData, AppLoginApiV1AuthAppLoginPostError, AppLoginApiV1AuthAppLoginPostResponse, AppLogoutApiV1AuthAppLogoutPostData, AppLogoutApiV1AuthAppLogoutPostError, AppLogoutApiV1AuthAppLogoutPostResponse, AppRefreshApiV1AuthAppRefreshPostData, AppRefreshApiV1AuthAppRefreshPostError, AppRefreshApiV1AuthAppRefreshPostResponse, ChangePasswordApiV1AuthPasswordChangePostData, ChangePasswordApiV1AuthPasswordChangePostError, ChangePasswordApiV1AuthPasswordChangePostResponse, CompletePasswordResetApiV1AuthPasswordResetCompletePost2Data, CompletePasswordResetApiV1AuthPasswordResetCompletePost2Error, CompletePasswordResetApiV1AuthPasswordResetCompletePost2Response, CompletePasswordResetApiV1AuthPasswordResetCompletePostData, CompletePasswordResetApiV1AuthPasswordResetCompletePostError, CompletePasswordResetApiV1AuthPasswordResetCompletePostResponse, CreateDataTemplateApiV1DashboardPostData, CreateDataTemplateApiV1DashboardPostError, CreateDataTemplateApiV1DashboardPostResponse, CreateSampleAdminUserApiV1SampleAdminUsersPostData, CreateSampleAdminUserApiV1SampleAdminUsersPostError, CreateSampleAdminUserApiV1SampleAdminUsersPostResponse, CreateSampleTaskApiV1SampleTasksPostData, CreateSampleTaskApiV1SampleTasksPostError, CreateSampleTaskApiV1SampleTasksPostResponse, DataTemplateStatsApiV1DashboardStatsGetData, DataTemplateStatsApiV1DashboardStatsGetError, DataTemplateStatsApiV1DashboardStatsGetResponse, DeleteDataTemplateApiV1DashboardDataIdDeleteData, DeleteDataTemplateApiV1DashboardDataIdDeleteError, DeleteDataTemplateApiV1DashboardDataIdDeleteResponse, DeleteSampleTaskApiV1SampleTasksTaskIdDeleteData, DeleteSampleTaskApiV1SampleTasksTaskIdDeleteError, DeleteSampleTaskApiV1SampleTasksTaskIdDeleteResponse, GetDataTemplateDetailApiV1DashboardDataIdGetData, GetDataTemplateDetailApiV1DashboardDataIdGetError, GetDataTemplateDetailApiV1DashboardDataIdGetResponse, GetMyProfileApiV1ProfileMeGetData, GetMyProfileApiV1ProfileMeGetError, GetMyProfileApiV1ProfileMeGetResponse, GetSampleAdminSettingsApiV1SampleAdminSettingsGetData, GetSampleAdminSettingsApiV1SampleAdminSettingsGetError, GetSampleAdminSettingsApiV1SampleAdminSettingsGetResponse, GetSampleDashboardApiV1SampleDashboardGetData, GetSampleDashboardApiV1SampleDashboardGetError, GetSampleDashboardApiV1SampleDashboardGetResponse, GetSampleFormMetaApiV1SampleFormsMetaGetData, GetSampleFormMetaApiV1SampleFormsMetaGetError, GetSampleFormMetaApiV1SampleFormsMetaGetResponse, GetSampleOverviewApiV1SampleOverviewGetData, GetSampleOverviewApiV1SampleOverviewGetError, GetSampleOverviewApiV1SampleOverviewGetResponse, GetSampleTaskDetailApiV1SampleTasksTaskIdGetData, GetSampleTaskDetailApiV1SampleTasksTaskIdGetError, GetSampleTaskDetailApiV1SampleTasksTaskIdGetResponse, HealthzHealthzGetData, HealthzHealthzGetResponse, ListDataTemplatesApiV1DashboardGetData, ListDataTemplatesApiV1DashboardGetError, ListDataTemplatesApiV1DashboardGetResponse, ListSampleAdminUsersApiV1SampleAdminUsersGetData, ListSampleAdminUsersApiV1SampleAdminUsersGetError, ListSampleAdminUsersApiV1SampleAdminUsersGetResponse, ListSampleTasksApiV1SampleTasksGetData, ListSampleTasksApiV1SampleTasksGetError, ListSampleTasksApiV1SampleTasksGetResponse, LoginApiV1AuthLoginPostData, LoginApiV1AuthLoginPostError, LogoutApiV1AuthLogoutPostData, LogoutApiV1AuthLogoutPostError, MeApiV1AuthMeGetData, MeApiV1AuthMeGetError, MeApiV1AuthMeGetResponse, ReadyzReadyzGetData, ReadyzReadyzGetError, ReadyzReadyzGetResponse, RefreshApiV1AuthRefreshPostData, RefreshApiV1AuthRefreshPostError, RequestPasswordResetApiV1AuthPasswordResetRequestPost2Data, RequestPasswordResetApiV1AuthPasswordResetRequestPost2Error, RequestPasswordResetApiV1AuthPasswordResetRequestPost2Response, RequestPasswordResetApiV1AuthPasswordResetRequestPost3Data, RequestPasswordResetApiV1AuthPasswordResetRequestPost3Error, RequestPasswordResetApiV1AuthPasswordResetRequestPost3Response, RequestPasswordResetApiV1AuthPasswordResetRequestPostData, RequestPasswordResetApiV1AuthPasswordResetRequestPostError, RequestPasswordResetApiV1AuthPasswordResetRequestPostResponse, SignupApiV1AuthSignupPostData, SignupApiV1AuthSignupPostError, SignupApiV1AuthSignupPostResponse, SubmitSampleFormApiV1SampleFormsPostData, SubmitSampleFormApiV1SampleFormsPostError, SubmitSampleFormApiV1SampleFormsPostResponse, TestSingleApiV1TransactionTestSinglePostData, TestSingleApiV1TransactionTestSinglePostError, TestSingleApiV1TransactionTestSinglePostResponse, TestUniqueViolationApiV1TransactionTestUniqueViolationPostData, TestUniqueViolationApiV1TransactionTestUniqueViolationPostError, TestUniqueViolationApiV1TransactionTestUniqueViolationPostResponse, UpdateDataTemplateApiV1DashboardDataIdPutData, UpdateDataTemplateApiV1DashboardDataIdPutError, UpdateDataTemplateApiV1DashboardDataIdPutResponse, UpdateMyProfileApiV1ProfileMePutData, UpdateMyProfileApiV1ProfileMePutError, UpdateMyProfileApiV1ProfileMePutResponse, UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutData, UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutError, UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutResponse, UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutData, UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutError, UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutResponse, UpdateSampleTaskApiV1SampleTasksTaskIdPutData, UpdateSampleTaskApiV1SampleTasksTaskIdPutError, UpdateSampleTaskApiV1SampleTasksTaskIdPutResponse } from '../types.gen';
+import { appLoginApiV1AuthAppLoginPost, appLogoutApiV1AuthAppLogoutPost, appRefreshApiV1AuthAppRefreshPost, changePasswordApiV1AuthPasswordChangePost, completePasswordResetApiV1AuthPasswordResetCompletePost, completePasswordResetApiV1AuthPasswordResetCompletePost2, createDataTemplateApiV1DashboardPost, createSampleAdminUserApiV1SampleAdminUsersPost, createSampleTaskApiV1SampleTasksPost, dataTemplateStatsApiV1DashboardStatsGet, deleteDataTemplateApiV1DashboardDataIdDeletePost, deleteSampleTaskApiV1SampleTasksTaskIdDeletePost, getDataTemplateDetailApiV1DashboardDataIdGet, getMyProfileApiV1ProfileMeGet, getSampleAdminSettingsApiV1SampleAdminSettingsGet, getSampleDashboardApiV1SampleDashboardGet, getSampleFormMetaApiV1SampleFormsMetaGet, getSampleOverviewApiV1SampleOverviewGet, getSampleTaskDetailApiV1SampleTasksTaskIdGet, healthzHealthzGet, listDataTemplatesApiV1DashboardGet, listSampleAdminUsersApiV1SampleAdminUsersGet, listSampleTasksApiV1SampleTasksGet, loginApiV1AuthLoginPost, logoutApiV1AuthLogoutPost, meApiV1AuthMeGet, type Options, readyzReadyzGet, refreshApiV1AuthRefreshPost, requestPasswordResetApiV1AuthPasswordResetRequestPost, requestPasswordResetApiV1AuthPasswordResetRequestPost2, requestPasswordResetApiV1AuthPasswordResetRequestPost3, signupApiV1AuthSignupPost, submitSampleFormApiV1SampleFormsPost, testSingleApiV1TransactionTestSinglePost, testUniqueViolationApiV1TransactionTestUniqueViolationPost, updateDataTemplateApiV1DashboardDataIdUpdatePost, updateMyProfileApiV1ProfileMeUpdatePost, updateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePost, updateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePost, updateSampleTaskApiV1SampleTasksTaskIdUpdatePost } from '../sdk.gen';
+import type { AppLoginApiV1AuthAppLoginPostData, AppLoginApiV1AuthAppLoginPostError, AppLoginApiV1AuthAppLoginPostResponse, AppLogoutApiV1AuthAppLogoutPostData, AppLogoutApiV1AuthAppLogoutPostError, AppLogoutApiV1AuthAppLogoutPostResponse, AppRefreshApiV1AuthAppRefreshPostData, AppRefreshApiV1AuthAppRefreshPostError, AppRefreshApiV1AuthAppRefreshPostResponse, ChangePasswordApiV1AuthPasswordChangePostData, ChangePasswordApiV1AuthPasswordChangePostError, ChangePasswordApiV1AuthPasswordChangePostResponse, CompletePasswordResetApiV1AuthPasswordResetCompletePost2Data, CompletePasswordResetApiV1AuthPasswordResetCompletePost2Error, CompletePasswordResetApiV1AuthPasswordResetCompletePost2Response, CompletePasswordResetApiV1AuthPasswordResetCompletePostData, CompletePasswordResetApiV1AuthPasswordResetCompletePostError, CompletePasswordResetApiV1AuthPasswordResetCompletePostResponse, CreateDataTemplateApiV1DashboardPostData, CreateDataTemplateApiV1DashboardPostError, CreateDataTemplateApiV1DashboardPostResponse, CreateSampleAdminUserApiV1SampleAdminUsersPostData, CreateSampleAdminUserApiV1SampleAdminUsersPostError, CreateSampleAdminUserApiV1SampleAdminUsersPostResponse, CreateSampleTaskApiV1SampleTasksPostData, CreateSampleTaskApiV1SampleTasksPostError, CreateSampleTaskApiV1SampleTasksPostResponse, DataTemplateStatsApiV1DashboardStatsGetData, DataTemplateStatsApiV1DashboardStatsGetError, DataTemplateStatsApiV1DashboardStatsGetResponse, DeleteDataTemplateApiV1DashboardDataIdDeletePostData, DeleteDataTemplateApiV1DashboardDataIdDeletePostError, DeleteDataTemplateApiV1DashboardDataIdDeletePostResponse, DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostData, DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostError, DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostResponse, GetDataTemplateDetailApiV1DashboardDataIdGetData, GetDataTemplateDetailApiV1DashboardDataIdGetError, GetDataTemplateDetailApiV1DashboardDataIdGetResponse, GetMyProfileApiV1ProfileMeGetData, GetMyProfileApiV1ProfileMeGetError, GetMyProfileApiV1ProfileMeGetResponse, GetSampleAdminSettingsApiV1SampleAdminSettingsGetData, GetSampleAdminSettingsApiV1SampleAdminSettingsGetError, GetSampleAdminSettingsApiV1SampleAdminSettingsGetResponse, GetSampleDashboardApiV1SampleDashboardGetData, GetSampleDashboardApiV1SampleDashboardGetError, GetSampleDashboardApiV1SampleDashboardGetResponse, GetSampleFormMetaApiV1SampleFormsMetaGetData, GetSampleFormMetaApiV1SampleFormsMetaGetError, GetSampleFormMetaApiV1SampleFormsMetaGetResponse, GetSampleOverviewApiV1SampleOverviewGetData, GetSampleOverviewApiV1SampleOverviewGetError, GetSampleOverviewApiV1SampleOverviewGetResponse, GetSampleTaskDetailApiV1SampleTasksTaskIdGetData, GetSampleTaskDetailApiV1SampleTasksTaskIdGetError, GetSampleTaskDetailApiV1SampleTasksTaskIdGetResponse, HealthzHealthzGetData, HealthzHealthzGetResponse, ListDataTemplatesApiV1DashboardGetData, ListDataTemplatesApiV1DashboardGetError, ListDataTemplatesApiV1DashboardGetResponse, ListSampleAdminUsersApiV1SampleAdminUsersGetData, ListSampleAdminUsersApiV1SampleAdminUsersGetError, ListSampleAdminUsersApiV1SampleAdminUsersGetResponse, ListSampleTasksApiV1SampleTasksGetData, ListSampleTasksApiV1SampleTasksGetError, ListSampleTasksApiV1SampleTasksGetResponse, LoginApiV1AuthLoginPostData, LoginApiV1AuthLoginPostError, LogoutApiV1AuthLogoutPostData, LogoutApiV1AuthLogoutPostError, MeApiV1AuthMeGetData, MeApiV1AuthMeGetError, MeApiV1AuthMeGetResponse, ReadyzReadyzGetData, ReadyzReadyzGetError, ReadyzReadyzGetResponse, RefreshApiV1AuthRefreshPostData, RefreshApiV1AuthRefreshPostError, RequestPasswordResetApiV1AuthPasswordResetRequestPost2Data, RequestPasswordResetApiV1AuthPasswordResetRequestPost2Error, RequestPasswordResetApiV1AuthPasswordResetRequestPost2Response, RequestPasswordResetApiV1AuthPasswordResetRequestPost3Data, RequestPasswordResetApiV1AuthPasswordResetRequestPost3Error, RequestPasswordResetApiV1AuthPasswordResetRequestPost3Response, RequestPasswordResetApiV1AuthPasswordResetRequestPostData, RequestPasswordResetApiV1AuthPasswordResetRequestPostError, RequestPasswordResetApiV1AuthPasswordResetRequestPostResponse, SignupApiV1AuthSignupPostData, SignupApiV1AuthSignupPostError, SignupApiV1AuthSignupPostResponse, SubmitSampleFormApiV1SampleFormsPostData, SubmitSampleFormApiV1SampleFormsPostError, SubmitSampleFormApiV1SampleFormsPostResponse, TestSingleApiV1TransactionTestSinglePostData, TestSingleApiV1TransactionTestSinglePostError, TestSingleApiV1TransactionTestSinglePostResponse, TestUniqueViolationApiV1TransactionTestUniqueViolationPostData, TestUniqueViolationApiV1TransactionTestUniqueViolationPostError, TestUniqueViolationApiV1TransactionTestUniqueViolationPostResponse, UpdateDataTemplateApiV1DashboardDataIdUpdatePostData, UpdateDataTemplateApiV1DashboardDataIdUpdatePostError, UpdateDataTemplateApiV1DashboardDataIdUpdatePostResponse, UpdateMyProfileApiV1ProfileMeUpdatePostData, UpdateMyProfileApiV1ProfileMeUpdatePostError, UpdateMyProfileApiV1ProfileMeUpdatePostResponse, UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostData, UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostError, UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostResponse, UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostData, UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostError, UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostResponse, UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostData, UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostError, UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostResponse } from '../types.gen';
 
 /**
  * Retiredwebcookieroute
@@ -506,27 +506,6 @@ export const dataTemplateStatsApiV1DashboardStatsGetOptions = (options: Options<
     queryKey: dataTemplateStatsApiV1DashboardStatsGetQueryKey(options)
 });
 
-/**
- * Deletedatatemplate
- *
- * 설명: 삭제 서비스 호출 결과를 successResponse(message=deleted)로 직렬화하 엔드포인트
- * 반환값: 삭제 결과 정보를 담은 successResponse(message=deleted)
- * 갱신일: 2026-02-22
- */
-export const deleteDataTemplateApiV1DashboardDataIdDeleteMutation = (options?: Partial<Options<DeleteDataTemplateApiV1DashboardDataIdDeleteData>>): UseMutationOptions<DeleteDataTemplateApiV1DashboardDataIdDeleteResponse, DeleteDataTemplateApiV1DashboardDataIdDeleteError, Options<DeleteDataTemplateApiV1DashboardDataIdDeleteData>> => {
-    const mutationOptions: UseMutationOptions<DeleteDataTemplateApiV1DashboardDataIdDeleteResponse, DeleteDataTemplateApiV1DashboardDataIdDeleteError, Options<DeleteDataTemplateApiV1DashboardDataIdDeleteData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await deleteDataTemplateApiV1DashboardDataIdDelete({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
-};
-
 export const getDataTemplateDetailApiV1DashboardDataIdGetQueryKey = (options: Options<GetDataTemplateDetailApiV1DashboardDataIdGetData>) => createQueryKey('getDataTemplateDetailApiV1DashboardDataIdGet', options);
 
 /**
@@ -554,12 +533,33 @@ export const getDataTemplateDetailApiV1DashboardDataIdGetOptions = (options: Opt
  *
  * 설명: 부분 수정 payload(excludeNone)를 서비스에 위임해 수정 결과를 반환하 엔드포인트
  * 반환값: 수정 완료 엔티티를 포함한 successResponse(message=updated)
- * 갱신일: 2026-02-22
+ * 갱신일: 2026-12-12
  */
-export const updateDataTemplateApiV1DashboardDataIdPutMutation = (options?: Partial<Options<UpdateDataTemplateApiV1DashboardDataIdPutData>>): UseMutationOptions<UpdateDataTemplateApiV1DashboardDataIdPutResponse, UpdateDataTemplateApiV1DashboardDataIdPutError, Options<UpdateDataTemplateApiV1DashboardDataIdPutData>> => {
-    const mutationOptions: UseMutationOptions<UpdateDataTemplateApiV1DashboardDataIdPutResponse, UpdateDataTemplateApiV1DashboardDataIdPutError, Options<UpdateDataTemplateApiV1DashboardDataIdPutData>> = {
+export const updateDataTemplateApiV1DashboardDataIdUpdatePostMutation = (options?: Partial<Options<UpdateDataTemplateApiV1DashboardDataIdUpdatePostData>>): UseMutationOptions<UpdateDataTemplateApiV1DashboardDataIdUpdatePostResponse, UpdateDataTemplateApiV1DashboardDataIdUpdatePostError, Options<UpdateDataTemplateApiV1DashboardDataIdUpdatePostData>> => {
+    const mutationOptions: UseMutationOptions<UpdateDataTemplateApiV1DashboardDataIdUpdatePostResponse, UpdateDataTemplateApiV1DashboardDataIdUpdatePostError, Options<UpdateDataTemplateApiV1DashboardDataIdUpdatePostData>> = {
         mutationFn: async (fnOptions) => {
-            const { data } = await updateDataTemplateApiV1DashboardDataIdPut({
+            const { data } = await updateDataTemplateApiV1DashboardDataIdUpdatePost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Deletedatatemplate
+ *
+ * 설명: 삭제 서비스 호출 결과를 successResponse(message=deleted)로 직렬화하 엔드포인트
+ * 반환값: 삭제 결과 정보를 담은 successResponse(message=deleted)
+ * 갱신일: 2026-12-12
+ */
+export const deleteDataTemplateApiV1DashboardDataIdDeletePostMutation = (options?: Partial<Options<DeleteDataTemplateApiV1DashboardDataIdDeletePostData>>): UseMutationOptions<DeleteDataTemplateApiV1DashboardDataIdDeletePostResponse, DeleteDataTemplateApiV1DashboardDataIdDeletePostError, Options<DeleteDataTemplateApiV1DashboardDataIdDeletePostData>> => {
+    const mutationOptions: UseMutationOptions<DeleteDataTemplateApiV1DashboardDataIdDeletePostResponse, DeleteDataTemplateApiV1DashboardDataIdDeletePostError, Options<DeleteDataTemplateApiV1DashboardDataIdDeletePostData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteDataTemplateApiV1DashboardDataIdDeletePost({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -601,10 +601,10 @@ export const getMyProfileApiV1ProfileMeGetOptions = (options: Options<GetMyProfi
  * 실패 동작: 서비스 예외는 handleProfileError에서 공통 에러 응답으로 변환
  * 갱신일: 2026-02-22
  */
-export const updateMyProfileApiV1ProfileMePutMutation = (options?: Partial<Options<UpdateMyProfileApiV1ProfileMePutData>>): UseMutationOptions<UpdateMyProfileApiV1ProfileMePutResponse, UpdateMyProfileApiV1ProfileMePutError, Options<UpdateMyProfileApiV1ProfileMePutData>> => {
-    const mutationOptions: UseMutationOptions<UpdateMyProfileApiV1ProfileMePutResponse, UpdateMyProfileApiV1ProfileMePutError, Options<UpdateMyProfileApiV1ProfileMePutData>> = {
+export const updateMyProfileApiV1ProfileMeUpdatePostMutation = (options?: Partial<Options<UpdateMyProfileApiV1ProfileMeUpdatePostData>>): UseMutationOptions<UpdateMyProfileApiV1ProfileMeUpdatePostResponse, UpdateMyProfileApiV1ProfileMeUpdatePostError, Options<UpdateMyProfileApiV1ProfileMeUpdatePostData>> => {
+    const mutationOptions: UseMutationOptions<UpdateMyProfileApiV1ProfileMeUpdatePostResponse, UpdateMyProfileApiV1ProfileMeUpdatePostError, Options<UpdateMyProfileApiV1ProfileMeUpdatePostData>> = {
         mutationFn: async (fnOptions) => {
-            const { data } = await updateMyProfileApiV1ProfileMePut({
+            const { data } = await updateMyProfileApiV1ProfileMeUpdatePost({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -736,27 +736,6 @@ export const createSampleTaskApiV1SampleTasksPostMutation = (options?: Partial<O
     return mutationOptions;
 };
 
-/**
- * Deletesampletask
- *
- * 설명: 공개 sample 업무 단건 삭제
- * 반환값: 삭제된 ID 메타를 담은 successResponse(message=deleted)
- * 갱신일: 2026-03-06
- */
-export const deleteSampleTaskApiV1SampleTasksTaskIdDeleteMutation = (options?: Partial<Options<DeleteSampleTaskApiV1SampleTasksTaskIdDeleteData>>): UseMutationOptions<DeleteSampleTaskApiV1SampleTasksTaskIdDeleteResponse, DeleteSampleTaskApiV1SampleTasksTaskIdDeleteError, Options<DeleteSampleTaskApiV1SampleTasksTaskIdDeleteData>> => {
-    const mutationOptions: UseMutationOptions<DeleteSampleTaskApiV1SampleTasksTaskIdDeleteResponse, DeleteSampleTaskApiV1SampleTasksTaskIdDeleteError, Options<DeleteSampleTaskApiV1SampleTasksTaskIdDeleteData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await deleteSampleTaskApiV1SampleTasksTaskIdDelete({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
-};
-
 export const getSampleTaskDetailApiV1SampleTasksTaskIdGetQueryKey = (options: Options<GetSampleTaskDetailApiV1SampleTasksTaskIdGetData>) => createQueryKey('getSampleTaskDetailApiV1SampleTasksTaskIdGet', options);
 
 /**
@@ -786,10 +765,31 @@ export const getSampleTaskDetailApiV1SampleTasksTaskIdGetOptions = (options: Opt
  * 반환값: 수정된 업무 dict를 담은 successResponse(message=updated)
  * 갱신일: 2026-03-06
  */
-export const updateSampleTaskApiV1SampleTasksTaskIdPutMutation = (options?: Partial<Options<UpdateSampleTaskApiV1SampleTasksTaskIdPutData>>): UseMutationOptions<UpdateSampleTaskApiV1SampleTasksTaskIdPutResponse, UpdateSampleTaskApiV1SampleTasksTaskIdPutError, Options<UpdateSampleTaskApiV1SampleTasksTaskIdPutData>> => {
-    const mutationOptions: UseMutationOptions<UpdateSampleTaskApiV1SampleTasksTaskIdPutResponse, UpdateSampleTaskApiV1SampleTasksTaskIdPutError, Options<UpdateSampleTaskApiV1SampleTasksTaskIdPutData>> = {
+export const updateSampleTaskApiV1SampleTasksTaskIdUpdatePostMutation = (options?: Partial<Options<UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostData>>): UseMutationOptions<UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostResponse, UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostError, Options<UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostData>> => {
+    const mutationOptions: UseMutationOptions<UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostResponse, UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostError, Options<UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostData>> = {
         mutationFn: async (fnOptions) => {
-            const { data } = await updateSampleTaskApiV1SampleTasksTaskIdPut({
+            const { data } = await updateSampleTaskApiV1SampleTasksTaskIdUpdatePost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Deletesampletask
+ *
+ * 설명: 공개 sample 업무 단건 삭제
+ * 반환값: 삭제된 ID 메타를 담은 successResponse(message=deleted)
+ * 갱신일: 2026-12-13
+ */
+export const deleteSampleTaskApiV1SampleTasksTaskIdDeletePostMutation = (options?: Partial<Options<DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostData>>): UseMutationOptions<DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostResponse, DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostError, Options<DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostData>> => {
+    const mutationOptions: UseMutationOptions<DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostResponse, DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostError, Options<DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteSampleTaskApiV1SampleTasksTaskIdDeletePost({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -920,27 +920,6 @@ export const createSampleAdminUserApiV1SampleAdminUsersPostMutation = (options?:
     return mutationOptions;
 };
 
-/**
- * Updatesampleadminuser
- *
- * 설명: 공개 sample 관리자 사용자 단건 수정
- * 반환값: 수정된 사용자 dict를 담은 successResponse(message=updated)
- * 갱신일: 2026-03-06
- */
-export const updateSampleAdminUserApiV1SampleAdminUsersUserIdPutMutation = (options?: Partial<Options<UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutData>>): UseMutationOptions<UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutResponse, UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutError, Options<UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutData>> => {
-    const mutationOptions: UseMutationOptions<UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutResponse, UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutError, Options<UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await updateSampleAdminUserApiV1SampleAdminUsersUserIdPut({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
-};
-
 export const getSampleAdminSettingsApiV1SampleAdminSettingsGetQueryKey = (options?: Options<GetSampleAdminSettingsApiV1SampleAdminSettingsGetData>) => createQueryKey('getSampleAdminSettingsApiV1SampleAdminSettingsGet', options);
 
 /**
@@ -964,16 +943,37 @@ export const getSampleAdminSettingsApiV1SampleAdminSettingsGetOptions = (options
 });
 
 /**
+ * Updatesampleadminuser
+ *
+ * 설명: 공개 sample 관리자 사용자 단건 수정
+ * 반환값: 수정된 사용자 dict를 담은 successResponse(message=updated)
+ * 갱신일: 2026-03-06
+ */
+export const updateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostMutation = (options?: Partial<Options<UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostData>>): UseMutationOptions<UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostResponse, UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostError, Options<UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostData>> => {
+    const mutationOptions: UseMutationOptions<UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostResponse, UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostError, Options<UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
  * Updatesampleadminsettings
  *
  * 설명: 공개 sample 관리자 시스템 설정 저장
  * 반환값: 저장된 설정 dict를 담은 successResponse(message=updated)
  * 갱신일: 2026-03-06
  */
-export const updateSampleAdminSettingsApiV1SampleAdminSettingsPutMutation = (options?: Partial<Options<UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutData>>): UseMutationOptions<UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutResponse, UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutError, Options<UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutData>> => {
-    const mutationOptions: UseMutationOptions<UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutResponse, UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutError, Options<UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutData>> = {
+export const updateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostMutation = (options?: Partial<Options<UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostData>>): UseMutationOptions<UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostResponse, UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostError, Options<UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostData>> => {
+    const mutationOptions: UseMutationOptions<UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostResponse, UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostError, Options<UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostData>> = {
         mutationFn: async (fnOptions) => {
-            const { data } = await updateSampleAdminSettingsApiV1SampleAdminSettingsPut({
+            const { data } = await updateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePost({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

@@ -1,29 +1,39 @@
 /**
  * 파일명: src/features/catalog/SkeletonDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 콘텐츠가 도착하기 전과 후의 자리 표시 전환 예제
  */
 
 import { Skeleton } from '@myweb/ui/Skeleton';
+import { type JSX, useState } from 'react';
 import { CheckButton } from '../../components/CheckButton';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
-/** @description 콘텐츠가 도착하기 전과 후의 자리 표시 전환 예제 */
-function SkeletonDocs() {
-  const [ui, uiRef] = useEasyObjRef(() => ({ waiting: true }));
-  const uiObj = uiRef.current;
+/**
+ * @description 콘텐츠가 도착하기 전과 후의 자리 표시 전환 예제
+ * @returns 스켈레톤 토글과 콘텐츠 상태
+ * @throws 없음
+ */
+const SkeletonDocs = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [isWaiting, setIsWaiting] = useState(true);
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <div className="space-y-3">
-      <CheckButton
-        label="스켈레톤 보기"
-        checked={ui.waiting}
-        onChange={(waiting) => {
-          uiObj.waiting = waiting;
-        }}
-      />
-      <div aria-busy={ui.waiting} className="min-h-[76px] space-y-2">
-        {ui.waiting ? (
+      <CheckButton label="스켈레톤 보기" checked={isWaiting} onChange={setIsWaiting} />
+      <div aria-busy={isWaiting} className="min-h-[4.75rem] space-y-2">
+        {isWaiting ? (
           <>
             <Skeleton />
             <div className="w-2/3">
@@ -36,6 +46,6 @@ function SkeletonDocs() {
       </div>
     </div>
   );
-}
+};
 
 export { SkeletonDocs };

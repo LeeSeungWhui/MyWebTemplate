@@ -71,8 +71,8 @@ def testSampleTaskCrudFlow():
         assert detailResponse.status_code == 200
         assert detailResponse.json()["result"]["title"] == "공개 샘플 신규 업무"
 
-        updateResponse = client.put(
-            f"/api/v1/sample/tasks/{taskId}",
+        updateResponse = client.post(
+            f"/api/v1/sample/tasks/{taskId}/update",
             json={
                 "status": "done",
                 "amount": 333000,
@@ -84,7 +84,7 @@ def testSampleTaskCrudFlow():
         assert updateResult["status"] == "done"
         assert float(updateResult["amount"]) == 333000
 
-        deleteResponse = client.delete(f"/api/v1/sample/tasks/{taskId}")
+        deleteResponse = client.post(f"/api/v1/sample/tasks/{taskId}/delete")
         assert deleteResponse.status_code == 200
         assert deleteResponse.json()["result"]["id"] == taskId
 
@@ -167,8 +167,8 @@ def testSampleWriteApisRejectUnknownFields():
         taskListResponse = client.get("/api/v1/sample/tasks?page=1&size=1")
         assert taskListResponse.status_code == 200
         taskId = int(taskListResponse.json()["result"]["sampleTaskList"][0]["id"])
-        updateTaskResponse = client.put(
-            f"/api/v1/sample/tasks/{taskId}",
+        updateTaskResponse = client.post(
+            f"/api/v1/sample/tasks/{taskId}/update",
             json={"status": "done", "unknownField": True},
         )
         assert updateTaskResponse.status_code == 422
@@ -207,15 +207,15 @@ def testSampleWriteApisRejectUnknownFields():
         userListResponse = client.get("/api/v1/sample/admin/users?page=1&size=1")
         assert userListResponse.status_code == 200
         userId = int(userListResponse.json()["result"]["sampleAdminUserList"][0]["id"])
-        updateUserResponse = client.put(
-            f"/api/v1/sample/admin/users/{userId}",
+        updateUserResponse = client.post(
+            f"/api/v1/sample/admin/users/{userId}/update",
             json={"role": "admin", "unknownField": True},
         )
         assert updateUserResponse.status_code == 422
         assert updateUserResponse.json()["code"] == "SAMPLE_422_INVALID_INPUT"
 
-        updateSettingsResponse = client.put(
-            "/api/v1/sample/admin/settings",
+        updateSettingsResponse = client.post(
+            "/api/v1/sample/admin/settings/update",
             json={
                 "siteName": "MyWebTemplate Sample",
                 "adminEmail": "sample-admin@example.com",
@@ -361,8 +361,8 @@ def testSampleAdminUserAndSettingFlow():
         createdUser = createUserResponse.json()["result"]
         userId = int(createdUser["id"])
 
-        updateUserResponse = client.put(
-            f"/api/v1/sample/admin/users/{userId}",
+        updateUserResponse = client.post(
+            f"/api/v1/sample/admin/users/{userId}/update",
             json={
                 "name": "수정 운영자",
                 "role": "admin",
@@ -383,8 +383,8 @@ def testSampleAdminUserAndSettingFlow():
         assert settingsResult["systemSetting"]["adminEmail"] == "admin@example.com"
         assert settingsResult["rolePermissionMap"]["admin"]["manageUser"] is True
 
-        saveSettingsResponse = client.put(
-            "/api/v1/sample/admin/settings",
+        saveSettingsResponse = client.post(
+            "/api/v1/sample/admin/settings/update",
             json={
                 "siteName": "MyWebTemplate Sample",
                 "adminEmail": "sample-admin@example.com",

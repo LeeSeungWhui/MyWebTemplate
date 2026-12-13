@@ -173,6 +173,8 @@ source ./env.sh && cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test uv 
 - 2026-12-08: `BE-PLATFORM-004` (`V2-007`) Check R2 인계 — ① **R2 `P2-A`:** `backend/lib/JsonPayloadRoute.py:25`의 JSON 디코딩 예외 튜플을 `(ValueError, RecursionError)`로 통합해 4300자리 초과 정수 리터럴도 미인증 401 우선·인증 후 도메인 422로 일관 처리하고 회귀 테스트 추가. ② **R2 `P2-B`:** `backend/tests/test_openapi_contract.py:189` 중첩 JSON 테스트 깊이를 50만+로 올려 `pytest.raises(RecursionError)` 선행 확인으로 `RecursionError` 분기를 실제로 검증.
 - 2026-12-08: `BE-AUTH-005` (`V2-008`) Check R1 PASS (`P0 0 / P1 0 / P2 6`) → R2 보강(`P2-1` AEAD 키 교체 시 `authorize` 401 / `logout`·`revoke-all` 204 및 `503` 장애 분리, `P2-2` 4102 기동 전 hop keyring+JWT preflight 및 `/readyz` 503, `P2-3` refresh `notAfterSec=absoluteExpireSec` 상한 및 `LIMIT 32` bounded prune, `P2-4` 잔여 30초 이하 사전 회전, `P2-6` `cryptography>=51.0.1,<52`) → Check R2 PASS (`P0 0 / P1 0 / P2 2`, `output/review/20261208-v2-008-be-auth-005-check-review.md`). R2 `P2-N1`(access Bearer 5분 기본 TTL)은 `FE-WEB-AUTH-004` BFF가 요청당 `4102 /authorize`를 호출하고 요청 간 `expiresIn` 기반 Bearer 캐싱을 금지하는 계약으로 설계 수용, `P2-N2`는 Prove 로그에 전체 승인 env 접두 명시 규칙으로 고정.
 
+- 2026-12-12: private `/internal/bff-session/{login,authorize,logout,revoke-all}`는 POST, health/readiness는 GET으로 유지되며 내부 DELETE는 없다. 공개 BFF는 승인된 `{code,message,requestId}`만 투영하고 사설 진단 원문을 노출하지 않는다(`FE-WEB-START-004` Batch 2).
+
 ## 18. 관련 문서
 
 - `docs/index.md`

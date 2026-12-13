@@ -3,21 +3,21 @@ schema_version: hwi.ready-set-completion/v0
 stage: ready-set
 status: ready_set_complete
 implementation_ready: true
-implementation_ready_scope: MyWebTemplate_v2_clean_rewrite_13_units
+implementation_ready_scope: MyWebTemplate_v2_clean_rewrite_14_units
 project_root: /data/workspace/My/MyWebTemplate
 docs_base: docs
 profile_id: myweb-hwi-work-profile
 source_snapshot_status: current
-verified_source_revision: 1f36327e62078f18f8f28fa7ed45a716eb28a128
+verified_source_revision: 79fc7b1965497c73ec1d64d1480fdfa03457edb3
 verified_source_revisions:
-  frontend-web: git:1f36327e62078f18f8f28fa7ed45a716eb28a128
-  backend: git:1f36327e62078f18f8f28fa7ed45a716eb28a128
-verified_source_fingerprint: c5d130c54ca6a57caf676b909a9c6973560bfaf11445687e60d2945820b69d2a
-verified_source_worktree: clean
+  frontend-web: git:79fc7b1965497c73ec1d64d1480fdfa03457edb3
+  backend: git:79fc7b1965497c73ec1d64d1480fdfa03457edb3
+verified_source_fingerprint: 1dd573eb868beb9cff9bbde99849257819e34e25d839c22e6c6ffe6e739f3f3d
+verified_source_worktree: dirty
 verified_source_paths:
   - frontend-web
   - backend
-source_verified_at: 2026-12-08
+source_verified_at: 2026-12-13
 source_preservation_status: sufficient
 spec_completeness_status: sufficient
 unit_inventory_status: complete
@@ -27,11 +27,15 @@ row_closure_status: complete
 review_findings_status: closed
 open_review_findings_count: 0
 open_blocking_review_findings_count: 0
-review_findings_ref: output/review/20261207-v2-ready-set-final-review.md
+review_findings_ref: output/review/20261213-v2-014-ready-set-review.md
 final_review_route: paseo_profile_reviewer
 final_review_status: complete
-final_review_evidence_ref: output/review/20261207-v2-ready-set-final-review.md
+final_review_evidence_ref: output/review/20261213-v2-014-ready-set-review.md
 reviewed_artifacts:
+  - AGENTS.md
+  - README.md
+  - docs/backend/units/BE-DASHBOARD-001_dashboard-profile-api.md
+  - docs/backend/units/BE-SAMPLE-001_public-sample-api.md
   - docs/architecture/framework-version-decision.md
   - docs/backend/README.md
   - docs/backend/modules/auth.md
@@ -62,6 +66,7 @@ reviewed_artifacts:
   - docs/frontend-web/units/FE-WEB-START-001_start-workspace-and-codegen-isolation.md
   - docs/frontend-web/units/FE-WEB-START-002_start-security-easyobjref-and-core-flow.md
   - docs/frontend-web/units/FE-WEB-START-003_production-adapter-and-poc-gate-closure.md
+  - docs/frontend-web/units/FE-WEB-START-004_react-common-and-tanstack-start-standard.md
   - docs/hwi-work-profile.md
   - docs/index.md
   - docs/ops/qa-master-test-cases.md
@@ -78,11 +83,13 @@ reviewed_artifacts:
   - docs/qa/QA-FE-WEB-START-001.md
   - docs/qa/QA-FE-WEB-START-002.md
   - docs/qa/QA-FE-WEB-START-003.md
+  - docs/qa/QA-FE-WEB-START-004.md
   - docs/qa/QA-WEB-BACKEND-SMOKE.md
   - docs/set/READY-SET-COMPLETION-20261207_v2-clean-rewrite.md
   - docs/set/READY-SET-GO-CHECK-QUEUE-20261207_v2-clean-rewrite.md
   - docs/set/READY-SET-ROW-CLOSURE-MATRIX-20261207_v2-clean-rewrite.md
   - output/review/20261207-v2-ready-set-final-review.md
+  - output/review/20261213-v2-014-ready-set-review.md
 reviewed_after_latest_set_closure: true
 go_check_queue_ref: docs/set/READY-SET-GO-CHECK-QUEUE-20261207_v2-clean-rewrite.md
 row_closure_matrix_ref: docs/set/READY-SET-ROW-CLOSURE-MATRIX-20261207_v2-clean-rewrite.md
@@ -91,7 +98,24 @@ blocked_go_reasons: []
 
 # Ready-Set Completion: MyWebTemplate v2 Clean Rewrite
 
-**R7 독립 승인 완료. 각 Unit 결과를 보고하고 확인받은 뒤 다음 한 Unit만 진행한다.** 직전 판정은 R6 PASS (`6048c74b-dad1-4efe-aefd-4226f186d35c`)다. 조치 작성과 독립 검증을 구분하며 건수는 [리뷰 원장](../../output/review/20261207-v2-ready-set-final-review.md)에서 산출한다.
+[기존 R7 승인](../../output/review/20261207-v2-ready-set-final-review.md)은 V2-001~013의 기획 근거다. V2-014에는 R7을 소급 적용하지 않는다. 현행 Set 판정은 위 독립 검토 기록을 따르며, 구현 Check 및 Prove와 구분한다.
+
+## 2026-12-08 / 2026-12-12 개정 기록 (원문 보존 · 활성 정본 우선)
+
+- **2026-12-08 개정 (PostgreSQL 17 단일 스토어):** 아래 2026-12-07 R7 원문의 Redis/Valkey 6379·db 1 기술은 역사 기록으로 보존한다. 활성 정본은 `docs/hwi-work-profile.md`의 PostgreSQL 17 단일 스토어(rate-limit·hop nonce·멱등성·refresh grace·AEAD BFF 세션; Redis/Valkey 미사용)다.
+- **2026-12-12 Step 2 개정 (`V2-014` `FE-WEB-START-004`):** 아래 2026-12-07 R7 원문의 `TSTART-FE-001`–`050`(50-rule ledger), Valtio `useEasyObjRef`/`useEasyListRef`/`bind`(`TSTART-FE-036`), raw `ensureQueryData`, 부분 7섹션 마커 예외(`TSTART-FE-032`), `px` 전용 스타일은 **superseded**다. 2026-12-12 활성 정본은 `tanstack-start-rule-preset`(React Common Base v1.1 `RC-00`–`RC-29` + TanStack Start Extension v1.0 `TS-01`–`TS-10`, 40 IDs / checklist 39), 공개 HTTP `GET`/`POST`-only(`/{id}/update`, bodyless `/{id}/delete`), `Api.loadData`/`Api.useGet`/`Api.usePost` 3-method facade + 중앙 `{code,message}` 알람 + BFF safe error projection, 공유 `@myweb/ui/form` `useAppForm`(+Showcase `extendForm`) + Zod `parse()`, `useState`/`useImmer`/SSR 격리 `Zustand`, `rem`-only, 모든 컴포넌트 7섹션 마커 필수다. 세부 정본은 `docs/hwi-work-profile.md`, `docs/frontend-web/units/FE-WEB-START-004_react-common-and-tanstack-start-standard.md`, `docs/qa/QA-FE-WEB-START-004.md`를 따른다.
+
+### V2-014 기획 범위와 증거 보존
+
+- 최초 수정 진입점의 프로필 스냅샷 외 입력은 다음 SHA-256으로 함께 고정한다. 수정 후에는 Go 증거에 새 값을 별도로 남긴다.
+  - `.github/workflows/frontend-web.yml`: `72a2fc06f0e8d765c92fb76fa848c768f68de8ecbde0d47ec1b4130ea05400c8`
+  - `.gitignore`: `9d0fdb2b041a47680b25549577b7379b995659443b40490e3f817e2c4b50d8f5`
+  - `scripts/cli/check_ui_artifact.py`: `08180cdc0303e6766643bf3de93842529fb05c91d798dc0eff43bc2397ece5f0`
+  - `scripts/cli/test_check_ui_artifact.py`: `dbc99581d268051181d04b8b888e9484370eab0e6e115f871fa2812a461e3382`
+
+- 기존 13개 Unit과 QA 13개는 [행렬](READY-SET-ROW-CLOSURE-MATRIX-20261207_v2-clean-rewrite.md)의 같은 경로에 보존한다. 기존 실행 행의 판정·기대값과 해당 AC는 실행 당시의 이력이다. 구 표준의 PASS를 새 표준의 실행 결과로 간주하지 않는다.
+- 추가 범위는 [FE-WEB-START](../frontend-web/modules/start.md)의 [통합 Unit](../frontend-web/units/FE-WEB-START-004_react-common-and-tanstack-start-standard.md) 1개, [시나리오](../qa/QA-FE-WEB-START-004.md) 1개다. QA master는 V2-014의 AC 9개와 TC 9개를 연결한다. 기존 Unit·시나리오 삭제나 분할은 없다. 별도 시안 없이 [기존 디자인 기준](../frontend-web/page-design-spec.md)을 유지한다.
+- Go 재진입은 이 기획 묶음과 현재 소스의 일치 여부를 검토한다. 이전 구현 검토에서 발견한 동작·CI 결함은 수정 대상이며, 재검토 전까지 제품 PASS를 차단한다. Go smoke 9행과 이후 Prove는 별개다.
 
 ## 범위·보존
 

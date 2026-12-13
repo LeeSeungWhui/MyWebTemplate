@@ -1,0 +1,223 @@
+// @vitest-environment happy-dom
+/**
+ * 파일명: tests/form/loginForm.test.tsx
+ * 작성자: LSH
+ * 갱신일: 2026-12-13
+ * 설명: Core 로그인 화면의 검증·자격 전달·세션 이동 회귀 검증
+ */
+
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, type ReactNode, StrictMode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest';
+import type { ApiRouteContext } from '../../src/lib/api/client';
+import { NotificationHost } from '../../src/lib/ui/NotificationHost';
+import { getRouter } from '../../src/router';
+import { LoginView } from '../../src/routes/login/-view';
+import { ResetPasswordView } from '../../src/routes/reset-password/-view';
+
+const routerState = vi.hoisted(() => ({ context: undefined as unknown }));
+const transport = vi.fn<typeof fetch>();
+
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const { createElement } = await import('react');
+  return {
+    ...(await importOriginal<object>()),
+    useRouter: () => ({ options: { context: routerState.context } }),
+    Link: ({ to, children }: { to: string; children: ReactNode }) => createElement('a', { href: to }, children),
+  };
+});
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  transport.mockReset();
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+/** 로그인 문맥 구성 결과 계약 */
+interface LoginContextResult {
+  /** 라우터 API 문맥 */
+  context: ApiRouteContext;
+  /** 신원 변경 통지 감시 */
+  notify: Mock<() => void>;
+}
+
+/** @description 로그인 화면용 문맥과 이동 감시 구성 */
+const createLoginContext = (): LoginContextResult => {
+  const notify = vi.fn<() => void>();
+  const context = getRouter().options.context;
+  context.identityChanges.notify = notify;
+  context.apiClient.setConfig({ fetch: transport });
+  routerState.context = context;
+  return { context, notify };
+};
+
+/** @description 식별자로 단일 요소 조회 */
+const findNode = <T extends HTMLElement>(selector: string): T => {
+  const element = container.querySelector<T>(selector);
+  if (!element) throw new Error(`Missing rendered element ${selector}`);
+  return element;
+};
+
+/** @description React 제어 입력에 새 문자열 값 전달 */
+const changeValue = (control: HTMLInputElement, nextValue: string): void => {
+  act(() => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), 'value')?.set?.call(control, nextValue);
+    control.dispatchEvent(new InputEvent('input', { bubbles: true, data: nextValue }));
+  });
+};
+
+/** @description 로그인 폼을 쿼리 프로바이더와 함께 렌더링 */
+const renderLogin = (context: ApiRouteContext): void => {
+  act(() =>
+    root.render(
+      <QueryClientProvider client={context.queryClient}>
+        <NotificationHost notificationStore={context.notificationStore} />
+        <LoginView context={context} nextPath="/dashboard" />
+      </QueryClientProvider>,
+    ),
+  );
+};
+
+test('StrictMode consumes the reset link once and clears it after submission', async () => {
+  const { context, notify } = createLoginContext();
+  const token = 'A'.repeat(43);
+  const previousUrl = window.location.href;
+  window.history.replaceState(null, '', `/reset-password?token=old#token=${token}`);
+  const scrub = vi.spyOn(window.history, 'replaceState');
+  transport.mockResolvedValue(Response.json({ status: true, result: { completed: true } }));
+  try {
+    await act(async () => {
+      root.render(
+        <StrictMode>
+          <QueryClientProvider client={context.queryClient}>
+            <ResetPasswordView context={context} />
+          </QueryClientProvider>
+        </StrictMode>,
+      );
+    });
+    expect(scrub).toHaveBeenCalledOnce();
+    expect(window.location.search + window.location.hash).toBe('');
+    changeValue(findNode<HTMLInputElement>('#reset-password'), 'password1');
+    await act(async () => {
+      findNode<HTMLButtonElement>('button[type="submit"]').click();
+      await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce());
+    });
+    const request = transport.mock.calls[0][0];
+    expect(request).toBeInstanceOf(Request);
+    if (request instanceof Request) expect(await request.json()).toEqual({ token, newPassword: 'password1' });
+    expect(context.queryClient.getMutationCache().getAll()).toHaveLength(0);
+    expect(container.querySelector('#reset-password')).toBeNull();
+    expect(container.textContent).toContain('비밀번호를 변경했습니다.');
+    expect(container.textContent).not.toContain('유효한 재설정 링크');
+  } finally {
+    window.history.replaceState(null, '', previousUrl);
+  }
+});
+
+test('only a 204 response notifies the session and replaces the sanitized destination', async () => {
+  const { context, notify } = createLoginContext();
+  const replaceSpy = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
+  transport.mockResolvedValue(new Response(null, { status: 204 }));
+  renderLogin(context);
+  changeValue(findNode<HTMLInputElement>('#login-email'), ' user@example.com ');
+  changeValue(findNode<HTMLInputElement>('#login-password'), 'password1');
+  await act(async () => {
+    findNode<HTMLButtonElement>('button[type="submit"]').click();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  expect(transport).toHaveBeenCalledOnce();
+  const request = transport.mock.calls[0][0];
+  expect(request).toBeInstanceOf(Request);
+  if (request instanceof Request)
+    expect(await request.json()).toEqual({
+      username: 'user@example.com',
+      password: 'password1',
+      rememberMe: false,
+    });
+  expect(context.queryClient.getMutationCache().getAll()).toHaveLength(0);
+  expect(notify).toHaveBeenCalledOnce();
+  expect(replaceSpy).toHaveBeenCalledExactlyOnceWith('/dashboard');
+});
+
+test('shows the backend credentials message and keeps the destination for a 401 response', async () => {
+  const { context, notify } = createLoginContext();
+  const replaceSpy = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
+  transport.mockResolvedValue(
+    Response.json(
+      {
+        status: false,
+        code: 'AUTH_401_UNAUTHORIZED',
+        message: '이메일 또는 비밀번호를 확인해 주세요.',
+        requestId: null,
+      },
+      { status: 401 },
+    ),
+  );
+  renderLogin(context);
+  changeValue(findNode<HTMLInputElement>('#login-email'), 'user@example.com');
+  changeValue(findNode<HTMLInputElement>('#login-password'), 'password1');
+  await act(async () => {
+    findNode<HTMLButtonElement>('button[type="submit"]').click();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  expect(container.textContent).toContain('이메일 또는 비밀번호를 확인해 주세요.');
+  expect(context.notificationStore.getState().notificationList).toHaveLength(0);
+  expect(context.queryClient.getMutationCache().getAll()).toHaveLength(0);
+  expect(notify).not.toHaveBeenCalled();
+  expect(replaceSpy).not.toHaveBeenCalled();
+});
+
+test.each(['network', 'non-json', 'gateway', 'unexpected-200', 'abort', 'cancel'])(
+  'real login SDK presents %s failure exactly once or stays quiet on cancellation',
+  async (kind) => {
+    const { context, notify } = createLoginContext();
+    const replace = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
+    const canceled = kind === 'abort' || kind === 'cancel';
+    if (canceled)
+      transport.mockRejectedValue(new DOMException('canceled', kind === 'abort' ? 'AbortError' : 'CanceledError'));
+    else if (kind === 'network') transport.mockRejectedValue(new TypeError('PRIVATE_FIXTURE_BODY'));
+    else if (kind === 'non-json') transport.mockResolvedValue(new Response('PRIVATE_FIXTURE_BODY', { status: 502 }));
+    else if (kind === 'unexpected-200') transport.mockResolvedValue(Response.json({}));
+    else
+      transport.mockResolvedValue(
+        Response.json({ status: false, code: 'BFF_503', message: '일시적 장애' }, { status: 503 }),
+      );
+    renderLogin(context);
+    changeValue(findNode<HTMLInputElement>('#login-email'), 'user@example.com');
+    changeValue(findNode<HTMLInputElement>('#login-password'), 'password1');
+    await act(async () => {
+      findNode<HTMLButtonElement>('button[type="submit"]').click();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(transport).toHaveBeenCalledOnce();
+    expect(notify).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    expect(context.queryClient.getMutationCache().getAll()).toHaveLength(0);
+    expect(context.notificationStore.getState().notificationList).toHaveLength(canceled ? 0 : 1);
+    expect(container.textContent).not.toMatch(/PRIVATE_FIXTURE_BODY|요청이 취소|일시적 장애/);
+    expect(container.textContent?.match(/서비스에 일시적으로/g) ?? []).toHaveLength(canceled ? 0 : 1);
+  },
+);
+test('renders field errors for an empty submission without calling the transport', async () => {
+  const { context } = createLoginContext();
+  renderLogin(context);
+  await act(async () => {
+    findNode<HTMLButtonElement>('button[type="submit"]').click();
+    await Promise.resolve();
+  });
+  expect(container.textContent).toContain('올바른 이메일 주소를 입력해 주세요.');
+  expect(transport).not.toHaveBeenCalled();
+});

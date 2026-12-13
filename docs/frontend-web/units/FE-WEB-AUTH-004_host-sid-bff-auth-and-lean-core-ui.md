@@ -203,6 +203,8 @@ source ./env.sh && pnpm -C frontend-web --filter @myweb/web run build:prod && pn
 - 2026-12-08: `BE-AUTH-005` (`V2-008`) Check R2 `P2-N1` 계약 고정 — `sessionAuth.server.ts` BFF는 브라우저/SSR 요청마다 `4102/4002 /internal/bff-session/authorize`를 호출해 단기 access Bearer를 해당 요청 메모리에서만 사용하고, `expiresIn`을 근거로 요청 간 Bearer 토큰을 캐싱하지 않는다(세션 만료/로그아웃 즉시 차단 보장). 또한 `4102`에서 `401` 수신 시에만 `__Host-sid`를 안전하게 정리하고 `503` 수신 시에는 쿠키를 절대 삭제하지 않는다(AC-05).
 - 2026-12-08: `FE-WEB-AUTH-004` (`V2-009`) 독립 Check R1 PASS (`P0 0 / P1 0 / P2 9`, `output/review/20261208-v2-009-fe-web-auth-004-check-review.md`). ① **P2-7 수용:** `src/lib/theme.ts:22`의 `mw-theme` 쿠키 속성(`Max-Age=31536000` + HTTPS 조건부 `Secure`) 준수를 위한 1줄 Biome `noDocumentCookie` 제외를 본 Unit 공식 예외로 기록(HWI 룰게이트 예외 0건). ② **P2-1 이관:** 오버레이 실브라우저 Escape/포커스 검증은 Core 오버레이 소비 라우트가 도입되는 `FE-WEB-DASHBOARD-002` (`V2-010`, Confirm/Modal/Toast)와 `FE-WEB-PUBLIC-002` (`V2-011`, 전체 오버레이 갤러리)에서 수행. ③ `P2-2`/`P2-3`/`P2-4`/`P2-5`/`P2-6`/`P2-9`는 `V2-010`으로, `P2-8`(`docs/hwi-work-profile.md` `webCookieAuth.server.ts` 잔존 참조)은 `V2-011`/`V2-012` 프로필 정비로 이관.
 
+- 2026-12-12: 인증 4페이지+랜딩의 폼은 `@myweb/ui/form` `useAppForm` 공유 factory로, 상태는 `useState`/`useImmer`로, 스타일은 `rem`으로 전환됐다. Valtio Easy 계약과 부분 섹션 마커 예외는 superseded이며 활성 계약은 `FE-WEB-START-004`다.
+
 ## 18. 관련 문서
 
 - `docs/index.md`

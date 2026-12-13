@@ -95,12 +95,11 @@ def buildProfileUpdatePayload(
     반환값: userNm/userId/notify* DB 바인딩 dict
     갱신일: 2026-06-22
     """
-    hasUserNm = "userNm" in payload
     hasNotifyEmail = "notifyEmail" in payload
     hasNotifySms = "notifySms" in payload
     hasNotifyPush = "notifyPush" in payload
     return {
-        "userNm": normalizeUserNm(payload.get("userNm")) if hasUserNm else None,
+        "userNm": normalizeUserNm(payload.get("userNm")) if "userNm" in payload else None,
         "userId": userId,
         "setNotifyEmail": hasNotifyEmail,
         "notifyEmail": toDbNotifyValue(normalizeNotifyValue(payload.get("notifyEmail"))) if hasNotifyEmail else None,

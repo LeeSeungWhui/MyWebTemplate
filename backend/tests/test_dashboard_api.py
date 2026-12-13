@@ -132,8 +132,8 @@ def testDashboardCrudFlow():
         assert len(listItems) >= 1
         dataId = int(listItems[0]["id"])
 
-        updateResponse = client.put(
-            f"/api/v1/dashboard/{dataId}",
+        updateResponse = client.post(
+            f"/api/v1/dashboard/{dataId}/update",
             json={"status": "done", "amount": 55500, "tags": "release, done"},
             headers=headers,
         )
@@ -147,7 +147,7 @@ def testDashboardCrudFlow():
         detailResult = detailResponse.json()["result"]
         assert detailResult["status"] == "done"
 
-        deleteResponse = client.delete(f"/api/v1/dashboard/{dataId}", headers=headers)
+        deleteResponse = client.post(f"/api/v1/dashboard/{dataId}/delete", headers=headers)
         assert deleteResponse.status_code == 200
         assert deleteResponse.json()["status"] is True
 
@@ -287,8 +287,8 @@ def testDashboardRejectsUnknownWriteFields():
         assert listResponse.status_code == 200
         dataId = int(listResponse.json()["result"]["dataTemplateList"][0]["id"])
 
-        updateResponse = client.put(
-            f"/api/v1/dashboard/{dataId}",
+        updateResponse = client.post(
+            f"/api/v1/dashboard/{dataId}/update",
             json={"status": "done", "unknownField": True},
             headers=headers,
         )
@@ -333,16 +333,26 @@ def testDashboardRejectsCrossUserDetailAccess():
         assert listResponse.status_code == 200
         assert listResponse.json()["result"]["dataTemplateList"] == []
 
-        updateResponse = client.put(
-            f"/api/v1/dashboard/{ownerDataId}",
+        updateResponse = client.post(
+            f"/api/v1/dashboard/{ownerDataId}/update",
             json={"status": "done"},
             headers=viewerHeaders,
         )
         assert updateResponse.status_code == 404
         assert updateResponse.json()["code"] == "DASH_404_NOT_FOUND"
 
-        deleteResponse = client.delete(f"/api/v1/dashboard/{ownerDataId}", headers=viewerHeaders)
+        deleteResponse = client.post(
+            f"/api/v1/dashboard/{ownerDataId}/delete", headers=viewerHeaders,
+        )
         assert deleteResponse.status_code == 404
         assert deleteResponse.json()["code"] == "DASH_404_NOT_FOUND"
+
+        ownerReadback = client.get(f"/api/v1/dashboard/{ownerDataId}", headers=ownerHeaders)
+        assert ownerReadback.status_code == 200
+        assert ownerReadback.json()["result"]["status"] == "ready"
+
+        ownerDelete = client.post(f"/api/v1/dashboard/{ownerDataId}/delete", headers=ownerHeaders)
+        assert ownerDelete.status_code == 200
+        assert ownerDelete.json()["status"] is True
 
 

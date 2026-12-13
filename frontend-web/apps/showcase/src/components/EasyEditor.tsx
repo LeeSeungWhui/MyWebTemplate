@@ -1,25 +1,55 @@
 /**
  * 파일명: src/components/EasyEditor.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-13
  * 설명: 서식 도구와 HTML 주입 없는 리치 미리보기
  */
 
 import { Button } from '@myweb/ui/Button';
-import { surfaceClassName } from '@myweb/ui/Card';
-import { FieldFrame, fieldDescription } from '@myweb/ui/FieldFrame';
-import { type ReactNode, useId, useRef } from 'react';
-import { useEasyObjRef } from '../lib/easy/useEasyObjRef';
+import { FieldFrame } from '@myweb/ui/FieldFrame';
+import { fieldDescription } from '@myweb/ui/fieldDescription';
+import { surfaceClassName } from '@myweb/ui/surfaceClassName';
+import { type JSX, type Ref, useId, useRef } from 'react';
+import { useImmer } from 'use-immer';
+import { formatInlineText } from '../lib/inlineFormat';
+import { EditorTextarea } from './controls/EditorTextarea';
+import { parsePreviewLines } from './previewLines';
 
-type EasyEditorProps = {
+/** 편집기 계약 */
+interface EasyEditorProps {
+  /** 실제 입력 요소 참조 */
+  ref?: Ref<HTMLTextAreaElement>;
+  /** 연결 식별자 */
+  id?: string;
+  /** 화면 레이블 */
   label: string;
+  /** 폼 필드 이름 */
   name?: string;
+  /** 필드 오류 문구 */
   error?: string;
+  /** 접근성 설명 식별자 */
+  describedBy?: string;
+  /** 초기화 기준 원문 */
   initial: string;
+  /** 현재 제어 원문 */
   value: string;
+  /** 원문 변경 처리 */
   onChange: (value: string) => void;
-};
-const formatList = [
+  /** 포커스 이탈 처리 */
+  onBlur?: () => void;
+}
+
+/** 서식 도구 계약 */
+interface FormatTool {
+  /** 버튼 이름 */
+  label: string;
+  /** 선택 앞에 붙일 문법 */
+  prefix: string;
+  /** 선택 뒤에 붙일 문법 */
+  suffix: string;
+}
+
+const FORMAT_TOOL_LIST: readonly FormatTool[] = [
   { label: '굵게', prefix: '**', suffix: '**' },
   { label: '기울임', prefix: '*', suffix: '*' },
   { label: '제목', prefix: '# ', suffix: '' },
@@ -27,87 +57,107 @@ const formatList = [
   { label: '코드', prefix: '`', suffix: '`' },
 ];
 
-/** @description 승인된 인라인 문법만 안전한 React 노드로 변환 */
-function inlineText(text: string): ReactNode {
-  return text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g).map((fragment, index) => {
-    if (index % 2 === 0) return fragment;
-    const key = `${index}:${fragment}`;
-    if (fragment.length > 4 && fragment.startsWith('**') && fragment.endsWith('**'))
-      return <strong key={key}>{fragment.slice(2, -2)}</strong>;
-    if (fragment.startsWith('*') && fragment.endsWith('*') && fragment.length > 2)
-      return <em key={key}>{fragment.slice(1, -1)}</em>;
-    if (fragment.startsWith('`') && fragment.endsWith('`') && fragment.length > 2)
-      return (
-        <code key={key} className="rounded-md bg-page px-1 font-mono">
-          {fragment.slice(1, -1)}
-        </code>
-      );
-    return fragment;
-  });
-}
+/**
+ * @description 선택 텍스트의 서식 적용·실행 취소·초기화 및 안전한 미리보기
+ * @param props - 식별자·레이블·원문·변경 처리
+ * @returns 서식 도구와 미리보기가 있는 제어 편집기
+ * @throws 없음
+ */
+const EasyEditor = ({
+  ref,
+  id: providedId,
+  label,
+  name,
+  error,
+  describedBy,
+  initial,
+  value,
+  onChange,
+  onBlur,
+}: EasyEditorProps): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+  const generatedId = useId();
+  const editorId = providedId ?? generatedId;
 
-/** @description 선택 텍스트의 서식 적용·실행 취소·초기화 및 안전한 미리보기 */
-function EasyEditor({ label, name, error, initial, value, onChange }: EasyEditorProps) {
-  const id = useId();
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [historyList, updateHistoryList] = useImmer<string[]>([]);
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
   const editorRef = useRef<HTMLTextAreaElement>(null);
-  const [history, historyRef] = useEasyObjRef(() => ({ entries: [] as string[] }));
-  const historyObj = historyRef.current;
 
-  /** @description 변화만 실행 취소 기록에 반영 */
-  function update(next: string): void {
-    if (next === value) return;
-    if (historyObj.entries.length >= 50) historyObj.entries.shift();
-    historyObj.entries.push(value);
-    onChange(next);
-  }
+  /* 5. 함수 ======================================================================================================================= */
+  /**
+   * @description 변화만 실행 취소 기록에 반영
+   * @param nextValue - 다음 편집 원문
+   * @returns 없음
+   * @throws 없음
+   */
+  const handleUpdate = (nextValue: string): void => {
+    if (nextValue === value) return;
+    updateHistoryList((draft) => {
+      if (draft.length >= 50) draft.shift();
+      draft.push(value);
+    });
+    onChange(nextValue);
+  };
 
-  /** @description 마지막 편집 복원 */
-  function undo(): void {
-    const previous = historyObj.entries.pop();
-    if (previous !== undefined) onChange(previous);
-  }
+  /**
+   * @description 마지막 편집 복원
+   * @returns 없음
+   * @throws 없음
+   */
+  const handleUndo = (): void => {
+    const previousValue = historyList.at(-1);
+    if (previousValue === undefined) return;
+    updateHistoryList((draft) => {
+      draft.pop();
+    });
+    onChange(previousValue);
+  };
 
-  /** @description 텍스트 선택 범위 또는 현재 줄에 서식 적용 */
-  function format(prefix: string, suffix: string): void {
+  /**
+   * @description 텍스트 선택 범위 또는 현재 줄에 서식 적용
+   * @param prefix - 선택 앞에 붙일 문법
+   * @param suffix - 선택 뒤에 붙일 문법
+   * @returns 없음
+   * @throws 없음
+   */
+  const handleFormat = (prefix: string, suffix: string): void => {
     const input = editorRef.current;
     if (!input) return;
-    const lineFormat = !suffix;
-    const start = lineFormat
-      ? value.lastIndexOf('\n', input.selectionStart - 1) + 1
-      : input.selectionStart;
+    const start = !suffix ? value.lastIndexOf('\n', input.selectionStart - 1) + 1 : input.selectionStart;
     const end = input.selectionEnd;
-    const selection = value.slice(start, end) || '내용';
-    update(value.slice(0, start) + prefix + selection + suffix + value.slice(end));
+    const selectionText = value.slice(start, end) || '내용';
+    handleUpdate(value.slice(0, start) + prefix + selectionText + suffix + value.slice(end));
     input.focus();
     requestAnimationFrame(() =>
-      input.setSelectionRange(start + prefix.length, start + prefix.length + selection.length),
+      input.setSelectionRange(start + prefix.length, start + prefix.length + selectionText.length),
     );
-  }
+  };
 
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <FieldFrame id={id} label={label} error={error}>
+    <FieldFrame id={editorId} label={label} error={error}>
       <section aria-label={label} className={`min-w-0 ${surfaceClassName}`}>
-        <fieldset className="flex flex-wrap items-center gap-1.5 rounded-t-[11px] border-b border-line bg-surface-subtle px-3 py-2">
+        <fieldset className="flex flex-wrap items-center gap-1.5 rounded-t-[0.6875rem] border-b border-line bg-surface-subtle px-3 py-2">
           <legend className="sr-only">서식 도구</legend>
-          {formatList.map((entry) => (
+          {FORMAT_TOOL_LIST.map((tool) => (
             <Button
-              key={entry.label}
+              key={tool.label}
               type="button"
               size="sm"
               tone="secondary"
-              onClick={() => format(entry.prefix, entry.suffix)}
+              onClick={() => handleFormat(tool.prefix, tool.suffix)}
             >
-              {entry.label}
+              {tool.label}
             </Button>
           ))}
-          <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
-          <Button
-            type="button"
-            size="sm"
-            tone="secondary"
-            disabled={history.entries.length === 0}
-            onClick={undo}
-          >
+          <span aria-hidden="true" className="mx-1 h-5 w-[0.0625rem] bg-line" />
+          <Button type="button" size="sm" tone="secondary" disabled={historyList.length === 0} onClick={handleUndo}>
             실행취소
           </Button>
           <Button
@@ -115,50 +165,52 @@ function EasyEditor({ label, name, error, initial, value, onChange }: EasyEditor
             size="sm"
             tone="secondary"
             disabled={value === initial}
-            onClick={() => update(initial)}
+            onClick={() => handleUpdate(initial)}
           >
             초기화
           </Button>
         </fieldset>
         <div className="grid min-w-0 divide-y divide-line desktop:grid-cols-2 desktop:divide-x desktop:divide-y-0">
           <div className="min-w-0 p-4">
-            <textarea
-              id={id}
+            <EditorTextarea
+              id={editorId}
               name={name}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={fieldDescription(id, error)}
-              ref={editorRef}
-              rows={5}
+              error={error}
               value={value}
+              rows={5}
               maxLength={2000}
-              className="block w-full resize-y rounded-md border border-control bg-surface p-3 text-base text-content focus:border-accent aria-invalid:border-danger tablet:text-sm"
-              onChange={(event) => update(event.currentTarget.value)}
+              describedBy={fieldDescription(editorId, error, describedBy)}
+              ref={(element) => {
+                editorRef.current = element;
+                if (typeof ref === 'function') return ref(element);
+                if (ref) ref.current = element;
+              }}
+              onValueChange={handleUpdate}
+              onBlur={onBlur}
             />
           </div>
           <section aria-label="편집 미리보기" className="min-w-0 space-y-2 p-4 wrap-anywhere">
             <p className="text-xs font-semibold tracking-normal text-muted">미리보기</p>
-            {value.split('\n').map((line, index) => {
-              const key = `${index}:${line}`;
-              if (line.startsWith('# '))
+            {parsePreviewLines(value).map((line) => {
+              if (line.kind === 'heading')
                 return (
-                  <h3 key={key} className="font-semibold text-heading">
-                    {inlineText(line.slice(2))}
+                  <h3 key={line.id} className="font-semibold text-heading">
+                    {formatInlineText(line.content)}
                   </h3>
                 );
-              if (line.startsWith('- '))
+              if (line.kind === 'list')
                 return (
-                  <ul key={key} className="list-inside list-disc">
-                    <li>{inlineText(line.slice(2))}</li>
+                  <ul key={line.id} className="list-inside list-disc">
+                    <li>{formatInlineText(line.content)}</li>
                   </ul>
                 );
-              if (line) return <p key={key}>{inlineText(line)}</p>;
-              return null;
+              return <p key={line.id}>{formatInlineText(line.content)}</p>;
             })}
           </section>
         </div>
       </section>
     </FieldFrame>
   );
-}
+};
 
 export { EasyEditor };

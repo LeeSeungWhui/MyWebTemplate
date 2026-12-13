@@ -16,6 +16,8 @@ links:
 
 # QA Scenario: BE-PLATFORM-005
 
+- 2026-12-12 갱신: 실행 당시 `PASS` 행은 역사 증거로 유지한다. 현행 3-preset rule gate(`tanstack-start-rule-preset`), `biome --error-on-warnings`, Core OFF `--retired valtio` CI 기준은 [QA-FE-WEB-START-004](QA-FE-WEB-START-004.md)(`TC-RCTS-001`, `TC-RCTS-009`)를 따른다.
+
 - Unit: `docs/backend/units/BE-PLATFORM-005_vcs-ci-hwi-sync-and-clean-checkout.md` · Stage 3 / `V2-012`
 - [QA master](../ops/qa-master-test-cases.md) · TC-BEASYNC-010, TC-ROUTE-001, TC-ROUTE-002
 - 대상: Core 4100 / https://web.localhost:4443, API 4101, 내부 4102(도입 이후), http://showcase.localhost:4110(V2-011부터). BACKEND_CONFIG=config.test.ini / mywebtemplate_test (PostgreSQL 17 단일 스토어; Redis/Valkey 미사용). 운영 접근은 승인된 TC-PROVE-004만. `frontend-app/**` 제외.

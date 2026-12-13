@@ -9,12 +9,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
 import { CheckButton } from '../src/components/CheckButton';
 import { Combobox } from '../src/components/Combobox';
+import { getChartScale } from '../src/components/chartScale';
+import { RadioButton } from '../src/components/controls/RadioButton';
 import { DateInput } from '../src/components/DateInput';
-import { EasyChart, getChartScale } from '../src/components/EasyChart';
+import { EasyChart } from '../src/components/EasyChart';
 import { EasyEditor } from '../src/components/EasyEditor';
 import { EasyTable } from '../src/components/EasyTable';
 import { PdfViewer } from '../src/components/PdfViewer';
-import { RadioButton } from '../src/components/RadioButton';
 import { Radiobox } from '../src/components/Radiobox';
 import { TimeInput } from '../src/components/TimeInput';
 import { Tooltip } from '../src/components/Tooltip';
@@ -47,9 +48,7 @@ test('exposes checked state, group labeling, native input semantics and tooltip 
       <Tooltip label="도움말" text="도움말 본문" />
     </>,
   );
-  expect(markup).toMatch(
-    /<button\b[^>]*aria-pressed="true"[^>]*><span aria-hidden="true"[^>]*><\/span>관심<\/button>/,
-  );
+  expect(markup).toMatch(/<button\b[^>]*aria-pressed="true"[^>]*><span aria-hidden="true"[^>]*><\/span>관심<\/button>/);
   expect(markup).toContain('<legend');
   expect(markup).toMatch(/type="radio"[^>]*name="group"/);
   expect(markup).toMatch(/type="radio"[^>]*name="notify"/);
@@ -64,19 +63,12 @@ test('exposes checked state, group labeling, native input semantics and tooltip 
 test('renders accessible table columns, chart values and escaped formatted editor text', () => {
   const markup = renderToStaticMarkup(
     <>
-      <EasyTable
-        caption="팀 조회"
-        rows={[]}
-        columns={[{ id: 'name', label: '팀명', cell: () => '기획' }]}
-      />
+      <EasyTable caption="팀 조회" rows={[]} columns={[{ id: 'name', label: '팀명', cell: () => '기획' }]} />
       <EasyChart title="팀 추이" labels={['9월']} series={[{ label: '업무', values: [24] }]} />
       <EasyEditor
         label="메모"
         initial=""
-        value={'# 제목\n- **굵게** *기울임* \u0060코드\u0060 <script>'.replaceAll(
-          '\\u0060',
-          String.fromCharCode(96),
-        )}
+        value={'# 제목\n- **굵게** *기울임* \u0060코드\u0060 <script>'.replaceAll('\\u0060', String.fromCharCode(96))}
         onChange={onChange}
       />
     </>,
@@ -133,17 +125,13 @@ test.each<[number, number, number[]]>([
 });
 
 test.each(['**굵게 시작', '** 별표 두개', '**'])('preserves unclosed bold markup: %s', (value) => {
-  const markup = renderToStaticMarkup(
-    <EasyEditor label="메모" initial="" value={value} onChange={onChange} />,
-  );
+  const markup = renderToStaticMarkup(<EasyEditor label="메모" initial="" value={value} onChange={onChange} />);
   expect(markup).toContain(`<p>${value}</p>`);
   expect(markup).not.toContain('<strong>');
 });
 
 test.each(['***', '****', '*****', '```'])('preserves unmatched delimiters: %s', (value) => {
-  const markup = renderToStaticMarkup(
-    <EasyEditor label="메모" initial="" value={value} onChange={onChange} />,
-  );
+  const markup = renderToStaticMarkup(<EasyEditor label="메모" initial="" value={value} onChange={onChange} />);
   expect(markup).toContain(`<p>${value}</p>`);
 });
 
@@ -158,8 +146,7 @@ test('links an invalid named editor to the visible field error', () => {
       onChange={onChange}
     />,
   );
-  const field =
-    /<textarea[^>]*name="note"[^>]*aria-invalid="true"[^>]*aria-describedby="([^"]+)"/.exec(markup);
+  const field = /<textarea[^>]*name="note"[^>]*aria-invalid="true"[^>]*aria-describedby="([^"]+)"/.exec(markup);
   expect(field?.[1]).toBeDefined();
   expect(markup).toContain(`id="${field?.[1]}" role="alert"`);
   expect(markup).toContain('신청 메모를 입력해 주세요.');
@@ -167,7 +154,7 @@ test('links an invalid named editor to the visible field error', () => {
 
 test('distinguishes missing PDF from a pending two-page local document', () => {
   const empty = renderToStaticMarkup(<PdfViewer title="예제 없음" />);
-  const pending = renderToStaticMarkup(<PdfViewer title="예제" loadBytes={samplePdfBytes} />);
+  const pending = renderToStaticMarkup(<PdfViewer title="예제" onLoadBytes={samplePdfBytes} />);
   expect(empty).toContain('PDF 샘플이 없습니다.');
   expect(empty).not.toContain('<canvas');
   expect(pending).toMatch(/<canvas[^>]*role="img"/);

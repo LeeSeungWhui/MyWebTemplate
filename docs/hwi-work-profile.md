@@ -7,7 +7,7 @@ project_root: /data/workspace/My/MyWebTemplate
 docs_base: docs
 status: active
 owner: hwi
-updated_at: 2026-12-07
+updated_at: 2026-12-12
 vcs_adapter: git
 db_naming_sql_dialect: postgresql
 source_roots:
@@ -21,9 +21,92 @@ frameworks:
   - fastapi-backend-active
   - react-native-app-deferred
 rule_presets:
-  - tanstack-start-frontend-rule-preset
+  - tanstack-start-rule-preset
   - fastapi-backend-rule-preset
   - db-naming-rule-preset
+react_common_source_roots:
+  - frontend-web/apps/web/src
+  - frontend-web/apps/showcase/src
+  - frontend-web/packages/ui/src
+react_common_test_roots:
+  - frontend-web/apps/web/tests
+  - frontend-web/apps/showcase/tests
+react_common_control_roots:
+  - frontend-web/packages/ui/src/components
+  - frontend-web/apps/showcase/src/components/controls
+react_common_api_boundary_files:
+  - frontend-web/apps/web/src/lib/api/index.ts
+  - frontend-web/apps/web/src/lib/api/client.ts
+  - frontend-web/apps/web/src/server/originPolicy.server.ts
+  - frontend-web/apps/web/src/server/bffTransport.server.ts
+  - frontend-web/apps/web/src/server/sessionAuth.server.ts
+react_common_auth_boundary_files:
+  - frontend-web/apps/web/src/server/sessionAuth.server.ts
+react_common_logger_files:
+  - frontend-web/apps/web/src/server/logger.server.ts
+react_common_css_imports:
+  - 'frontend-web/apps/web/src/routes/__root.tsx -> frontend-web/apps/web/src/styles/app.css'
+  - 'frontend-web/apps/showcase/src/routes/__root.tsx -> frontend-web/apps/showcase/src/styles/app.css'
+react_common_link_components:
+  - '@tanstack/react-router#Link'
+react_common_breakpoints: [768px, 1280px, 1468px]
+react_common_author: LSH
+react_common_a11y_min_score: 90
+react_common_unit_coverage_min_pct: 70
+react_common_lcp_limit_ms: 2500
+react_common_inp_limit_ms: 200
+react_common_cls_limit: 0.1
+react_common_lighthouse_perf_min_score: 80
+react_common_route_js_gzip_max_bytes: 200000
+tanstack_start_apps:
+  - 'frontend-web/apps/web/src -> frontend-web/apps/web/src/routes'
+  - 'frontend-web/apps/showcase/src -> frontend-web/apps/showcase/src/routes'
+tanstack_start_generated_api_roots:
+  - frontend-web/apps/web/src/lib/api/generated
+tanstack_start_api_modules:
+  - 'frontend-web/apps/web/src -> @/lib/api -> frontend-web/apps/web/src/lib/api/index.ts'
+tanstack_start_transport_files:
+  - frontend-web/apps/web/src/lib/api/client.ts
+tanstack_start_server_boundary_files:
+  - frontend-web/apps/web/src/lib/api/client.ts
+  - frontend-web/apps/web/src/lib/theme.ts
+  - frontend-web/apps/showcase/src/lib/theme.ts
+tanstack_start_server_import_edges:
+  - 'frontend-web/apps/web/src/lib/api/client.ts -> frontend-web/apps/web/src/server/bffTransport.server.ts'
+  - 'frontend-web/apps/web/src/lib/api/client.ts -> @tanstack/react-start/server'
+  - 'frontend-web/apps/web/src/lib/theme.ts -> frontend-web/apps/web/src/server/theme.server.ts'
+  - 'frontend-web/apps/web/src/lib/theme.ts -> @tanstack/react-start/server'
+  - 'frontend-web/apps/showcase/src/lib/theme.ts -> frontend-web/apps/showcase/src/server/theme.server.ts'
+  - 'frontend-web/apps/showcase/src/lib/theme.ts -> @tanstack/react-start/server'
+tanstack_start_form_factory_files:
+  - frontend-web/packages/ui/src/form/useAppForm.ts
+tanstack_start_form_extension_files:
+  - frontend-web/apps/showcase/src/lib/form/useAppForm.ts
+tanstack_start_form_adapter_roots:
+  - frontend-web/packages/ui/src/form
+  - frontend-web/apps/showcase/src/lib/form
+tanstack_start_auth_route_entries:
+  - frontend-web/apps/web/src/routes/login/index.tsx
+  - frontend-web/apps/web/src/routes/signup/index.tsx
+  - frontend-web/apps/web/src/routes/forgot-password/index.tsx
+  - frontend-web/apps/web/src/routes/reset-password/index.tsx
+  - frontend-web/apps/web/src/routes/_protected/route.tsx
+  - frontend-web/apps/web/src/routes/_protected/dashboard/index.tsx
+  - frontend-web/apps/web/src/routes/_protected/dashboard/tasks/index.tsx
+  - frontend-web/apps/web/src/routes/_protected/dashboard/settings/index.tsx
+tanstack_start_client_only_route_entries: []
+tanstack_start_server_fn_mode: deny
+tanstack_start_server_fn_auth: []
+tanstack_start_bff_policy_files:
+  - frontend-web/apps/web/src/server/originPolicy.server.ts
+  - frontend-web/apps/web/src/server/bffTransport.server.ts
+  - frontend-web/apps/web/src/server/sessionAuth.server.ts
+  - frontend-web/apps/web/src/lib/api/requestTarget.ts
+tanstack_start_bff_request_headers:
+  - 'frontend-web/apps/web/src/routes/api/bff.$.ts -> idempotency-key'
+tanstack_start_bff_request_cookies: []
+tanstack_start_codegen_manifests:
+  - frontend-web/packages/api-codegen/package.json
 default_stage_routes:
   ready:
     - hwi-work-harness
@@ -62,7 +145,8 @@ approval_required_for:
 - Frontend web workspace root: `frontend-web/`
 - Frontend web app root: `frontend-web/apps/web/`
 - Frontend web route root: `frontend-web/apps/web/src/routes/`
-- Frontend web component roots: `frontend-web/packages/ui/src/components/` (공통 28개), `frontend-web/apps/showcase/src/components/` (Showcase 전용 13개)
+- Frontend web component roots: `frontend-web/packages/ui/src/components/` (공통 UI), `frontend-web/apps/showcase/src/components/` 및 `frontend-web/apps/showcase/src/components/controls/` (Showcase 전용·raw control)
+- Frontend web shared form roots: `frontend-web/packages/ui/src/form/` (`useAppForm` factory·어댑터·`focusInvalidField`), `frontend-web/apps/showcase/src/lib/form/` (`extendForm` 확장 어댑터)
 - Frontend web codegen package (TS 6 isolated): `frontend-web/packages/api-codegen/`
 - Frontend web showcase app (separate host, required for this release): `frontend-web/apps/showcase/`
 - Backend root: `backend/`
@@ -102,60 +186,65 @@ approval_required_for:
 
 ### 1. Scope / Paths
 - App root: `frontend-web/apps/web`
-- Additional app roots: frontend-web/apps/showcase
+- Additional app root: `frontend-web/apps/showcase`
 - Route root: `frontend-web/apps/web/src/routes`
-- Additional route roots: frontend-web/apps/showcase/src/routes
-- Component roots: frontend-web/packages/ui/src/components, frontend-web/packages/ui/src/styles
-- Additional component roots: frontend-web/apps/showcase/src/components
+- Additional route root: `frontend-web/apps/showcase/src/routes`
+- Component roots: `frontend-web/packages/ui/src/components`, `frontend-web/packages/ui/src/styles`
+- Additional component roots: `frontend-web/apps/showcase/src/components`, `frontend-web/apps/showcase/src/components/controls`
+- Shared form roots: `frontend-web/packages/ui/src/form`, `frontend-web/apps/showcase/src/lib/form`
 - Shared library roots: `frontend-web/apps/web/src/lib`
 - Generated API root: `frontend-web/apps/web/src/lib/api/generated`
 - Start entry file: `frontend-web/apps/web/src/start.ts`
-- Test roots: `frontend-web/apps/web/tests`
+- Test roots: `frontend-web/apps/web/tests`, `frontend-web/apps/showcase/tests`
 - Generated/ignored paths: `frontend-web/apps/web/src/routeTree.gen.ts` (committed generated SDK `frontend-web/apps/web/src/lib/api/generated/**` is excluded from lint/rule-gate scans while kept tracked for G6 diff verification)
 - Runtime language policy: typescript
 - Runtime file extensions allowed: `.ts`, `.tsx`
 
 ### 2. Enabled Rule Presets
-- `tanstack-start-frontend-rule-preset`
-- Optional extension presets: none
+- `tanstack-start-rule-preset` only. 이 아이는 `react-common-rule-preset`(Base v1.1, `RC-00`–`RC-29`)의 유일한 자식이며 Base를 부모로 함께 선택하지 않는다.
+- Effective contract: 40 IDs = 자동 1 + 부분 37 + 수동 2(`RC-13`, `RC-29`), checklist 39개. TanStack Start Extension v1.0(`TS-01`–`TS-10`).
+- `tanstack-start-frontend-rule-preset`은 2026-12-12에 대체된 Legacy pack이며 활성 선택지가 아니다.
 
-### 3. Route / Loader Structure
+### 3. Route / Loader / State Structure
 
 - Core `apps/web/src/routes/`와 Showcase `apps/showcase/src/routes/`의 **모든 페이지**에 같은 규격을 적용한다. `/`는 routes 바로 아래, 나머지는 각 디렉터리에 `index.tsx`, `-loader.ts`, `-view.tsx`를 둔다. 플랫 페이지는 0개. 페이지가 아닌 `__root.tsx`, 레이아웃 `route.tsx`, `api/**`, `-*` 코로케이션 헬퍼/폴더만 제외한다.
 - `index.tsx`는 `export const Route`만 export한다. 기본은 얇은 래퍼가 타입이 정해진 props를 뷰로 전달하는 방식이다. 라우터 훅이 많은 뷰만 `getRouteApi`를 쓰고 인자는 URL 추측값이 아니라 형제 `createFileRoute`의 정확한 route ID와 일치해야 한다.
-- `-loader.ts`는 클라이언트 안전하다. 원격 데이터가 있으면 생성 SDK `*Options()`를 뷰의 Query와 공유하고 `await context.queryClient.ensureQueryData(...)` 후 데이터 대신 `void`를 반환한다(비동기 `Promise<void>`; fire-and-forget 금지). 정적 랜딩·픽스처도 파일은 있지만 불필요한 조회는 만들지 않는다. `server/**`, `*.server.*`, `./-view` import 금지.
-- `-view.tsx`는 `./index`를 import하지 않는다. `TSTART-FE-032`: 빈 섹션은 생략 가능하지만 뷰에 번호·한글 라벨 마커가 최소 1개 있어야 한다(형식 예: `/* 7. 렌더링 ==== */`). 존재하는 마커는 `1. 상수 → 2. 서버 데이터 → 3. UI·폼 → 4. 커스텀 훅 → 5. 함수 → 6. useEffect → 7. 렌더링` 중 정확한 번호·철자·오름차순·중복 없음(8~10 금지). 선언 종류·가독성은 `TC-ROUTE-001`에서 수동 대조한다.
+- `-loader.ts`는 클라이언트 안전하다. 원격 데이터가 있으면 **`await Api.loadData(context, optionsFactory, params?)`** 한 형태로만 preload하고 데이터 대신 `void`를 반환한다(비동기 `Promise<void>`; fire-and-forget 금지). 생성 SDK factory와 뷰의 Query는 같은 factory·같은 key를 공유한다. 정적 랜딩·픽스처도 파일은 있지만 불필요한 조회는 만들지 않는다. `server/**`, `*.server.*`, `./-view` import 금지.
+- 병렬 preload는 `Promise.all`에 facade 호출을 인라인하지 않는다. loader-local async 함수 두 개가 각각 직접 `await Api.loadData(...)`하고 `Promise<void>`를 반환한 뒤 둘을 await한다(`TS-03`).
+- `-view.tsx`는 `./index`를 import하지 않는다. 모든 컴포넌트 본문은 `1. 상수 → 2. 서버 데이터 → 3. UI·폼 → 4. 커스텀 훅 → 5. 함수 → 6. useEffect → 7. 렌더링` 7개 마커를 **항상** 두고, 빈 섹션도 남긴다. 마커는 번호·철자·순서가 정확해야 하며 8~10은 없다(`RC-04`).
 - SSR/브라우저 API transport 분기는 `src/lib/api/client.ts`의 `createIsomorphicFn` 한 곳뿐이다. 각 앱 `vite.config.ts`의 Start `importProtection: { behavior: 'error', client: { files: ['**/*.server.*', '**/server/**'] } }`, 서버 파일의 `import '@tanstack/react-start/server-only'`를 강제한다. 정적 Showcase에 Core transport나 세션/BFF를 새로 연결하지 않는다.
 - Core·Showcase의 SSR 요청마다 `src/start.ts` request middleware와 `src/server/**`가 새 CSP nonce를 만들고 그 응답 헤더와 요청 context에 같은 값을 넣는다. `src/router.tsx`의 `getRouter()`는 SSR에서만 `getGlobalStartContext()`로 이 요청의 nonce를 읽어 `createRouter` 생성 옵션 `ssr.nonce`에 한 번 주입한다. router 생성 후 옵션 변경, 전역 보관·재사용, 브라우저에서 새 nonce 생성 및 router/loader/view의 서버 모듈 직접 import는 금지한다.
-- 단일 프로필: V2-011부터 양 앱의 앱·라우트 루트, `packages/ui`의 공통 컴포넌트·스타일 및 Showcase 전용 컴포넌트를 모두 스캔한다. 별도 프로필이나 Core-only 결과는 인정하지 않는다. `ui-quality`, 두 앱 각각의 quality·test·compiler-check 및 단일 프로필 `rule_gate --all --fail-on-warn`을 통과해야 한다. 두 앱과 공유 루트의 스캔 파일/건수 및 50개 TSTART 자동·수동 원장을 기록한다. 경고·오류·blocked 0; 루트 누락이나 `--changed`의 `not_run`은 PASS가 아니다.
+- 단일 프로필: 양 앱의 앱·라우트 루트, `packages/ui`의 공통 컴포넌트·스타일·form, Showcase 전용 컴포넌트·form을 모두 스캔한다. 별도 프로필이나 Core-only 결과는 인정하지 않는다. `ui-quality`, 두 앱 각각의 quality·test·compiler-check 및 단일 프로필 `rule_gate --all --fail-on-warn`을 통과해야 한다. 두 앱과 공유 루트의 스캔 파일/건수 및 39개 RC/TS 자동·수동 원장을 기록한다. 경고·오류·blocked 0; 루트 누락이나 `--changed`의 `not_run`은 PASS가 아니다.
 - SSR 기본 true(생략); `_protected` 및 인증 페이지는 `ssr: false` 금지. 브라우저 전용 rich widget에만 명시적으로 허용하고 `pendingComponent`를 둔다. 페이지 3파일 예외가 아니다.
-- View section contract: 1. 상수 → 2. 서버 데이터 → 3. UI·폼 → 4. 커스텀 훅 → 5. 함수 → 6. useEffect → 7. 렌더링 (빈 섹션 생략 가능; -view.tsx 최소 1개, 사용한 번호·한글 라벨·순서 정확 일치)
 - Root entry file: `frontend-web/apps/web/src/routes/__root.tsx`
 - Approved server route roots: `frontend-web/apps/web/src/routes/api/**`
 
 ### 4. State / Component Model
-- Server state: TanStack Query (`QueryClient` created per request in router factory; no global singleton)
-- Applied URL state: TanStack Router `validateSearch` (Zod 4)
-- Submitted forms: TanStack Form + Zod 4 (explicit `schema.parse()` at submit boundary)
-- Local UI state: `TSTART-FE-036`: `const [<base>, <base>Ref] = useEasyObjRef(...)` + `const <base>Obj = <base>Ref.current` (`ui`, `uiRef`, `uiObj`); `const [<base>, <base>Ref] = useEasyListRef(...)` + `const <base>List = <base>Ref.current` (`task`, `taskRef`, `taskList`). 렌더는 snapshot, 이벤트 쓰기는 mutable alias, 초기값 factory·1단계 keyof 바인딩·안정 id 기반 수정. 호스트 036은 튜플과 선언된 ref.current alias의 이름을 판정한다. alias 선언의 존재·실제 쓰기·IME 바인딩은 TC-ROUTE-001 수동/AST 및 상호작용 증거로 확인한다.
-- Shared component priority: `frontend-web/packages/ui/src/components/`의 28개 공통 UI를 두 앱에서 `@myweb/ui/<Name>`으로 소비한다. Showcase 전용 13개는 `frontend-web/apps/showcase/src/components/`에 남긴다.
-- Approved form/control roots: `frontend-web/packages/ui/src/components/`
+- Server state: TanStack Query. `QueryClient`는 router/request 단위로 생성하며 module singleton을 두지 않는다. `QueryCache`와 `MutationCache`의 직접 `onError`가 `extractApiError`로 `{code,message}`를 읽어 중앙 알람을 한 번 발생시킨다.
+- Applied URL state: TanStack Router `validateSearch` (Zod 4, jitless).
+- Submitted forms: `@myweb/ui/form`의 단일 `useAppForm` factory(`createFormHookContexts` + `createFormHook`)를 공유한다. Showcase는 같은 factory를 `extendForm`으로 한 번 확장한다. 제출 경계는 `schema.parse()` 결과를 그대로 보낸다. 첫 무효 필드 포커스와 한글 IME `229` 가드를 유지한다.
+- Local UI state: 스칼라는 `useState`, 중첩·목록·dialog/expansion 상태는 `useImmer`. 화면을 넘는 클라이언트 상태만 Zustand `createStore` + Provider로 SSR 요청마다 격리한다(`TS-05`). Valtio `useEasyObjRef`/`useEasyListRef`/`bind`는 2026-12-12에 제거됐다.
+- Shared component priority: `frontend-web/packages/ui/src/components/`의 공통 UI를 두 앱에서 `@myweb/ui/<Name>`으로 소비한다. Showcase 전용 컴포넌트는 `frontend-web/apps/showcase/src/components/`에, raw form control은 `frontend-web/apps/showcase/src/components/controls/`에 둔다.
+- Approved form/control roots: `frontend-web/packages/ui/src/components`, `frontend-web/packages/ui/src/form`, `frontend-web/apps/showcase/src/components/controls`, `frontend-web/apps/showcase/src/lib/form`
 
 ### 5. API / BFF / Auth Contracts
 - Generated SDK entrypoint: `frontend-web/apps/web/src/lib/api/generated`
+- Approved public facade: `frontend-web/apps/web/src/lib/api/index.ts`의 `Api.loadData`(loader 전용) / `Api.useGet` / `Api.usePost` **3개 메서드만**. 생성 factory와 생성 type을 쓰고 DTO를 재구성하지 않는다. router client는 facade가 실제 실행 시점에 주입하며 호출자가 client·queryFn·queryKey를 바꾸지 못한다.
+- Public HTTP contract: 업무 operation은 `GET`/`POST`만. 갱신은 `/{id}/update`, 삭제는 bodyless `/{id}/delete` POST다. `PUT`/`PATCH`/`DELETE` 업무 operation은 0개이며, BFF는 허용 목록 밖 메서드를 upstream 호출 없이 405로 거절한다.
+- Error contract: backend `{status:false, code, message, requestId}`를 정본으로 두고 BFF는 승인된 code·message·requestId만 새 응답으로 투영한다(private, no-store). 비JSON·비정상·리디렉션·사설 진단은 원문을 버리고 공통 `BFF_<status>`로 대체한다. raw 500 본문(`PRIVATE_FIXTURE_BODY`)은 절대 노출하지 않는다.
 - Codegen workspace (TS 6 isolated): `frontend-web/packages/api-codegen`
-- Approved API/BFF paths: frontend-web/apps/web/src/routes/api/bff.$.ts, frontend-web/apps/web/src/lib/api/client.ts, frontend-web/apps/web/src/server/bffTransport.server.ts, frontend-web/apps/web/src/server/sessionAuth.server.ts, frontend-web/apps/web/src/server/originPolicy.server.ts
+- Approved API/BFF paths: frontend-web/apps/web/src/routes/api/bff.$.ts, frontend-web/apps/web/src/lib/api/index.ts, frontend-web/apps/web/src/lib/api/client.ts, frontend-web/apps/web/src/lib/api/requestTarget.ts, frontend-web/apps/web/src/server/bffTransport.server.ts, frontend-web/apps/web/src/server/sessionAuth.server.ts, frontend-web/apps/web/src/server/originPolicy.server.ts
 - API/BFF path lifecycle: `webCookieAuth.server.ts` was removed in `FE-WEB-AUTH-004`.
 - Approved server-boundary paths: frontend-web/apps/web/src/lib/theme.ts, frontend-web/apps/showcase/src/lib/theme.ts
 - Auth mode: bff-session (`__Host-sid` references the private BFF session store)
 - Public origin for CSRF middleware (`PUBLIC_ORIGIN`): local `http://127.0.0.1:4100`, local TLS Prove `https://web.localhost:4443`, production `https://hwiserver.duckdns.org`
 - Fixed backend origin (`BACKEND_ORIGIN`): local `http://127.0.0.1:4101`, production `http://127.0.0.1:4001`
 - Internal BFF session store origin (`BFF_SESSION_STORE_ORIGIN`): local `http://127.0.0.1:4102`, production `http://127.0.0.1:4002` (loopback-only private listener)
-- Separate showcase origin (`SHOWCASE_ORIGIN`): `SHOWCASE_ORIGIN`은 Showcase 전용 서버 환경변수다. 격리 dev/test·로컬 PROD-mode는 `http://showcase.localhost:4110`, 운영은 `https://showcase.hwiserver.duckdns.org`로 고정하고 Core의 PUBLIC_ORIGIN이나 수신 Host에서 유추하지 않는다. TSTART-FE-048 등록 원장: Core `apps/web/src/start.ts`는 `createCsrfMiddleware({ origin: PUBLIC_ORIGIN })`, Showcase `apps/showcase/src/start.ts`는 `createCsrfMiddleware({ origin: SHOWCASE_ORIGIN })`를 요청 미들웨어로 명시 등록한다. 각 앱의 소스/AST와 빌드 등록 목록에서 origin 및 server function 허용·등록 0개를 확인한다(별칭 포함). CSRF 등록은 함수 노출 허가가 아니다. 두 앱 각각 `createServerFn` 0개: server function은 전면 거부(deny-by-default, 같은 origin도 예외 없음). 테마 SSR 읽기·공개 페이지·정적 자산 및 Core BFF HTTP route는 server function이 아니다.
+- Separate showcase origin (`SHOWCASE_ORIGIN`): 격리 dev/test·로컬 PROD-mode는 `http://showcase.localhost:4110`, 운영은 `https://showcase.hwiserver.duckdns.org`로 고정하고 Core의 PUBLIC_ORIGIN이나 수신 Host에서 유추하지 않는다. Core `apps/web/src/start.ts`는 `createCsrfMiddleware({ origin: PUBLIC_ORIGIN })`, Showcase `apps/showcase/src/start.ts`는 `createCsrfMiddleware({ origin: SHOWCASE_ORIGIN })`를 요청 미들웨어로 명시 등록한다. 두 앱 각각 `createServerFn` 0개(deny-by-default, 같은 origin도 예외 없음). CSRF 등록은 함수 노출 허가가 아니다.
 - **Hop Signature v1 Contract (shared FE/BE vectors in `docs/contracts/hop-signature-v1-vectors.json`):**
   - Headers: `X-Request-Id` (canonical lowercase UUIDv4; preserved as-is by `Middleware.py`), `X-MyWeb-Client-Ip`, `X-MyWeb-Hop-Kid`, `X-MyWeb-Hop-Ts`, `X-MyWeb-Hop-Nonce`, `X-MyWeb-Hop-Sig`
   - Canonical string (UTF-8): `v1\n{aud}\n{method}\n{pathWithQuery}\n{clientIp}\n{requestId}\n{tsUnixSec}\n{nonceHex}`
-  - Fields: `aud` = `"public-api"` (4101/4001) or `"bff-session"` (4102/4002); `method` uppercase; `pathWithQuery` = raw percent-encoded path sent upstream + (`?` + raw query, or empty if no query); `clientIp` = canonical IPv4 dotted-quad or RFC 5952 canonical IPv6 (`::ffff:a.b.c.d` unwrapped to IPv4 `a.b.c.d`); `requestId` = lowercase UUIDv4 matching `X-Request-Id`; `tsUnixSec` UTC integer seconds (±30s skew); `nonceHex` 16-byte CSPRNG lowercase hex (32 chars, PostgreSQL `T_HOP_NONCE` PK `(KID, NONCE)` TTL 90s one-time); `Sig` = unpadded base64url(HMAC-SHA256(keyBytes, canonicalUtf8)).
+  - Fields: `aud` = `"public-api"` (4101/4001) or `"bff-session"` (4102/4002); `method` = uppercase `GET` 또는 `POST`만; `pathWithQuery` = raw percent-encoded path sent upstream + (`?` + raw query, or empty if no query); `clientIp` = canonical IPv4 dotted-quad or RFC 5952 canonical IPv6 (`::ffff:a.b.c.d` unwrapped to IPv4 `a.b.c.d`); `requestId` = lowercase UUIDv4 matching `X-Request-Id`; `tsUnixSec` UTC integer seconds (±30s skew); `nonceHex` 16-byte CSPRNG lowercase hex (32 chars, PostgreSQL `T_HOP_NONCE` PK `(KID, NONCE)` TTL 90s one-time); `Sig` = unpadded base64url(HMAC-SHA256(keyBytes, canonicalUtf8)).
   - Keys env: `MYWEB_INTERNAL_HOP_KID`, `MYWEB_INTERNAL_HOP_KEYS_JSON` (`{"<kid>":"<unpadded-base64url-secret>"}` decoded to ≥32 raw bytes; single-key fallback `MYWEB_INTERNAL_HOP_SECRET` also unpadded base64url → raw bytes), `MYWEB_TRUST_LOOPBACK_PROXY` (`1` when fronted by trusted loopback nginx in Stage 4 prod; unset/`0` in direct-loopback Stage 1–3 tests).
   - Trusted proxy & spoofed header precedence: nginx strips all incoming external `X-MyWeb-*` headers at the edge (tested explicit reserved-header list or inbound allowlist; no wildcard proxy_set_header assumption). BFF derives `clientIp` from trusted loopback nginx `X-Real-IP` (or rightmost trusted proxy `X-Forwarded-For`, else peer IP) and canonicalizes it. Backend: if **any** `X-MyWeb-*` header (including standalone `X-MyWeb-Client-Ip` without `X-MyWeb-Hop-*`) is present, strictly require full Hop Signature v1 verification (loopback peer + HMAC + skew + nonce; reject incomplete/invalid with `403`); if no `X-MyWeb-*` header is present on public API (App traffic), trust `X-Real-IP`/XFF **only** when peer is loopback nginx (`127.0.0.1`/`::1`), else use raw peer IP. Private session port (`4102`/`4002`) **always requires** valid `aud="bff-session"` Hop Signature v1.
 - Session AEAD encryption env (separated from JWT signing key): `MYWEB_SESSION_AEAD_KID`, `MYWEB_SESSION_AEAD_KEY`
@@ -164,20 +253,21 @@ approval_required_for:
 - Public routes & redirect allowlist module: `frontend-web/apps/web/src/server/originPolicy.server.ts`
 
 ### 6. Styling / Design System / Comments
-- Styling baseline: Tailwind v4 utilities only, `px` units only, zero numeric `rem`, inline styles, runtime SVG and data URIs. 공통 셸 헤더는 최소 64px이며 좁은 폭에서 내용에 맞춰 줄바꿈된다. 320px / 768px / 1280px / 1468px 너비에서 검수한다. 보호 셸은 셸 안에 사이드바와 본문을 담는 바깥 그리드를 두고 본문은 왼쪽에 정렬한다. 인증 화면은 셸 안에 최대 440px 카드를 중앙 정렬하고 좁은 폭에서는 가용 너비에 맞춘다.
-- Visual direction & theme (User Confirmed 2026-12-07): Tailwind v4 `app.css`의 배경·표면·본문·경계·포커스 semantic tokens로 모던 클린 대시보드의 두 테마를 그린다. 공통 셸 `ThemeToggle`에서 자동(OS)·라이트·다크를 키보드로 선택한다. 라이트·다크만 `<html data-theme>`와 비인증 host-only 선호 쿠키 `mw-theme`에 기록한다(`Path=/; SameSite=Lax; Max-Age=31536000`, `Domain` 없음, HTTPS에서는 `Secure`). 자동을 선택하면 이미 자동이어도 `data-theme`을 제거하고 같은 호스트·경로·플래그로 쿠키를 즉시 만료시킨다(`Max-Age=0`). 자동 자체는 저장하지 않는다. 각 호스트가 별도 저장한다. mw-theme은 인증·DB·localStorage 정본이 아니다. 브라우저가 같은 호스트 BFF에 쿠키를 실을 수 있지만 BFF는 이를 Backend/내부 세션으로 재전달하지 않는다. SSR은 매 요청 쿠키를 검증해 첫 HTML과 hydration 초기 상태에 같은 값만 사용하고 HTML은 `Cache-Control: private, no-store`. 미설정·잘못된 값은 속성을 생략해 외부 CSS `prefers-color-scheme`(미지원 기본 light)이 첫 페인트부터 고른다. JS 차단 시에도 같은 색이며, 유효 쿠키가 없으면 자동 버튼이 첫 HTML부터 눌림(`aria-pressed="true"`) 상태다. mount 후 테마 교정·인라인 부트스트랩·`style=`·CSP `'unsafe-inline'` 금지. Start hydration 스크립트는 응답마다 새 CSP nonce와 일치한다. Core·Showcase 모두 `Approved server-boundary paths`인 `src/lib/theme.ts`의 `createIsomorphicFn` 서버 분기(`.server(...)`)에서만 `@tanstack/react-start/server`의 `getCookie('mw-theme')`를 호출한다. 같은 분기에서 `../server/theme.server`(실제 `src/server/theme.server.ts`, `import '@tanstack/react-start/server-only'`)로 허용값을 검증한다. 브라우저는 SSR이 전달한 정규화 값만 인계받으며, 테마 읽기 RPC나 추가 HTTP 요청을 만들지 않는다. 두 앱 각각 `createServerFn` 0개: server function은 전면 거부(deny-by-default, 같은 origin도 예외 없음). 테마 SSR 읽기·공개 페이지·정적 자산 및 Core BFF HTTP route는 server function이 아니다. 두 앱 각각의 `src/lib/theme.ts`에 대해 정적·동적 import 명세를 소스/AST 원장에 기록한다. 허용 목록은 `@tanstack/react-start`, `@tanstack/react-start/server`, `../server/theme.server`뿐이다. `bffTransport.server` 등 다른 모듈·재수출·우회 import 0건. 호스트 048의 경로 승인만으로 이 목록을 입증할 수 없다. 테마 경계에는 `fetch()`(034)나 `accessToken`/`refreshToken`(011) 예외가 없다. Core·Showcase의 SSR 요청마다 `src/start.ts` request middleware와 `src/server/**`가 새 CSP nonce를 만들고 그 응답 헤더와 요청 context에 같은 값을 넣는다. `src/router.tsx`의 `getRouter()`는 SSR에서만 `getGlobalStartContext()`로 이 요청의 nonce를 읽어 `createRouter` 생성 옵션 `ssr.nonce`에 한 번 주입한다. router 생성 후 옵션 변경, 전역 보관·재사용, 브라우저에서 새 nonce 생성 및 router/loader/view의 서버 모듈 직접 import는 금지한다.
-- Root (`/`) entry UX (User Confirmed 2026-12-07): `/`는 게스트·로그인 모두 HTTP 200 공개 템플릿 소개 랜딩이다. 로그인(`/login`)·대시보드(`/dashboard`) CTA를 제공하고 로그인 상태로 직접 열거나 새로고침해도 `/`에 머문다. 보호 진입은 대시보드 CTA를 누를 때만 세션에 따라 처리한다.
-- Global CSS entrypoint: 두 앱 각각 `src/routes/__root.tsx`에서 자기 `src/styles/app.css?url`만 import한다. 공통 토큰·기본 룰의 빌드타임 원본은 `frontend-web/packages/ui/src/styles/base.css`; `app.css`는 각 앱의 Tailwind 진입점이고 Showcase의 히어로·툴팁 토큰은 Showcase 진입점에만 둔다. CSS 산출물과 런타임 상태·배포는 호스트별로 분리한다.
+- Styling baseline: Tailwind v4 utilities only, **`rem` 단위만** 사용하고 숫자 `px`는 1–2px hairline border/outline/ring, 허용된 shadow 위치 오프셋, DPR canvas geometry로 한정한다. `@theme` breakpoints는 768px / 1280px / 1468px이며, 인라인 스타일·런타임 SVG·data URI는 0개다. 공통 셸 헤더는 최소 `4rem`이며 좁은 폭에서 내용에 맞춰 줄바꿈된다. 320 / 768 / 1280 / 1468 CSS px 너비에서 검수한다.
+- Visual direction & theme (User Confirmed 2026-12-07): Tailwind v4 `app.css`의 배경·표면·본문·경계·포커스 semantic tokens로 모던 클린 대시보드의 두 테마를 그린다. 공통 셸 `ThemeToggle`에서 자동(OS)·라이트·다크를 키보드로 선택한다. 라이트·다크만 `<html data-theme>`와 비인증 host-only 선호 쿠키 `mw-theme`에 기록한다(`Path=/; SameSite=Lax; Max-Age=31536000`, `Domain` 없음, HTTPS에서는 `Secure`). 자동을 선택하면 이미 자동이어도 `data-theme`을 제거하고 같은 호스트·경로·플래그로 쿠키를 즉시 만료시킨다(`Max-Age=0`). 자동 자체는 저장하지 않는다. 각 호스트가 별도 저장한다. mw-theme은 인증·DB·localStorage 정본이 아니다. 브라우저가 같은 호스트 BFF에 쿠키를 실을 수 있지만 BFF는 이를 Backend/내부 세션으로 재전달하지 않는다. SSR은 매 요청 쿠키를 검증해 첫 HTML과 hydration 초기 상태에 같은 값만 사용하고 HTML은 `Cache-Control: private, no-store`. 미설정·잘못된 값은 속성을 생략해 외부 CSS `prefers-color-scheme`(미지원 기본 light)이 첫 페인트부터 고른다. JS 차단 시에도 같은 색이며, 유효 쿠키가 없으면 자동 버튼이 첫 HTML부터 눌림(`aria-pressed="true"`) 상태다. mount 후 테마 교정·인라인 부트스트랩·`style=`·CSP `'unsafe-inline'` 금지. Start hydration 스크립트는 응답마다 새 CSP nonce와 일치한다. Core·Showcase 모두 `Approved server-boundary paths`인 `src/lib/theme.ts`의 `createIsomorphicFn` 서버 분기(`.server(...)`)에서만 `@tanstack/react-start/server`의 `getCookie('mw-theme')`를 호출하고, 같은 분기에서 `../server/theme.server`로 허용값을 검증한다. 브라우저는 SSR이 전달한 정규화 값만 인계받으며 테마 읽기 RPC나 추가 HTTP 요청을 만들지 않는다. 정적·동적 import 허용 목록은 `@tanstack/react-start`, `@tanstack/react-start/server`, `../server/theme.server`뿐이고 `bffTransport.server` 등 다른 모듈·재수출·우회 import는 0건이다.
+- Global CSS entrypoint: 두 앱 각각 `src/routes/__root.tsx`에서 자기 `src/styles/app.css?url`만 import하고, `styles/app.css`는 `@source "../../../../packages/ui/src/form";`로 공유 form 어댑터를 스캔한다. 공통 토큰·기본 룰의 빌드타임 원본은 `frontend-web/packages/ui/src/styles/base.css`; Showcase의 히어로·툴팁 토큰은 Showcase 진입점에만 둔다. CSS 산출물과 런타임 상태·배포는 호스트별로 분리한다.
 - File header required: yes (default author: `LSH`)
-- JSDoc policy: concrete noun-ending `@description` / `설명:` on runtime functions, components, and effects
+- JSDoc policy: 명사형 종결 `@description` / `@param` / `@returns` / `@throws`(없으면 `없음`)를 runtime 함수·컴포넌트·effect에 붙인다.
+- Component marker policy: 모든 컴포넌트는 7개 섹션 마커를 본문에 직접 두며, 예외는 `React Common Rule Exceptions`의 승인된 예외만 인정한다.
+- `/` entry UX (User Confirmed 2026-12-07): `/`는 게스트·로그인 모두 HTTP 200 공개 템플릿 소개 랜딩이다. 로그인(`/login`)·대시보드(`/dashboard`) CTA를 제공하고 로그인 상태로 직접 열거나 새로고침해도 `/`에 머문다. 보호 진입은 대시보드 CTA를 누를 때만 세션에 따라 처리한다.
 
 ### 7. Gates / Evidence
-- Shared UI quality: `pnpm -C frontend-web --filter @myweb/ui run quality` (Biome, 타입 인식 ESLint, TS 7). 공유 UI 컴포넌트는 React와 같은 디렉터리의 정적 컴포넌트 import만 허용한다.
-- Format/Lint: `biome check .` + `eslint src tests --max-warnings 0` (`eslint-plugin-react-hooks` 7.x + `@tanstack/eslint-plugin-query` + `@tanstack/eslint-plugin-router`)
+- Shared UI quality: `pnpm -C frontend-web --filter @myweb/ui run quality` (Biome `--error-on-warnings`, 타입 인식 ESLint, TS 7).
+- Format/Lint: `biome check . --error-on-warnings` + `eslint src tests --max-warnings 0` (`eslint-plugin-react-hooks` 7.x + `@tanstack/eslint-plugin-query` + `@tanstack/eslint-plugin-router`)
 - Typecheck: `tsgo --noEmit` (TS 7.0.2) + codegen diff gate (`TS 6.0.3` isolated)
-- Compiler build gate: 기존 앱 뷰 집합과 `react/compiler-runtime`에 더해 클라이언트 번들에 도달한 UI 파일 전체의 동명 주 컴포넌트 성공을 1:1 확인한다. 빈 도달 집합, CompileError 및 예상 밖 bailout은 실패다.
-- UI artifact gate: LIVE·로컬 빌드의 CSS 및 체크아웃 밖 단독 Nitro 기동/SSR·CSS 응답을 검사한다. Showcase 물리 제거 후 Core OFF 클린 빌드에서 링크 0개·데모 경로 404·프로덕션 의존 트리 및 산출물의 Showcase/rich 자산 부재를 검증한다.
-- Rule gate: `hwi-rule-gate` (`tanstack-start-frontend-rule-preset`)
+- Compiler build gate: 정확한 Core 8뷰·Showcase 9뷰와 클라이언트 번들에 도달한 `packages/ui/src/{components,form}` 및 `apps/showcase/src/lib/form` 어댑터의 성공을 1:1 확인한다. 빈 도달 집합, `CompileError`, 예상 밖 bailout은 실패다.
+- UI artifact gate: LIVE·로컬 빌드의 CSS 및 체크아웃 밖 단독 Nitro 기동/SSR·CSS 응답을 검사한다. `rem` 사용과 금지 px 값은 선언 문맥으로 판정한다. Showcase 물리 제거 후 Core OFF 클린 빌드에서 링크 0개·데모 경로 404·프로덕션 의존 트리 및 산출물의 Showcase/rich 자산 부재, 그리고 `--retired valtio` SBOM 부재를 검증한다.
+- Rule gate: `hwi-rule-gate` (`tanstack-start-rule-preset`, `fastapi-backend-rule-preset`, `db-naming-rule-preset`)
 - Warning policy: yes
 
 ## FastAPI Backend Profile
@@ -239,11 +329,13 @@ Shared delegation boundary:
 
 ## 5. Rule Presets
 
-- `tanstack-start-frontend-rule-preset` (`TSTART-FE-001`~`050`)
+- `tanstack-start-rule-preset`: `react-common-rule-preset` Base v1.1(`RC-00`–`RC-29`) + TanStack Start Extension v1.0(`TS-01`–`TS-10`) 자식 결합. 유효 40개 ID = 자동 1 / 부분 37 / 수동 2, checklist 39개.
 - `fastapi-backend-rule-preset`
 - `db-naming-rule-preset`
 
-Warnings block completion unless a unit/profile records a narrower exception.
+Legacy `tanstack-start-frontend-rule-preset`(`TSTART-FE-001`–`050`)과 standalone `react-common-rule-preset`은 이 프로필에서 선택하지 않는다. Base는 자식만으로 해석하며 부모를 함께 넣지 않는다.
+
+Warnings block completion unless a unit/profile records a narrower exception. 예외는 `## 11. Rule-Gate Exceptions`(backend) 또는 `## React Common Rule Exceptions`(RC/TS)에만 등록하며, 없는 rule은 waiver 대상이 아니다.
 
 ## 6. Commands / Gates
 
@@ -254,18 +346,18 @@ All commands run after `source ./env.sh` in the same shell.
 | doc-sync | `python3 scripts/cli/doc_sync_check_pst.py .` |
 | qa-trace-sync | `python3 scripts/cli/qa_case_sync_pst.py .` |
 | rule-gate-changed | `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --changed --fail-on-warn` |
-| rule-gate-start-all | `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --preset tanstack-start-frontend-rule-preset --all --fail-on-warn` |
+| rule-gate-start-all | `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --preset tanstack-start-rule-preset --all --fail-on-warn` |
 | rule-gate-backend-all | `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --preset fastapi-backend-rule-preset --preset db-naming-rule-preset --all --fail-on-warn` |
 | rule-gate-baseline | `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --all --fail-on-warn` |
 | ui-quality | `pnpm -C frontend-web --filter @myweb/ui run quality` |
-| web-quality | `pnpm -C frontend-web --filter @myweb/web exec biome check . && pnpm -C frontend-web --filter @myweb/web exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/web exec tsgo --noEmit` |
+| web-quality | `pnpm -C frontend-web --filter @myweb/web exec biome check . --error-on-warnings && pnpm -C frontend-web --filter @myweb/web exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/web exec tsgo --noEmit` |
 | web-test | `pnpm -C frontend-web --filter @myweb/web exec vitest run` |
 | web-compiler-check | `pnpm -C frontend-web --filter @myweb/web run compiler:check` |
-| showcase-quality | `pnpm -C frontend-web --filter @myweb/showcase exec biome check . && pnpm -C frontend-web --filter @myweb/showcase exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/showcase exec tsgo --noEmit` |
+| showcase-quality | `pnpm -C frontend-web --filter @myweb/showcase exec biome check . --error-on-warnings && pnpm -C frontend-web --filter @myweb/showcase exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/showcase exec tsgo --noEmit` |
 | showcase-test | `pnpm -C frontend-web --filter @myweb/showcase exec vitest run` |
 | showcase-compiler-check | `pnpm -C frontend-web --filter @myweb/showcase run compiler:check` |
 | ui-artifact-css | `python3 -B scripts/cli/check_ui_artifact.py css NITRO_DIR --app web\|showcase` |
-| ui-artifact-ssr / consumer OFF | `python3 -B scripts/cli/check_ui_artifact.py ssr NITRO_DIR --app web\|showcase --showcase-url URL` (격리 복사본; Core OFF는 `--showcase-url '' --sbom FILE`) |
+| ui-artifact-ssr / consumer OFF | `python3 -B scripts/cli/check_ui_artifact.py ssr NITRO_DIR --app web\|showcase --showcase-url URL` (격리 복사본; Core OFF는 `--showcase-url '' --sbom FILE --retired valtio`) |
 | web-codegen-check | `pnpm -C frontend-web --filter @myweb/api-codegen run verify-generated` |
 | backend-test-safe | `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run pytest` (before `BE-PLATFORM-002`: `pytest`) |
 | backend-test-db | `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1 uv run pytest` (explicit DB-mutation approval required) |
@@ -320,7 +412,7 @@ Evidence roots:
 
 - Legacy Next.js v1 (`fcbccb0`) is archived at local annotated git tag `archive/v1-next` (remote push requires explicit VCS approval) and excluded from active v2 rewrite scope.
 - Stage 1 PoC (`FE-WEB-START-001`~`003`) is a mandatory hard gate: Stage 2 Backend v2 (`BE-PLATFORM-002`+) must not begin until `output/go-check/fe-web-start-003/poc-gate-verdict.json` records `all_passed: true` across all 7 gates (`G1`–`G7`) on a real production build.
-- Pre-Go rule-gate baseline: `fastapi-backend-rule-preset` + `db-naming-rule-preset` `--all` parses cleanly (`blocked=0`) with 26 pre-existing v1 errors (35 suppressed), resolved incrementally across `BE-PLATFORM-002` (`server.py`, `UserAccessLog.py`, `Middleware.py` = 11), `BE-PLATFORM-003` (`Database.py`, `Transaction.py`, `DashboardService.py`), `BE-AUTH-004` (`AuthService.py`, `Auth.py`, `AuthRouter.py`), and closed to 0/0/0 at `BE-PLATFORM-004` (`SampleRouter.py`, `DashboardRouter.py`). `tanstack-start-frontend-rule-preset` reports only the expected missing `frontend-web/apps/web` directory until `FE-WEB-START-001` creates it.
+- Pre-Go rule-gate baseline (2026-12-07 기록, 2026-12-12 현재 기준으로 갱신): 당시 `fastapi-backend-rule-preset` + `db-naming-rule-preset` `--all`은 `blocked=0`에 v1 오류 26건(억제 35건)이었고 `BE-PLATFORM-002`(11건) → `BE-PLATFORM-003` → `BE-AUTH-004` → `BE-PLATFORM-004`에서 0/0/0으로 닫혔다. 당시 `tanstack-start-frontend-rule-preset`은 `frontend-web/apps/web` 부재만 보고했다. 두 서술 모두 **역사 기록**이며, 2026-12-12 현재 활성 정본은 `tanstack-start-rule-preset` + `fastapi-backend-rule-preset` + `db-naming-rule-preset` 세 preset의 `error=0, warning=0, blocked=0`이다.
 - Legacy v1 workflow/smoke skills (`myweb-pst-implement`, `myweb-qa-run-p0`, `myweb-deploy-smoke`) target v1 contracts (Next `initData/page/view`, `apiJSON`, `POST /api/v1/auth/login` returning `400|401|422`) and are excluded from active v2 stage routes.
 
 ## 11. Rule-Gate Exceptions
@@ -331,11 +423,21 @@ These exceptions are narrow profile-owned boundaries. They do not waive the same
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `MYWEB-BE-AUTH-001` | `fastapi-backend-rule-preset` | `FASTAPI-BE-045` | `backend/router/AuthRouter.py,backend/service/AuthService.py` | `accessToken,refreshToken` | Backend auth router/service is the token issuance, rotation, and revocation boundary (App JSON auth + internal BFF session issuance). Private internal listener lives under `backend/internal/` outside `backend/router/`. | `hwi` | `2027-06-07` | `active` |
 
-## 12. Ready / Set Interview Decisions (All Resolved 2026-12-07)
+RC/TS 규칙의 승인된 예외만 `## React Common Rule Exceptions` 표에 둔다. 표가 비어 있으면 예외 0건이며, `MYWEB-BE-AUTH-001`은 FastAPI preset 소유이므로 위 표에만 남긴다.
+
+## React Common Rule Exceptions
+
+| Exception ID | Preset | Rule ID | Check ID | Scope | Owner | Reason | Expiry | Evidence | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+## 12. Ready / Set Interview Decisions (All Resolved 2026-12-07 / Superseded 2026-12-12)
 
 - Replacement strategy: **Option 1 (Clean Template Rewrite)** confirmed 2026-12-07.
 - Live v1 service handling: `systemctl disable --now mywebtemplate-web.service mywebtemplate-api.service` + baseline `pg_dump` before `FE-WEB-START-001`; Stage 1–3 run on isolated ports (`4100/4101/4102`, `showcase.localhost:4110`) and isolated DB (`mywebtemplate_test`). Confirmed 2026-12-07.
-- Route & local state conventions: mandatory strict directory 3-file page triplet (`index.tsx` + `-loader.ts` + `-view.tsx`, zero flat-page exceptions; default thin props wrapper in `index.tsx`, `getRouteApi` allowed only for hook-heavy views with rule-gate sibling ID check); Valtio `useEasyObjRef` (`[ui, uiRef]` + `uiObj = uiRef.current`) & `useEasyListRef` (`[task, taskRef]` + `taskList = taskRef.current`). Confirmed 2026-12-07.
+- Route conventions: mandatory strict directory 3-file page triplet (`index.tsx` + `-loader.ts` + `-view.tsx`, zero flat-page exceptions; default thin props wrapper in `index.tsx`, `getRouteApi` allowed only for hook-heavy views with rule-gate sibling ID check). Confirmed 2026-12-07, **2026-12-12에도 유지**.
+- Local state conventions (**2026-12-12 superseded, 2026-12-07 결정 대체**): 2026-12-07의 Valtio `useEasyObjRef`/`useEasyListRef`/`bind` 결정은 폐기됐다. 활성 정본은 `useState`(스칼라) / `useImmer`(중첩·목록·dialog·expansion) / SSR 격리 `Zustand(createStore + Provider)`(화면 간 클라이언트 상태)이며, 폼은 `@myweb/ui/form`의 `useAppForm` 공유 factory + Zod `parse()`다.
+- Rule contract (**2026-12-12 superseded, 2026-12-07 결정 대체**): `tanstack-start-frontend-rule-preset`(`TSTART-FE-001`–`050`, 50-rule ledger)와 부분 7섹션 마커 예외, `px`-only 스타일은 폐기됐다. 활성 정본은 `tanstack-start-rule-preset`(Base v1.1 + TS Extension v1.0, 40 IDs / checklist 39)이며 7섹션 마커는 모든 컴포넌트 필수, 단위는 `rem` 전용(1–2px hairline 등 허용 예외만 px)이다.
+- API runtime (**2026-12-12 신규 결정**): 공개 HTTP는 `GET`/`POST`만, loader preload는 `Api.loadData`, 조회·쓰기는 `Api.useGet`/`Api.usePost` 3-method facade 하나로 고정한다. 오류는 backend `{code,message,requestId}`를 BFF가 안전하게 투영하고 `QueryCache`/`MutationCache` 중앙 알람으로 한 번만 표시한다.
 - Visual tone & UX: v2 refreshed modern clean dashboard tone with Light + Dark mode toggle; `/` stays a public template landing page with Login/Dashboard CTAs (no forced auto-redirect). Confirmed 2026-12-07.
 - Showcase production rollout: V2-011 `http://showcase.localhost:4110` 및 승인된 Stage 4 `https://showcase.hwiserver.duckdns.org` → `127.0.0.1:4010` 필수. dev/test/prod 모두 static/client fixtures only · backend 0. 운영 SID 0은 별도로 실증한다.
 - Stage 4 live DB & cutover strategy: pre-cutover `pg_dump` backup → clean v2 Alembic initialization + fresh Argon2id demo account (no PBKDF2 migration; no v1 rollback path) → cut over `hwiserver.duckdns.org`, `hwiserver-api.duckdns.org`, and `showcase.hwiserver.duckdns.org` (4 app services: `4000/4001/4002/4010` + PostgreSQL 17; Redis/Valkey removed 2026-12-08) after 3-way Prove PASS and explicit user cutover approval (`TC-PROVE-004`). Confirmed 2026-12-07 / amended 2026-12-08.

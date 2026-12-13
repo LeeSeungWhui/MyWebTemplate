@@ -60,7 +60,7 @@ def explicitDatabaseUrl(rawUrl: str | URL) -> URL:
     """Reject ambiguous URL options that could override the guarded DB name or file."""
     try:
         url = make_url(rawUrl)
-    except ArgumentError, ValueError:
+    except (ArgumentError, ValueError):
         raise RuntimeError("Invalid Alembic database URL.") from None
     if url.query:
         raise RuntimeError(

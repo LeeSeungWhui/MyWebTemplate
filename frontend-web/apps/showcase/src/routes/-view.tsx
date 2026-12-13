@@ -1,18 +1,35 @@
 /**
  * 파일명: src/routes/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-12
  * 설명: 홈 Showcase 화면
  */
 
 import { Link } from '@tanstack/react-router';
+import type { JSX } from 'react';
 import { DemoLinks } from '../components/DemoLinks';
 import { DemoPage } from '../components/DemoPage';
-import { referenceLinks, sampleLinks } from '../fixtures/overview';
+import { showcaseFixtureObj } from '../fixtures/overview';
 
-/** @description 홈 정적 데모 및 상호작용 화면 */
-function HomeView() {
-  /* 7. 렌더링 ==== */
+/**
+ * @description 홈 정적 데모 및 상호작용 화면
+ * @returns 샘플·참고 자료 탐색 화면
+ * @throws 없음
+ */
+const HomeView = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <DemoPage
       label="MyWebTemplate · 독립 데모"
@@ -33,15 +50,15 @@ function HomeView() {
               전체 보기 →
             </Link>
           </div>
-          <DemoLinks links={sampleLinks} />
+          <DemoLinks links={showcaseFixtureObj.sampleLinkList} />
         </div>
         <div className="space-y-3">
           <h3 className="font-semibold">참고 자료</h3>
-          <DemoLinks links={referenceLinks} />
+          <DemoLinks links={showcaseFixtureObj.referenceLinkList} />
         </div>
       </section>
     </DemoPage>
   );
-}
+};
 
 export { HomeView };

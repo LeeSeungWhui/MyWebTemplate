@@ -1,28 +1,42 @@
 /**
  * 파일명: src/features/catalog/EasyEditorDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 제어 입력과 서식 미리보기·실행취소·초기화를 검사하는 예제
  */
 
+import { type JSX, useState } from 'react';
 import { EasyEditor } from '../../components/EasyEditor';
-import { editorSeed } from '../../fixtures/overview';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
+import { showcaseFixtureObj } from '../../fixtures/overview';
 
-/** @description 제어 입력과 서식 미리보기·실행취소·초기화를 검사하는 예제 */
-function EasyEditorDocs() {
-  const [ui, uiRef] = useEasyObjRef(() => ({ note: editorSeed }));
-  const uiObj = uiRef.current;
+/**
+ * @description 제어 입력과 서식 미리보기·실행취소·초기화를 검사하는 예제
+ * @returns 서식 도구가 있는 카탈로그 편집기
+ * @throws 없음
+ */
+const EasyEditorDocs = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [noteText, setNoteText] = useState(showcaseFixtureObj.editorSeed);
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <EasyEditor
       label="카탈로그 편집기"
-      initial={editorSeed}
-      value={ui.note}
-      onChange={(next) => {
-        uiObj.note = next;
-      }}
+      initial={showcaseFixtureObj.editorSeed}
+      value={noteText}
+      onChange={setNoteText}
     />
   );
-}
+};
 
 export { EasyEditorDocs };

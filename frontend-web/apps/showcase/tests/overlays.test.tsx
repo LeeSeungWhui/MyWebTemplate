@@ -100,9 +100,7 @@ test('renders status, error, named card, empty content, statistics and decorativ
     </>,
   );
   const card = node('section[aria-labelledby]');
-  expect(document.getElementById(card.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(
-    '작업 현황',
-  );
+  expect(document.getElementById(card.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('작업 현황');
   expect(card.querySelector('[data-tone="success"]')?.textContent).toBe('정상');
   expect(card.querySelector('dl')?.textContent).toBe('완료15어제 9건');
   expect(node('[role="alert"]').textContent).toBe('연결 실패');
@@ -148,9 +146,7 @@ test('preserves checkbox and switch interaction and native number and multiline 
   const notes = node<HTMLTextAreaElement>('#notes');
   expect(notes.value).toBe('첫 줄\n둘째 줄');
   expect(notes.getAttribute('aria-invalid')).toBe('true');
-  expect(document.getElementById(notes.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-    '메모 확인',
-  );
+  expect(document.getElementById(notes.getAttribute('aria-describedby') ?? '')?.textContent).toBe('메모 확인');
 });
 
 test('the check button toggles without adding a character to its label', () => {
@@ -171,10 +167,9 @@ test('the check button toggles without adding a character to its label', () => {
 
 test('admin role buttons retain member names for assistive technology and expose updated details', () => {
   render(<AdminView />);
-  const name = [...container.querySelectorAll('button[aria-pressed] .sr-only')].find(
-    (label) => label.textContent === '정한울 ',
+  const role = [...container.querySelectorAll<HTMLElement>('button[aria-pressed]')].find(
+    (button) => button.textContent === '정한울 관리자',
   );
-  const role = name?.closest('button');
   if (!role) throw new Error('Missing member-specific role button');
   expect(role.textContent).toBe('정한울 관리자');
   expect(role.querySelector('[aria-hidden="true"]')?.textContent).toBe('');
@@ -238,11 +233,7 @@ test('Escape keeps a focused tooltip dismissed even when the pointer enters afte
   press(trigger, 'Escape');
   expect(tooltip.hidden).toBe(true);
   expect(document.activeElement).toBe(trigger);
-  act(() =>
-    trigger.dispatchEvent(
-      new PointerEvent('pointerover', { bubbles: true, relatedTarget: document.body }),
-    ),
-  );
+  act(() => trigger.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, relatedTarget: document.body })));
   expect(tooltip.hidden).toBe(true);
   act(() => trigger.blur());
   act(() => trigger.focus());
@@ -306,26 +297,23 @@ test('a pressed primary keeps its foreground while a pressed secondary gets the 
 test.each([
   { align: undefined, expected: 'left-0', opposite: 'right-0' },
   { align: 'right', expected: 'right-0', opposite: 'left-0' },
-] as const)(
-  'aligns the open dropdown ($align) without adding text to its trigger',
-  ({ align, expected, opposite }) => {
-    render(
-      <Dropdown
-        {...(align ? { align } : {})}
-        label="메뉴 열기"
-        items={[{ id: 'edit', label: '편집', onSelect: vi.fn() }]}
-      />,
-    );
-    const trigger = node('button[aria-haspopup="menu"]');
-    expect(trigger.textContent).toBe('메뉴 열기');
-    click(trigger);
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    const menu = node('[role="menu"]');
-    expect(menu.classList.contains(expected)).toBe(true);
-    expect(menu.classList.contains(opposite)).toBe(false);
-    expect(menu.querySelector('button[role="menuitem"]')?.textContent).toBe('편집');
-  },
-);
+] as const)('aligns the open dropdown ($align) without adding text to its trigger', ({ align, expected, opposite }) => {
+  render(
+    <Dropdown
+      {...(align ? { align } : {})}
+      label="메뉴 열기"
+      items={[{ id: 'edit', label: '편집', onSelect: vi.fn() }]}
+    />,
+  );
+  const trigger = node('button[aria-haspopup="menu"]');
+  expect(trigger.textContent).toBe('메뉴 열기');
+  click(trigger);
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  const menu = node('[role="menu"]');
+  expect(menu.classList.contains(expected)).toBe(true);
+  expect(menu.classList.contains(opposite)).toBe(false);
+  expect(menu.querySelector('button[role="menuitem"]')?.textContent).toBe('편집');
+});
 
 test('AlertDialog prioritizes acknowledgement and Confirm prioritizes the safe action', () => {
   const close = vi.fn();
@@ -381,7 +369,7 @@ test('AlertDialog prioritizes acknowledgement and Confirm prioritizes the safe a
 });
 
 /** @description 제어 상태가 닫힌 후에도 동일 셸을 유지하는 드로어 예제 */
-function DrawerExample({ side, onDismiss }: { side: DrawerSide; onDismiss?: () => void }) {
+function DrawerExample({ side, onDismiss }: { side: DrawerSide['side']; onDismiss?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -460,12 +448,7 @@ function ToastExample() {
       <button type="button" onClick={() => setMessage('변경이 저장되었습니다.')}>
         저장
       </button>
-      <Toast
-        message={message}
-        tone="success"
-        position="top-center"
-        onClose={() => setMessage(undefined)}
-      />
+      <Toast message={message} tone="success" position="top-center" onClose={() => setMessage(undefined)} />
     </>
   );
 }
@@ -491,14 +474,10 @@ test('Toast preserves focus until dismissal and puts its close button after the 
   expect(container.querySelector('[role="status"]')).toBeNull();
 });
 
-test.each([
-  'top-left',
-  'top-center',
-  'top-right',
-  'bottom-left',
-  'bottom-center',
-  'bottom-right',
-] as const)('Toast supports %s without inline styles', (position) => {
-  render(<Toast message="알림" position={position} onClose={vi.fn()} />);
-  expect(node('[data-toast-surface]').dataset.position).toBe(position);
-});
+test.each(['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] as const)(
+  'Toast supports %s without inline styles',
+  (position) => {
+    render(<Toast message="알림" position={position} onClose={vi.fn()} />);
+    expect(node('[data-toast-surface]').dataset.position).toBe(position);
+  },
+);

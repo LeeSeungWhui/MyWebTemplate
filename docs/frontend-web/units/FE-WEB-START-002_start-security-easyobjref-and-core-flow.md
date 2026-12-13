@@ -193,6 +193,8 @@ source ./env.sh && listening=$(ss -ltnH) && ! grep -Eq ':(4000|4001|3000)\b' <<<
 - 2026-12-07: Stage 1–3 격리 포트 `4100/4101/4102` 및 `hop-signature-v1-vectors.json` 공유 벡터 계약 확정.
 - 2026-12-08: Go 구현(`e3115a51-642c-4a35-a72c-ebd492940526`) + 독립 Check 리뷰(`1a8b5c7f-e55d-4c88-8efc-f2c326e68d01`, PASS 0 P0 / 0 P1 / 7 P2) + 메인 최종 검증 완료. 선행 P2-1(ESLint TS 6.0.3 격리 25/25 전체 강제 + `peers check` exit 0) 및 P2-2(SDK `baseUrl: false`) 해소 완료. 비차단 P2-1~P2-6(어댑터 앞단 raw target·`/_serverFn` 차단, `[INEFFECTIVE_DYNAMIC_IMPORT]` 빌드 경고 제거, `MYWEB_TRUST_LOOPBACK_PROXY` 문서화, Zod/CDP IME 보강, Hop 벡터 vitest 추가)은 `V2-003`에서 일괄 정리 인계.
 
+- 2026-12-12: 본 Unit이 도입한 Valtio `useEasyObjRef`/`useEasyListRef`/`bind` 로컬 상태 계약과 raw `ensureQueryData` loader 호출은 **superseded**다. 활성 계약은 `FE-WEB-START-004`의 `useState`/`useImmer`/SSR 격리 Zustand, `Api.loadData`/`useGet`/`usePost` 3-method facade, `@myweb/ui/form` `useAppForm`, GET/POST 공개 HTTP다. Unit ID·경로·CSRF/CSP/BFF/Hop Signature 기록은 역사 증거로 유지한다.
+
 ## 18. 관련 문서
 
 - `docs/index.md`

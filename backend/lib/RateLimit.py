@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from lib import Database as DB
+from lib.I18n import detectLocale, translate as i18nTranslate
 from lib.RequestTrust import getTrustedForwardedIp, peerIp
 from lib.Response import errorResponse
 from lib.RuntimeState import RuntimeStateConfigurationError, requireRuntimeStateConfiguration
@@ -97,7 +98,11 @@ async def reserveRateLimit(
         return None, Reservation(manager, tuple(slots))
     except RateLimitExceeded as error:
         return JSONResponse(
-            status_code=429, content=errorResponse(message="too many requests", code="AUTH_429_RATE_LIMIT"),
+            status_code=429,
+            content=errorResponse(
+                message=i18nTranslate("error.too_many_requests", "요청이 너무 많습니다", detectLocale(request)),
+                code="AUTH_429_RATE_LIMIT",
+            ),
             headers={"Retry-After": str(error.args[0]), "Cache-Control": "no-store"},
         ), None
     except (ServiceError, SQLAlchemyError):

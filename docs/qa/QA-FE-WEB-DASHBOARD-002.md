@@ -16,6 +16,8 @@ links:
 
 # QA Scenario: FE-WEB-DASHBOARD-002
 
+- 2026-12-12 갱신: tasks/settings 상태는 `useImmer`/`useState`, 폼은 `useAppForm`, 공개 HTTP는 GET/POST(`/{id}/update`, bodyless `/{id}/delete`)다. 실행 당시 Easy/px `PASS` 기록은 역사 증거로 유지하며 현행 계약은 [QA-FE-WEB-START-004](QA-FE-WEB-START-004.md)(`TC-RCTS-*`)를 따른다.
+
 - Unit: `docs/frontend-web/units/FE-WEB-DASHBOARD-002_v2-dashboard-tasks-and-settings.md` · Stage 3 / `V2-010`
 - [QA master](../ops/qa-master-test-cases.md) · TC-VDASH-001, TC-VDASH-002, TC-VDASH-003, TC-VDASH-004, TC-VAUTH-005, TC-THEME-001, TC-ROUTE-001, TC-ROUTE-002
 - 대상: Core 4100 / https://web.localhost:4443, API 4101, 내부 4102(도입 이후), http://showcase.localhost:4110(V2-011부터). BACKEND_CONFIG=config.test.ini / mywebtemplate_test (PostgreSQL 17 단일 스토어; Redis/Valkey 미사용). 운영 접근은 승인된 TC-PROVE-004만. `frontend-app/**` 제외.

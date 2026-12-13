@@ -42,6 +42,11 @@ jobs:
         with:
           python-version: "3.14"
 
+      - name: UI artifact regression tests
+        run: |
+          source ./env.sh >/dev/null
+          python3 -B -m unittest scripts/cli/test_check_ui_artifact.py
+
       - name: Install the frozen frontend workspace and verify the isolated TS 6 SDK
         run: |
           source ./env.sh >/dev/null
@@ -57,7 +62,7 @@ jobs:
         run: |
           source ./env.sh >/dev/null
           core=(pnpm -C frontend-web --filter @myweb/web)
-          "${core[@]}" exec biome check .
+          "${core[@]}" exec biome check . --error-on-warnings
           "${core[@]}" exec eslint src tests --max-warnings 0
           "${core[@]}" exec tsgo --noEmit
           "${core[@]}" exec vitest run
@@ -66,7 +71,7 @@ jobs:
         run: |
           source ./env.sh >/dev/null
           showcase=(pnpm -C frontend-web --filter @myweb/showcase)
-          "${showcase[@]}" exec biome check .
+          "${showcase[@]}" exec biome check . --error-on-warnings
           "${showcase[@]}" exec eslint src tests --max-warnings 0
           "${showcase[@]}" exec tsgo --noEmit
           "${showcase[@]}" exec vitest run
@@ -99,7 +104,8 @@ jobs:
           artifact="$dir/nitro-off"
           cp -a "$dir/off/apps/web/dist/prod/nitro" "$artifact"
           "${check[@]}" css "$artifact" --app web
-          "${check[@]}" ssr "$artifact" --app web --showcase-url '' --sbom "$dir/off-sbom.json"
+          "${check[@]}" ssr "$artifact" --app web --showcase-url '' --sbom "$dir/off-sbom.json" \
+            --retired valtio
 
       - name: Showcase production build, compiler and isolated SSR
         run: |

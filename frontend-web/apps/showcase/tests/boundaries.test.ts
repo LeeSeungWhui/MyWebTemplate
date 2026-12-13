@@ -6,10 +6,12 @@
  */
 
 import { beforeEach, expect, test, vi } from 'vitest';
-import { LIVE_SHOWCASE, LOCAL_SHOWCASE, resolveShowcaseOrigin } from '../src/lib/showcaseOrigins';
+import { resolveShowcaseOrigin } from '../src/lib/showcaseOrigins';
 import { setSecurityHeaders } from '../src/server/securityHeaders.server';
 import { parseTheme } from '../src/server/theme.server';
 
+const LOCAL_SHOWCASE = 'http://showcase.localhost:4110';
+const LIVE_SHOWCASE = 'https://showcase.hwiserver.duckdns.org';
 const observe = vi.hoisted(() => ({ setResponseHeaders: vi.fn() }));
 vi.mock('@tanstack/react-start/server', () => observe);
 vi.mock('../src/server/origin.server', () => ({
@@ -38,12 +40,9 @@ test('accepts the configured live origin only in prod', () => {
   expect(() => resolveShowcaseOrigin(LIVE_SHOWCASE, 'test')).toThrow('SHOWCASE_ORIGIN');
 });
 
-test.each([undefined, '', 'production', 'development', 'Prod'])(
-  'rejects unknown APP_ENV %s',
-  (environment) => {
-    expect(() => resolveShowcaseOrigin(LOCAL_SHOWCASE, environment)).toThrow('APP_ENV');
-  },
-);
+test.each([undefined, '', 'production', 'development', 'Prod'])('rejects unknown APP_ENV %s', (environment) => {
+  expect(() => resolveShowcaseOrigin(LOCAL_SHOWCASE, environment)).toThrow('APP_ENV');
+});
 
 test.each(['dev', 'test'])('requires an explicit build origin in %s', (environment) => {
   expect(() => resolveShowcaseOrigin(undefined, environment)).toThrow('SHOWCASE_ORIGIN');

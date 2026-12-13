@@ -40,10 +40,10 @@ interfaces:
   - GET /api/v1/dashboard/stats
   - GET /api/v1/dashboard/{dataId}
   - POST /api/v1/dashboard
-  - PUT /api/v1/dashboard/{dataId}
-  - DELETE /api/v1/dashboard/{dataId}
+  - POST /api/v1/dashboard/{dataId}/update
+  - POST /api/v1/dashboard/{dataId}/delete
   - GET /api/v1/profile/me
-  - PUT /api/v1/profile/me
+  - POST /api/v1/profile/me/update
   - INTERNAL /internal/bff-session/* (loopback-only: dev 4102 / prod 4002)
 verification:
   - bash -lc "source ./env.sh && cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run pytest"
@@ -62,6 +62,8 @@ Stage 2 starts only after Stage 1 (`FE-WEB-START-001`~`003`) passes all 7 PoC ga
 
 ## Runtime Notes
 
+- HTTP contract (2026-12-12): public business operations are `GET`/`POST` only. Updates use `POST /api/v1/**/{id}/update`, deletes use bodyless `POST /api/v1/**/{id}/delete`; `PUT`/`PATCH`/`DELETE` business operations are 0. CORS allows `GET`/`POST` only.
+- Error contract: `{status:false,code,message,requestId}` with approved Korean-safe messages. Unknown failures become a sanitized `500`; 422 keeps domain codes and never echoes raw `input`/`ctx`. The Core BFF projects only these approved fields (`FE-WEB-START-004`).
 - Console logging emits JSON lines; file logging under `LOG_DIR`/`backend/logs` is best-effort.
 - Private BFF session listener runs on `BFF_SESSION_STORE_ORIGIN` (`127.0.0.1:4102` dev / `127.0.0.1:4002` prod) and is never registered on the public ASGI app or OpenAPI schema.
 - Development/PoC/integration tests use only `mywebtemplate_test` on PostgreSQL 17, including PROD-mode probes (no Redis/Valkey dependency; credentials never recorded). Showcase는 dev/test/prod 모두 독립 픽스처로만 동작하며 Backend를 호출하지 않는다. Stage 4 동시 공개는 필수다. Backend 자체의 PROD sample 미등록 계약은 별개다.

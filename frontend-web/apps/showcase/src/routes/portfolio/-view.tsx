@@ -1,19 +1,36 @@
 /**
  * 파일명: src/routes/portfolio/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-12
  * 설명: 포트폴리오 Showcase 화면
  */
 
-import { buttonClassName } from '@myweb/ui/Button';
-import { surfaceClassName } from '@myweb/ui/Card';
+import { buttonClassName } from '@myweb/ui/buttonClassName';
+import { surfaceClassName } from '@myweb/ui/surfaceClassName';
 import { Link } from '@tanstack/react-router';
+import type { JSX } from 'react';
 import { DemoPage } from '../../components/DemoPage';
-import { portfolioProjects } from '../../fixtures/overview';
+import { showcaseFixtureObj } from '../../fixtures/overview';
 
-/** @description 포트폴리오 정적 데모 및 상호작용 화면 */
-function PortfolioView() {
-  /* 7. 렌더링 ==== */
+/**
+ * @description 포트폴리오 정적 데모 및 상호작용 화면
+ * @returns 적용 사례와 제안서 이동 화면
+ * @throws 없음
+ */
+const PortfolioView = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <DemoPage
       label="적용 사례"
@@ -21,7 +38,7 @@ function PortfolioView() {
       description="템플릿을 활용한 세 가지 화면 구성을 소개합니다."
     >
       <ul className="grid gap-3 tablet:grid-cols-3">
-        {portfolioProjects.map((project) => (
+        {showcaseFixtureObj.portfolioProjectList.map((project) => (
           <li key={project.title} className={`min-w-0 ${surfaceClassName}`}>
             <Link
               to={project.to}
@@ -40,6 +57,6 @@ function PortfolioView() {
       </Link>
     </DemoPage>
   );
-}
+};
 
 export { PortfolioView };

@@ -16,6 +16,8 @@ links:
 
 # QA Scenario: FE-WEB-AUTH-004
 
+- 2026-12-12 갱신: 인증 폼은 `@myweb/ui/form` `useAppForm` 공유 factory, 상태는 `useState`/`useImmer`, 단위는 `rem`, 마커는 7섹션 필수로 대체됐다. 실행 당시 Easy/부분 마커 `PASS` 기록은 역사 증거로 유지하며 현행 계약은 [QA-FE-WEB-START-004](QA-FE-WEB-START-004.md)(`TC-RCTS-*`)를 따른다.
+
 - Unit: `docs/frontend-web/units/FE-WEB-AUTH-004_host-sid-bff-auth-and-lean-core-ui.md` · Stage 3 / `V2-009`
 - [QA master](../ops/qa-master-test-cases.md) · TC-BFFSID-003, TC-VAUTH-003, TC-VAUTH-001, TC-VAUTH-002, TC-VAUTH-004, TC-BFFSID-004, TC-VAUTH-005, TC-THEME-001, TC-ROUTE-002, TC-ROUTE-001
 - 대상: Core 4100 / https://web.localhost:4443, API 4101, 내부 4102(도입 이후), http://showcase.localhost:4110(V2-011부터). BACKEND_CONFIG=config.test.ini / mywebtemplate_test (PostgreSQL 17 단일 스토어; Redis/Valkey 미사용). 운영 접근은 승인된 TC-PROVE-004만. `frontend-app/**` 제외.

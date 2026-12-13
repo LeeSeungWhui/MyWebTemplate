@@ -36,10 +36,7 @@ function authCookiePair(headers, { persistent = false, expired = false } = {}) {
   const cookies = headers.getSetCookie();
   check(cookies.length === 1, 'one Web authentication Set-Cookie');
   const [pair, ...attributes] = cookies[0].split(/;\s*/);
-  check(
-    (expired ? /^__Host-sid=$/ : /^__Host-sid=[\w-]{43}$/).test(pair),
-    'only opaque __Host-sid',
-  );
+  check((expired ? /^__Host-sid=$/ : /^__Host-sid=[\w-]{43}$/).test(pair), 'only opaque __Host-sid');
   check(
     ['path=/', 'secure', 'httponly', 'samesite=lax'].every((attribute) =>
       attributes.some((entry) => entry.toLowerCase() === attribute),
@@ -49,11 +46,7 @@ function authCookiePair(headers, { persistent = false, expired = false } = {}) {
   check(!attributes.some((entry) => /^domain=/i.test(entry)), 'no cookie Domain');
   const maxAge = attributes.find((entry) => /^max-age=/i.test(entry));
   check(
-    expired
-      ? maxAge === 'Max-Age=0'
-      : persistent
-        ? /^Max-Age=[1-9]\d*$/.test(maxAge ?? '')
-        : !maxAge,
+    expired ? maxAge === 'Max-Age=0' : persistent ? /^Max-Age=[1-9]\d*$/.test(maxAge ?? '') : !maxAge,
     'expected cookie lifetime',
   );
   return pair;
@@ -92,10 +85,7 @@ async function provisionFixtures(accounts) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ username: account.username, password: account.password }),
     });
-    check(
-      login.status === 200 && login.headers.getSetCookie().length === 0,
-      `fixture App JSON login ${login.status}`,
-    );
+    check(login.status === 200 && login.headers.getSetCookie().length === 0, `fixture App JSON login ${login.status}`);
     const { result } = await login.json();
     check(result?.accessToken && result?.refreshToken, 'fixture App JSON credentials present');
     for (const title of [`한글 검증 ${account.marker}`, account.otherTitle]) {

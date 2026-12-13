@@ -1,61 +1,75 @@
 /**
  * 파일명: src/features/tasks/TaskEditor.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
- * 설명: 업무 생성·수정 폼과 모달 내 조회 및 저장 상태
+ * 갱신일: 2026-12-13
+ * 설명: 업무 생성·수정 폼과 모달 내 저장 상태
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { Button } from '@myweb/ui/Button';
-import { Input } from '@myweb/ui/Input';
+import { focusInvalidField, useAppForm } from '@myweb/ui/form';
 import { Modal } from '@myweb/ui/Modal';
-import { NumberInput } from '@myweb/ui/NumberInput';
-import { Select } from '@myweb/ui/Select';
-import { Skeleton } from '@myweb/ui/Skeleton';
-import { Textarea } from '@myweb/ui/Textarea';
-import { useForm } from '@tanstack/react-form';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useRef } from 'react';
+import type { JSX } from 'react';
+import { useRef, useState } from 'react';
+import * as Api from '../../lib/api';
+import { extractApiError } from '../../lib/api/extractApiError';
 import {
   createDataTemplateApiV1DashboardPostMutation,
-  getDataTemplateDetailApiV1DashboardDataIdGetOptions,
-  updateDataTemplateApiV1DashboardDataIdPutMutation,
+  updateDataTemplateApiV1DashboardDataIdUpdatePostMutation,
 } from '../../lib/api/generated/@tanstack/react-query.gen';
-import type { Client } from '../../lib/api/generated/client';
 import type { DashboardItem, DashboardWriteRequest } from '../../lib/api/generated/types.gen';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 import { z } from '../../lib/schema';
-import { focusInvalidField } from '../auth/formPolicy';
-import { taskStatusOptions, taskStatusSchema } from './taskStatus';
+import { taskStatusOptionList } from './taskStatusOptionList';
+import { taskStatusSchema } from './taskStatusSchema';
 
-const FORM_ID = 'task-editor-form';
+const TASK_EDITOR_FORM_ID = 'task-editor-form';
 const taskSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(1, '제목을 입력해 주세요.')
-    .max(200, '제목은 200자까지 입력할 수 있습니다.'),
+  title: z.string().trim().min(1, '제목을 입력해 주세요.').max(200, '제목은 200자까지 입력할 수 있습니다.'),
   description: z.string().trim(),
   status: z.string().pipe(taskStatusSchema),
   amount: z.string().trim().transform(Number).pipe(z.number('유효한 금액을 입력해 주세요.')),
 });
 
-type TaskEditorProps = {
-  client: Client;
+/** 업무 편집 대화상자 계약 */
+interface TaskEditorProps {
+  /** 수정 대상이며 없으면 신규 생성 */
+  initial?: DashboardItem;
+  /** 대화상자 닫기 요청 */
   onClose: () => void;
+  /** 저장 성공 뒤 상위 목록 동기화 */
   onSaved: (dataId: number, isNew: boolean) => void;
-};
+}
 
-type TaskFormProps = TaskEditorProps & { initial?: DashboardItem };
+/** 동일 입력 재시도에 재사용할 멱등성 시도 값 */
+interface IdempotencyAttempt {
+  /** 직렬화한 제출 본문 */
+  body: string;
+  /** 생성 SDK 멱등성 키 */
+  key: string;
+}
 
-/** @description 폼 검증, 요청 중복 방지 및 같은 입력 재시도의 멱등성 키 유지 */
-function TaskEditor({ client, initial, onClose, onSaved }: TaskFormProps) {
-  const createMutation = useMutation(createDataTemplateApiV1DashboardPostMutation({ client }));
-  const updateMutation = useMutation(updateDataTemplateApiV1DashboardDataIdPutMutation({ client }));
-  const attemptRef = useRef<{ body: string; key: string }>(null);
-  const [ui, uiRef] = useEasyObjRef(() => ({ error: false }));
-  const uiObj = uiRef.current;
-  const form = useForm({
+/**
+ * @description 폼 검증, 요청 중복 방지 및 같은 입력 재시도의 멱등성 키 유지
+ * @param props - 수정 대상, 닫기 요청, 저장 완료 통지
+ * @returns 입력·오류·처리 중 상태를 포함한 업무 편집 대화상자
+ * @throws 없음
+ */
+const TaskEditor = ({ initial, onClose, onSaved }: TaskEditorProps): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+  const createTaskMutation = Api.usePost(createDataTemplateApiV1DashboardPostMutation, {
+    silentError: true,
+    showLoading: false,
+  });
+  const updateTaskMutation = Api.usePost(updateDataTemplateApiV1DashboardDataIdUpdatePostMutation, {
+    silentError: true,
+    showLoading: false,
+  });
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [saveErrorMessage, setSaveErrorMessage] = useState('');
+  const idempotencyAttemptRef = useRef<IdempotencyAttempt | null>(null);
+  const taskForm = useAppForm({
     defaultValues: {
       title: initial?.title ?? '',
       description: initial?.description ?? '',
@@ -63,139 +77,92 @@ function TaskEditor({ client, initial, onClose, onSaved }: TaskFormProps) {
       amount: initial ? String(initial.amount) : '',
     },
     validators: { onSubmit: taskSchema },
-    onSubmitInvalid: () => focusInvalidField(FORM_ID),
-    /** @description 현재 편집 ID의 저장 또는 이전 요청과 동일한 신규 업무 저장 */
+    onSubmitInvalid: () => focusInvalidField(TASK_EDITOR_FORM_ID),
+    /** @description 검증된 본문을 현재 편집 ID 또는 신규 업무로 저장 */
     onSubmit: async ({ value }) => {
-      uiObj.error = false;
-      const body = taskSchema.parse(value);
+      setSaveErrorMessage('');
+      const taskBody = taskSchema.parse(value);
       try {
-        const dataId = await persistTask(body);
-        onSaved(dataId, !initial);
-      } catch {
-        uiObj.error = true;
+        const savedId = await persistTask(taskBody);
+        onSaved(savedId, !initial);
+      } catch (saveError) {
+        const saveIssue = extractApiError(saveError);
+        if (!saveIssue.isTransportError && !saveIssue.isCanceled) setSaveErrorMessage(saveIssue.message);
       }
     },
   });
 
-  /** @description 안정 ID로 업데이트하거나 같은 신규 입력의 멱등성 키 사용 */
-  async function persistTask(body: DashboardWriteRequest): Promise<number> {
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+  /**
+   * @description 저장 중이 아닐 때만 대화상자 닫기 요청 전달
+   * @returns 없음
+   * @throws 없음
+   */
+  const handleCloseEditor = (): void => {
+    if (taskForm.state.isSubmitting) return;
+    onClose();
+  };
+
+  /**
+   * @description 안정 ID로 수정하거나 같은 신규 입력의 멱등성 키 사용
+   * @param body - 검증된 업무 저장 본문
+   * @returns 저장 또는 생성된 업무 식별자
+   * @throws 저장 실패 시 생성 SDK 오류 전파
+   */
+  const persistTask = async (body: DashboardWriteRequest): Promise<number> => {
     if (initial) {
-      await updateMutation.mutateAsync({ client, body, path: { dataId: initial.id } });
+      await updateTaskMutation.mutateAsync({ body, path: { dataId: initial.id } });
       return initial.id;
     }
-    const serialized = JSON.stringify(body);
-    if (attemptRef.current?.body !== serialized) {
-      attemptRef.current = { body: serialized, key: crypto.randomUUID() };
-    }
-    const created = await createMutation.mutateAsync({
-      client,
+    const serializedBody = JSON.stringify(body);
+    const previousAttempt = idempotencyAttemptRef.current;
+    const idempotencyAttempt =
+      previousAttempt?.body === serializedBody ? previousAttempt : { body: serializedBody, key: crypto.randomUUID() };
+    idempotencyAttemptRef.current = idempotencyAttempt;
+    const createdResponse = await createTaskMutation.mutateAsync({
       body,
-      headers: { 'Idempotency-Key': attemptRef.current.key },
+      headers: { 'Idempotency-Key': idempotencyAttempt.key },
     });
-    return created.result.id;
-  }
+    return createdResponse.result.id;
+  };
 
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <Modal
-      open
-      title={initial ? '업무 수정' : '업무 추가'}
-      closeOnBackdrop={false}
-      onClose={() => {
-        if (!form.state.isSubmitting) onClose();
-      }}
-    >
-      <form
-        id={FORM_ID}
-        noValidate
-        className="grid gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!form.state.isSubmitting) void form.handleSubmit();
-        }}
-      >
-        <form.Field name="title">
-          {(field) => (
-            <Input
-              id="task-title"
-              label="제목"
-              value={field.state.value}
-              error={field.state.meta.errors[0]?.message}
-              onValueChange={field.handleChange}
-              onBlur={field.handleBlur}
-            />
-          )}
-        </form.Field>
-        <form.Field name="description">
-          {(field) => (
-            <Textarea
-              id="task-description"
-              label="설명"
-              value={field.state.value}
-              error={field.state.meta.errors[0]?.message}
-              onValueChange={field.handleChange}
-              onBlur={field.handleBlur}
-            />
-          )}
-        </form.Field>
-        <form.Field name="status">
-          {(field) => (
-            <Select
-              id="task-status"
-              label="업무 상태"
-              options={taskStatusOptions}
-              value={field.state.value}
-              error={field.state.meta.errors[0]?.message}
-              onValueChange={field.handleChange}
-              onBlur={field.handleBlur}
-            />
-          )}
-        </form.Field>
-        <form.Field name="amount">
-          {(field) => (
-            <NumberInput
-              id="task-amount"
-              label="금액"
-              step="any"
-              value={field.state.value}
-              error={field.state.meta.errors[0]?.message}
-              onValueChange={field.handleChange}
-              onBlur={field.handleBlur}
-            />
-          )}
-        </form.Field>
-        {ui.error && <Alert tone="error">업무를 저장하지 못했습니다. 다시 시도해 주세요.</Alert>}
-        <form.Subscribe selector={(state) => state.isSubmitting}>
-          {(isSubmitting: boolean) => (
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? '저장 중…' : '업무 저장'}
-            </Button>
-          )}
-        </form.Subscribe>
-      </form>
+    <Modal open title={initial ? '업무 수정' : '업무 추가'} closeOnBackdrop={false} onClose={handleCloseEditor}>
+      <taskForm.AppForm>
+        <form
+          id={TASK_EDITOR_FORM_ID}
+          noValidate
+          onSubmit={(submitEvent) => {
+            submitEvent.preventDefault();
+            if (taskForm.state.isSubmitting) return;
+            void taskForm.handleSubmit();
+          }}
+          className="grid gap-4"
+        >
+          <taskForm.AppField name="title">
+            {(field) => <field.Input id="task-title" label="제목" maxLength={200} />}
+          </taskForm.AppField>
+          <taskForm.AppField name="description">
+            {(field) => <field.Textarea id="task-description" label="설명" rows={5} />}
+          </taskForm.AppField>
+          <taskForm.AppField name="status">
+            {(field) => <field.Select id="task-status" label="업무 상태" options={taskStatusOptionList} />}
+          </taskForm.AppField>
+          <taskForm.AppField name="amount">
+            {(field) => <field.NumberInput id="task-amount" label="금액" step="any" />}
+          </taskForm.AppField>
+          {saveErrorMessage ? <Alert tone="error">{saveErrorMessage}</Alert> : null}
+          <taskForm.SubmitButton label="업무 저장" pendingLabel="저장 중…" />
+        </form>
+      </taskForm.AppForm>
     </Modal>
   );
-}
+};
 
-/** @description 편집 대상 재조회 후 초기화하거나 로딩·실패 복구 모달 제공 */
-function TaskUpdateEditor({ dataId, ...props }: TaskEditorProps & { dataId: number }) {
-  const details = useQuery(
-    getDataTemplateDetailApiV1DashboardDataIdGetOptions({ client: props.client, path: { dataId } }),
-  );
-  if (details.isSuccess) return <TaskEditor {...props} initial={details.data.result} />;
-  return (
-    <Modal open title="업무 수정" closeOnBackdrop={false} onClose={props.onClose}>
-      {details.isPending ? (
-        <Skeleton />
-      ) : (
-        <div className="space-y-3">
-          <Alert tone="error">편집할 업무를 불러오지 못했습니다.</Alert>
-          <Button type="button" tone="secondary" onClick={() => void details.refetch()}>
-            다시 불러오기
-          </Button>
-        </div>
-      )}
-    </Modal>
-  );
-}
-
-export { TaskEditor, TaskUpdateEditor };
+export type { TaskEditorProps };
+export { TaskEditor };

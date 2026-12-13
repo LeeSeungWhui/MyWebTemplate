@@ -22,6 +22,7 @@ class ProfilePayloadRoute(JsonPayloadRoute):
 
 
 router = APIRouter(prefix="/api/v1/profile", tags=["profile"], route_class=ProfilePayloadRoute)
+meRouter = APIRouter(prefix="/me", tags=["profile"], route_class=ProfilePayloadRoute)
 
 
 def handleProfileError(exc: Exception) -> JSONResponse:
@@ -55,8 +56,9 @@ async def getMyProfile(response: Response, user=Depends(getCurrentUser)):
         return handleProfileError(exc)
 
 
-@router.put("/me", response_model=ProfileMeResponse, response_model_exclude_unset=True,
-            responses=apiResponses(400, 401, 404, 422, 503))
+@meRouter.post("/update", response_model=ProfileMeResponse, response_model_exclude_unset=True,
+               responses=apiResponses(400, 401, 404, 422, 503),
+               operation_id="updateMyProfile_api_v1_profile_me_update_post")
 async def updateMyProfile(payload: ProfileUpdateRequest, response: Response, user=Depends(getCurrentUser)):
     """
     설명: 인증 사용자 프로필 수정
@@ -70,3 +72,6 @@ async def updateMyProfile(payload: ProfileUpdateRequest, response: Response, use
         return successResponse(result=result, message="updated")
     except Exception as exc:
         return handleProfileError(exc)
+
+
+router.include_router(meRouter)

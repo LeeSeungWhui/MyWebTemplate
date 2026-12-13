@@ -17,6 +17,7 @@ VECTORS = Path(__file__).resolve().parents[2] / "docs/contracts/hop-signature-v1
 @pytest.mark.parametrize("vector", json.loads(VECTORS.read_text(encoding="utf-8"))["vectors"], ids=lambda v: v["name"])
 def test_shared_hop_signature_vectors(vector):
     value = vector["input"]
+    assert resolveRequestId(value["requestId"]) == value["requestId"]
     ip = canonicalIp(value["clientIp"])
     assert ip is not None
     canonical = canonicalHop(value["aud"], value["method"], value["pathWithQuery"], ip,

@@ -85,11 +85,12 @@ Do not delete legacy specs immediately. During Ready-Set, treat archived docs as
   - `python3 scripts/cli/doc_sync_check_pst.py .`
   - `python3 scripts/cli/qa_case_sync_pst.py .`
   - `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --changed --fail-on-warn`
-  - `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --preset tanstack-start-frontend-rule-preset --all --fail-on-warn` (Stage 1 FE baseline)
+  - `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --preset tanstack-start-rule-preset --all --fail-on-warn` (Stage 1 FE baseline)
   - `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --all --fail-on-warn` (Stage 2+ full baseline)
   - Shared UI: `pnpm -C frontend-web --filter @myweb/ui run quality`
-  - Core: `pnpm -C frontend-web --filter @myweb/web exec biome check . && pnpm -C frontend-web --filter @myweb/web exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/web exec tsgo --noEmit && pnpm -C frontend-web --filter @myweb/web exec vitest run && pnpm -C frontend-web --filter @myweb/web run compiler:check`
-  - From V2-011, also run Showcase: `pnpm -C frontend-web --filter @myweb/showcase exec biome check . && pnpm -C frontend-web --filter @myweb/showcase exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/showcase exec tsgo --noEmit && pnpm -C frontend-web --filter @myweb/showcase exec vitest run && pnpm -C frontend-web --filter @myweb/showcase run compiler:check`
+  - Core: `pnpm -C frontend-web --filter @myweb/web exec biome check . --error-on-warnings && pnpm -C frontend-web --filter @myweb/web exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/web exec tsgo --noEmit && pnpm -C frontend-web --filter @myweb/web exec vitest run && pnpm -C frontend-web --filter @myweb/web run compiler:check`
+  - From V2-011, also run Showcase: `pnpm -C frontend-web --filter @myweb/showcase exec biome check . --error-on-warnings && pnpm -C frontend-web --filter @myweb/showcase exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/showcase exec tsgo --noEmit && pnpm -C frontend-web --filter @myweb/showcase exec vitest run && pnpm -C frontend-web --filter @myweb/showcase run compiler:check`
+  - Core OFF artifact/SBOM: `python3 -B scripts/cli/check_ui_artifact.py ssr NITRO_DIR --app web --showcase-url '' --sbom FILE --retired valtio`
   - `pnpm -C frontend-web --filter @myweb/api-codegen run verify-generated`
   - `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run pytest` (safe default; before `BE-PLATFORM-002` use `pytest`)
   - `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1 uv run pytest` (explicit DB-mutation approval required)
@@ -97,16 +98,18 @@ Do not delete legacy specs immediately. During Ready-Set, treat archived docs as
 ## Framework Version Policy
 
 - Current Web + Backend v2 framework baseline and clean-rewrite decisions are recorded in `docs/architecture/framework-version-decision.md`.
-- Active v2 Web target: Node 26 LTS, TanStack Start + Vite 8 + React 19.3 + React Compiler 1.0 + Tailwind v4 + Valtio 2.3.2 (`useEasyObjRef`/`useEasyListRef`), TypeScript 7 (`tsgo`) in `frontend-web/apps/web`, `frontend-web/apps/showcase` (from V2-011), and `frontend-web/packages/ui`; TypeScript 6 remains isolated in `frontend-web/packages/api-codegen`.
+- Active v2 Web target: Node 26 LTS, TanStack Start + Vite 8 + React 19.3 + React Compiler 1.0 + Tailwind v4, TypeScript 7 (`tsgo`) in `frontend-web/apps/web`, `frontend-web/apps/showcase` (from V2-011), and `frontend-web/packages/ui`; TypeScript 6 remains isolated in `frontend-web/packages/api-codegen`.
+- Active v2 Web contract (2026-12-12): rule preset `tanstack-start-rule-preset` (React Common Base v1.1 `RC-00`–`RC-29` + TanStack Start Extension v1.0 `TS-01`–`TS-10`). Public business HTTP is `GET`/`POST` only (`/{id}/update`, bodyless `/{id}/delete`). API runtime is the `Api.loadData`/`Api.useGet`/`Api.usePost` facade with central `QueryCache`/`MutationCache` `{code,message}` alarms and BFF safe error projection. Forms use the shared `@myweb/ui/form` `useAppForm` factory (+ Showcase `extendForm`) with Zod `parse()`. State is `useState`/`useImmer` plus SSR-isolated `Zustand` (`createStore` + Provider); Valtio `useEasyObjRef`/`useEasyListRef`/`bind` are removed. Styling is `rem`-only (1–2px hairline and DPR canvas geometry excepted) with `@theme` breakpoints 768/1280/1468px, and every component keeps the 7 section markers.
 - Active v2 Backend target: `uv`, Python 3.15 default (CI 3.14 compatibility matrix), FastAPI/Starlette latest security patch with `lifespan`, SQLAlchemy 2.1 async + `asyncpg` + Alembic (PostgreSQL 17 single store for rate-limit, hop nonce, idempotency, refresh grace, and AEAD BFF sessions; Redis/Valkey removed per 2026-12-08 decision), `pwdlib` Argon2id, PyJWT.
 - Legacy Next.js v1 is preserved at git tag `archive/v1-next`; no Next v1 coexistence or rollback path is maintained in v2.
 - App dependency updates remain deferred until App porting is explicitly reactivated.
 
 ## TanStack Start & Build Policy
 
-- Core (`frontend-web/apps/web`) and the separate Showcase (`frontend-web/apps/showcase`, introduced in V2-011) each use TanStack Start on Vite 8 (`@rolldown/plugin-babel` + `reactCompilerPreset()` before `@vitejs/plugin-react`). The single project profile scans both app/route roots, `frontend-web/packages/ui/src/components`, `frontend-web/packages/ui/src/styles`, and the Showcase-only component root. Require shared UI quality plus separate quality, Vitest and Compiler results for each app.
+- Core (`frontend-web/apps/web`) and the separate Showcase (`frontend-web/apps/showcase`, introduced in V2-011) each use TanStack Start on Vite 8 (`@rolldown/plugin-babel` + `reactCompilerPreset()` before `@vitejs/plugin-react`). The single project profile scans both app/route roots, `frontend-web/packages/ui/src/{components,form,styles}`, and the Showcase-only component/`controls`/`form` roots. Require shared UI quality plus separate quality, Vitest and Compiler results for each app (exact Core 8 and Showcase 9 view identities plus every reached UI/form adapter).
+- Loaders preload through `Api.loadData` only; views use `Api.useGet`/`Api.usePost`. `QueryClient` is per router/request, never a module singleton.
 - Production server adapter (Nitro vs srvx) is decided in Stage 1 (`FE-WEB-START-003`) via the 7-gate PoC (`G1`–`G7`).
-- Formatting/general lint uses Biome; React Compiler/Hooks + TanStack Query/Router rules run via minimal blocking ESLint (`--max-warnings 0`) plus `hwi-rule-gate` (`tanstack-start-frontend-rule-preset`).
+- Formatting/general lint uses Biome with `--error-on-warnings`; React Compiler/Hooks + TanStack Query/Router rules run via minimal blocking ESLint (`--max-warnings 0`) plus `hwi-rule-gate` (`tanstack-start-rule-preset`, `fastapi-backend-rule-preset`, `db-naming-rule-preset`).
 
 ## Browser / Design Evidence
 

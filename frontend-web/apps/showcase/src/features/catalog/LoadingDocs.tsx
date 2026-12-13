@@ -1,34 +1,44 @@
 /**
  * 파일명: src/features/catalog/LoadingDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 로딩 표시의 노출과 해제를 직접 전환하는 예제
  */
 
 import { Loading } from '@myweb/ui/Loading';
+import { type JSX, useState } from 'react';
 import { CheckButton } from '../../components/CheckButton';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
-/** @description 로딩 표시의 노출과 해제를 직접 전환하는 예제 */
-function LoadingDocs() {
-  const [ui, uiRef] = useEasyObjRef(() => ({ loading: true }));
-  const uiObj = uiRef.current;
+/**
+ * @description 로딩 표시의 노출과 해제를 직접 전환하는 예제
+ * @returns 로딩 토글과 상태 표시
+ * @throws 없음
+ */
+const LoadingDocs = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [isLoading, setIsLoading] = useState(true);
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <div className="space-y-3">
-      <CheckButton
-        label="로딩 상태 보기"
-        checked={ui.loading}
-        onChange={(next) => {
-          uiObj.loading = next;
-        }}
-      />
-      {ui.loading ? (
+      <CheckButton label="로딩 상태 보기" checked={isLoading} onChange={setIsLoading} />
+      {isLoading ? (
         <Loading label="목록을 불러오는 중입니다." />
       ) : (
         <p className="text-sm text-muted">로딩 표시가 꺼져 있습니다.</p>
       )}
     </div>
   );
-}
+};
 
 export { LoadingDocs };

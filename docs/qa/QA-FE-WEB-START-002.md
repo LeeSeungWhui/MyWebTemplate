@@ -16,6 +16,8 @@ links:
 
 # QA Scenario: FE-WEB-START-002
 
+- 2026-12-12 supersede: Valtio `useEasyObjRef`/`useEasyListRef`/`bind`와 raw `ensureQueryData` loader는 폐기됐다. 실행 당시 기록은 역사 증거로 유지하고, 현행 계약은 [QA-FE-WEB-START-004](QA-FE-WEB-START-004.md)(`TC-RCTS-*`)를 따른다.
+
 - Unit: `docs/frontend-web/units/FE-WEB-START-002_start-security-easyobjref-and-core-flow.md` · Stage 1 / `V2-002`
 - [QA master](../ops/qa-master-test-cases.md) · TC-START-003, TC-START-004, TC-START-005, TC-START-006, TC-ROUTE-001, TC-ROUTE-002
 - 대상: Core 4100, API 4101, BACKEND_CONFIG=config.test.ini / mywebtemplate_test; 4000/4001/3000 미바인드. Stage 1은 Redis 설치를 요구하지 않는다. `frontend-app/**` 제외.

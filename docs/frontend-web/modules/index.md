@@ -9,7 +9,7 @@ verification_status: ready_for_go_check
 priority: P0
 source_of_truth: mixed
 owner: myweb-template
-updated_at: 2026-12-07
+updated_at: 2026-12-12
 last_verified_at: 2026-12-07
 required_rules:
   - docs/common-rules.md
@@ -33,7 +33,7 @@ links:
 
 # Frontend Web Module Index
 
-- `FE-WEB-START`: TanStack Start v2 workspace, CSRF/CSP/BFF, `useEasyObjRef`, and 7 PoC gates (`G1`–`G7`).
+- `FE-WEB-START`: TanStack Start v2 workspace, CSRF/CSP/BFF, `Api` 3-method facade, and 7 PoC gates (`G1`–`G7`).
 - `FE-WEB-AUTH`: `__Host-sid` BFF auth, login/signup/password-reset/password-change, Core 6 inputs + 16 UI primitives.
 - `FE-WEB-DASHBOARD`: protected dashboard, tasks CRUD, protected settings (System tab removed).
 - `FE-WEB-PUBLIC`: 별도 호스트 Showcase: Stage 3 로컬과 Stage 4 운영 공개 필수; 모든 APP_ENV에서 정적/클라이언트 데모 픽스처.

@@ -49,19 +49,19 @@ def testOpenapiProtectedRoutesAndWireModels():
     assert components["SampleAdminUserItem"]["properties"]["status"]["enum"] == list(SAMPLE_ADMIN_STATUS_ORDER)
 
     requestRoutes = {
-        ("/api/v1/profile/me", "put"): ("ProfileUpdateRequest", 200),
+        ("/api/v1/profile/me/update", "post"): ("ProfileUpdateRequest", 200),
         ("/api/v1/dashboard", "post"): ("DashboardWriteRequest", 201),
-        ("/api/v1/dashboard/{dataId}", "put"): ("DashboardPatchRequest", 200),
+        ("/api/v1/dashboard/{dataId}/update", "post"): ("DashboardPatchRequest", 200),
         ("/api/v1/auth/app/login", "post"): ("AuthAppLoginRequest", 200),
         ("/api/v1/auth/signup", "post"): ("AuthSignupRequest", 201),
         ("/api/v1/auth/password-change", "post"): ("PasswordChangeRequest", 200),
         ("/api/v1/auth/app/refresh", "post"): ("AuthAppRefreshRequest", 200),
         ("/api/v1/sample/tasks", "post"): ("SampleTaskWriteRequest", 201),
-        ("/api/v1/sample/tasks/{taskId}", "put"): ("SampleTaskPatchRequest", 200),
+        ("/api/v1/sample/tasks/{taskId}/update", "post"): ("SampleTaskPatchRequest", 200),
         ("/api/v1/sample/forms", "post"): ("SampleFormSubmitRequest", 201),
         ("/api/v1/sample/admin/users", "post"): ("SampleAdminUserWriteRequest", 201),
-        ("/api/v1/sample/admin/users/{userId}", "put"): ("SampleAdminUserPatchRequest", 200),
-        ("/api/v1/sample/admin/settings", "put"): ("SampleAdminSettingsUpdateRequest", 200),
+        ("/api/v1/sample/admin/users/{userId}/update", "post"): ("SampleAdminUserPatchRequest", 200),
+        ("/api/v1/sample/admin/settings/update", "post"): ("SampleAdminSettingsUpdateRequest", 200),
     }
     requestRoutes.update({
         (f"/api/v1/auth/{alias}", "post"): ("PasswordResetRequest", 200)
@@ -121,7 +121,7 @@ def testInvalidBodiesStayMaskedAndKeepLegacyCodes(monkeypatch):
     cases = (
         ("POST", "/api/v1/auth/app/login", {"username": "fixture", "password": marker, "rememberMe": 1}, "AUTH_422_INVALID_INPUT"),
         ("POST", "/api/v1/auth/password-reset/complete", {"token": marker, "newPassword": []}, "AUTH_422_INVALID_INPUT"),
-        ("PUT", "/api/v1/profile/me", {"notifyEmail": 1, marker: True}, "AUTH_422_INVALID_INPUT"),
+        ("POST", "/api/v1/profile/me/update", {"notifyEmail": 1, marker: True}, "AUTH_422_INVALID_INPUT"),
         ("POST", "/api/v1/dashboard", {"title": marker, "status": "ready", "amount": True}, "DASH_422_INVALID_INPUT"),
         ("POST", "/api/v1/sample/tasks", {"title": marker, "status": "ready", "amount": "1"}, "SAMPLE_422_INVALID_INPUT"),
     )
@@ -197,7 +197,7 @@ def testExcessiveJsonNestingUsesDomainValidationEnvelope(publicApiClient):
 
 @pytest.mark.parametrize(("method", "path", "status", "code"), (
     ("GET", "/api/v1/no-such-route", 404, "HTTP_404_NOT_FOUND"),
-    ("POST", "/healthz", 405, "HTTP_405"),
+    ("POST", "/healthz", 405, "HTTP_405_METHOD_NOT_ALLOWED"),
 ))
 def testStarletteErrorsKeepEnvelopeAndProtocolHeaders(publicApiClient, method, path, status, code):
     response = publicApiClient.request(method, path)
@@ -207,9 +207,10 @@ def testStarletteErrorsKeepEnvelopeAndProtocolHeaders(publicApiClient, method, p
 
 
 @pytest.mark.parametrize(("method", "path"), (
-    ("PUT", "/api/v1/profile/me"),
+    ("POST", "/api/v1/profile/me/update"),
     ("POST", "/api/v1/dashboard"),
-    ("PUT", "/api/v1/dashboard/1"),
+    ("POST", "/api/v1/dashboard/1/update"),
+    ("POST", "/api/v1/dashboard/1/delete"),
     ("POST", "/api/v1/auth/password-change"),
 ))
 @pytest.mark.parametrize("body", (b"{", b'{"value":"\xff"}'))
@@ -313,3 +314,185 @@ def testResponseValidationLogsOnlyStructuralMetadata(publicApiClient, monkeypatc
     assert {item["type"] for item in event["errors"]} == {"int_type", "extra_forbidden"}
     assert all(item["loc"] == ["response", "result"] and set(item) == {"loc", "type"}
                for item in event["errors"])
+
+
+def testPublicOperationsUseOnlyGetOrPostWithUniqueIds():
+    from server import app
+
+    document = app.openapi()
+    methods = {method for operations in document["paths"].values() for method in operations}
+    assert methods == {"get", "post"}
+    operationIds = [
+        operation["operationId"]
+        for operations in document["paths"].values()
+        for operation in operations.values()
+    ]
+    assert len(operationIds) == len(set(operationIds))
+
+
+def testCorsAllowsOnlyGetAndPost():
+    from fastapi.middleware.cors import CORSMiddleware
+    from server import app
+
+    options = [entry.kwargs for entry in app.user_middleware if entry.cls is CORSMiddleware]
+    assert options and options[0]["allow_methods"] == ["GET", "POST"]
+
+
+def testPrivateSessionRoutesUseOnlyGetOrPost():
+    from internal.session_router import app as privateApp
+
+    methods = {
+        method
+        for route in privateApp.routes
+        for method in (getattr(route, "methods", None) or ())
+    }
+    assert methods <= {"GET", "POST"}
+
+
+@pytest.mark.parametrize(("method", "path", "allow"), (
+    ("PUT", "/api/v1/dashboard/1", "GET"),
+    ("DELETE", "/api/v1/dashboard/1", "GET"),
+    ("PUT", "/api/v1/dashboard/1/update", "POST"),
+    ("DELETE", "/api/v1/dashboard/1/update", "POST"),
+    ("PUT", "/api/v1/dashboard/1/delete", "POST"),
+    ("DELETE", "/api/v1/dashboard/1/delete", "POST"),
+    ("PUT", "/api/v1/profile/me", "GET"),
+    ("PUT", "/api/v1/profile/me/update", "POST"),
+    ("PUT", "/api/v1/sample/tasks/1", "GET"),
+    ("DELETE", "/api/v1/sample/tasks/1", "GET"),
+    ("PUT", "/api/v1/sample/admin/settings", "GET"),
+    ("PUT", "/api/v1/sample/tasks/1/update", "POST"),
+    ("DELETE", "/api/v1/sample/tasks/1/delete", "POST"),
+    ("PUT", "/api/v1/sample/admin/users/1/update", "POST"),
+    ("PUT", "/api/v1/sample/admin/settings/update", "POST"),
+))
+def testFormerWriteMethodsAreRejected(publicApiClient, method, path, allow):
+    response = publicApiClient.request(method, path)
+    assertErrorEnvelope(response, 405, "HTTP_405_METHOD_NOT_ALLOWED")
+    assert set(response.headers["Allow"].split(", ")) == {allow}
+
+
+def testRetiredAdminUserWriteHasNoRoute(publicApiClient):
+    response = publicApiClient.put("/api/v1/sample/admin/users/1")
+    assertErrorEnvelope(response, 404, "HTTP_404_NOT_FOUND")
+
+
+def testSampleDeleteValidatesOriginAndEmptyBody(publicApiClient, monkeypatch):
+    from service import SampleService
+
+    calls = []
+
+    async def remove(taskId):
+        calls.append(taskId)
+        return {"id": taskId}
+
+    monkeypatch.setattr(SampleService, "deleteSampleTask", remove)
+    path = "/api/v1/sample/tasks/1/delete"
+    for headers, content in (
+        ({}, b"{}"), ({"Content-Type": "application/json"}, b"{}"),
+        ({"Content-Length": "0"}, b"x"), ({"Content-Length": "1"}, b""),
+        ({"Transfer-Encoding": "chunked"}, b""), ({"Transfer-Encoding": "chunked"}, b"x"),
+    ):
+        assertErrorEnvelope(publicApiClient.post(path, headers=headers, content=content), 415, "HTTP_415")
+    for origin in ("https://other.invalid", "null"):
+        response = publicApiClient.post(path, headers={"Origin": origin, "Content-Type": "text/plain"})
+        assertErrorEnvelope(response, 403, "AUTH_403_ORIGIN_DENIED")
+    assert not calls
+    for headers in (
+        {}, {"Content-Length": "0"}, {"Content-Type": "application/json"}, {"Content-Type": "text/plain"},
+        {"Origin": "https://web.localhost:4443", "Content-Type": "application/x-www-form-urlencoded"},
+    ):
+        assert publicApiClient.post(path, headers=headers).status_code == 200
+    emptyRequest = publicApiClient.build_request("POST", path)
+    emptyRequest.headers.pop("content-length", None)
+    assert publicApiClient.send(emptyRequest).status_code == 200
+    assert calls == [1] * 6
+
+
+@pytest.fixture
+def privateApiClient(monkeypatch):
+    from internal import session_router
+
+    async def resolve(request, *, aud):
+        assert aud == "bff-session"
+        return "127.0.0.1"
+
+    monkeypatch.setattr(session_router, "resolveRequestClientIp", resolve)
+    client = TestClient(session_router.app, client=("127.0.0.1", 1234))
+    try:
+        yield client
+    finally:
+        client.close()
+
+
+def testPrivateProtocolErrorsKeepCorrelation(privateApiClient):
+    prefix = "/internal/bff-session"
+    assertErrorEnvelope(privateApiClient.get(prefix + "/unknown"), 404, "HTTP_404_NOT_FOUND")
+    rejected = privateApiClient.get(prefix + "/login")
+    assertErrorEnvelope(rejected, 405, "HTTP_405_METHOD_NOT_ALLOWED")
+    assert rejected.headers["Allow"] == "POST"
+    assertErrorEnvelope(privateApiClient.post(prefix + "/login", json={}), 422, "AUTH_422_INVALID_INPUT")
+
+
+@pytest.mark.parametrize("english", [False, True])
+def testSignupAndRateLimitLocale(publicApiClient, privateApiClient, monkeypatch, english):
+    from lib import RateLimit
+    from service import AuthService
+    from router import AuthRouter
+
+    headers = {"Accept-Language": "en-US"} if english else {}
+    path = "/api/v1/auth/signup"
+    invalid = publicApiClient.post(path, json={}, headers=headers)
+    assertErrorEnvelope(invalid, 422, "AUTH_422_INVALID_INPUT")
+    assert invalid.json()["message"] == ("invalid input" if english else "잘못된 입력")
+    for client, target, code in (
+        (publicApiClient, "/api/v1/sample/tasks", "SAMPLE_422_INVALID_INPUT"),
+        (privateApiClient, "/internal/bff-session/login", "AUTH_422_INVALID_INPUT"),
+    ):
+        invalid = client.post(target, json={}, headers=headers)
+        assertErrorEnvelope(invalid, 422, code)
+        assert invalid.json()["message"] == ("invalid input" if english else "잘못된 입력")
+
+    async def duplicate(*args, **kwargs):
+        return None, "AUTH_409_USER_EXISTS"
+
+    async def admit(*args, **kwargs):
+        return None
+
+    async def deny(*args, **kwargs):
+        raise RateLimit.RateLimitExceeded(7)
+
+    with monkeypatch.context() as local:
+        local.setattr(AuthRouter, "checkRateLimit", admit)
+        local.setattr(AuthService, "signup", duplicate)
+        signup = publicApiClient.post(path, headers=headers, json={
+            "name": "Demo", "email": "demo@example.com", "password": "password123",
+        })
+        assertErrorEnvelope(signup, 409, "AUTH_409_USER_EXISTS")
+        assert signup.json()["message"] == ("user already exists" if english else "이미 가입된 사용자입니다")
+
+    manager = SimpleNamespace(dialectName="postgresql", fetchOneQuery=deny)
+    monkeypatch.setattr(RateLimit.DB, "getManager", lambda: manager)
+    monkeypatch.setattr(RateLimit, "requireRuntimeStateConfiguration", lambda dialect: bytes(32))
+    for client, url in ((publicApiClient, "/api/v1/auth/app/login"), (privateApiClient, "/internal/bff-session/login")):
+        response = client.post(url, headers=headers, json={"username": "fixture", "password": "synthetic-pass"})
+        assertErrorEnvelope(response, 429, "AUTH_429_RATE_LIMIT")
+        assert response.headers["Retry-After"] == "7"
+        assert response.json()["message"] == ("too many requests" if english else "요청이 너무 많습니다")
+
+
+@pytest.mark.parametrize("service", [True, False])
+def testUnknownErrorsUseControlled500(publicApiClient, monkeypatch, service):
+    from fastapi import HTTPException
+    from lib.ServiceError import ServiceError
+    from service import SampleService
+
+    async def fail():
+        if service:
+            raise ServiceError("PRIVATE_FIXTURE_BODY")
+        raise HTTPException(500, detail="PRIVATE_FIXTURE_BODY")
+
+    monkeypatch.setattr(SampleService, "getSampleOverview", fail)
+    response = publicApiClient.get("/api/v1/sample/overview")
+    assertErrorEnvelope(response, 500, "HTTP_500_INTERNAL")
+    assert "PRIVATE_FIXTURE_BODY" not in response.text

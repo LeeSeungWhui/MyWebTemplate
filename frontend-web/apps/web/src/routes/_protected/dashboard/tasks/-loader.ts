@@ -1,14 +1,14 @@
 /**
  * 파일명: src/routes/_protected/dashboard/tasks/-loader.ts
  * 작성자: LSH
- * 갱신일: 2026-12-08
- * 설명: 업무 검색 정규화 및 화면과 공유하는 생성 SDK Query 계약
+ * 갱신일: 2026-12-12
+ * 설명: 업무 검색 정규화 및 화면과 공유하는 생성 SDK 조회 계약
  */
 
-import { taskStatusSchema } from '../../../../features/tasks/taskStatus';
+import { taskStatusSchema } from '../../../../features/tasks/taskStatusSchema';
+import * as Api from '../../../../lib/api';
 import type { ApiRouteContext } from '../../../../lib/api/client';
 import { listDataTemplatesApiV1DashboardGetOptions } from '../../../../lib/api/generated/@tanstack/react-query.gen';
-import type { Client } from '../../../../lib/api/generated/client';
 import { z } from '../../../../lib/schema';
 
 const taskSearchSchema = z.object({
@@ -24,27 +24,29 @@ const taskSearchSchema = z.object({
   pageSize: z.int().min(1).max(50).optional().catch(undefined),
 });
 
-type TaskSearch = z.output<typeof taskSearchSchema>;
+/** 업무 검색 상태 계약 */
+interface TaskSearch {
+  /** 100자 이하 검색어 */
+  q?: string;
+  /** 업무 상태 필터 */
+  status?: 'ready' | 'pending' | 'running' | 'done' | 'failed';
+  /** 1 이상 100000 이하 페이지 번호 */
+  page?: number;
+  /** 1 이상 50 이하 페이지 크기 */
+  pageSize?: number;
+}
 
-/** @description 적용된 URL 검색 상태를 생성 SDK 목록 조회 파라미터에 매핑 */
-function taskListOptions(client: Client, search: TaskSearch) {
-  const { q, status, page, pageSize } = search;
-  return listDataTemplatesApiV1DashboardGetOptions({
-    client,
-    query: { q, status, page, size: pageSize },
+/**
+ * @description 적용된 URL 검색 상태로 업무 목록을 요청 캐시에 적재
+ * @param props - 라우터 요청 문맥과 적용된 검색 상태
+ * @returns 없음
+ * @throws 조회 실패 시 네트워크 또는 권한 예외 전파
+ */
+const loadTasks = async ({ context, deps }: { context: ApiRouteContext; deps: TaskSearch }): Promise<void> => {
+  await Api.loadData(context, listDataTemplatesApiV1DashboardGetOptions, {
+    query: { q: deps.q, status: deps.status, page: deps.page, size: deps.pageSize },
   });
-}
-
-/** @description 업무 목록을 Query에 채우고 라우트 데이터는 반환하지 않음 */
-async function loadTasks({
-  context,
-  deps,
-}: {
-  context: ApiRouteContext;
-  deps: TaskSearch;
-}): Promise<void> {
-  await context.queryClient.ensureQueryData(taskListOptions(context.apiClient, deps));
-}
+};
 
 export type { TaskSearch };
-export { loadTasks, taskListOptions, taskSearchSchema };
+export { loadTasks, taskSearchSchema };

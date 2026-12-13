@@ -7,7 +7,7 @@
 
 import { expect, test, vi } from 'vitest';
 import { consumeResetLink } from '../src/features/auth/resetLink';
-import { sanitizeInternalPath } from '../src/lib/auth/session';
+import { sanitizeInternalPath } from '../src/lib/reservedRoutes';
 import { parseTheme } from '../src/server/theme.server';
 
 test.each([
@@ -27,9 +27,7 @@ test('retains approved return path with encoded filter', () => {
 
 test('defaults to dashboard and preserves approved settings search', () => {
   expect(sanitizeInternalPath(undefined)).toBe('/dashboard');
-  expect(sanitizeInternalPath('/dashboard/settings?tab=security')).toBe(
-    '/dashboard/settings?tab=security',
-  );
+  expect(sanitizeInternalPath('/dashboard/settings?tab=security')).toBe('/dashboard/settings?tab=security');
 });
 
 test.each([

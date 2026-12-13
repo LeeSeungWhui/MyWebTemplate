@@ -35,5 +35,6 @@ links:
 - `BE-AUTH`: auth/session API including password-reset request and completion.
 - `BE-DASHBOARD`: v1 proof 보존. v2 API/소유권 검증은 `BE-PLATFORM-003/004`와 `FE-WEB-DASHBOARD-002`.
 - `BE-PLATFORM`: runtime, DB, SQL, transaction, observability.
+- 2026-12-12 공개 HTTP 계약: 업무 operation은 `GET`/`POST`만(`/{id}/update`, bodyless `/{id}/delete`), 오류는 `{code,message,requestId}` 정본이며 BFF가 승인 필드만 투영한다. HTTP/DTO 정본은 `BE-PLATFORM-004`다.
 
 Active v2 clean-rewrite queue: `docs/set/READY-SET-GO-CHECK-QUEUE-20261207_v2-clean-rewrite.md`. Historical `RS-001~RS-009` proofs remain archived.

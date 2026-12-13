@@ -1,59 +1,78 @@
 /**
  * 파일명: src/routes/login/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
- * 설명: TanStack Form과 Zod로 검증하는 Core 로그인 화면
+ * 갱신일: 2026-12-13
+ * 설명: 공용 폼 어댑터와 Zod로 검증하는 Core 로그인 화면
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { Button } from '@myweb/ui/Button';
-import { Checkbox } from '@myweb/ui/Checkbox';
-import { Input } from '@myweb/ui/Input';
-import { useForm } from '@tanstack/react-form';
+import { focusInvalidField, useAppForm } from '@myweb/ui/form';
 import { Link } from '@tanstack/react-router';
+import { type JSX, useState } from 'react';
 import { AuthScreen } from '../../features/auth/AuthScreen';
-import { authFailure, emailField, focusInvalidField } from '../../features/auth/formPolicy';
-import { type ApiRouteContext, loginWeb } from '../../lib/api/client';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
+import { emailField } from '../../features/auth/emailField';
+import * as Api from '../../lib/api';
+import { type ApiRouteContext, createLoginWebMutation } from '../../lib/api/client';
+import { extractApiError } from '../../lib/api/extractApiError';
 import { z } from '../../lib/schema';
 
-/* 1. 상수 ==== */
 const loginSchema = z.object({
   username: emailField,
   password: z.string().min(8, '비밀번호를 8자 이상 입력해 주세요.').max(4096),
   rememberMe: z.boolean(),
 });
-const FORM_ID = 'login-form';
+const LOGIN_FORM_ID = 'login-form';
 
-type LoginViewProps = { context: ApiRouteContext; nextPath: string };
+/** 로그인 화면 계약 */
+interface LoginViewProps {
+  /** 라우터가 제공하는 API·세션 문맥 */
+  context: ApiRouteContext;
+  /** 로그인 성공 뒤 이동할 내부 경로 */
+  nextPath: string;
+}
 
-/** @description 검증 및 서버 오류가 표시되는 로그인 문서 */
-function LoginView({ context, nextPath }: LoginViewProps) {
-  /* 3. UI·폼 ==== */
-  const [ui, uiRef] = useEasyObjRef(() => ({ error: '' }));
-  const uiObj = uiRef.current;
-  const form = useForm({
+/**
+ * @description 자격 증명과 세션 통지를 연결하는 Core 로그인 화면
+ * @param props - 라우터 API 문맥과 복귀 경로
+ * @returns 검증·서버 안내·이동을 포함한 로그인 폼
+ * @throws 없음
+ */
+const LoginView = ({ context, nextPath }: LoginViewProps): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+  const loginMutation = Api.usePost(createLoginWebMutation, { silentError: true });
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [submitError, setSubmitError] = useState('');
+  const loginForm = useAppForm({
     defaultValues: { username: '', password: '', rememberMe: false },
     validators: { onSubmit: loginSchema },
-    onSubmitInvalid: () => focusInvalidField(FORM_ID),
-    /** @description 상태별 안전 안내 및 신원 초기화 후 허용 경로 이동 */
+    /** @description 제출 오류를 안내하고 첫 잘못된 필드로 포커스 */
+    onSubmitInvalid: () => focusInvalidField(LOGIN_FORM_ID),
+    /** @description 204 성공만 세션 변경으로 인정하고 허용 경로로 이동 */
     onSubmit: async ({ value }) => {
-      uiObj.error = '';
-      const status = await loginWeb(context.apiClient, loginSchema.parse(value));
-      if (status !== 204) {
-        const fallback =
-          status === 401
-            ? '이메일 또는 비밀번호를 확인해 주세요.'
-            : '로그인하지 못했습니다. 입력을 확인해 주세요.';
-        uiObj.error = authFailure(status, fallback);
-        return;
+      setSubmitError('');
+      const credentials = loginSchema.parse(value);
+      try {
+        await loginMutation.mutateAsync({ body: credentials });
+        loginForm.reset();
+        context.identityChanges.notify();
+        window.location.replace(nextPath);
+      } catch (loginFailure) {
+        const loginIssue = extractApiError(loginFailure);
+        if (!loginIssue.isTransportError && !loginIssue.isCanceled) setSubmitError(loginIssue.message);
       }
-      context.identityChanges.notify();
-      window.location.replace(nextPath);
     },
   });
 
-  /* 7. 렌더링 ==== */
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <AuthScreen
       title="로그인"
@@ -65,64 +84,35 @@ function LoginView({ context, nextPath }: LoginViewProps) {
         </>
       }
     >
-      <form
-        id={FORM_ID}
-        noValidate
-        className="grid gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void form.handleSubmit();
-        }}
-      >
-        <form.Field name="username">
-          {(field) => (
-            <Input
-              id="login-email"
-              label="이메일"
-              type="email"
-              autoComplete="username"
-              value={field.state.value}
-              error={field.state.meta.errors[0]?.message}
-              onValueChange={field.handleChange}
-              onBlur={field.handleBlur}
-            />
-          )}
-        </form.Field>
-        <form.Field name="password">
-          {(field) => (
-            <Input
-              id="login-password"
-              label="비밀번호"
-              type="password"
-              autoComplete="current-password"
-              value={field.state.value}
-              error={field.state.meta.errors[0]?.message}
-              onValueChange={field.handleChange}
-              onBlur={field.handleBlur}
-            />
-          )}
-        </form.Field>
-        <form.Field name="rememberMe">
-          {(field) => (
-            <Checkbox
-              id="login-remember"
-              label="로그인 유지"
-              checked={field.state.value}
-              onValueChange={field.handleChange}
-            />
-          )}
-        </form.Field>
-        {ui.error && <Alert tone="error">{ui.error}</Alert>}
-        <form.Subscribe selector={(state) => state.isSubmitting}>
-          {(isSubmitting: boolean) => (
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? '로그인 중…' : '로그인'}
-            </Button>
-          )}
-        </form.Subscribe>
-      </form>
+      <loginForm.AppForm>
+        <form
+          id={LOGIN_FORM_ID}
+          noValidate
+          onSubmit={(submitEvent) => {
+            submitEvent.preventDefault();
+            if (loginForm.state.isSubmitting) return;
+            void loginForm.handleSubmit();
+          }}
+          className="grid gap-4"
+        >
+          <loginForm.AppField name="username">
+            {(field) => <field.Input id="login-email" type="email" label="이메일" autoComplete="username" />}
+          </loginForm.AppField>
+          <loginForm.AppField name="password">
+            {(field) => (
+              <field.Input id="login-password" type="password" label="비밀번호" autoComplete="current-password" />
+            )}
+          </loginForm.AppField>
+          <loginForm.AppField name="rememberMe">
+            {(field) => <field.Checkbox id="login-remember" label="로그인 유지" />}
+          </loginForm.AppField>
+          {submitError && <Alert tone="error">{submitError}</Alert>}
+          <loginForm.SubmitButton label="로그인" pendingLabel="로그인 중…" />
+        </form>
+      </loginForm.AppForm>
     </AuthScreen>
   );
-}
+};
 
+export type { LoginViewProps };
 export { LoginView };

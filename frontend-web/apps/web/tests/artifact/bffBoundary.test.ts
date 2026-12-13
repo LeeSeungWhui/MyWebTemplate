@@ -1,19 +1,15 @@
 /**
  * 파일명: tests/artifact/bffBoundary.test.ts
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-13
  * 설명: CDN 없이도 재현 가능한 BFF allowlist·리다이렉트·키 설정 계약
  */
 
 import { beforeEach, expect, test, vi } from 'vitest';
-import { rawTargetRejection } from '../../src/lib/api/requestTarget';
+import { rawTargetRejection } from '../../src/lib/api/rawTargetRejection';
 import { forwardBff } from '../../src/server/bffTransport.server';
 import { canonicalClientIp, resolveClientIp } from '../../src/server/hopSignature.server';
-import {
-  isBffOriginAllowed,
-  readHopKey,
-  resolveBffTarget,
-} from '../../src/server/originPolicy.server';
+import { isBffOriginAllowed, readHopKey, resolveBffTarget } from '../../src/server/originPolicy.server';
 
 vi.mock('@tanstack/react-start/server', () => ({ getRequestIP: () => '127.0.0.1' }));
 
@@ -35,22 +31,27 @@ beforeEach(() => {
 
 test('keeps the raw allowed query and rejects unauthorized or ambiguous paths', () => {
   const allowed = resolveBffTarget(`${dashboard}?q=%ED%95%9C+%2B%20`, 'GET');
-  expect(allowed.status === 200 && 'backendUrl' in allowed ? allowed.backendUrl.href : '').toBe(
-    'http://127.0.0.1:4101/api/v1/dashboard?q=%ED%95%9C+%2B%20',
-  );
+  expect(allowed.status).toBe(200);
+  expect(allowed.backendUrl?.href).toBe('http://127.0.0.1:4101/api/v1/dashboard?q=%ED%95%9C+%2B%20');
   expect(resolveBffTarget(`${dashboard}?q=one?&status=ready`, 'GET').status).toBe(400);
-  expect(
-    resolveBffTarget(`${dashboard}?q=%ED%95%9C&status=ready&page=2&size=5`, 'GET').status,
-  ).toBe(200);
+  expect(resolveBffTarget(`${dashboard}?q=%ED%95%9C&status=ready&page=2&size=5`, 'GET').status).toBe(200);
   expect(resolveBffTarget(`${dashboard}?page=1&page=2`, 'GET').status).toBe(400);
   expect(resolveBffTarget(`${dashboard}?page=1`, 'POST').status).toBe(400);
-  expect(resolveBffTarget(`${dashboard}/42`, 'PUT').status).toBe(200);
+  expect(resolveBffTarget(`${dashboard}/42`, 'PUT')).toEqual({ status: 405, allow: 'GET' });
+  expect(resolveBffTarget(`${dashboard}/42`, 'DELETE')).toEqual({ status: 405, allow: 'GET' });
   expect(resolveBffTarget(`${dashboard}/42`, 'PATCH').status).toBe(405);
+  expect(resolveBffTarget(`${dashboard}/42/update`, 'POST').status).toBe(200);
+  expect(resolveBffTarget(`${dashboard}/42/update`, 'GET')).toEqual({ status: 405, allow: 'POST' });
+  expect(resolveBffTarget(`${dashboard}/42/update?x=1`, 'POST').status).toBe(400);
+  expect(resolveBffTarget(`${dashboard}/42/delete`, 'POST').status).toBe(200);
+  expect(resolveBffTarget(`${dashboard}/42/delete`, 'PUT')).toEqual({
+    status: 405,
+    allow: 'POST',
+  });
+  expect(resolveBffTarget(`${dashboard}/42/delete?x=1`, 'POST').status).toBe(400);
   expect(resolveBffTarget(`${dashboard}/42?size=1`, 'GET').status).toBe(400);
   expect(resolveBffTarget(`${dashboard}/..`, 'GET').status).toBe(400);
-  expect(resolveBffTarget(dashboard.replace('127.0.0.1', 'user@127.0.0.1'), 'GET').status).toBe(
-    400,
-  );
+  expect(resolveBffTarget(dashboard.replace('127.0.0.1', 'user@127.0.0.1'), 'GET').status).toBe(400);
   expect(resolveBffTarget(dashboard, 'PATCH').status).toBe(405);
   expect(rawTargetRejection('/@vite/client')).toBeUndefined();
   expect(rawTargetRejection('/@react-refresh')).toBeUndefined();
@@ -64,6 +65,15 @@ test('keeps the raw allowed query and rejects unauthorized or ambiguous paths', 
     isProtected: true,
   });
   expect(resolveBffTarget(passwordChange, 'GET')).toEqual({ status: 405, allow: 'POST' });
+  expect(resolveBffTarget(`${origin}/api/bff/api/v1/profile/me`, 'PUT')).toEqual({
+    status: 405,
+    allow: 'GET',
+  });
+  expect(resolveBffTarget(`${origin}/api/bff/api/v1/profile/me/update`, 'POST')).toMatchObject({
+    status: 200,
+    isProtected: true,
+    bodyless: false,
+  });
   for (const path of [
     'overview',
     'dashboard',
@@ -81,45 +91,38 @@ test('keeps the raw allowed query and rejects unauthorized or ambiguous paths', 
   }
 });
 
-test.each([200, 400, 422, 429, 503])(
-  'password change HTTP %i expires SID only on successful JSON',
-  async (status) => {
-    const upstream = vi
-      .fn<(target: URL, init: RequestInit) => Promise<Response>>()
-      .mockResolvedValueOnce(Response.json({ result: { accessToken: bearer } }))
-      .mockResolvedValueOnce(
-        Response.json(
-          { status: status === 200 },
-          { status, headers: status === 429 ? { 'retry-after': '12' } : undefined },
-        ),
-      );
-    vi.stubGlobal('fetch', upstream);
-    const request = new Request(`${origin}/api/bff/api/v1/auth/password-change`, {
-      method: 'POST',
-      headers: { cookie: `__Host-sid=${sid}`, 'content-type': 'application/json', origin },
-      body: JSON.stringify({ currentPassword: 'test-password', newPassword: 'new-test-password' }),
-    });
-
-    const response = await forwardBff(request, request);
-    expect(response.status).toBe(status);
-    expect(response.headers.getSetCookie()).toEqual(
-      status === 200 ? ['__Host-sid=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0'] : [],
+test.each([200, 400, 422, 429, 503])('password change HTTP %i expires SID only on successful JSON', async (status) => {
+  const upstream = vi
+    .fn<(target: URL, init: RequestInit) => Promise<Response>>()
+    .mockResolvedValueOnce(Response.json({ result: { accessToken: bearer } }))
+    .mockResolvedValueOnce(
+      Response.json(
+        { status: status === 200 },
+        { status, headers: status === 429 ? { 'retry-after': '12' } : undefined },
+      ),
     );
-    expect(response.headers.get('retry-after')).toBe(status === 429 ? '12' : null);
-    expect(upstream.mock.calls[1]?.[0].pathname).toBe('/api/v1/auth/password-change');
-    if (status === 200) expect(await response.json()).toEqual({ status: true });
-  },
-);
+  vi.stubGlobal('fetch', upstream);
+  const request = new Request(`${origin}/api/bff/api/v1/auth/password-change`, {
+    method: 'POST',
+    headers: { cookie: `__Host-sid=${sid}`, 'content-type': 'application/json', origin },
+    body: JSON.stringify({ currentPassword: 'test-password', newPassword: 'new-test-password' }),
+  });
+
+  const response = await forwardBff(request, request);
+  expect(response.status).toBe(status);
+  expect(response.headers.getSetCookie()).toEqual(
+    status === 200 ? ['__Host-sid=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0'] : [],
+  );
+  expect(response.headers.get('retry-after')).toBe(status === 429 ? '12' : null);
+  expect(upstream.mock.calls[1]?.[0].pathname).toBe('/api/v1/auth/password-change');
+  if (status === 200) expect(await response.json()).toEqual({ status: true });
+});
 
 test('compares writes to the configured public origin, not the request authority', () => {
   const internalUrl = 'http://localhost:4100/api/bff/api/v1/auth/logout';
+  expect(isBffOriginAllowed(new Request(internalUrl, { method: 'POST', headers: { origin } }))).toBe(true);
   expect(
-    isBffOriginAllowed(new Request(internalUrl, { method: 'POST', headers: { origin } })),
-  ).toBe(true);
-  expect(
-    isBffOriginAllowed(
-      new Request(internalUrl, { method: 'POST', headers: { origin: 'http://localhost:4100' } }),
-    ),
+    isBffOriginAllowed(new Request(internalUrl, { method: 'POST', headers: { origin: 'http://localhost:4100' } })),
   ).toBe(false);
   expect(isBffOriginAllowed(new Request(internalUrl, { method: 'POST' }))).toBe(false);
 });
@@ -128,9 +131,7 @@ test('upstream redirects are not followed or returned with Location', async () =
   const upstream = vi
     .fn<(target: URL, init: RequestInit) => Promise<Response>>()
     .mockResolvedValueOnce(Response.json({ result: { accessToken: bearer }, expiresIn: 900 }))
-    .mockResolvedValueOnce(
-      new Response(null, { status: 302, headers: { location: 'https://not-myweb.invalid/' } }),
-    )
+    .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: 'https://not-myweb.invalid/' } }))
     .mockResolvedValueOnce(new Response(null, { status: 401 }));
   vi.stubGlobal('fetch', upstream);
   const request = new Request(dashboard, {
@@ -158,9 +159,7 @@ test('upstream redirects are not followed or returned with Location', async () =
   const next = await forwardBff(request, request);
   expect(upstream).toHaveBeenCalledTimes(3);
   expect(next.status).toBe(401);
-  expect(next.headers.get('set-cookie')).toBe(
-    '__Host-sid=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0',
-  );
+  expect(next.headers.get('set-cookie')).toBe('__Host-sid=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0');
 });
 
 test.each(['store 503', 'network failure'])(
@@ -168,9 +167,7 @@ test.each(['store 503', 'network failure'])(
   async (failure) => {
     const upstream = vi.fn();
     if (failure === 'store 503')
-      upstream.mockImplementation(() =>
-        Promise.resolve(Response.json({ sensitive: sid }, { status: 503 })),
-      );
+      upstream.mockImplementation(() => Promise.resolve(Response.json({ sensitive: sid }, { status: 503 })));
     else upstream.mockRejectedValue(new Error(sid));
     vi.stubGlobal('fetch', upstream);
     const logger = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -195,22 +192,24 @@ test.each(['store 503', 'network failure'])(
   },
 );
 
-test('bodyless DELETE reaches the authorized upstream without an adapter body stream', async () => {
+test('bodyless POST delete reaches the authorized upstream without an adapter body stream', async () => {
   const upstream = vi
     .fn<(target: URL, init: RequestInit) => Promise<Response>>()
     .mockResolvedValueOnce(Response.json({ result: { accessToken: bearer } }))
-    .mockResolvedValueOnce(Response.json({ result: { id: 42 } }))
-    .mockResolvedValueOnce(Response.json({ result: { accessToken: bearer } }));
+    .mockResolvedValueOnce(Response.json({ result: { id: 42 } }));
   vi.stubGlobal('fetch', upstream);
-  const bodyless = new Request(`${dashboard}/42`, {
-    method: 'DELETE',
+  const bodyless = new Request(`${dashboard}/42/delete`, {
+    method: 'POST',
     body: '',
     headers: { 'content-length': '0', cookie: `__Host-sid=${sid}` },
   });
   expect((await forwardBff(bodyless, bodyless)).status).toBe(200);
-  expect(upstream.mock.calls[1]?.[1].body).toBeNull();
-  const framed = new Request(`${dashboard}/42`, {
-    method: 'DELETE',
+  const [deleteTarget, deleteInit] = upstream.mock.calls[1] ?? [];
+  expect(deleteTarget?.pathname).toBe('/api/v1/dashboard/42/delete');
+  expect(deleteInit?.method).toBe('POST');
+  expect(deleteInit?.body).toBeNull();
+  const framed = new Request(`${dashboard}/42/delete`, {
+    method: 'POST',
     body: '{}',
     headers: {
       'content-length': '2',
@@ -219,15 +218,208 @@ test('bodyless DELETE reaches the authorized upstream without an adapter body st
     },
   });
   expect((await forwardBff(framed, framed)).status).toBe(415);
-  expect(upstream).toHaveBeenCalledTimes(3);
+  expect(upstream).toHaveBeenCalledTimes(2);
+});
+
+test.each<HeadersInit>([
+  {},
+  { 'content-length': '0' },
+  { 'content-type': 'application/json' },
+  {
+    'content-type': 'application/json',
+    'content-length': '0',
+  },
+])('accepts a truly empty delete: %j', async (headers) => {
+  const upstream = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ result: { accessToken: bearer } }))
+    .mockResolvedValueOnce(Response.json({ result: { id: 42 } }));
+  vi.stubGlobal('fetch', upstream);
+  const request = new Request(`${dashboard}/42/delete`, {
+    method: 'POST',
+    headers: { ...headers, cookie: `__Host-sid=${sid}` },
+  });
+  expect((await forwardBff(request, request)).status).toBe(200);
+  expect(upstream.mock.calls[1][1].body).toBeNull();
+});
+
+test.each([
+  ['delete', { 'transfer-encoding': 'chunked' }, undefined],
+  ['delete', { 'content-length': '1' }, undefined],
+  ['delete', {}, '{}'],
+  ['delete', { 'content-length': '0' }, '{}'],
+  ['update', { 'content-type': 'text/plain' }, '{}'],
+] as const)('rejects invalid %s locally: %j', async (action, headers, body) => {
+  const upstream = vi.fn();
+  vi.stubGlobal('fetch', upstream);
+  const request = new Request(`${dashboard}/42/${action}`, {
+    method: 'POST',
+    headers: { ...headers, cookie: `__Host-sid=${sid}` },
+    body,
+  });
+  expect((await forwardBff(request, request)).status).toBe(415);
+  expect(upstream).not.toHaveBeenCalled();
+});
+
+for (const surface of ['public', 'private']) {
+  const send = async (patch: object, status = 422, media = 'application/json', challenge = 'Basic') => {
+    const upstream = vi.fn((_target: URL, init: RequestInit) => {
+      const requestId = new Headers(init.headers).get('x-request-id');
+      return Promise.resolve(
+        Response.json(
+          {
+            status: false,
+            code: 'AUTH_422_INVALID_INPUT',
+            message: '잘못된 입력',
+            requestId,
+            ...patch,
+          },
+          { status, headers: { 'content-type': media, 'www-authenticate': challenge } },
+        ),
+      );
+    });
+    vi.stubGlobal('fetch', upstream);
+    const request = new Request(`${origin}/api/bff/${surface === 'private' ? 'auth/login' : 'api/v1/auth/signup'}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'test@example.invalid', password: 'fixture' }),
+    });
+    return forwardBff(request, request);
+  };
+
+  test.each([
+    { status: true },
+    { code: 'x' },
+    { code: 'INVALID-CODE' },
+    { message: ' ' },
+    { message: 1 },
+    { message: '가'.repeat(201) },
+    { message: '<tag>' },
+    { message: 'a\nb' },
+    { message: 'Exception' },
+    { requestId: '123e4567-e89b-42d3-a456-426614174000' },
+    { requestId: null },
+  ])(`${surface} rejects one invalid field: %j`, async (patch) => {
+    const response = await send(patch);
+    expect(response.headers.get('x-request-id')).toBeTruthy();
+    expect(await response.json()).toEqual({
+      status: false,
+      code: 'BFF_422',
+      message: '요청을 처리하지 못했습니다.',
+      requestId: response.headers.get('x-request-id'),
+    });
+  });
+
+  test(`${surface} bounds Unicode, rejects redirects and checks exact media types`, async () => {
+    const message = '\u{20000}'.repeat(200);
+    const valid = await send({ message: `  ${message}  ` });
+    expect((await valid.json()).message).toBe(message);
+    for (const media of ['text/plain', 'application/jsonp']) {
+      expect((await (await send({}, 422, media)).json()).code).toBe('BFF_422');
+    }
+    const redirect = await send({}, 307);
+    expect(redirect.status).toBe(502);
+    expect((await redirect.json()).code).toBe('BFF_502');
+    const denied = await send({}, 401);
+    expect(denied.headers.has('www-authenticate')).toBe(false);
+    if (surface === 'public') {
+      const challenge = await send({}, 401, 'application/json', 'Bearer');
+      expect(challenge.headers.get('www-authenticate')).toBe('Bearer');
+    } else {
+      const internal = await send({ message: 'PRIVATE_FIXTURE_BODY' }, 500);
+      expect(internal.status).toBe(503);
+      expect(await internal.text()).not.toContain('PRIVATE_FIXTURE_BODY');
+    }
+  });
+}
+test('projects only a correlated safe backend error envelope', async () => {
+  const upstream = vi.fn((target: URL, init: RequestInit) => {
+    const requestId = new Headers(init.headers).get('x-request-id');
+    if (target.pathname === '/internal/bff-session/authorize')
+      return Promise.resolve(Response.json({ result: { accessToken: bearer } }));
+    return Promise.resolve(
+      Response.json(
+        {
+          status: false,
+          code: 'DASH_404_NOT_FOUND',
+          message: '데이터를 찾을 수 없습니다',
+          requestId,
+        },
+        { status: 404 },
+      ),
+    );
+  });
+  vi.stubGlobal('fetch', upstream);
+  const request = new Request(`${dashboard}/42`, { headers: { cookie: `__Host-sid=${sid}` } });
+  const response = await forwardBff(request, request);
+  expect(response.status).toBe(404);
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+  const body = await response.json();
+  expect(body).toEqual({
+    status: false,
+    code: 'DASH_404_NOT_FOUND',
+    message: '데이터를 찾을 수 없습니다',
+    requestId: response.headers.get('x-request-id'),
+  });
+});
+
+test('masks an uncorrelated or unsafe upstream failure body', async () => {
+  const upstream = vi
+    .fn<(target: URL, init: RequestInit) => Promise<Response>>()
+    .mockResolvedValueOnce(Response.json({ result: { accessToken: bearer } }))
+    .mockResolvedValueOnce(Response.json({ message: 'PRIVATE_FIXTURE_BODY' }, { status: 500 }));
+  vi.stubGlobal('fetch', upstream);
+  const request = new Request(`${dashboard}/42`, { headers: { cookie: `__Host-sid=${sid}` } });
+  const response = await forwardBff(request, request);
+  expect(response.status).toBe(500);
+  const body = await response.json();
+  expect(body.code).toBe('BFF_500');
+  expect(body.message).not.toContain('PRIVATE_FIXTURE_BODY');
+  expect(JSON.stringify(body)).not.toContain('PRIVATE_FIXTURE_BODY');
+  expect(body.requestId).toBe(response.headers.get('x-request-id'));
+});
+
+test('projects a correlated safe private login failure envelope', async () => {
+  const upstream = vi.fn((_target: URL, init: RequestInit) => {
+    const requestId = new Headers(init.headers).get('x-request-id');
+    return Promise.resolve(
+      Response.json(
+        {
+          status: false,
+          code: 'AUTH_401_INVALID',
+          message: '아이디 또는 비밀번호가 올바르지 않습니다',
+          requestId,
+        },
+        { status: 401 },
+      ),
+    );
+  });
+  vi.stubGlobal('fetch', upstream);
+  const request = new Request(`${origin}/api/bff/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      username: 'test@example.invalid',
+      password: 'wrong-password',
+      rememberMe: false,
+    }),
+  });
+  const response = await forwardBff(request, request);
+  expect(response.status).toBe(401);
+  expect(response.headers.has('set-cookie')).toBe(false);
+  const body = await response.json();
+  expect(body).toEqual({
+    status: false,
+    code: 'AUTH_401_INVALID',
+    message: '아이디 또는 비밀번호가 올바르지 않습니다',
+    requestId: response.headers.get('x-request-id'),
+  });
 });
 
 test('a rate-limited session probe preserves SID and Retry-After', async () => {
   vi.stubGlobal(
     'fetch',
-    vi
-      .fn()
-      .mockResolvedValue(new Response(null, { status: 429, headers: { 'Retry-After': '12' } })),
+    vi.fn().mockResolvedValue(new Response(null, { status: 429, headers: { 'Retry-After': '12' } })),
   );
   const request = new Request(`${origin}/api/bff/auth/session`, {
     headers: { cookie: `__Host-sid=${sid}` },
@@ -282,7 +474,46 @@ test('a configured key set never silently falls back to an unrelated key', () =>
       MYWEB_INTERNAL_HOP_SECRET: testKey,
     }),
   ).toThrow('Missing active Hop signing key');
-  expect(() =>
-    readHopKey({ MYWEB_INTERNAL_HOP_KID: 'test', MYWEB_INTERNAL_HOP_SECRET: `${testKey}=` }),
-  ).toThrow('Invalid Hop signing key');
+  expect(() => readHopKey({ MYWEB_INTERNAL_HOP_KID: 'test', MYWEB_INTERNAL_HOP_SECRET: `${testKey}=` })).toThrow(
+    'Invalid Hop signing key',
+  );
+});
+
+test('forwards idempotency-key only to dashboard creation and signup', async () => {
+  const upstream = vi
+    .fn<(target: URL, init: RequestInit) => Promise<Response>>()
+    .mockResolvedValueOnce(Response.json({ result: { accessToken: bearer } }))
+    .mockResolvedValueOnce(Response.json({ status: true }, { status: 201 }))
+    .mockResolvedValueOnce(Response.json({ status: true }, { status: 201 }))
+    .mockResolvedValueOnce(Response.json({ status: true }, { status: 200 }));
+  vi.stubGlobal('fetch', upstream);
+  const idempotencyHeaders = {
+    cookie: `__Host-sid=${sid}`,
+    origin,
+    'content-type': 'application/json',
+    'idempotency-key': 'retry-key',
+  };
+  const dashboardRequest = new Request(`${origin}/api/bff/api/v1/dashboard`, {
+    method: 'POST',
+    headers: idempotencyHeaders,
+    body: JSON.stringify({ title: '새 업무' }),
+  });
+  await forwardBff(dashboardRequest, dashboardRequest);
+  expect(new Headers(upstream.mock.calls[1]?.[1].headers).get('idempotency-key')).toBe('retry-key');
+
+  const signupRequest = new Request(`${origin}/api/bff/api/v1/auth/signup`, {
+    method: 'POST',
+    headers: idempotencyHeaders,
+    body: JSON.stringify({ name: '테스트', email: 'test@example.com', password: 'password1' }),
+  });
+  await forwardBff(signupRequest, signupRequest);
+  expect(new Headers(upstream.mock.calls[2]?.[1].headers).get('idempotency-key')).toBe('retry-key');
+
+  const resetRequest = new Request(`${origin}/api/bff/api/v1/auth/password-reset/request`, {
+    method: 'POST',
+    headers: idempotencyHeaders,
+    body: JSON.stringify({ email: 'test@example.com' }),
+  });
+  await forwardBff(resetRequest, resetRequest);
+  expect(new Headers(upstream.mock.calls[3]?.[1].headers).has('idempotency-key')).toBe(false);
 });

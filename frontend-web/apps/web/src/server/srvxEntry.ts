@@ -1,7 +1,7 @@
 /**
  * 파일명: src/server/srvxEntry.ts
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-12
  * 설명: srvx 운영 산출물의 정적 파일 및 Start SSR 진입점
  */
 
@@ -22,7 +22,7 @@ if (import.meta.main) {
     gracefulShutdown: true,
     trustProxy: false,
     middleware: [
-      (request, next) => rejectRawRequest(request) ?? next(),
+      (request, nextHandler) => rejectRawRequest(request) ?? nextHandler(),
       staticMiddleware({
         dir: fileURLToPath(new URL('../client', import.meta.url)),
         compress: false,
@@ -33,4 +33,4 @@ if (import.meta.main) {
   await server.ready();
 }
 
-export default handler;
+export { handler as default };

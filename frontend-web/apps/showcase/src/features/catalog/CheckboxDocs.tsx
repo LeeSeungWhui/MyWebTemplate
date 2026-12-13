@@ -1,41 +1,48 @@
 /**
  * 파일명: src/features/catalog/CheckboxDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 개별 동의와 비활성 체크박스의 네이티브 상태 비교
  */
 
 import { Checkbox } from '@myweb/ui/Checkbox';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
+import { type JSX, useState } from 'react';
 
-/** @description 개별 동의와 비활성 체크박스의 네이티브 상태 비교 */
-function CheckboxDocs() {
-  const [ui, uiRef] = useEasyObjRef(() => ({ agreed: false }));
-  const uiObj = uiRef.current;
+/**
+ * @description 개별 동의와 비활성 체크박스의 네이티브 상태 비교
+ * @returns 동의 체크 상태와 결과 안내
+ * @throws 없음
+ */
+const CheckboxDocs = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [isAgreed, setIsAgreed] = useState(false);
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <div className="space-y-2">
-      <Checkbox
-        id="doc-agreement"
-        label="미리보기 수신에 동의"
-        checked={ui.agreed}
-        onValueChange={(agreed) => {
-          uiObj.agreed = agreed;
-        }}
-      />
+      <Checkbox id="doc-agreement" label="미리보기 수신에 동의" checked={isAgreed} onValueChange={setIsAgreed} />
       <Checkbox
         id="doc-required-policy"
         label="필수 정책 확인 (변경 불가)"
         checked
         disabled
-        onValueChange={(agreed) => {
-          uiObj.agreed = agreed;
-        }}
+        onValueChange={setIsAgreed}
       />
       <p role="status" className="text-sm text-muted">
-        {ui.agreed ? '선택됨' : '선택되지 않음'}
+        {isAgreed ? '선택됨' : '선택되지 않음'}
       </p>
     </div>
   );
-}
+};
 
 export { CheckboxDocs };

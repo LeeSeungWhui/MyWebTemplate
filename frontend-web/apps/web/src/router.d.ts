@@ -1,0 +1,27 @@
+/**
+ * 파일명: src/router.d.ts
+ * 작성자: LSH
+ * 갱신일: 2026-12-12
+ * 설명: 생성 라우터와 뮤테이션 메타 타입 등록
+ */
+
+import type { MyWebRouter } from './router';
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    /** 등록된 Core 라우터 타입 */
+    router: MyWebRouter;
+  }
+}
+
+declare module '@tanstack/react-query' {
+  interface Register {
+    /** 공용 뮤테이션 메타 */
+    mutationMeta: {
+      /** 동시 로딩 표시 여부 */
+      showLoading?: boolean;
+      /** 공통 오류 알람 생략 여부 */
+      silentError?: boolean;
+    };
+  }
+}

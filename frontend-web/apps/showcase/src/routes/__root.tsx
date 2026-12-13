@@ -1,32 +1,59 @@
 /**
  * 파일명: src/routes/__root.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: Showcase 문서, 테마 UI 및 공통 탐색
  */
 
 import { SkipToContent } from '@myweb/ui/SkipToContent';
 import { ThemeToggle } from '@myweb/ui/ThemeToggle';
 import { createRootRoute, HeadContent, Link, Scripts } from '@tanstack/react-router';
-import { type ReactNode, useState } from 'react';
-import { applyTheme, readInitialTheme, type Theme } from '../lib/theme';
+import { type JSX, type ReactNode, useState } from 'react';
+import { applyTheme, readInitialTheme, type ThemeName } from '../lib/theme';
 import appStylesUrl from '../styles/app.css?url';
+
+/** 문서 셸 계약 */
+interface RootDocumentProps {
+  /** 라우트 본문 */
+  children: ReactNode;
+}
 
 const menuLinkClassName =
   'rounded-md px-2.5 py-1.5 text-muted transition-colors hover:bg-surface-subtle hover:text-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent';
 
-/** @description SSR 테마 인계와 문서 공통 탐색 */
-function RootDocument({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme | undefined>(Route.useLoaderData());
+/**
+ * @description SSR 테마 인계와 문서 공통 탐색
+ * @param props - 라우트 본문
+ * @returns Showcase 문서 셸
+ * @throws 없음
+ */
+const RootDocument = ({ children }: RootDocumentProps): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
 
-  /** @description 선택한 호스트 테마의 쿠키 및 UI 반영 */
-  function handleTheme(next?: Theme): void {
-    applyTheme(next);
-    setTheme(next);
-  }
+  /* 2. 서버 데이터 ================================================================================================================ */
 
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [themeValue, setThemeValue] = useState<ThemeName['name'] | undefined>(Route.useLoaderData());
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+  /**
+   * @description 선택한 호스트 테마의 쿠키 및 UI 반영
+   * @param nextTheme - 적용할 테마, 없으면 시스템 설정 복귀
+   * @returns 없음
+   * @throws 없음
+   */
+  const handleTheme = (nextTheme?: ThemeName['name']): void => {
+    applyTheme(nextTheme);
+    setThemeValue(nextTheme);
+  };
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <html lang="ko" data-theme={theme}>
+    <html lang="ko" data-theme={themeValue}>
       <head>
         <HeadContent />
       </head>
@@ -35,17 +62,10 @@ function RootDocument({ children }: { children: ReactNode }) {
         <header className="flex min-h-header items-center border-b border-line bg-surface">
           <div className="mx-auto flex w-full max-w-shell flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-2 tablet:px-8 desktop:flex-nowrap">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <Link
-                to="/"
-                activeOptions={{ exact: true }}
-                className="py-2 font-semibold text-accent hover:underline"
-              >
+              <Link to="/" activeOptions={{ exact: true }} className="py-2 font-semibold text-accent hover:underline">
                 MyWebTemplate Showcase
               </Link>
-              <nav
-                aria-label="주 메뉴"
-                className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm"
-              >
+              <nav aria-label="주 메뉴" className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm">
                 <Link to="/sample" className={menuLinkClassName}>
                   샘플
                 </Link>
@@ -65,7 +85,7 @@ function RootDocument({ children }: { children: ReactNode }) {
               >
                 Core로 돌아가기
               </a>
-              <ThemeToggle value={theme} onSelect={handleTheme} />
+              <ThemeToggle value={themeValue} onSelect={handleTheme} />
             </div>
           </div>
         </header>
@@ -74,10 +94,10 @@ function RootDocument({ children }: { children: ReactNode }) {
       </body>
     </html>
   );
-}
+};
 
 export const Route = createRootRoute({
-  loader: (): Theme | undefined => readInitialTheme(),
+  loader: (): ThemeName['name'] | undefined => readInitialTheme(),
   /** @description Showcase 외부 스타일시트와 문서 메타데이터 */
   head: () => ({
     meta: [

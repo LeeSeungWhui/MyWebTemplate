@@ -1,34 +1,44 @@
 /**
  * 파일명: src/features/catalog/StatDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 요약 기간에 따라 숫자와 보조 설명을 바꾸는 통계 예제
  */
 
 import { Stat } from '@myweb/ui/Stat';
+import { type JSX, useState } from 'react';
 import { CheckButton } from '../../components/CheckButton';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
 
-/** @description 요약 기간에 따라 숫자와 보조 설명을 바꾸는 통계 예제 */
-function StatDocs() {
-  const [ui, uiRef] = useEasyObjRef(() => ({ monthly: false }));
-  const uiObj = uiRef.current;
+/**
+ * @description 요약 기간에 따라 숫자와 보조 설명을 바꾸는 통계 예제
+ * @returns 기간 전환 토글과 통계 값
+ * @throws 없음
+ */
+const StatDocs = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [isMonthly, setIsMonthly] = useState(false);
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <div className="space-y-3">
-      <CheckButton
-        label="월간 집계 보기"
-        checked={ui.monthly}
-        onChange={(monthly) => {
-          uiObj.monthly = monthly;
-        }}
-      />
+      <CheckButton label="월간 집계 보기" checked={isMonthly} onChange={setIsMonthly} />
       <Stat
         label="완료 업무"
-        value={ui.monthly ? 46 : 12}
-        hint={ui.monthly ? '이번 달 예시 합계' : '이번 주 예시 합계'}
+        value={isMonthly ? 46 : 12}
+        hint={isMonthly ? '이번 달 예시 합계' : '이번 주 예시 합계'}
       />
     </div>
   );
-}
+};
 
 export { StatDocs };

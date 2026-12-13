@@ -84,19 +84,14 @@ try {
     findings.push(error.message.slice(0, 300));
   });
   page.on('response', (response) => {
-    if (response.status() >= 400)
-      findings.push(`HTTP ${response.status()}: ${new URL(response.url()).pathname}`);
+    if (response.status() >= 400) findings.push(`HTTP ${response.status()}: ${new URL(response.url()).pathname}`);
   });
   step = 'initial document';
   await page.goto(`${webListener}/login`);
   step = 'theme hydration';
   const dark = page.getByRole('button', { name: '다크', exact: true });
   await dark.waitFor({ timeout: 6_000 });
-  for (
-    let attempt = 0;
-    attempt < 30 && (await dark.getAttribute('aria-pressed')) !== 'true';
-    attempt += 1
-  ) {
+  for (let attempt = 0; attempt < 30 && (await dark.getAttribute('aria-pressed')) !== 'true'; attempt += 1) {
     await dark.press('Enter');
     if ((await dark.getAttribute('aria-pressed')) !== 'true') await pause(100);
   }

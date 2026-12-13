@@ -8,7 +8,7 @@
 import { typedRules } from '@myweb/eslint-runner';
 
 export default [
-  { ignores: ['src/routeTree.gen.ts'] },
+  { ignores: ['src/routeTree.gen.ts', 'src/router.d.ts'] },
   typedRules(import.meta.dirname),
   {
     files: ['src/**/*.{ts,tsx}', 'tests/**/*.{ts,tsx,mjs}'],
@@ -17,9 +17,7 @@ export default [
       'no-restricted-imports': [
         'error',
         {
-          patterns: [
-            { group: ['zod', 'zod/**'], message: 'Import z from src/lib/schema.ts (strict CSP).' },
-          ],
+          patterns: [{ group: ['zod', 'zod/**'], message: 'Import z from src/lib/schema.ts (strict CSP).' }],
         },
       ],
     },

@@ -69,6 +69,14 @@ def testErrorResponseKeepsPositionalMessageAndResultCompatibility():
     }
 
 
+def testErrorMessageIsTrimmedAndLimitedByUnicodeCodePoint():
+    message = "\U00020000" * 200
+    assert errorResponse("\ufeff안내\u3000", code="TEST_ERROR")["message"] == "안내"
+    assert errorResponse(f"  {message}  ", code="TEST_ERROR")["message"] == message
+    for invalid in (message + "가", " ", "a\x80b", "\ud800", "<tag>", "Traceback"):
+        with pytest.raises(ValueError):
+            errorResponse(invalid, code="TEST_ERROR")
+
 def testErrorResponseRejectsMissingCode():
     with pytest.raises(TypeError):
         errorResponse()  # type: ignore[call-arg]

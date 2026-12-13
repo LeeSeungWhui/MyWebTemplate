@@ -51,7 +51,7 @@ links:
 
 # Backend v2 Runtime, Async DB/Alembic, DTO & Clean Reproducibility
 
-Owns `uv`/Python 3.15 (CI 3.14 matrix), FastAPI/Starlette security patch with `lifespan`, PROD docs lockdown, SQLAlchemy 2.1 async + `asyncpg` + Alembic `0001_v2_initial` (zero runtime DDL), Pydantic v2 DTOs & `docs/contracts/api-v1.openapi.json` SSOT, CI, and clean-checkout reproducibility.
+HTTP/DTO·오류 정본은 `BE-PLATFORM-004`이며 공개 업무 operation은 `GET`/`POST`만 쓴다(`FE-WEB-START-004`). Owns `uv`/Python 3.15 (CI 3.14 matrix), FastAPI/Starlette security patch with `lifespan`, PROD docs lockdown, SQLAlchemy 2.1 async + `asyncpg` + Alembic `0001_v2_initial` (zero runtime DDL), Pydantic v2 DTOs & `docs/contracts/api-v1.openapi.json` SSOT, CI, and clean-checkout reproducibility.
 
 Included units:
 

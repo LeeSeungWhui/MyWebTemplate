@@ -67,6 +67,8 @@ Owns v2 backend auth/session security: signed BFF→BE client-IP verification, P
 
 Once `BE-AUTH-005` retires public Web raw-cookie `/api/v1/auth/{login,refresh,logout}` with 410, `FE-WEB-AUTH-004` uses the private listener; App JSON auth remains. Showcase (all APP_ENV) does not use any of these transports.
 
+2026-12-12 표준: 인증 공개 operation은 `GET`(세션·me)·`POST`(login/signup/reset/password-change)만 유지하고 Hop Signature canonical method도 uppercase GET/POST다. 공개 오류는 승인된 `{code,message,requestId}`만 노출하며 private listener 진단은 공개 응답에 투영하지 않는다.
+
 Included units:
 
 - `BE-AUTH-001`: v1 auth session API (historical).

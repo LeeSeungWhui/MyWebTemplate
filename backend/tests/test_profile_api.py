@@ -67,8 +67,8 @@ def testProfileMeGetAndUpdateFlow():
         assert getBody["status"] is True
         assert getBody["result"]["userId"] == "demo@demo.demo"
 
-        updateResponse = client.put(
-            "/api/v1/profile/me",
+        updateResponse = client.post(
+            "/api/v1/profile/me/update",
             json={
                 "userNm": "Demo Profile",
                 "notifyEmail": True,
@@ -84,8 +84,8 @@ def testProfileMeGetAndUpdateFlow():
         assert updateBody["result"]["notifyEmail"] is True
         assert updateBody["result"]["notifyPush"] is True
 
-        emailOnlyResponse = client.put(
-            "/api/v1/profile/me",
+        emailOnlyResponse = client.post(
+            "/api/v1/profile/me/update",
             json={"notifyEmail": False},
             headers=headers,
         )
@@ -93,8 +93,8 @@ def testProfileMeGetAndUpdateFlow():
         assert emailOnlyResponse.json()["result"]["notifyEmail"] is False
         assert emailOnlyResponse.json()["result"]["notifyPush"] is True
 
-        smsOnlyResponse = client.put(
-            "/api/v1/profile/me",
+        smsOnlyResponse = client.post(
+            "/api/v1/profile/me/update",
             json={"notifySms": True},
             headers=headers,
         )
@@ -132,8 +132,8 @@ def testProfileNotifyPersistsAcrossClientLifecycle():
 
     with TestClient(app) as client:
         headers = loginAsDemo(client)
-        updateResponse = client.put(
-            "/api/v1/profile/me",
+        updateResponse = client.post(
+            "/api/v1/profile/me/update",
             json={"notifyEmail": True, "notifySms": True, "notifyPush": False},
             headers=headers,
         )
@@ -155,7 +155,7 @@ def testProfileUpdateInvalidInputReturns422():
     with TestClient(app) as client:
         headers = loginAsDemo(client)
 
-        response = client.put("/api/v1/profile/me", json={"userNm": "A"}, headers=headers)
+        response = client.post("/api/v1/profile/me/update", json={"userNm": "A"}, headers=headers)
         assert response.status_code == 422
         body = response.json()
         assert body["status"] is False
@@ -168,8 +168,8 @@ def testProfileUpdateRejectsUnknownFields():
     with TestClient(app) as client:
         headers = loginAsDemo(client)
 
-        response = client.put(
-            "/api/v1/profile/me",
+        response = client.post(
+            "/api/v1/profile/me/update",
             json={"userNm": "Demo Profile", "unexpectedField": True},
             headers=headers,
         )

@@ -1,11 +1,24 @@
 /**
  * 파일명: src/components/Icon.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 작은 상태와 방향 표시
  */
 
-const symbols = {
+import type { JSX } from 'react';
+
+const symbolMap: {
+  check: string;
+  close: string;
+  previous: string;
+  next: string;
+  info: string;
+  warning: string;
+  error: string;
+  up: string;
+  copy: string;
+  menu: string;
+} = {
   check: '✓',
   close: '×',
   previous: '‹',
@@ -18,16 +31,41 @@ const symbols = {
   menu: '☰',
 };
 
-type IconProps = { name: keyof typeof symbols; label?: string };
-
-/** @description 접근 가능 이름을 선택적으로 제공하는 텍스트 기호 */
-function Icon({ name, label }: IconProps) {
-  if (!label) return <span aria-hidden="true">{symbols[name]}</span>;
-  return (
-    <span role="img" aria-label={label}>
-      {symbols[name]}
-    </span>
-  );
+/** 기호 표시 계약 */
+interface IconProps {
+  /** 표시할 기호 이름 */
+  name: keyof typeof symbolMap;
+  /** 접근 가능 이름 */
+  label?: string;
 }
 
+/**
+ * @description 접근 가능 이름을 선택적으로 제공하는 텍스트 기호
+ * @param props - 기호 이름과 접근 가능 이름
+ * @returns 장식 또는 이름이 있는 텍스트 기호
+ * @throws 없음
+ */
+const Icon = ({ name, label }: IconProps): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
+  if (!label) return <span aria-hidden="true">{symbolMap[name]}</span>;
+  return (
+    <span role="img" aria-label={label}>
+      {symbolMap[name]}
+    </span>
+  );
+};
+
+export type { IconProps };
 export { Icon };

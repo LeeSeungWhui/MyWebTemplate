@@ -143,14 +143,15 @@ async def createDataTemplate(
         return handleDashboardError(exc)
 
 
-@router.put("/{dataId}", response_model=DashboardItemResponse, response_model_exclude_unset=True,
-            responses=apiResponses(400, 401, 404, 422, 503))
+@router.post("/{dataId}/update", response_model=DashboardItemResponse, response_model_exclude_unset=True,
+             responses=apiResponses(400, 401, 404, 422, 503),
+             operation_id="updateDataTemplate_api_v1_dashboard__dataId__update_post")
 async def updateDataTemplate(dataId: int, payload: DashboardPatchRequest, response: Response,
                              user=Depends(getCurrentUser)):
     """
     설명: 부분 수정 payload(excludeNone)를 서비스에 위임해 수정 결과를 반환하 엔드포인트
     반환값: 수정 완료 엔티티를 포함한 successResponse(message=updated)
-    갱신일: 2026-02-22
+    갱신일: 2026-12-12
     """
     try:
         result = await DashboardService.updateDataTemplate(
@@ -162,13 +163,14 @@ async def updateDataTemplate(dataId: int, payload: DashboardPatchRequest, respon
         return handleDashboardError(exc)
 
 
-@router.delete("/{dataId}", response_model=DashboardDeleteResponse, response_model_exclude_unset=True,
-               responses=apiResponses(401, 404, 422, 503))
+@router.post("/{dataId}/delete", response_model=DashboardDeleteResponse, response_model_exclude_unset=True,
+             responses=apiResponses(401, 404, 422, 503),
+             operation_id="deleteDataTemplate_api_v1_dashboard__dataId__delete_post")
 async def deleteDataTemplate(dataId: int, response: Response, user=Depends(getCurrentUser)):
     """
     설명: 삭제 서비스 호출 결과를 successResponse(message=deleted)로 직렬화하 엔드포인트
     반환값: 삭제 결과 정보를 담은 successResponse(message=deleted)
-    갱신일: 2026-02-22
+    갱신일: 2026-12-12
     """
     try:
         result = await DashboardService.deleteDataTemplate(dataId, userId=user.username)

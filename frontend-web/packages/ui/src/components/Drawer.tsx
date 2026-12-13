@@ -1,17 +1,43 @@
 /**
  * 파일명: src/components/Drawer.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 방향과 접기 버튼을 선택하는 작업 패널
  */
 
-import { type DialogProps, DialogSurface, type DrawerSide } from './DialogSurface';
+import type { JSX } from 'react';
+import { type DialogBaseProps, DialogSurface, type DrawerSide } from './DialogSurface';
 
-type DrawerProps = DialogProps & { side?: DrawerSide; collapseButton?: boolean };
-
-/** @description 문서 레이아웃을 움직이지 않는 화면 가장자리 작업 패널 */
-function Drawer({ closeOnBackdrop = true, ...props }: DrawerProps) {
-  return <DialogSurface {...props} variant="drawer" closeOnBackdrop={closeOnBackdrop} />;
+/** 드로어 표시 계약 */
+interface DrawerProps extends DialogBaseProps {
+  /** 드로어가 붙는 화면 가장자리 */
+  side?: DrawerSide['side'];
+  /** 접기 버튼 표시 여부 */
+  collapseButton?: boolean;
 }
 
+/**
+ * @description 문서 레이아웃을 움직이지 않는 화면 가장자리 작업 패널
+ * @param props - 열림 상태·제목·가장자리·닫기 처리
+ * @returns 가장자리에 붙는 네이티브 드로어
+ * @throws 없음
+ */
+const Drawer = ({ closeOnBackdrop = true, ...props }: DrawerProps): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
+  return <DialogSurface {...props} variant="drawer" closeOnBackdrop={closeOnBackdrop} />;
+};
+
+export type { DrawerProps };
 export { Drawer };

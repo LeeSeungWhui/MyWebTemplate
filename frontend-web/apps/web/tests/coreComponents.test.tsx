@@ -9,7 +9,8 @@
 import { Alert } from '@myweb/ui/Alert';
 import { AlertDialog } from '@myweb/ui/AlertDialog';
 import { Badge } from '@myweb/ui/Badge';
-import { Button, buttonClassName } from '@myweb/ui/Button';
+import { Button } from '@myweb/ui/Button';
+import { buttonClassName } from '@myweb/ui/buttonClassName';
 import { Card } from '@myweb/ui/Card';
 import { Checkbox } from '@myweb/ui/Checkbox';
 import { Confirm } from '@myweb/ui/Confirm';
@@ -36,11 +37,19 @@ import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { TaskDetails } from '../src/features/tasks/TaskDetails';
+import type { ApiRouteContext } from '../src/lib/api/client';
+import * as ApiClient from '../src/lib/api/client';
 import { getDataTemplateDetailApiV1DashboardDataIdGetQueryKey } from '../src/lib/api/generated/@tanstack/react-query.gen';
-import { createClient } from '../src/lib/api/generated/client';
 import type { DashboardItemResponse } from '../src/lib/api/generated/types.gen';
-import { bind } from '../src/lib/easy/bind';
-import { useEasyObjRef } from '../src/lib/easy/useEasyObjRef';
+import { createIdentityChanges } from '../src/lib/auth/session';
+import { createNotificationStore } from '../src/lib/ui/notificationStore';
+
+const routerState = vi.hoisted(() => ({ context: undefined as unknown }));
+
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRouter: () => ({ options: { context: routerState.context } }),
+}));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -99,14 +108,12 @@ function endComposition(input: HTMLInputElement, timeStamp: number): Composition
 }
 
 function Controls() {
-  const [ui, uiRef] = useEasyObjRef(() => ({
-    text: '',
-    memo: '',
-    number: '',
-    selection: 'A',
-    checked: false,
-    enabled: false,
-  }));
+  const [textValue, setTextValue] = useState('');
+  const [memoValue, setMemoValue] = useState('');
+  const [numberValue, setNumberValue] = useState('');
+  const [selectionValue, setSelectionValue] = useState('A');
+  const [isChecked, setIsChecked] = useState(false);
+  const [isEnabled, setIsEnabled] = useState(false);
   return (
     <>
       <Input
@@ -115,7 +122,8 @@ function Controls() {
         error="값을 입력해 주세요."
         placeholder="단어 입력"
         aria-describedby="word-hint"
-        {...bind(ui, () => uiRef, 'text')}
+        value={textValue}
+        onValueChange={setTextValue}
       />
       <Textarea
         id="memo"
@@ -123,15 +131,10 @@ function Controls() {
         error="메모 오류"
         placeholder="메모 입력"
         aria-describedby="memo-hint"
-        {...bind(ui, () => uiRef, 'memo')}
+        value={memoValue}
+        onValueChange={setMemoValue}
       />
-      <NumberInput
-        id="number"
-        label="숫자"
-        min={0}
-        step="any"
-        {...bind(ui, () => uiRef, 'number')}
-      />
+      <NumberInput id="number" label="숫자" min={0} step="any" value={numberValue} onValueChange={setNumberValue} />
       <Select
         id="select"
         label="선택"
@@ -141,36 +144,20 @@ function Controls() {
           { value: 'A', label: '첫째' },
           { value: 'B', label: '둘째' },
         ]}
-        {...bind(ui, () => uiRef, 'selection')}
+        value={selectionValue}
+        onValueChange={setSelectionValue}
       />
-      <Checkbox
-        id="check"
-        label="약관 동의"
-        checked={ui.checked}
-        onValueChange={bind(ui, () => uiRef, 'checked').onValueChange}
-      />
-      <Switch
-        id="switch"
-        label="알림 수신"
-        checked={ui.enabled}
-        onValueChange={bind(ui, () => uiRef, 'enabled').onValueChange}
-      />
-      <output>
-        {[ui.text, ui.memo, ui.number, ui.selection, ui.checked, ui.enabled].join('|')}
-      </output>
+      <Checkbox id="check" label="약관 동의" checked={isChecked} onValueChange={setIsChecked} />
+      <Switch id="switch" label="알림 수신" checked={isEnabled} onValueChange={setIsEnabled} />
+      <output>{[textValue, memoValue, numberValue, selectionValue, isChecked, isEnabled].join('|')}</output>
     </>
   );
 }
 
 function changeValue(control: HTMLInputElement | HTMLTextAreaElement, value: string): void {
   act(() => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), 'value')?.set?.call(
-      control,
-      value,
-    );
-    control.dispatchEvent(
-      new InputEvent('input', { bubbles: true, data: value, isComposing: true }),
-    );
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), 'value')?.set?.call(control, value);
+    control.dispatchEvent(new InputEvent('input', { bubbles: true, data: value, isComposing: true }));
   });
 }
 
@@ -210,15 +197,7 @@ test('all six inputs bind across rerenders, expose labels and preserve Korean co
 
 test('Input blocks only the commit Enter when the X11 key timestamp precedes compositionend', () => {
   const onCompositionEnd = vi.fn();
-  render(
-    <Input
-      id="task"
-      label="업무"
-      value="한글"
-      onValueChange={vi.fn()}
-      onCompositionEnd={onCompositionEnd}
-    />,
-  );
+  render(<Input id="task" label="업무" value="한글" onValueChange={vi.fn()} onCompositionEnd={onCompositionEnd} />);
   const input = node<HTMLInputElement>('#task');
   input.focus();
   const clock = vi.spyOn(performance, 'now').mockReturnValue(38041.4);
@@ -232,17 +211,11 @@ test('Input blocks only the commit Enter when the X11 key timestamp precedes com
   clock.mockReturnValue(38042.5);
   const compositionEnd = endComposition(input, 38042.4);
 
-  expect(onCompositionEnd).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ nativeEvent: compositionEnd }),
-  );
+  expect(onCompositionEnd).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ nativeEvent: compositionEnd }));
   clock.mockReturnValue(38042.9);
-  expect(
-    press(input, 'Enter', { code: 'Enter', keyCode: 13, timeStamp: 38038.2 }).defaultPrevented,
-  ).toBe(true);
+  expect(press(input, 'Enter', { code: 'Enter', keyCode: 13, timeStamp: 38038.2 }).defaultPrevented).toBe(true);
   clock.mockReturnValue(38043.9);
-  expect(
-    press(input, 'Enter', { code: 'Enter', keyCode: 13, timeStamp: 38043.8 }).defaultPrevented,
-  ).toBe(false);
+  expect(press(input, 'Enter', { code: 'Enter', keyCode: 13, timeStamp: 38043.8 }).defaultPrevented).toBe(false);
 });
 
 test('Input blocks only the forwarded Enter after macOS Chrome IME Enter/229', () => {
@@ -309,9 +282,7 @@ test.each([
   if (released) {
     const keyup = new KeyboardEvent('keyup', { ...enter, key: 'Enter', bubbles: true });
     act(() => input.dispatchEvent(keyup));
-    expect(onKeyUp).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ nativeEvent: keyup }),
-    );
+    expect(onKeyUp).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ nativeEvent: keyup }));
   }
 
   endComposition(input, 1000);
@@ -363,10 +334,7 @@ test('pressed buttons keep primary foreground and use the selected treatment onl
 
 test('buttonClassName supports a link with a secondary tone, a custom class and small sizing', () => {
   render(
-    <a
-      href="/dashboard"
-      className={buttonClassName({ tone: 'secondary', size: 'sm', className: 'w-full' })}
-    >
+    <a href="/dashboard" className={buttonClassName({ tone: 'secondary', size: 'sm', className: 'w-full' })}>
       대시보드
     </a>,
   );
@@ -374,9 +342,7 @@ test('buttonClassName supports a link with a secondary tone, a custom class and 
   expect([...link.classList]).toEqual(
     expect.arrayContaining(['rounded-md', 'min-h-9', 'w-full', 'aria-pressed:bg-accent-soft']),
   );
-  expect(buttonClassName().split(' ')).toEqual(
-    expect.arrayContaining(['min-h-10', 'bg-accent', 'text-on-accent']),
-  );
+  expect(buttonClassName().split(' ')).toEqual(expect.arrayContaining(['min-h-10', 'bg-accent', 'text-on-accent']));
 });
 
 test('ThemeToggle has one controlled selection and supports native activation and reselecting auto', () => {
@@ -385,9 +351,7 @@ test('ThemeToggle has one controlled selection and supports native activation an
   const group = node('fieldset');
   const [auto, light, dark] = group.querySelectorAll('button');
   expect(group.querySelector('legend')?.textContent).toBe('화면 테마');
-  expect(
-    Array.from(group.querySelectorAll('button'), (button) => [button.type, button.textContent]),
-  ).toEqual([
+  expect(Array.from(group.querySelectorAll('button'), (button) => [button.type, button.textContent])).toEqual([
     ['button', '자동'],
     ['button', '라이트'],
     ['button', '다크'],
@@ -416,10 +380,7 @@ test('ThemeToggle has one controlled selection and supports native activation an
 test('Button preserves caller wrapping utilities without a default nowrap override', () => {
   const title = '최대길이업무제목'.repeat(25);
   render(
-    <Button
-      type="button"
-      className="min-w-0 flex-1 justify-start text-left wrap-anywhere break-keep"
-    >
+    <Button type="button" className="min-w-0 flex-1 justify-start text-left wrap-anywhere break-keep">
       {title}
     </Button>,
   );
@@ -434,36 +395,40 @@ test.each([
   [12_345.678901, '12,345.678901'],
   [-1_234.56789, '-1,234.56789'],
   [0, '0'],
-])(
-  'task detail formats %s without rounding away decimals or appending currency',
-  (amount, expected) => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-    const client = createClient({ baseUrl: 'http://test.invalid' });
-    queryClient.setQueryData<DashboardItemResponse>(
-      getDataTemplateDetailApiV1DashboardDataIdGetQueryKey({ client, path: { dataId: 1 } }),
-      {
-        status: true,
-        message: '',
-        result: {
-          id: 1,
-          title: '업무',
-          description: '',
-          status: 'ready',
-          amount,
-          tags: [],
-          createdAt: null,
-        },
+])('task detail formats %s without rounding away decimals or appending currency', (amount, expected) => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const notificationStore = createNotificationStore();
+  const taskContext: ApiRouteContext = {
+    apiClient: ApiClient.createApiClient(),
+    identityChanges: createIdentityChanges(queryClient, notificationStore),
+    queryClient,
+    notificationStore,
+  };
+  routerState.context = taskContext;
+  queryClient.setQueryData<DashboardItemResponse>(
+    getDataTemplateDetailApiV1DashboardDataIdGetQueryKey({ client: taskContext.apiClient, path: { dataId: 1 } }),
+    {
+      status: true,
+      message: '',
+      result: {
+        id: 1,
+        title: '업무',
+        description: '',
+        status: 'ready',
+        amount,
+        tags: [],
+        createdAt: null,
       },
-    );
-    render(
-      <QueryClientProvider client={queryClient}>
-        <TaskDetails client={client} dataId={1} />
-      </QueryClientProvider>,
-    );
-    expect(container.textContent).toContain(`금액: ${expected}`);
-    expect(container.textContent).not.toContain(`${expected}원`);
-  },
-);
+    },
+  );
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TaskDetails dataId={1} />
+    </QueryClientProvider>,
+  );
+  expect(container.textContent).toContain(`금액: ${expected}`);
+  expect(container.textContent).not.toContain(`${expected}원`);
+});
 
 test('Icon, Alert, Loading, Skeleton, Card, Badge, Empty and Stat expose the intended content', () => {
   render(
@@ -486,14 +451,10 @@ test('Icon, Alert, Loading, Skeleton, Card, Badge, Empty and Stat expose the int
   expect(node('[role="status"]').textContent).toBe('계정 확인 중');
   expect(node('[role="alert"]').textContent).toBe('확인 실패');
   const card = node('section[aria-labelledby]');
-  expect(document.getElementById(card.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(
-    '이번 달',
-  );
+  expect(document.getElementById(card.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('이번 달');
   expect(card.querySelector('[data-tone="success"]')?.textContent).toBe('정상');
   expect(card.querySelector('dl')?.textContent).toMatch(/처리15지난달 12건/);
-  expect(node('button').parentElement?.textContent).toContain(
-    '검색 결과 없음검색어를 바꿔 주세요.',
-  );
+  expect(node('button').parentElement?.textContent).toContain('검색 결과 없음검색어를 바꿔 주세요.');
   expect(node('div[aria-hidden="true"]').textContent).toBe('');
 });
 
@@ -574,7 +535,7 @@ function OverlayExample({
 }: {
   kind: 'modal' | 'drawer' | 'confirm' | 'alert';
   confirmed: () => void;
-  side?: DrawerSide;
+  side?: DrawerSide['side'];
   closeOnBackdrop?: boolean;
   onDismiss?: () => void;
 }) {
@@ -601,9 +562,7 @@ function OverlayExample({
         </Drawer>
       )}
       {kind === 'confirm' && <Confirm {...props} message="검토해 주세요." onConfirm={confirmed} />}
-      {kind === 'alert' && (
-        <AlertDialog open={open} message="처리했습니다." onClose={onClose} onConfirm={confirmed} />
-      )}
+      {kind === 'alert' && <AlertDialog open={open} message="처리했습니다." onClose={onClose} onConfirm={confirmed} />}
     </>
   );
 }

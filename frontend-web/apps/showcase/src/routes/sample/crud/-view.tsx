@@ -1,99 +1,192 @@
 /**
  * 파일명: src/routes/sample/crud/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-13
  * 설명: 업무 CRUD Showcase 화면
  */
 
 import { Badge } from '@myweb/ui/Badge';
 import { Button } from '@myweb/ui/Button';
-import { surfaceClassName } from '@myweb/ui/Card';
 import { Confirm } from '@myweb/ui/Confirm';
-import { Input } from '@myweb/ui/Input';
+import { focusInvalidField } from '@myweb/ui/form';
 import { Pagination } from '@myweb/ui/Pagination';
-import { Select } from '@myweb/ui/Select';
+import type { SelectOption } from '@myweb/ui/Select';
+import { surfaceClassName } from '@myweb/ui/surfaceClassName';
+import { useSelector } from '@tanstack/react-form';
 import { getRouteApi } from '@tanstack/react-router';
+import type { JSX } from 'react';
+import { useRef, useState } from 'react';
+import { useImmer } from 'use-immer';
 import { DemoPage } from '../../../components/DemoPage';
 import { EasyTable, type TableColumn } from '../../../components/EasyTable';
-import { type WorkItem, workItems, workStatus, workStatusTone } from '../../../fixtures/workItems';
-import { useEasyListRef } from '../../../lib/easy/useEasyListRef';
-import { useEasyObjRef } from '../../../lib/easy/useEasyObjRef';
+import { type WorkItem, workItemFixtureObj } from '../../../fixtures/workItems';
+import { useAppForm } from '../../../lib/form/useAppForm';
+import { z } from '../../../lib/schema';
 
-const pageSize = 3;
-const filters = [{ label: '전체', value: '' }, ...workStatus];
+const PAGE_SIZE = 3;
+const TASK_EDITOR_FORM_ID = 'task-editor-form';
+const TASK_FILTER_FORM_ID = 'task-filter-form';
+const FILTER_OPTION_LIST: readonly SelectOption[] = [
+  { label: '전체', value: '' },
+  ...workItemFixtureObj.workStatusList,
+];
+const taskEditorSchema = z.object({
+  id: z.string(),
+  title: z.string().trim().min(1, '업무 제목을 입력해 주세요.').max(100, '업무 제목은 100자 이하여야 합니다.'),
+  status: z.enum(['대기', '진행', '완료']),
+});
+const taskFilterSchema = z.object({
+  keyword: z.string().max(100).catch(''),
+  status: z.enum(['', '대기', '진행', '완료']).catch(''),
+});
+
+/** 업무 편집 폼 값 계약 */
+interface TaskEditorValues {
+  /** 편집 중인 업무 식별자 */
+  id: string;
+  /** 업무 제목 */
+  title: string;
+  /** 업무 상태 */
+  status: WorkItem['status'];
+}
+
+/** 업무 검색 폼 값 계약 */
+interface TaskFilterValues {
+  /** 검색 키워드 */
+  keyword: string;
+  /** 상태 필터 */
+  status: '' | WorkItem['status'];
+}
+
+const INITIAL_EDITOR_VALUES: TaskEditorValues = { id: '', title: '', status: '대기' };
+
 const routeApi = getRouteApi('/sample/crud/');
 
-/** @description 업무 CRUD 정적 데모 및 상호작용 화면 */
-function CrudView() {
-  /* 3. UI·폼 ==== */
-  const [ui, uiRef] = useEasyObjRef(() => ({
-    keyword: undefined as string | undefined,
-    editId: '',
-    deleteId: '',
-    title: '',
-    status: '대기' as WorkItem['status'],
-    error: '',
-  }));
-  const uiObj = uiRef.current;
-  const [item, itemRef] = useEasyListRef(() => workItems.map((row) => ({ ...row })));
-  const itemList = itemRef.current;
+/**
+ * @description 업무 CRUD 정적 데모 및 상호작용 화면
+ * @returns 검색·편집·삭제가 가능한 업무 목록 화면
+ * @throws 없음
+ */
+const CrudView = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
 
-  /* 4. 커스텀 훅 ==== */
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [workItemList, updateWorkItemList] = useImmer<WorkItem[]>(
+    workItemFixtureObj.workItemList.map((row) => ({ ...row })),
+  );
+  const [deleteId, setDeleteId] = useState('');
+  const titleRef = useRef<HTMLInputElement>(null);
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
   const search = routeApi.useSearch();
   const navigate = routeApi.useNavigate();
+  const filterForm = useAppForm({
+    defaultValues: { keyword: search.keyword ?? '', status: search.status ?? '' } satisfies TaskFilterValues,
+    validators: { onSubmit: taskFilterSchema },
+    /** @description 첫 오류 필드로 포커스 이동 */
+    onSubmitInvalid: () => focusInvalidField(TASK_FILTER_FORM_ID),
+    /** @description 검증한 검색 조건으로 URL 상태 갱신 */
+    onSubmit: ({ value }) => {
+      const parsedValue = taskFilterSchema.parse(value);
+      void navigate({
+        search: {
+          keyword: parsedValue.keyword || undefined,
+          status: parsedValue.status || undefined,
+          page: 1,
+        },
+        replace: true,
+      });
+    },
+  });
+  const editorForm = useAppForm({
+    defaultValues: INITIAL_EDITOR_VALUES,
+    validators: { onSubmit: taskEditorSchema },
+    /** @description 첫 오류 필드로 포커스 이동 */
+    onSubmitInvalid: () => focusInvalidField(TASK_EDITOR_FORM_ID),
+    /** @description 검증값을 안정 ID 행에 반영하고 입력·검색 조건 초기화 */
+    onSubmit: ({ value, formApi }) => {
+      const parsedValue = taskEditorSchema.parse(value);
+      if (parsedValue.id) {
+        updateWorkItemList((draft) => {
+          const row = draft.find((entry) => entry.id === parsedValue.id);
+          if (row) {
+            row.title = parsedValue.title;
+            row.status = parsedValue.status;
+          }
+        });
+      } else {
+        updateWorkItemList((draft) => {
+          draft.unshift({ id: crypto.randomUUID(), title: parsedValue.title, status: parsedValue.status });
+        });
+      }
+      formApi.setFieldValue('id', '');
+      formApi.setFieldValue('title', '');
+      formApi.setFieldValue('status', '대기');
+      filterForm.setFieldValue('keyword', '');
+      filterForm.setFieldValue('status', '');
+      void navigate({ search: {}, replace: true });
+      titleRef.current?.focus();
+    },
+  });
+  const editingId = useSelector(editorForm.store, (formState) => formState.values.id);
   const keyword = search.keyword?.trim().toLowerCase() ?? '';
-  const filtered = item.filter(
-    (row) =>
-      (!search.status || row.status === search.status) && row.title.toLowerCase().includes(keyword),
+  const filteredList = workItemList.filter(
+    (row) => (!search.status || row.status === search.status) && row.title.toLowerCase().includes(keyword),
   );
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(filteredList.length / PAGE_SIZE));
   const page = Math.min(search.page ?? 1, totalPages);
-  const displayed = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const displayedList = filteredList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  /* 5. 함수 ==== */
-  /** @description 업무 편집 또는 새 업무 입력의 초기값 준비 */
-  function edit(row?: WorkItem): void {
-    uiObj.editId = row?.id ?? '';
-    uiObj.title = row?.title ?? '';
-    uiObj.status = row?.status ?? '대기';
-    uiObj.error = '';
-  }
+  /* 5. 함수 ======================================================================================================================= */
+  /**
+   * @description 업무 편집 또는 새 업무 입력의 초기값 준비
+   * @param row - 편집할 업무, 없으면 새 업무
+   * @returns 없음
+   * @throws 없음
+   */
+  const handleEdit = (row?: WorkItem): void => {
+    editorForm.setFieldValue('id', row?.id ?? '');
+    editorForm.setFieldValue('title', row?.title ?? '');
+    editorForm.setFieldValue('status', row?.status ?? '대기');
+    titleRef.current?.focus();
+  };
 
-  /** @description 검증된 제목과 상태를 안정 ID에 반영 */
-  function save(): void {
-    const title = uiObj.title.trim();
-    if (!title) {
-      uiObj.error = '업무 제목을 입력해 주세요.';
-      document.getElementById('task-title')?.focus();
-      return;
+  /**
+   * @description 확인 대화상자에 삭제할 업무 식별자 기록
+   * @param id - 삭제할 업무 식별자
+   * @returns 없음
+   * @throws 없음
+   */
+  const handleRequestDelete = (id: string): void => {
+    setDeleteId(id);
+  };
+
+  /**
+   * @description 확인한 업무 ID의 목록 제거와 편집 상태 초기화
+   * @returns 없음
+   * @throws 없음
+   */
+  const handleConfirmDelete = (): void => {
+    updateWorkItemList((draft) => {
+      const rowIndex = draft.findIndex((entry) => entry.id === deleteId);
+      if (rowIndex >= 0) draft.splice(rowIndex, 1);
+    });
+    if (editorForm.state.values.id === deleteId) {
+      editorForm.setFieldValue('id', '');
+      editorForm.setFieldValue('title', '');
+      editorForm.setFieldValue('status', '대기');
     }
-    const row = itemList.find((entry) => entry.id === uiObj.editId);
-    if (row) {
-      row.title = title;
-      row.status = uiObj.status;
-    } else {
-      itemList.unshift({ id: crypto.randomUUID(), title, status: uiObj.status });
-    }
-    uiObj.keyword = undefined;
-    void navigate({ search: {}, replace: true });
-    edit();
-    document.getElementById('task-title')?.focus();
-  }
+    setDeleteId('');
+  };
 
-  /** @description 확인한 업무 ID의 목록 제거 */
-  function remove(id: string): void {
-    const index = itemList.findIndex((entry) => entry.id === id);
-    if (index >= 0) itemList.splice(index, 1);
-    if (uiObj.editId === id) edit();
-    uiObj.deleteId = '';
-  }
-
-  const columns: TableColumn<WorkItem>[] = [
+  const tableColumnList: readonly TableColumn<WorkItem>[] = [
     { id: 'title', label: '제목', cell: (row) => row.title },
     {
       id: 'status',
       label: '상태',
-      cell: (row) => <Badge tone={workStatusTone[row.status]}>{row.status}</Badge>,
+      cell: (row) => <Badge tone={workItemFixtureObj.workStatusToneMap[row.status]}>{row.status}</Badge>,
     },
     {
       id: 'actions',
@@ -103,24 +196,19 @@ function CrudView() {
         <div className="flex justify-end gap-2">
           <Button
             type="button"
-            tone="secondary"
-            size="sm"
             aria-label={`${row.title} 수정`}
-            onClick={() => {
-              edit(row);
-              document.getElementById('task-title')?.focus();
-            }}
+            size="sm"
+            tone="secondary"
+            onClick={() => handleEdit(row)}
           >
             수정
           </Button>
           <Button
             type="button"
-            tone="secondary"
-            size="sm"
             aria-label={`${row.title} 삭제`}
-            onClick={() => {
-              uiObj.deleteId = row.id;
-            }}
+            size="sm"
+            tone="secondary"
+            onClick={() => handleRequestDelete(row.id)}
           >
             삭제
           </Button>
@@ -129,82 +217,75 @@ function CrudView() {
     },
   ];
 
-  /* 7. 렌더링 ==== */
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <DemoPage
       label="샘플 02 · 레코드"
       title="업무 CRUD"
       description="검색·필터와 업무 추가·수정·삭제를 시험해 보세요. 이 페이지를 새로고침하면 예제 업무가 복원됩니다."
     >
-      <div className="grid min-w-0 items-start gap-5 desktop:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid min-w-0 items-start gap-5 desktop:grid-cols-[minmax(0,1fr)_22.5rem]">
         <section
           aria-label="업무 편집"
           className={`grid min-w-0 gap-3 p-5 desktop:col-start-2 desktop:row-start-1 ${surfaceClassName}`}
         >
           <h2 className="text-base font-semibold">업무 편집</h2>
-          <Input
-            id="task-title"
-            label="업무 제목"
-            value={ui.title}
-            maxLength={100}
-            error={ui.error}
-            onValueChange={(value) => {
-              uiObj.title = value;
-              uiObj.error = '';
-            }}
-          />
-          <Select
-            id="task-status"
-            label="업무 상태"
-            options={workStatus}
-            value={ui.status}
-            onValueChange={(value) => {
-              const status = workStatus.find((option) => option.value === value);
-              if (status) uiObj.status = status.value;
-            }}
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={save}>
-              {ui.editId ? '업무 저장' : '업무 추가'}
-            </Button>
-            {ui.editId && (
-              <Button type="button" tone="secondary" onClick={() => edit()}>
-                편집 취소
-              </Button>
-            )}
-          </div>
+          <editorForm.AppForm>
+            <form
+              id={TASK_EDITOR_FORM_ID}
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (editorForm.state.isSubmitting) return;
+                void editorForm.handleSubmit();
+              }}
+              className="grid gap-3"
+            >
+              <editorForm.AppField name="title">
+                {(field) => <field.Input id="task-title" ref={titleRef} label="업무 제목" maxLength={100} />}
+              </editorForm.AppField>
+              <editorForm.AppField name="status">
+                {(field) => (
+                  <field.Select id="task-status" label="업무 상태" options={workItemFixtureObj.workStatusList} />
+                )}
+              </editorForm.AppField>
+              <div className="flex flex-wrap gap-2">
+                <editorForm.SubmitButton label={editingId ? '업무 저장' : '업무 추가'} pendingLabel="저장 중…" />
+                {editingId && (
+                  <Button type="button" tone="secondary" onClick={() => handleEdit()}>
+                    편집 취소
+                  </Button>
+                )}
+              </div>
+            </form>
+          </editorForm.AppForm>
         </section>
         <div className="grid min-w-0 gap-3 desktop:col-start-1 desktop:row-start-1">
-          <div className="grid gap-3 tablet:grid-cols-2">
-            <Input
-              id="task-search"
-              label="업무 검색"
-              type="search"
-              maxLength={100}
-              value={ui.keyword ?? search.keyword ?? ''}
-              onValueChange={(value) => {
-                uiObj.keyword = value;
-                void navigate({
-                  search: (previous) => ({ ...previous, keyword: value, page: 1 }),
-                  replace: true,
-                });
+          <filterForm.AppForm>
+            <form
+              id={TASK_FILTER_FORM_ID}
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (filterForm.state.isSubmitting) return;
+                void filterForm.handleSubmit();
               }}
-            />
-            <Select
-              id="task-filter"
-              label="상태 필터"
-              options={filters}
-              value={search.status ?? ''}
-              onValueChange={(value) => {
-                if (value === '' || value === '대기' || value === '진행' || value === '완료') {
-                  void navigate({
-                    search: (previous) => ({ ...previous, status: value, page: 1 }),
-                  });
-                }
-              }}
-            />
-          </div>
-          <EasyTable caption="데모 업무" columns={columns} rows={displayed} />
+              className="grid gap-3 tablet:grid-cols-2"
+            >
+              <filterForm.AppField name="keyword">
+                {(field) => <field.Input id="task-search" type="search" label="업무 검색" maxLength={100} />}
+              </filterForm.AppField>
+              <filterForm.AppField name="status">
+                {(field) => <field.Select id="task-filter" label="상태 필터" options={FILTER_OPTION_LIST} />}
+              </filterForm.AppField>
+              <div className="tablet:col-span-2">
+                <filterForm.SubmitButton label="검색" pendingLabel="검색 중…" />
+              </div>
+            </form>
+          </filterForm.AppForm>
+          <EasyTable caption="데모 업무" columns={tableColumnList} rows={displayedList} />
           <Pagination
             label="업무 페이지"
             page={page}
@@ -216,17 +297,17 @@ function CrudView() {
         </div>
       </div>
       <Confirm
-        open={Boolean(ui.deleteId)}
+        open={Boolean(deleteId)}
         title="업무 삭제"
         message="이 데모 업무를 목록에서 지울까요?"
         confirmLabel="삭제 확인"
         onClose={() => {
-          uiObj.deleteId = '';
+          setDeleteId('');
         }}
-        onConfirm={() => remove(ui.deleteId)}
+        onConfirm={handleConfirmDelete}
       />
     </DemoPage>
   );
-}
+};
 
 export { CrudView };

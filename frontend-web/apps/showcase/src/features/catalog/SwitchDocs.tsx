@@ -1,32 +1,41 @@
 /**
  * 파일명: src/features/catalog/SwitchDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 설정의 켜짐·꺼짐을 키보드와 포인터로 전환하는 예제
  */
 
 import { Switch } from '@myweb/ui/Switch';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
+import { type JSX, useState } from 'react';
 
-/** @description 설정의 켜짐·꺼짐을 키보드와 포인터로 전환하는 예제 */
-function SwitchDocs() {
-  const [ui, uiRef] = useEasyObjRef(() => ({ reminders: true }));
-  const uiObj = uiRef.current;
+/**
+ * @description 설정의 켜짐·꺼짐을 키보드와 포인터로 전환하는 예제
+ * @returns 작업 리마인더 토글과 상태 안내
+ * @throws 없음
+ */
+const SwitchDocs = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [isReminderOn, setIsReminderOn] = useState(true);
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <div className="space-y-2">
-      <Switch
-        id="doc-reminders"
-        label="작업 리마인더"
-        checked={ui.reminders}
-        onValueChange={(next) => {
-          uiObj.reminders = next;
-        }}
-      />
+      <Switch id="doc-reminders" label="작업 리마인더" checked={isReminderOn} onValueChange={setIsReminderOn} />
       <p role="status" className="text-sm text-muted">
-        리마인더 {ui.reminders ? '켜짐' : '꺼짐'}
+        리마인더 {isReminderOn ? '켜짐' : '꺼짐'}
       </p>
     </div>
   );
-}
+};
 
 export { SwitchDocs };

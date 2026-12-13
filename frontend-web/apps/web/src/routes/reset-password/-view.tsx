@@ -1,81 +1,100 @@
 /**
  * 파일명: src/routes/reset-password/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-13
  * 설명: 일회용 비밀번호 재설정과 브라우저 방문 기록 보호
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { Button } from '@myweb/ui/Button';
-import { Input } from '@myweb/ui/Input';
-import { useForm } from '@tanstack/react-form';
+import { focusInvalidField, useAppForm } from '@myweb/ui/form';
 import { Link } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { type JSX, useEffect, useState } from 'react';
 import { AuthScreen } from '../../features/auth/AuthScreen';
-import { authFailure, focusInvalidField, passwordField } from '../../features/auth/formPolicy';
+import { passwordField } from '../../features/auth/passwordField';
 import { consumeResetLink } from '../../features/auth/resetLink';
-import type { ApiRouteContext } from '../../lib/api/client';
-import { completePasswordResetApiV1AuthPasswordResetCompletePost2 } from '../../lib/api/generated/sdk.gen';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
+import * as Api from '../../lib/api';
+import { type ApiRouteContext, createResetPasswordWebMutation } from '../../lib/api/client';
+import { extractApiError } from '../../lib/api/extractApiError';
 import { z } from '../../lib/schema';
 
-/* 1. 상수 ==== */
-const resetSchema = z.object({ newPassword: passwordField });
-const FORM_ID = 'reset-password-form';
-const INVALID_LINK = '재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.';
+const resetSchema = z.object({
+  token: z.string().min(1, '유효한 재설정 링크가 필요합니다.'),
+  newPassword: passwordField,
+});
+const RESET_FORM_ID = 'reset-password-form';
+const INVALID_LINK_MESSAGE = '재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.';
 
-/** @description URL 자격을 메모리로만 이동하고 일회용 재설정 진행 */
-function ResetPasswordView({ context }: { context: ApiRouteContext }) {
-  /* 3. UI·폼 ==== */
-  const [ui, uiRef] = useEasyObjRef(() => ({ error: '', hasToken: false, completed: false }));
-  const uiObj = uiRef.current;
-  const tokenRef = useRef<string | null>(undefined);
-  const form = useForm({
-    defaultValues: { newPassword: '' },
+/** 재설정 화면 계약 */
+interface ResetPasswordViewProps {
+  /** 라우터 API·세션 문맥 */
+  context: ApiRouteContext;
+}
+
+/**
+ * @description URL 자격을 메모리로만 이동하고 일회용 재설정 진행
+ * @param props - 라우터 API 문맥
+ * @returns 재설정 완료 폼과 안내
+ * @throws 없음
+ */
+const ResetPasswordView = ({ context }: ResetPasswordViewProps): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+  const resetMutation = Api.usePost(createResetPasswordWebMutation, { silentError: true });
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [submitError, setSubmitError] = useState('');
+  const [hasResetToken, setHasResetToken] = useState(false);
+  const [isCompleted, setIsCompleted] = useState(false);
+  const resetForm = useAppForm({
+    defaultValues: { token: '', newPassword: '' },
     validators: { onSubmit: resetSchema },
-    onSubmitInvalid: () => focusInvalidField(FORM_ID),
+    /** @description 제출 오류를 안내하고 첫 잘못된 필드로 포커스 */
+    onSubmitInvalid: () => focusInvalidField(RESET_FORM_ID),
     /** @description 비밀번호 변경 후 계정의 다른 탭 캐시와 현재 자격 메모리 정리 */
     onSubmit: async ({ value }) => {
-      const token = tokenRef.current;
-      if (!token) return;
-      const { newPassword } = resetSchema.parse(value);
-      uiObj.error = '';
-      const { response } = await completePasswordResetApiV1AuthPasswordResetCompletePost2({
-        client: context.apiClient,
-        body: { token, newPassword },
-      });
-      if (response?.status === 200) {
-        tokenRef.current = null;
-        uiObj.hasToken = false;
-        uiObj.completed = true;
-        form.reset();
+      const resetBody = resetSchema.parse(value);
+      setSubmitError('');
+      try {
+        await resetMutation.mutateAsync({ body: resetBody });
+        setHasResetToken(false);
+        setIsCompleted(true);
+        resetForm.reset();
         context.identityChanges.notify();
-        return;
+      } catch (resetFailure) {
+        const resetIssue = extractApiError(resetFailure);
+        if (resetIssue.code === 'AUTH_400_RESET_INVALID_OR_EXPIRED') {
+          setHasResetToken(false);
+          resetForm.reset();
+          setSubmitError(INVALID_LINK_MESSAGE);
+          return;
+        }
+        if (!resetIssue.isTransportError && !resetIssue.isCanceled) setSubmitError(resetIssue.message);
       }
-      if (response?.status === 400) {
-        tokenRef.current = null;
-        uiObj.hasToken = false;
-        uiObj.error = INVALID_LINK;
-        return;
-      }
-      uiObj.error = authFailure(
-        response?.status,
-        '비밀번호를 변경하지 못했습니다. 입력을 확인해 주세요.',
-      );
     },
   });
 
-  /* 6. useEffect ==== */
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
   /** @description 브라우저에서만 링크를 읽고 fragment·query를 현재 항목에서 즉시 제거 */
   useEffect(() => {
-    if (tokenRef.current !== undefined) return;
-    const token = consumeResetLink(new URL(window.location.href), window.history);
-    tokenRef.current = token;
-    uiRef.current.hasToken = Boolean(token);
-    if (!token) uiRef.current.error = '유효한 재설정 링크가 필요합니다.';
-  }, [uiRef]);
+    let isActive = true;
+    queueMicrotask(() => {
+      if (!isActive) return;
+      const resetToken = consumeResetLink(new URL(window.location.href), window.history);
+      if (resetToken) resetForm.setFieldValue('token', resetToken);
+      setHasResetToken(Boolean(resetToken));
+      if (!resetToken) setSubmitError('유효한 재설정 링크가 필요합니다.');
+    });
+    return () => {
+      isActive = false;
+    };
+  }, [resetForm]);
 
-  /* 7. 렌더링 ==== */
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <AuthScreen
       title="비밀번호 재설정"
@@ -87,45 +106,32 @@ function ResetPasswordView({ context }: { context: ApiRouteContext }) {
         </>
       }
     >
-      {ui.completed && (
-        <Alert tone="success">비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.</Alert>
-      )}
-      {ui.error && <Alert tone="error">{ui.error}</Alert>}
-      {ui.hasToken && (
-        <form
-          id={FORM_ID}
-          className="grid gap-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            void form.handleSubmit();
-          }}
-        >
-          <form.Field name="newPassword">
-            {(field) => (
-              <Input
-                id="reset-password"
-                label="새 비밀번호"
-                type="password"
-                autoComplete="new-password"
-                value={field.state.value}
-                error={field.state.meta.errors[0]?.message}
-                onValueChange={field.handleChange}
-                onBlur={field.handleBlur}
-              />
-            )}
-          </form.Field>
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {(isSubmitting: boolean) => (
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? '변경 중…' : '비밀번호 변경'}
-              </Button>
-            )}
-          </form.Subscribe>
-        </form>
+      {isCompleted && <Alert tone="success">비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.</Alert>}
+      {submitError && <Alert tone="error">{submitError}</Alert>}
+      {hasResetToken && (
+        <resetForm.AppForm>
+          <form
+            id={RESET_FORM_ID}
+            noValidate
+            onSubmit={(submitEvent) => {
+              submitEvent.preventDefault();
+              if (resetForm.state.isSubmitting) return;
+              void resetForm.handleSubmit();
+            }}
+            className="grid gap-4"
+          >
+            <resetForm.AppField name="newPassword">
+              {(field) => (
+                <field.Input id="reset-password" type="password" label="새 비밀번호" autoComplete="new-password" />
+              )}
+            </resetForm.AppField>
+            <resetForm.SubmitButton label="비밀번호 변경" pendingLabel="변경 중…" />
+          </form>
+        </resetForm.AppForm>
       )}
     </AuthScreen>
   );
-}
+};
 
+export type { ResetPasswordViewProps };
 export { ResetPasswordView };

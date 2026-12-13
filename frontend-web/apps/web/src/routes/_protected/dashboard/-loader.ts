@@ -1,39 +1,55 @@
 /**
  * 파일명: src/routes/_protected/dashboard/-loader.ts
  * 작성자: LSH
- * 갱신일: 2026-12-08
- * 설명: 대시보드 요약 및 최근 업무의 생성 SDK 조회 계약
+ * 갱신일: 2026-12-12
+ * 설명: 대시보드 요약과 최근 업무의 병렬 사전 적재 계약
  */
 
-import { dashboardIssueKey, safeProtectedIssue } from '../../../features/dashboard/protectedIssue';
+import { projectProtectedIssue } from '../../../features/dashboard/projectProtectedIssue';
+import { dashboardIssueKeyList } from '../../../features/dashboard/protectedIssueKey';
+import * as Api from '../../../lib/api';
 import type { ApiRouteContext } from '../../../lib/api/client';
 import {
   dataTemplateStatsApiV1DashboardStatsGetOptions,
   listDataTemplatesApiV1DashboardGetOptions,
 } from '../../../lib/api/generated/@tanstack/react-query.gen';
-import type { Client } from '../../../lib/api/generated/client';
 
-/** @description 요약 화면의 최근 업무 최대 다섯 건 조회 */
-function recentTaskOptions(client: Client) {
-  return listDataTemplatesApiV1DashboardGetOptions({
-    client,
+/**
+ * @description 요약 수치를 라우터 요청 캐시에 적재
+ * @param context - 라우터 요청 문맥
+ * @returns 없음
+ * @throws 조회 실패 시 네트워크 또는 권한 예외 전파
+ */
+const loadStatsPreload = async (context: ApiRouteContext): Promise<void> => {
+  await Api.loadData(context, dataTemplateStatsApiV1DashboardStatsGetOptions);
+};
+
+/**
+ * @description 등록일 내림차순 최근 업무 다섯 건을 라우터 요청 캐시에 적재
+ * @param context - 라우터 요청 문맥
+ * @returns 없음
+ * @throws 조회 실패 시 네트워크 또는 권한 예외 전파
+ */
+const loadRecentPreload = async (context: ApiRouteContext): Promise<void> => {
+  await Api.loadData(context, listDataTemplatesApiV1DashboardGetOptions, {
     query: { size: 5, sort: 'reg_dt_desc' },
   });
-}
+};
 
-/** @description 최근 업무와 요약 수치를 요청별 Query 캐시에 병렬 적재 */
-async function loadDashboard({ context }: { context: ApiRouteContext }): Promise<void> {
-  const { apiClient: client, queryClient } = context;
+/**
+ * @description 요약 수치와 최근 업무를 병렬로 적재하고 실패는 안전한 표시 값으로 보관
+ * @param props - 라우터 요청 문맥
+ * @returns 없음
+ * @throws 없음
+ */
+const loadDashboard = async ({ context }: { context: ApiRouteContext }): Promise<void> => {
   try {
-    await Promise.all([
-      queryClient.ensureQueryData(dataTemplateStatsApiV1DashboardStatsGetOptions({ client })),
-      queryClient.ensureQueryData(recentTaskOptions(client)),
-    ]);
+    await Promise.all([loadStatsPreload(context), loadRecentPreload(context)]);
   } catch (error) {
-    queryClient.setQueryData(dashboardIssueKey, safeProtectedIssue(error));
+    context.queryClient.setQueryData(dashboardIssueKeyList, projectProtectedIssue(error));
     return;
   }
-  queryClient.removeQueries({ queryKey: dashboardIssueKey, exact: true });
-}
+  context.queryClient.removeQueries({ queryKey: dashboardIssueKeyList, exact: true });
+};
 
-export { loadDashboard, recentTaskOptions };
+export { loadDashboard };

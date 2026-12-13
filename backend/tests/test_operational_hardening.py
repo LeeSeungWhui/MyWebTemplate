@@ -426,7 +426,7 @@ def testOperationalSecurityHeadersOnHttpExceptionPreserveAuthHeaders():
         def operationalSecurityHttpExceptionRoute():
             raise HTTPException(
                 status_code=401,
-                detail={"message": "auth required", "code": "AUTH_401_TEST"},
+                detail={"message": "auth required", "code": "DASH_401_UNAUTHORIZED"},
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -436,7 +436,8 @@ def testOperationalSecurityHeadersOnHttpExceptionPreserveAuthHeaders():
     assert response.status_code == 401
     assert response.headers.get("WWW-Authenticate") == "Bearer"
     assert response.headers.get("Cache-Control") == "no-store"
-    assert response.json()["code"] == "AUTH_401_TEST"
+    assert response.json()["code"] == "DASH_401_UNAUTHORIZED"
+    assert response.json()["message"] == "인증이 필요합니다"
     requestId = response.headers.get("X-Request-Id")
     assert requestId
     assert response.json()["requestId"] == requestId
@@ -467,7 +468,7 @@ def testHttpExceptionRedactsUnsafeDetailAndPreservesStatus():
     body = response.json()
     assert response.status_code == 422
     assert response.headers.get("Cache-Control") == "no-store"
-    assert body["message"] == "error"
+    assert body["message"] == "요청 형식이 올바르지 않습니다"
     assert body["code"] == "HTTP_422"
     assert body["result"] == {"path": testPath}
     assert "not-public" not in response.text
@@ -496,7 +497,7 @@ def testHttpException404PreservesUnrelatedHeaderAndNoStore():
     assert response.headers.get("Cache-Control") == "no-store"
     assert response.headers.get("X-Test-Context") == "preserved"
     assert body["code"] == "HTTP_404_NOT_FOUND"
-    assert body["result"] == {"path": testPath, "detail": "missing"}
+    assert body["result"] == {"path": testPath}
     assert body["requestId"] == response.headers["X-Request-Id"]
 
 

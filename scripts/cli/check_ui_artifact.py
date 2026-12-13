@@ -28,6 +28,40 @@ SHOWCASE_TOKENS = re.compile(r"--(?:color-|dark-)?(?:hero|tooltip)-")
 RICH_MARKERS = rb"pdf[._-]worker|pdfjs[-_]dist|easychart|easyeditor|pdfviewer|samplepdf"
 FORBIDDEN_ASSET_NAME = re.compile(rb"showcase|^(?:sample|portfolio)(?:[.-]|$)|" + RICH_MARKERS + rb"|\.pdf$", re.I)
 FORBIDDEN_ASSET_CONTENT = re.compile(rb"@myweb/showcase|" + RICH_MARKERS, re.I)
+COMMENT = re.compile(r"/\*[\s\S]*?\*/")
+UNRESOLVED_DIRECTIVE = re.compile(r"@(?:import|source|theme)\b", re.I)
+REM_VALUE = re.compile(r"(?<![\w.-])-?\d*\.?\d+rem\b", re.I)
+CSS_LITERAL = re.compile(
+    r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\burl\((?:\\.|[^)\\])*\)|/\*[\s\S]*?\*/''', re.I,
+)
+CSS_NUMBER = r"[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?"
+PX_VALUE = re.compile(rf"(?<![\w.-])({CSS_NUMBER})px\b", re.I)
+LENGTH = re.compile(rf"{CSS_NUMBER}(?:[a-z]+|%)?$", re.I)
+RING_GEOMETRY = re.compile(
+    r"(?:var\(--tw-ring-inset\s*,\s*\)|inset)?\s*0\s+0\s+0\s+"
+    rf"(?:({CSS_NUMBER}px)|calc\(\s*({CSS_NUMBER}px)\s*\+\s*var\(--tw-ring-offset-width\)\s*\))"
+    r"(?:\s+[^;]+)?$", re.I,
+)
+BREAKPOINTS = frozenset((768.0, 1280.0, 1468.0))
+HAIRLINE_PROPERTIES = frozenset({
+    "border", "border-width", "border-top", "border-top-width", "border-right", "border-right-width",
+    "border-bottom", "border-bottom-width", "border-left", "border-left-width",
+    "border-block", "border-block-width", "border-block-start", "border-block-start-width",
+    "border-block-end", "border-block-end-width", "border-inline", "border-inline-width",
+    "border-inline-start", "border-inline-start-width", "border-inline-end", "border-inline-end-width",
+    "outline", "outline-width", "--tw-ring-offset-width",
+})
+SHADOW_PROPERTIES = frozenset({"box-shadow", "--tw-shadow"})
+SR_ONLY_PROPERTIES = frozenset({"width", "height", "margin"})
+PREFLIGHT_GEOMETRY = {
+    ("::file-selector-button", "margin-inline-end", "4px"),
+    (":where(select:is([multiple],[size])) optgroup option", "padding-inline-start", "20px"),
+}
+UNBOUNDED_RADIUS = frozenset({"2147483647px", "3.4028235e+38px"})
+REQUIRED_CSS_RULES = (
+    r".disabled\:opacity-55", "dialog[data-variant=", "dialog::backdrop",
+    "@starting-style", "allow-discrete", "myweb-toast-in", "prefers-reduced-motion",
+)
 
 
 class ArtifactError(Exception):
@@ -43,20 +77,130 @@ def require(condition, message):
         raise ArtifactError(message)
 
 
+@dataclass
+class CssDeclaration:
+    """선택자 문맥을 포함한 단일 CSS 선언."""
+
+    prop: str
+    value: str
+    chain: tuple
+
+
+def scan_css(css):
+    """주석 제거된 CSS를 선언과 블록 문맥으로 분해한다."""
+    declarations = []
+    preludes = []
+    chain = []
+    buffer = []
+    css = CSS_LITERAL.sub(" ", css)
+    for char in css:
+        if char == "{":
+            prelude = "".join(buffer).strip()
+            chain.append(prelude)
+            preludes.append(prelude)
+            buffer = []
+        elif char in ";}":
+            statement = "".join(buffer).strip()
+            buffer = []
+            if statement and ":" in statement:
+                prop, value = statement.split(":", 1)
+                declarations.append(CssDeclaration(prop.strip(), value.strip(), tuple(chain)))
+            if char == "}" and chain:
+                chain.pop()
+        else:
+            buffer.append(char)
+    return declarations, preludes
+
+
+def query_issue(prelude):
+    """미디어·컨테이너 쿼리의 고정 px 브레이크포인트 검증."""
+    if not re.match(r"@(?:media|container)\b", prelude, re.I):
+        return None
+    for match in PX_VALUE.finditer(prelude):
+        if float(match.group(1)) not in BREAKPOINTS:
+            return f"fixed px in query {prelude}"
+    return None
+
+
+def shadow_offsets(value):
+    """레이어마다 색상·inset을 제외한 처음 두 길이의 위치만 반환한다."""
+    depth = 0
+    start = 0
+    position = 0
+    for index, char in enumerate(value + ","):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif depth == 0 and (char.isspace() or char == ","):
+            token = value[start:index].lower()
+            if LENGTH.fullmatch(token) or token.startswith(("calc(", "min(", "max(", "clamp(", "var(")):
+                if position < 2 and PX_VALUE.fullmatch(token):
+                    yield start
+                position += 1
+            if char == ",":
+                position = 0
+            start = index + 1
+
+
+def ring_width_position(declaration):
+    """Tailwind의 링 스프레드 외의 px 선언은 예외로 처리하지 않는다."""
+    if declaration.prop not in {"--tw-ring-shadow", "--tw-inset-ring-shadow"}:
+        return None
+    match = RING_GEOMETRY.fullmatch(declaration.value)
+    if match:
+        return match.start(1) if match[1] else match.start(2)
+    return None
+
+
+def declaration_issue(declaration):
+    """선택자·속성 문맥을 반영한 금지 고정 px 검증."""
+    matches = list(PX_VALUE.finditer(declaration.value))
+    if not matches:
+        return None
+    selector = declaration.chain[-1] if declaration.chain else ""
+    offsets = set(shadow_offsets(declaration.value)) if declaration.prop in SHADOW_PROPERTIES else set()
+    ring = ring_width_position(declaration)
+    for match in matches:
+        amount = float(match.group(1))
+        if amount == 0:
+            continue
+        if match.start() in offsets and abs(amount) in {1, 2}:
+            continue
+        if match.start() == ring and amount in {1, 2}:
+            continue
+        if declaration.prop == "border-radius" and match.group(0) in UNBOUNDED_RADIUS:
+            continue
+        if declaration.prop in HAIRLINE_PROPERTIES and amount in {1, 2}:
+            continue
+        if selector == ".sr-only" and declaration.prop in SR_ONLY_PROPERTIES and abs(amount) == 1:
+            continue
+        if selector == ".container" and declaration.prop == "max-width" and amount in BREAKPOINTS:
+            continue
+        if (selector, declaration.prop, declaration.value) in PREFLIGHT_GEOMETRY:
+            continue
+        return f"fixed px in {selector or '<root>'} {declaration.prop}: {match.group(0)}"
+    return None
+
+
 def check_css(root, app):
     files = sorted((root / "public").rglob("*.css"))
     require(files, "no CSS assets under public/")
     combined = []
     for path in files:
-        text = re.sub(r"/\*[\s\S]*?\*/", "", path.read_text(encoding="utf-8"))
-        require(not re.search(r"\d*\.?\d+rem\b", text, re.I), f"{path.name}: rem unit")
-        require(not re.search(r"@(?:import|source|theme)\b", text, re.I), f"{path.name}: unresolved directive")
+        text = COMMENT.sub("", path.read_text(encoding="utf-8"))
+        require(REM_VALUE.search(text), f"{path.name}: no rem unit")
+        require(not UNRESOLVED_DIRECTIVE.search(text), f"{path.name}: unresolved directive")
+        declarations, preludes = scan_css(text)
+        for prelude in preludes:
+            issue = query_issue(prelude)
+            require(not issue, f"{path.name}: {issue}")
+        for declaration in declarations:
+            issue = declaration_issue(declaration)
+            require(not issue, f"{path.name}: {issue}")
         combined.append(text)
     css = "\n".join(combined)
-    for marker in (
-        r".disabled\:opacity-55", "dialog[data-variant=", "dialog::backdrop",
-        "@starting-style", "allow-discrete", "myweb-toast-in", "prefers-reduced-motion",
-    ):
+    for marker in REQUIRED_CSS_RULES:
         require(marker in css, f"missing CSS rule: {marker}")
     tokens = SHOWCASE_TOKENS.findall(css)
     if app == "showcase":
@@ -153,7 +297,24 @@ def check_document(port, route, title, css_seen):
     return doc
 
 
-def check_consumer_off(root, sbom):
+def dependency_names(node, names=None):
+    """pnpm list 트리에서 모든 프로덕션 의존 패키지 이름을 수집한다."""
+    names = set() if names is None else names
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in {"dependencies", "optionalDependencies"} and isinstance(value, dict):
+                for name, child in value.items():
+                    names.add(name)
+                    dependency_names(child, names)
+            else:
+                dependency_names(value, names)
+    elif isinstance(node, list):
+        for item in node:
+            dependency_names(item, names)
+    return names
+
+
+def check_consumer_off(root, sbom, retired=()):
     tree = json.loads(sbom.read_text(encoding="utf-8"))
     require(isinstance(tree, list) and len(tree) == 1 and isinstance(tree[0], dict)
             and tree[0].get("name") == "@myweb/web", "expected Core pnpm list --prod --depth Infinity --json")
@@ -162,6 +323,8 @@ def check_consumer_off(root, sbom):
             "Core production dependency tree missing UI or React")
     require(not FORBIDDEN_ASSET_CONTENT.search(json.dumps(tree).encode()),
             "Core production dependency tree contains Showcase or a rich dependency")
+    retained = sorted(set(retired) & dependency_names(tree))
+    require(not retained, f"Core production dependency tree retains retired packages: {', '.join(retained)}")
     for path in root.rglob("*"):
         relative = path.relative_to(root)
         require(not any(FORBIDDEN_ASSET_NAME.search(part.encode()) for part in relative.parts),
@@ -202,11 +365,13 @@ def wait_for_nitro(server, log, port):
     raise ArtifactError(f"Nitro failed to listen on port {port}: {diagnostics}")
 
 
-def check_ssr(root, app, showcase_url, requested_port, sbom):
+def check_ssr(root, app, showcase_url, requested_port, sbom, retired=()):
     check_isolation(root)
     if app == "web" and not showcase_url:
         require(sbom is not None, "Core OFF requires --sbom")
-        check_consumer_off(root, sbom)
+        check_consumer_off(root, sbom, retired)
+    elif retired:
+        raise ArtifactError("--retired is only accepted for Core OFF")
     else:
         require(sbom is None, "--sbom is only accepted for Core OFF")
         require(showcase_url in SHOWCASE_ORIGINS, "expected the configured local or live Showcase origin")
@@ -268,11 +433,13 @@ def main():
             check.add_argument("--port", type=int, choices=range(65536), metavar="PORT",
                                help="loopback port override; 0 selects an available port")
             check.add_argument("--sbom", type=Path)
+            check.add_argument("--retired", action="append", default=[], metavar="PACKAGE",
+                               help="retired production dependency that must be absent from the SBOM")
     args = parser.parse_args()
     try:
         root = args.nitro_dir.resolve()
         result = (check_css(root, args.app) if args.command == "css" else
-                  check_ssr(root, args.app, args.showcase_url, args.port, args.sbom))
+                  check_ssr(root, args.app, args.showcase_url, args.port, args.sbom, args.retired))
     except PortBlocked as exc:
         print(f"BLOCKED: {exc}", file=sys.stderr)
         return 2

@@ -10,7 +10,7 @@ from typing import Any
 
 from fastapi.responses import JSONResponse
 
-from .Response import errorResponse
+from .Response import errorResponse, isSafeErrorMessage
 
 
 @dataclass(frozen=True)
@@ -24,102 +24,102 @@ SERVICE_ERROR_SPECS: dict[str, ServiceErrorSpec] = {
     "DB_NOT_READY": ServiceErrorSpec(
         statusCode=503,
         responseCode="DB_503_NOT_READY",
-        defaultMessage="database not ready",
+        defaultMessage="데이터베이스가 준비되지 않았습니다",
     ),
     "AUTH_422_INVALID_INPUT": ServiceErrorSpec(
         statusCode=422,
         responseCode="AUTH_422_INVALID_INPUT",
-        defaultMessage="invalid input",
+        defaultMessage="잘못된 입력입니다",
     ),
     "AUTH_403_FORBIDDEN": ServiceErrorSpec(
         statusCode=403,
         responseCode="AUTH_403_FORBIDDEN",
-        defaultMessage="forbidden",
+        defaultMessage="접근 권한이 없습니다",
     ),
     "AUTH_404_USER_NOT_FOUND": ServiceErrorSpec(
         statusCode=404,
         responseCode="AUTH_404_USER_NOT_FOUND",
-        defaultMessage="user not found",
+        defaultMessage="사용자를 찾을 수 없습니다",
     ),
     "AUTH_409_USER_EXISTS": ServiceErrorSpec(
         statusCode=409,
         responseCode="AUTH_409_USER_EXISTS",
-        defaultMessage="user already exists",
+        defaultMessage="이미 가입된 사용자입니다",
     ),
     "AUTH_503_DB_NOT_READY": ServiceErrorSpec(
         statusCode=503,
         responseCode="AUTH_503_DB_NOT_READY",
-        defaultMessage="database not ready",
+        defaultMessage="데이터베이스가 준비되지 않았습니다",
     ),
     "AUTH_503_RUNTIME_CONFIG": ServiceErrorSpec(
         statusCode=503,
         responseCode="AUTH_503_RUNTIME_CONFIG",
-        defaultMessage="runtime state configuration is invalid",
+        defaultMessage="서버 설정이 올바르지 않습니다",
     ),
     "IDEMPOTENCY_503_RUNTIME_CONFIG": ServiceErrorSpec(
         statusCode=503,
         responseCode="IDEMPOTENCY_503_RUNTIME_CONFIG",
-        defaultMessage="runtime state configuration is invalid",
+        defaultMessage="서버 설정이 올바르지 않습니다",
     ),
     "IDEMPOTENCY_422_INVALID_INPUT": ServiceErrorSpec(
         statusCode=422,
         responseCode="IDEMPOTENCY_422_INVALID_INPUT",
-        defaultMessage="invalid idempotency key",
+        defaultMessage="멱등성 키가 올바르지 않습니다",
     ),
     "IDEMPOTENCY_409_IN_PROGRESS": ServiceErrorSpec(
         statusCode=409,
         responseCode="IDEMPOTENCY_409_IN_PROGRESS",
-        defaultMessage="request already in progress",
+        defaultMessage="동일한 요청이 처리 중입니다",
     ),
     "IDEMPOTENCY_409_PAYLOAD_MISMATCH": ServiceErrorSpec(
         statusCode=409,
         responseCode="IDEMPOTENCY_409_PAYLOAD_MISMATCH",
-        defaultMessage="idempotency key payload mismatch",
+        defaultMessage="멱등성 키에 대한 요청 내용이 일치하지 않습니다",
     ),
     "DASH_422_INVALID_INPUT": ServiceErrorSpec(
         statusCode=422,
         responseCode="DASH_422_INVALID_INPUT",
-        defaultMessage="invalid input",
+        defaultMessage="잘못된 입력입니다",
     ),
     "DASH_401_UNAUTHORIZED": ServiceErrorSpec(
         statusCode=401,
         responseCode="DASH_401_UNAUTHORIZED",
-        defaultMessage="unauthorized",
+        defaultMessage="인증이 필요합니다",
     ),
     "DASH_404_NOT_FOUND": ServiceErrorSpec(
         statusCode=404,
         responseCode="DASH_404_NOT_FOUND",
-        defaultMessage="data not found",
+        defaultMessage="데이터를 찾을 수 없습니다",
     ),
     "DASH_500_CREATE_FAILED": ServiceErrorSpec(
         statusCode=500,
         responseCode="DASH_500_CREATE_FAILED",
-        defaultMessage="create failed",
+        defaultMessage="데이터 생성에 실패했습니다",
     ),
     "SAMPLE_422_INVALID_INPUT": ServiceErrorSpec(
         statusCode=422,
         responseCode="SAMPLE_422_INVALID_INPUT",
-        defaultMessage="invalid input",
+        defaultMessage="잘못된 입력입니다",
     ),
     "SAMPLE_404_NOT_FOUND": ServiceErrorSpec(
         statusCode=404,
         responseCode="SAMPLE_404_NOT_FOUND",
-        defaultMessage="data not found",
+        defaultMessage="데이터를 찾을 수 없습니다",
     ),
     "SAMPLE_409_ALREADY_EXISTS": ServiceErrorSpec(
         statusCode=409,
         responseCode="SAMPLE_409_ALREADY_EXISTS",
-        defaultMessage="already exists",
+        defaultMessage="이미 존재하는 데이터입니다",
     ),
     "SAMPLE_500_CREATE_FAILED": ServiceErrorSpec(
         statusCode=500,
         responseCode="SAMPLE_500_CREATE_FAILED",
-        defaultMessage="create failed",
+        defaultMessage="데이터 생성에 실패했습니다",
     ),
     "OBS_503_NOT_READY": ServiceErrorSpec(
         statusCode=503,
         responseCode="OBS_503_NOT_READY",
-        defaultMessage="not ready",
+        defaultMessage="준비되지 않았습니다",
     ),
 }
 
@@ -150,6 +150,11 @@ def resolveServiceErrorCode(error: Exception | str | None) -> str | None:
     return None
 
 
+def resolveServiceErrorSpec(error: Exception | str | None) -> ServiceErrorSpec | None:
+    """Look up only registered public service error codes."""
+    return SERVICE_ERROR_SPECS.get(resolveServiceErrorCode(error) or "")
+
+
 def buildMappedErrorResponse(
     error: Exception | str | None,
     *,
@@ -170,9 +175,8 @@ def buildMappedErrorResponse(
     spec = SERVICE_ERROR_SPECS.get(errorCode)
     if spec is None:
         return None
-    message = spec.defaultMessage
-    if messageByCode and errorCode in messageByCode:
-        message = messageByCode[errorCode]
+    override = messageByCode.get(errorCode) if messageByCode else None
+    message = override if isSafeErrorMessage(override) else spec.defaultMessage
     response = JSONResponse(
         status_code=spec.statusCode,
         content=errorResponse(

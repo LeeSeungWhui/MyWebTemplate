@@ -1,20 +1,12 @@
 /**
  * 파일명: tests/artifact/flows.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-13
  * 설명: 실제 TLS 문서의 CSP·테마·사용자 격리 Go 스모크
  */
 
 import { randomBytes } from 'node:crypto';
-import {
-  ArtifactFailure,
-  authCookiePair,
-  bffPrefix,
-  check,
-  loginRequest,
-  tasksPath,
-  webOrigin,
-} from './fixtures.mjs';
+import { ArtifactFailure, authCookiePair, bffPrefix, check, loginRequest, tasksPath, webOrigin } from './fixtures.mjs';
 
 const loginPath = `${bffPrefix}/auth/login`;
 const logoutPath = `${bffPrefix}/auth/logout`;
@@ -50,9 +42,7 @@ function countErrors(page, expectedHttp, expectedDiagnostics = []) {
         message.location().url === webOrigin + expectedHttp.path &&
         message
           .text()
-          .startsWith(
-            `Failed to load resource: the server responded with a status of ${expectedHttp.status} `,
-          )
+          .startsWith(`Failed to load resource: the server responded with a status of ${expectedHttp.status} `)
       )
         expectedDiagnostics.push(expectedHttp.status);
       else counts.consoleErrors += 1;
@@ -69,8 +59,7 @@ function countErrors(page, expectedHttp, expectedDiagnostics = []) {
 async function verifyAutoTheme(page) {
   const context = page.context();
   const url = page.url();
-  const readThemeCookie = async () =>
-    (await context.cookies(url)).find((cookie) => cookie.name === 'mw-theme');
+  const readThemeCookie = async () => (await context.cookies(url)).find((cookie) => cookie.name === 'mw-theme');
   const assertAuto = async (tab, scheme) => {
     const html = tab.locator('html');
     check((await html.getAttribute('data-theme')) === null, 'auto removes data-theme');
@@ -80,8 +69,7 @@ async function verifyAutoTheme(page) {
       ['다크', 'false'],
     ]) {
       check(
-        (await tab.getByRole('button', { name, exact: true }).getAttribute('aria-pressed')) ===
-          pressed,
+        (await tab.getByRole('button', { name, exact: true }).getAttribute('aria-pressed')) === pressed,
         `auto theme pressed state: ${name}`,
       );
     }
@@ -150,9 +138,7 @@ async function verifyTheme(browser, origin = webOrigin) {
     });
     try {
       if (sample.cookie)
-        await context.addCookies([
-          { name: 'mw-theme', value: sample.cookie, url: origin, secure: isSecure },
-        ]);
+        await context.addCookies([{ name: 'mw-theme', value: sample.cookie, url: origin, secure: isSecure }]);
       const page = await context.newPage();
       const response = await page.goto(origin);
       const html = page.locator('html');
@@ -199,9 +185,7 @@ async function verifyTheme(browser, origin = webOrigin) {
     });
     try {
       await page.goto(origin, { waitUntil: 'commit' });
-      await page.waitForFunction(
-        () => getComputedStyle(document.documentElement).colorScheme === 'light',
-      );
+      await page.waitForFunction(() => getComputedStyle(document.documentElement).colorScheme === 'light');
       check((await html.getAttribute('data-theme')) === 'light', 'before hydration theme');
     } finally {
       release();
@@ -228,22 +212,15 @@ async function verifyTheme(browser, origin = webOrigin) {
     check((await html.getAttribute('data-theme')) === 'dark', 'theme retained after reload');
     const second = await context.newPage();
     await second.goto(origin);
-    check(
-      (await second.locator('html').getAttribute('data-theme')) === 'dark',
-      'theme retained in new tab',
-    );
+    check((await second.locator('html').getAttribute('data-theme')) === 'dark', 'theme retained in new tab');
     await light.press('Space');
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
     await second.close();
     await verifyAutoTheme(page);
-    check(
-      await html.evaluate((element) => element.scrollWidth <= element.clientWidth),
-      '1468 px viewport fits',
-    );
+    check(await html.evaluate((element) => element.scrollWidth <= element.clientWidth), '1468 px viewport fits');
     check(
       themeRequests.length === 0 && Object.values(errors).every((count) => count === 0),
-      'theme hydration: request and warning counts ' +
-        JSON.stringify({ requests: themeRequests.length, ...errors }),
+      `theme hydration: request and warning counts ${JSON.stringify({ requests: themeRequests.length, ...errors })}`,
     );
     return {
       jsDisabledCases: results,
@@ -272,11 +249,7 @@ async function verifyHeaders(tls, browser) {
     const nonce = /script-src 'self' 'nonce-([^']+)'/.exec(csp)?.[1];
     const scripts = Array.from(html.matchAll(/<script\b[^>]*>/gi), (match) => match[0]);
     check(
-      response.status === 200 &&
-        nonce &&
-        scripts.length > 0 &&
-        chunks > 0 &&
-        html.endsWith('</html>'),
+      response.status === 200 && nonce && scripts.length > 0 && chunks > 0 && html.endsWith('</html>'),
       'streamed SSR document and scripts',
     );
     check(
@@ -284,9 +257,7 @@ async function verifyHeaders(tls, browser) {
       'scripts match their request nonce',
     );
     check(
-      !csp.includes("'unsafe-inline'") &&
-        csp.includes("frame-ancestors 'none'") &&
-        !/<[^>]+\sstyle=/.test(html),
+      !csp.includes("'unsafe-inline'") && csp.includes("frame-ancestors 'none'") && !/<[^>]+\sstyle=/.test(html),
       'strict CSP/no inline styles',
     );
     check(
@@ -296,10 +267,7 @@ async function verifyHeaders(tls, browser) {
         headers.get('cache-control') === 'private, no-store',
       'document security headers',
     );
-    check(
-      html.includes(`data-theme="${index === 0 ? 'dark' : 'light'}"`),
-      'concurrent production themes isolated',
-    );
+    check(html.includes(`data-theme="${index === 0 ? 'dark' : 'light'}"`), 'concurrent production themes isolated');
     nonces.push(nonce);
     return { nonce: '[MASKED]', scriptCount: scripts.length, chunks, matches: true };
   });
@@ -349,13 +317,8 @@ async function verifyHeaders(tls, browser) {
 
 /** @description 두 신원의 HTML, dehydrated 상태와 쿠키 재사용·폐기를 독립 검증 */
 async function verifyIsolation(tls, accounts) {
-  const cookies = await Promise.all([
-    loginRequest(tls, accounts[0]),
-    loginRequest(tls, accounts[1], true),
-  ]);
-  const documents = await Promise.all(
-    cookies.map((cookie) => documentSample(tls, tasksPath, cookie)),
-  );
+  const cookies = await Promise.all([loginRequest(tls, accounts[0]), loginRequest(tls, accounts[1], true)]);
+  const documents = await Promise.all(cookies.map((cookie) => documentSample(tls, tasksPath, cookie)));
   const credentials = [
     ...cookies.map((cookie) => cookie.slice('__Host-sid='.length)),
     ...accounts.map((account) => account.password),
@@ -366,16 +329,18 @@ async function verifyIsolation(tls, accounts) {
     const tags = /<script\b[^>]*>[\s\S]*?<\/script>/gi;
     const hydrated = Array.from(html.matchAll(tags), (match) => match[0]).join('');
     check(
-      response.status === 200 &&
-        response.headers.get('cache-control') === 'private, no-store' &&
-        chunks > 0,
+      response.status === 200 && response.headers.get('cache-control') === 'private, no-store' && chunks > 0,
       `authorized SSR document ${response.status}`,
     );
     check(
       html.replaceAll(tags, '').includes(own) &&
         hydrated.includes(own) &&
-        hydrated.includes('routeQueries') &&
-        !html.includes(foreign),
+        hydrated.includes('routeQueryList') &&
+        hydrated.includes('payload') &&
+        hydrated.includes('title') &&
+        html.replaceAll(tags, '').includes(accounts[index].otherTitle) &&
+        !html.includes(foreign) &&
+        !html.includes(accounts[1 - index].otherTitle),
       'independent user SSR and dehydrated state',
     );
     check(
@@ -410,9 +375,7 @@ async function verifyIsolation(tls, accounts) {
   const api = await tls.fetch(dashboardPath, { headers: { cookie: cookies[0] } });
   const json = await api.text();
   check(
-    api.status === 200 &&
-      !appSecret.test(json) &&
-      credentials.every((secret) => !json.includes(secret)),
+    api.status === 200 && !appSecret.test(json) && credentials.every((secret) => !json.includes(secret)),
     'BFF protected JSON does not expose credentials',
   );
   const logout = await tls.fetch(logoutPath, {
@@ -493,8 +456,23 @@ async function verifyLoginFlow(browser, account, verifyIme = false) {
       page.waitForResponse((response) => new URL(response.url()).pathname === loginPath),
       page.getByRole('button', { name: '로그인', exact: true }).click(),
     ]);
-    check(rejected.status() === 401, 'browser rejects the wrong password');
-    await page.getByText('이메일 또는 비밀번호를 확인해 주세요.').waitFor();
+    check(rejected.request().method() === 'POST' && rejected.status() === 401, 'browser rejects the wrong password');
+    const failure = await rejected.json();
+    check(
+      failure?.status === false &&
+        failure.code === 'AUTH_401_INVALID' &&
+        typeof failure.message === 'string' &&
+        failure.message === failure.message.trim() &&
+        /^[가-힣][가-힣 .]{0,199}$/u.test(failure.message),
+      'invalid credentials return a safe Korean error envelope',
+    );
+    const loginAlert = page.getByRole('alert');
+    await loginAlert.waitFor();
+    check(
+      (await loginAlert.textContent())?.trim() === failure.message &&
+        (await page.getByText(failure.message, { exact: true }).count()) === 1,
+      'login shows the returned business error exactly once',
+    );
     await page.getByLabel('비밀번호', { exact: true }).fill(account.password);
     await page.getByLabel('로그인 유지').check();
     const [login] = await Promise.all([
@@ -502,7 +480,8 @@ async function verifyLoginFlow(browser, account, verifyIme = false) {
       page.getByRole('button', { name: '로그인', exact: true }).click(),
     ]);
     check(
-      login.status() === 204 &&
+      login.request().method() === 'POST' &&
+        login.status() === 204 &&
         login.request().postDataJSON().username === account.username &&
         login.request().postDataJSON().rememberMe === true,
       `browser login transformed payload/status: ${login.status()}`,
@@ -532,18 +511,26 @@ async function verifyLoginFlow(browser, account, verifyIme = false) {
     );
     step = 'filter';
     const filter = page.getByLabel('업무 검색');
-    if (verifyIme) await verifyComposition(context, page, filter);
-    else await filter.fill('한글');
-    await filter.press('Enter');
+    const otherTask = page.getByRole('button', { name: account.otherTitle, exact: true });
+    await otherTask.waitFor();
+    if (verifyIme) {
+      await verifyComposition(context, page, filter);
+      check(
+        !new URL(page.url()).searchParams.has('q') && (await otherTask.isVisible()),
+        'IME leaves filters unapplied',
+      );
+      await page.getByRole('button', { name: '필터 적용', exact: true }).click();
+    } else {
+      await filter.fill('한글');
+      await filter.press('Enter');
+    }
     await page.waitForURL((url) => url.searchParams.get('q') === '한글');
-    await page
-      .getByRole('button', { name: account.otherTitle, exact: true })
-      .waitFor({ state: 'detached' });
+    await otherTask.waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: `한글 검증 ${account.marker}`, exact: true }).waitFor();
+    check((await filter.inputValue()) === '한글', 'applied filter keeps the submitted draft');
     const second = await context.newPage();
     await second.goto(page.url());
-    await second
-      .getByRole('button', { name: `한글 검증 ${account.marker}`, exact: true })
-      .waitFor();
+    await second.getByRole('button', { name: `한글 검증 ${account.marker}`, exact: true }).waitFor();
     step = 'member landing';
     check((await page.goto(webOrigin))?.status() === 200, 'member landing status');
     await page.getByText('로그인 상태', { exact: true }).waitFor();
@@ -556,7 +543,7 @@ async function verifyLoginFlow(browser, account, verifyIme = false) {
       page.waitForResponse((response) => new URL(response.url()).pathname === logoutPath),
       page.getByRole('button', { name: '로그아웃', exact: true }).click(),
     ]);
-    check(logout.status() === 204, 'browser logout HTTP status');
+    check(logout.request().method() === 'POST' && logout.status() === 204, 'browser logout HTTP status');
     await page.getByText('게스트', { exact: true }).waitFor();
     await second.waitForURL((url) => url.pathname === '/login');
     check(
@@ -608,7 +595,7 @@ async function verifyAccountRoutes(tls, browser, account, seedReset) {
       page.getByRole('button', { name: '가입하기' }).click(),
     ]);
     check(
-      signup.status() === 201 && !appSecret.test(await signup.text()),
+      signup.request().method() === 'POST' && signup.status() === 201 && !appSecret.test(await signup.text()),
       `signup without credentials: ${signup.status()}`,
     );
     await page.getByText('가입을 완료했습니다. 로그인해 주세요.').waitFor();
@@ -659,10 +646,13 @@ async function verifyAccountRoutes(tls, browser, account, seedReset) {
         page.waitForResponse((response) => new URL(response.url()).pathname === resetPath),
         page.getByRole('button', { name: '비밀번호 변경' }).click(),
       ]);
-      check(rejected.status() === 400, 'password reset replay/expiry rejects with 400');
-      await page
-        .getByText('재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.')
-        .waitFor();
+      check(
+        rejected.request().method() === 'POST' &&
+          rejected.status() === 400 &&
+          (await rejected.json()).code === 'AUTH_400_RESET_INVALID_OR_EXPIRED',
+        'password reset replay/expiry rejects with 400',
+      );
+      await page.getByText('재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.').waitFor();
     }
     check(
       Object.values(errors).every((count) => count === 0),

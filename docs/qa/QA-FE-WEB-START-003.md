@@ -16,6 +16,8 @@ links:
 
 # QA Scenario: FE-WEB-START-003
 
+- 2026-12-12 갱신: 빌드 어댑터(`build:prod` = Nitro)와 `G1`–`G7` 판정은 유효하다. 실행 당시 `PASS` 행은 역사 증거로 유지하며, 현행 규칙 정본(`tanstack-start-rule-preset`)과 컴파일러 기준(Core 8뷰·Showcase 9뷰 + 도달 UI/form 어댑터)은 [QA-FE-WEB-START-004](QA-FE-WEB-START-004.md)(`TC-RCTS-*`)를 따른다.
+
 - Unit: `docs/frontend-web/units/FE-WEB-START-003_production-adapter-and-poc-gate-closure.md` · Stage 1 / `V2-003`
 - [QA master](../ops/qa-master-test-cases.md) · TC-START-007, TC-ROUTE-001, TC-ROUTE-002
 - 대상: Core 4100, API 4101, BACKEND_CONFIG=config.test.ini / mywebtemplate_test; 4000/4001/3000 미바인드. Stage 1은 Redis 설치를 요구하지 않는다. `frontend-app/**` 제외.

@@ -26,7 +26,7 @@ interfaces:
   - GET /api/v1/dashboard
   - GET /api/v1/dashboard/stats
   - GET /api/v1/profile/me
-  - PUT /api/v1/profile/me
+  - POST /api/v1/profile/me/update
 verification:
   - QA-WEB-BACKEND-SMOKE
 links:

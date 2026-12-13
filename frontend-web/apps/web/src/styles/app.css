@@ -1,10 +1,11 @@
 /**
  * 파일명: src/styles/app.css
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-13
  * 설명: Core Tailwind 및 공통 UI 스타일 빌드 진입점
  */
 
 @import "tailwindcss";
 @import "@myweb/ui/styles/base.css";
 @source "../../../../packages/ui/src/components";
+@source "../../../../packages/ui/src/form";

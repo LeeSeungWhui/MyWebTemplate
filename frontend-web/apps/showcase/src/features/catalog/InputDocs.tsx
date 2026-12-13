@@ -1,30 +1,47 @@
 /**
  * 파일명: src/features/catalog/InputDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 한 줄 제어 입력에서 문구 길이와 검증 오류를 즉시 확인하는 예제
  */
 
 import { Input } from '@myweb/ui/Input';
-import { bind } from '../../lib/easy/bind';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
+import { type JSX, useState } from 'react';
 
-/** @description 한 줄 제어 입력에서 문구 길이와 검증 오류를 즉시 확인하는 예제 */
-function InputDocs() {
-  const [ui, uiRef] = useEasyObjRef(() => ({ name: '' }));
-  const error = ui.name.length === 1 ? '두 글자 이상 입력해 주세요.' : undefined;
+/**
+ * @description 한 줄 제어 입력에서 문구 길이와 검증 오류를 즉시 확인하는 예제
+ * @returns 표시 이름 입력과 글자 수 안내
+ * @throws 없음
+ */
+const InputDocs = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [displayName, setDisplayName] = useState('');
+  const errorMessage = displayName.length === 1 ? '두 글자 이상 입력해 주세요.' : undefined;
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <div className="space-y-2">
       <Input
         id="doc-name"
         label="표시 이름"
         maxLength={24}
-        error={error}
-        {...bind(ui, () => uiRef, 'name')}
+        value={displayName}
+        error={errorMessage}
+        onValueChange={setDisplayName}
       />
-      <p className="text-sm text-muted">입력 {ui.name.length} / 24자</p>
+      <p className="text-sm text-muted">입력 {displayName.length} / 24자</p>
     </div>
   );
-}
+};
 
 export { InputDocs };

@@ -1,16 +1,44 @@
 /**
  * 파일명: src/components/FieldFrame.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 공통 입력 레이블 및 오류 연결
  */
 
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 
-type FieldFrameProps = { id: string; label: string; error?: string; children: ReactNode };
+/** 입력 레이블·오류 표시 계약 */
+interface FieldFrameProps {
+  /** 연결할 입력 식별자 */
+  id: string;
+  /** 표시 레이블 */
+  label: string;
+  /** 필드 오류 문구 */
+  error?: string;
+  /** 실제 입력 요소 */
+  children: ReactNode;
+}
 
-/** @description 입력에 연결된 레이블 및 오류 안내 영역 */
-function FieldFrame({ id, label, error, children }: FieldFrameProps) {
+/**
+ * @description 입력에 연결된 레이블 및 오류 안내 영역
+ * @param props - 입력 식별자·레이블·오류·입력 요소
+ * @returns 레이블과 오류를 포함한 입력 래퍼
+ * @throws 없음
+ */
+const FieldFrame = ({ id, label, error, children }: FieldFrameProps): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <div className="grid min-w-0 gap-1.5">
       <label htmlFor={id} className="text-sm font-medium text-content wrap-break-word break-keep">
@@ -29,12 +57,7 @@ function FieldFrame({ id, label, error, children }: FieldFrameProps) {
       )}
     </div>
   );
-}
+};
 
-/** @description 호출자 안내와 필드 오류를 함께 가리키는 접근성 설명 ID */
-function fieldDescription(id: string, error?: string, description?: string): string | undefined {
-  if (!error) return description;
-  return description ? `${description} ${id}-error` : `${id}-error`;
-}
-
-export { FieldFrame, fieldDescription };
+export type { FieldFrameProps };
+export { FieldFrame };

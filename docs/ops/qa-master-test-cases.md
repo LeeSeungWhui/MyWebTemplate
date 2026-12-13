@@ -1,12 +1,15 @@
 # QA Master Test Cases (Web + Backend)
 
-활성 v2는 13개 Unit의 아래 AC와 실행 행이다. 맨 뒤 v1 카탈로그의 대상·판정은 역사 자료이며 v2 증거가 아니다. `frontend-app/**`는 보류한다.
+활성 [v2 큐](../set/READY-SET-GO-CHECK-QUEUE-20261207_v2-clean-rewrite.md)는 14개 Unit이다. V2-001~013의 과거 실행 기록은 당시 기준으로 보존한다. 추가된 V2-014(`FE-WEB-START-004`)의 AC-01~09는 `TC-RCTS-001`~`TC-RCTS-009`로 새로 검증한다. 맨 뒤 v1 카탈로그는 역사 자료이며 v2 증거가 아니다. `frontend-app/**`는 보류한다.
 
 ## Execution Baseline
+
+- 2026-12-12 supersede: V2-001~013의 실행 기준과 `TC-START-*`, `TC-ROUTE-*`, `TC-SHOWCASE-*` 등 당시 케이스 본문은 이력이다. 아래 50개 규칙 원장은 과거 실행에만 해당한다. 새 표준은 V2-014의 `TC-RCTS-001`~`009`로 별도 검증한다.
 
 - `source ./env.sh` 필수. Core 4100/API 4101/private 4102, Core TLS `https://web.localhost:4443`, 별도 Showcase `http://showcase.localhost:4110`. Stage 1~3은 운영 nginx/DB 미사용.
 - Backend는 PROD 동작 시험도 `BACKEND_CONFIG=config.test.ini`; DB는 PostgreSQL 17 `mywebtemplate_test` 단일 스토어(2026-12-08 사용자 결정으로 Redis/Valkey 미사용). `MYWEB_TEST_DB_MUTATION_APPROVED=0` safe와 승인된 `=1` PG 통합(수집>0, skip 0)을 분리한다.
 - 두 앱 각각 web-quality, web-test, web-compiler-check (@myweb/web run compiler:check); showcase-quality, showcase-test, showcase-compiler-check (@myweb/showcase run compiler:check) 및 단일 프로필 `rule_gate --all --fail-on-warn` 통과. V2-011부터 apps/web·apps/showcase 모두의 스캔 파일/건수와 50개 TSTART 자동·수동 원장을 기록한다. 경고·오류·blocked 0; 한 앱 누락이나 --changed not_run은 PASS가 아니다. BE tests와 적용 gate는 Unit/프로필 참조. doc_sync·qa_case_sync는 문서 검사일 뿐 제품 PASS가 아니다.
+- 2026-12-12 표준: FE 규칙 정본은 `tanstack-start-rule-preset`(React Common Base v1.1 + TanStack Start Extension v1.0, 유효 40 IDs / checklist 39) 하나이고 `tanstack-start-frontend-rule-preset`은 Legacy다. `biome check . --error-on-warnings`, `eslint src tests --max-warnings 0`, `tsgo --noEmit`를 품질 기준으로 쓰고, Core OFF SBOM은 `check_ui_artifact.py ssr ... --retired valtio`로 `valtio` 부재를 확인한다. 공개 업무 HTTP는 GET/POST, loader는 `Api.loadData`, 조회·쓰기는 `Api.useGet`/`Api.usePost`, 폼은 `@myweb/ui/form` `useAppForm`(+Showcase `extendForm`), 상태는 `useState`/`useImmer`/SSR 격리 Zustand, 단위는 `rem` 전용이다.
 - 각 실제 기록에는 case/AC, 단계·실행 방식, 대상/fixture, 조작, 결과, 증거 경로, BLOCKED 사유를 쓴다. 필수 Go smoke 미실행/실패는 Check를 막고 full-run NOT_RUN은 이후 Prove에서 별도로 닫는다.
 - `PASS`=증거 있는 기대 충족, `FAIL`=제품 불일치, `BLOCKED`=환경/승인 미충족, `SKIPPED`=승인된 제외만, `NOT_RUN`=미실행. 준비된 설계 참조가 없으면 `docs/frontend-web/page-design-spec.md`의 양쪽 테마·반응형·포커스 기준을 따른다.
 - V2-001~V2-013 매 Unit 완료 시 결과·검증 증거·독립 Check 판정·잔여 위험을 사용자에게 보고하고 확인한 뒤에만 다음 Unit으로 진행한다. 마지막 Unit도 최종 결과를 보고한다. 운영 컷오버는 별도 명시 승인이 필요하다.
@@ -28,6 +31,7 @@
 | FE-WEB-PUBLIC-002 | AC-01~06 | TC-SHOWCASE-001, TC-SHOWCASE-003, TC-SHOWCASE-002, TC-SHOWCASE-004, TC-ROUTE-001, TC-ROUTE-002, TC-THEME-001 |
 | BE-PLATFORM-005 | AC-01~04 | TC-BEASYNC-010, TC-ROUTE-001, TC-ROUTE-002 |
 | FE-WEB-RELEASE-001 | AC-01~05 | TC-PROVE-001, TC-PROVE-002, TC-PROVE-003, TC-PROVE-004, TC-RELEASE-001 |
+| FE-WEB-START-004 | AC-01~09 | TC-RCTS-001, TC-RCTS-002, TC-RCTS-003, TC-RCTS-004, TC-RCTS-005, TC-RCTS-006, TC-RCTS-007, TC-RCTS-008, TC-RCTS-009 |
 
 | Queue | Unit | AC | TC | 시나리오 실행 행 |
 | --- | --- | --- | --- | --- |
@@ -98,6 +102,15 @@
 | V2-013 | FE-WEB-RELEASE-001 | AC-03 | TC-PROVE-003 | [QA-FE-WEB-RELEASE-001#AC-03](../qa/QA-FE-WEB-RELEASE-001.md#ac-03) |
 | V2-013 | FE-WEB-RELEASE-001 | AC-04 | TC-PROVE-004 | [QA-FE-WEB-RELEASE-001#AC-04](../qa/QA-FE-WEB-RELEASE-001.md#ac-04) |
 | V2-013 | FE-WEB-RELEASE-001 | AC-05 | TC-RELEASE-001 | [QA-FE-WEB-RELEASE-001#AC-05](../qa/QA-FE-WEB-RELEASE-001.md#ac-05) |
+| V2-014 | FE-WEB-START-004 | AC-01 | TC-RCTS-001 | [QA-FE-WEB-START-004#AC-01](../qa/QA-FE-WEB-START-004.md#ac-01) |
+| V2-014 | FE-WEB-START-004 | AC-02 | TC-RCTS-002 | [QA-FE-WEB-START-004#AC-02](../qa/QA-FE-WEB-START-004.md#ac-02) |
+| V2-014 | FE-WEB-START-004 | AC-03 | TC-RCTS-003 | [QA-FE-WEB-START-004#AC-03](../qa/QA-FE-WEB-START-004.md#ac-03) |
+| V2-014 | FE-WEB-START-004 | AC-04 | TC-RCTS-004 | [QA-FE-WEB-START-004#AC-04](../qa/QA-FE-WEB-START-004.md#ac-04) |
+| V2-014 | FE-WEB-START-004 | AC-05 | TC-RCTS-005 | [QA-FE-WEB-START-004#AC-05](../qa/QA-FE-WEB-START-004.md#ac-05) |
+| V2-014 | FE-WEB-START-004 | AC-06 | TC-RCTS-006 | [QA-FE-WEB-START-004#AC-06](../qa/QA-FE-WEB-START-004.md#ac-06) |
+| V2-014 | FE-WEB-START-004 | AC-07 | TC-RCTS-007 | [QA-FE-WEB-START-004#AC-07](../qa/QA-FE-WEB-START-004.md#ac-07) |
+| V2-014 | FE-WEB-START-004 | AC-08 | TC-RCTS-008 | [QA-FE-WEB-START-004#AC-08](../qa/QA-FE-WEB-START-004.md#ac-08) |
+| V2-014 | FE-WEB-START-004 | AC-09 | TC-RCTS-009 | [QA-FE-WEB-START-004#AC-09](../qa/QA-FE-WEB-START-004.md#ac-09) |
 
 ## v2 실행 케이스
 
@@ -145,6 +158,22 @@
 | TC-PROVE-002 | P0 | PY/MANUAL | mixed | <a id="tc-prove-002"></a>4443 TLS, 4101/4102·PostgreSQL 17 `mywebtemplate_test` | API 행에서 secure SID/401·CSP/nonce/테마별 SSR 캐시, BFF/Origin/서명·2계정·회전/429/503/410·PROD docs/sample 금지를 확인한다. 별도 command 행에서 doc_sync_check_pst.py·qa_case_sync_pst.py·validate_project_adapter.py 및 web-quality, web-test, web-compiler-check (@myweb/web run compiler:check); showcase-quality, showcase-test, showcase-compiler-check (@myweb/showcase run compiler:check), 단일 프로필 rule_gate --all --fail-on-warn의 Core 및 Showcase 파일 포함을 확인한다. | API 및 command 각각 PASS. DB 장애 회귀는 격리 풀 고갈/단절 주입에서만, 호스트 PG 클러스터 중단 금지. | output/prove/<run>/{api,command}/ 두 기록 |
 | TC-PROVE-003 | P0 | PY | db | <a id="tc-prove-003"></a>승인된 빈 mywebtemplate_test PG17·migrator/app roles | upgrade head·alembic check, DDL 없는 app 권한, BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1 uv run pytest. | drift 0·수집>0·skip 0·실패 0. SCREEN/API/CMD/DB 근거를 독립 reviewer가 모두 확인해야 운영 승인 요청 가능. | output/prove/<run>/db/ 권한·Alembic·pytest·별도 리뷰 |
 | TC-PROVE-004 | P0 | MANUAL/PY | mixed | <a id="tc-prove-004"></a>TC-PROVE-001~003 모두 PASS + 독립 reviewer PASS + 사용자 명시적 컷오버 승인 | 메인이 최종 pg_dump(0600, pg_restore --list)와 v1 systemd/nginx를 백업하고 라이브 DB `PUBLIC Tc` 하드닝 + 클린 Alembic + 신규 Argon2id 데모 계정을 준비한다. 운영 장애 주입은 하지 않는다. 4종 앱 서비스(`4000/4001/4002/4010`) + 호스트 PostgreSQL 17·전용 nginx·별도 certbot lineage·catch-all 444·/dev 308을 확인한다. Showcase systemd에 BACKEND_ORIGIN 없음·서버/클라 빌드 백엔드 origin 매치 0·실제 SSR/브라우저 호출 0을 대조한다. 분리된 운영 QA 음성 대조는 Origin: https://showcase.hwiserver.duckdns.org → Core BFF POST 403·쓰기/업무 upstream 0이다. Core 로그인과 보호 요청 양성 대조→같은 브라우저에서 운영 Showcase→Core 복귀·로그아웃 순서로 점검한다. | 4000/4001/4002/4010 active·loopback(+PG 17), Core/API/Showcase HTTPS 정상, 정상 healthz/readyz·docs/redoc/openapi/public internal 404·폐쇄 Web login 410·무효 App login 401·Core 테마 동작. PROD SSR/클라 fixture-only·PII/쓰기/백엔드 호출 0·목적지 무관 Showcase 기원 요청 전체 SID 송수신 0. | output/prove/<run>/cutover/ 승인·백업 메타·ss·서비스·nginx -t·인증서 SAN/체인/갱신·native 화면·redacted browser/SSR egress 건수 |
+
+### Step 2 통합 케이스: TC-RCTS-001 ~ TC-RCTS-009
+
+`FE-WEB-START-004`의 AC-01~09에 1:1 대응하는 통합 케이스다. 각 행의 상세 절차와 증거는 [QA-FE-WEB-START-004](../qa/QA-FE-WEB-START-004.md)를 정본으로 하고, 여기서는 요약·추적에 필요한 최소 계약만 기록한다.
+
+| ID | Pri | Auto | execution_mode | Preconditions | Steps | Expected | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TC-RCTS-001 | P0 | VT/MANUAL | command | <a id="tc-rcts-001"></a>`source ./env.sh`, HWI Python·rule-gate skill 설치, Node 26/pnpm | 3개 preset으로 `--preset tanstack-start-rule-preset --all`, `--preset fastapi-backend-rule-preset --preset db-naming-rule-preset --all`, `--all`, `--changed`를 각각 `--fail-on-warn`으로 실행하고, 두 앱과 UI의 `biome check . --error-on-warnings`, `eslint src tests --max-warnings 0`, `tsgo --noEmit`, `doc_sync_check_pst.py`, `qa_case_sync_pst.py`, `validate_project_adapter.py`를 확인한다. 앱별 스캔 수와 FE checklist 39개 항목의 판정·경로:행 근거, review candidate별 처리 이유를 남긴다. RC-04 마커, RC-13의 캐시·URL·폼·UI 소유권, RC-14/15의 상태 격리를 대조한다. RC-29 예산 실측은 008 Prove에서 판정한다. | 네 실행 모두 exit 0(`error=0, warning=0, blocked=0`), 두 앱·UI quality/typecheck 및 doc/QA sync 오류·경고 0, 39개 검토 누락 0, 수동 적용 항목 충족, RC/TS 예외 0건. 기존 BE 예외는 변경하지 않는다. | 명령별 exit·`finding_counts`·manual 39·파일 수 JSON |
+| TC-RCTS-002 | P0 | VT/PY | api | <a id="tc-rcts-002"></a>격리 API·승인된 A/B 계정 | POST 전환 7개·BFF 거절·bodyless delete·소유권·OpenAPI/SDK를 [대조](../qa/QA-FE-WEB-START-004.md#tc-rcts-002)한다. | 미등록 404, 메서드 405, 프레이밍 415에서 upstream 0회. 소유자 데이터 불변, 계약 차이 0. | operation·상태·건수·diff·readback |
+| TC-RCTS-003 | P0 | PY/MANUAL | api | <a id="tc-rcts-003"></a>격리 API와 BFF | 언어 미지정·영어 지정 및 정상/비정상 오류를 [대조](../qa/QA-FE-WEB-START-004.md#tc-rcts-003)한다. | 한국어 기본값, 승인된 오류 필드만 표시, 비공개 진단 0건. | 상태별 투영 결과·요청 ID 대조 |
+| TC-RCTS-004 | P0 | VT/PW | mixed | <a id="tc-rcts-004"></a>Core·지연 응답 | [API facade와 로그인](../qa/QA-FE-WEB-START-004.md#tc-rcts-004)에서 실패·취소·동시 요청·성공을 비교한다. | 공개 3개, 통신 알람 1회, 업무 오류 인라인 1회, 취소 알람 0회, 로딩·캐시 정리 정상. | 타입 검사·알람/요청 건수 |
+| TC-RCTS-005 | P0 | VT/PW | mixed | <a id="tc-rcts-005"></a>A 프로필 2탭, 별도 B 프로필 | [동시 SSR과 A 로그아웃](../qa/QA-FE-WEB-START-004.md#tc-rcts-005)을 확인한다. | A 두 탭의 캐시·알림 초기화, 보호 화면 재진입 차단. B 유지, SSR 교차 0. | SSR·nonce 대조와 탭별 결과 |
+| TC-RCTS-006 | P0 | VT/PW | mixed | <a id="tc-rcts-006"></a>Core·Showcase 폼 | [제출·포커스·한글 조합](../qa/QA-FE-WEB-START-004.md#tc-rcts-006)을 확인한다. | parse 결과 일치, 첫 유효 포커스 대상 선택, 중복·조기 제출 0. | 필드·제출 횟수·IME |
+| TC-RCTS-007 | P0 | PW/VT | mixed | <a id="tc-rcts-007"></a>Showcase 4110 | [9개 경로·33개 섹션](../qa/QA-FE-WEB-START-004.md#tc-rcts-007)과 `#dataclass`를 조작한다. | dev/test/prod 모두 데모 외 통신·Valtio·콘솔 오류 0. | 라우트·섹션·통신 원장 |
+| TC-RCTS-008 | P0 | VT/MANUAL | command | <a id="tc-rcts-008"></a>Core ON/OFF·Showcase | [산출물과 실측](../qa/QA-FE-WEB-START-004.md#tc-rcts-008)을 분리한다. | Go: RC-23 CSS·SSR 및 검사기 회귀 통과. Prove: axe 결과와 Lighthouse 접근성 ≥90·성능 ≥80, coverage ≥70%, Web Vitals·JS 기준 충족. | CSS·SSR 로그와 실측 보고서 |
+| TC-RCTS-009 | P0 | VT/MANUAL | command | <a id="tc-rcts-009"></a>두 앱 build:prod, 체크아웃 밖 Core OFF 사본, 승인된 lock store | Core·Showcase에서 `compiler:check`를 실행해 정확한 Core 8뷰·Showcase 9뷰와 클라이언트 번들에 도달한 `packages/ui/src/{components,form}` 및 Showcase `src/components`, `controls`, `src/lib/form`의 CompileSuccess를 1:1 대조한다. Showcase를 물리 제외한 OFF 사본에서 `install --offline --frozen-lockfile` → `build:prod` → `compiler:check` → `pnpm list --prod --depth Infinity --json` SBOM을 만들고 `ssr ... --sbom ... --retired valtio`를 실행한다. | CompileError·bailout·빈 도달 집합 0, 8/9 뷰 집합 일치, reached form 어댑터 0 누락, OFF 오프라인 빌드 성공, SBOM·산출물에 `valtio` 및 Showcase/rich 자산 0, consumer OFF 데모 URL 404. | compiler JSON·OFF 빌드 로그·SBOM `--retired` 종료값·자산 검사 |
 
 ### 운영 컷오버 전용: TC-PROVE-004
 

@@ -95,5 +95,7 @@ FE-WEB-DASHBOARD와 함께 fixture를 맞춘 뒤 Go-Check한다.
 2026-06-22: Profile notify settings are DB-backed user preferences on `T_USER`; previous process-local memory storage is removed.
 2026-07-11: Profile request-time DDL을 금지하고 명시적 migration source를 사용한다. Dashboard/Profile disjoint patch는 stale snapshot 병합 없이 저장하고, idempotency completion은 생성 트랜잭션에 포함한다.
 
+- 2026-12-12 현재 이 Unit은 **역사 기록**이다. 활성 HTTP/DTO·오류 계약의 정본은 `BE-PLATFORM-004`이며, 공개 operation은 GET/POST만 쓴다(`FE-WEB-START-004`). 아래 v1 시점의 `PUT`/`DELETE` 목록은 그 당시 증거로 보존한다.
+
 ## 18. 관련 문서
 `BE-DASHBOARD`, `FE-WEB-DASHBOARD`, `QA-WEB-BACKEND-SMOKE`.

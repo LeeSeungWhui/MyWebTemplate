@@ -163,6 +163,8 @@ source ./env.sh && cd backend && uv sync --locked && uv run ruff check . && BACK
 - 2026-12-07: 기본 Python 3.15 + CI 3.14 매트릭스(`requires-python >=3.14,<3.16`), `UserAccessLog.py`/`Middleware.py` 소유 편입 및 `_test` DB 가드 확정.
 - 2026-12-08: Check R1에서 `python-jose`/`ecdsa` 무패치 취약점(`PYSEC-2026-4298`, `PYSEC-2026-1325`) 확인 후 사용자 명시 승인으로 `PyJWT 2.15.1` 선제 교체 및 `Auth.py`/`AuthService.py` 6건 위반 해소(`RefreshGraceCache` lifespan 소유 이관 포함)를 본 Unit에 편입해 양쪽 Python `pip-audit --strict` 0건 달성. Check R2 (`079f7363-ddd7-44a6-96e3-51a1b99fc91e`) PASS (`P0 0 / P1 0 / P2 7`), `TC-BEASYNC-002` Alembic 절반은 `BE-PLATFORM-003` AC에 명시 인계, 동시 refresh 원자적 claim·`RefreshGraceCache` Redis 이관·실행 모드 일원화는 `BE-AUTH-004` AC에 명시 인계. 영수증: `output/review/20261208-v2-004-be-platform-002-check-review.md`.
 
+- 2026-12-12: 규칙 정본이 `tanstack-start-rule-preset`(FE) + `fastapi-backend-rule-preset` + `db-naming-rule-preset` 3-preset으로 갱신됐다. 공개 CORS 허용 메서드는 실제 업무 operation에 맞춰 `GET`/`POST`로 좁혀진다(`FE-WEB-START-004` Batch 2). lifespan·PROD docs/redoc/openapi 비공개·loopback 바인드 계약은 변경 없다.
+
 ## 18. 관련 문서
 
 - `docs/index.md`

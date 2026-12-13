@@ -9,23 +9,12 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { canonicalHop, signHop } from '../../src/server/hopSignature.server.ts';
 import { readHopKey } from '../../src/server/originPolicy.server.ts';
-import {
-  apiOrigin,
-  authCookiePair,
-  bffPrefix,
-  check,
-  loginRequest,
-  tasksPath,
-  webOrigin,
-} from './fixtures.mjs';
+import { apiOrigin, authCookiePair, bffPrefix, check, loginRequest, tasksPath, webOrigin } from './fixtures.mjs';
 
 const dashboard = `${bffPrefix}/api/v1/dashboard`;
 const login = `${bffPrefix}/auth/login`;
 const logout = `${bffPrefix}/auth/logout`;
-const vectorsPath = new URL(
-  '../../../../../docs/contracts/hop-signature-v1-vectors.json',
-  import.meta.url,
-);
+const vectorsPath = new URL('../../../../../docs/contracts/hop-signature-v1-vectors.json', import.meta.url);
 
 /** @description 공유 벡터의 두 audience와 IPv4·IPv6·mapped 표현 대조 */
 async function verifyHopVectors() {
@@ -116,10 +105,7 @@ async function verifyRateLimits(tls) {
     const statusList = [];
     for (let attempt = 0; attempt <= 10; attempt += 1) {
       const email = `${randomBytes(8).toString('hex')}@example.invalid`;
-      const body =
-        audience === 'bff-session'
-          ? { username: email, password: 'wrong-password-fixture' }
-          : { email };
+      const body = audience === 'bff-session' ? { username: email, password: 'wrong-password-fixture' } : { email };
       const response = await tls.fetch(path, {
         method: 'POST',
         headers: {
@@ -133,10 +119,7 @@ async function verifyRateLimits(tls) {
       await response.body?.cancel();
       statusList.push(response.status);
       if (response.status !== 429) continue;
-      check(
-        /^\d+$/.test(response.headers.get('retry-after') ?? ''),
-        'retry-after propagates safely',
-      );
+      check(/^\d+$/.test(response.headers.get('retry-after') ?? ''), 'retry-after propagates safely');
       break;
     }
     check(
@@ -161,6 +144,12 @@ async function verifyTrust(tls, { observations, account, setSessionMode }) {
     ['legacy logout', 'POST', `${bffPrefix}/api/v1/auth/logout`, 404],
     ['legacy refresh', 'POST', `${bffPrefix}/api/v1/auth/refresh`, 404],
     ['unexpected method', 'PUT', dashboard, 405],
+    ['legacy detail update', 'PUT', `${dashboard}/42`, 405],
+    ['legacy detail delete', 'DELETE', `${dashboard}/42`, 405],
+    ['legacy profile update', 'PUT', `${bffPrefix}/api/v1/profile/me`, 405],
+    ['action update GET', 'GET', `${dashboard}/42/update`, 405],
+    ['action delete GET', 'GET', `${dashboard}/42/delete`, 405],
+    ['action profile GET', 'GET', `${bffPrefix}/api/v1/profile/me/update`, 405],
     ['unexpected query', 'GET', `${dashboard}?limit=1`, 400],
     ['duplicate query', 'GET', `${dashboard}?page=1&page=2`, 400],
     ['foreign Origin', 'POST', login, 403, 'https://outside.invalid'],
@@ -175,16 +164,10 @@ async function verifyTrust(tls, { observations, account, setSessionMode }) {
       headers: { ...(origin ? { origin } : {}), cookie: accountCookie },
     });
     await response.body?.cancel();
-    check(
-      response.status === expected && !response.headers.has('location'),
-      `boundary ${name}: ${response.status}`,
-    );
+    check(response.status === expected && !response.headers.has('location'), `boundary ${name}: ${response.status}`);
     denied.push({ name, status: response.status });
   }
-  check(
-    (await readObservations(observations)).length === before,
-    'denied requests made no upstream calls',
-  );
+  check((await readObservations(observations)).length === before, 'denied requests made no upstream calls');
   const withoutBearer = await fetch(`${apiOrigin}/api/v1/profile/me`, {
     headers: { cookie: accountCookie },
   });

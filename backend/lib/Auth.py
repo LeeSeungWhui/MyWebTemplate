@@ -403,10 +403,10 @@ async def getCurrentUser(request: Request, token: str | None = Depends(oauth2Sch
         secret = AuthConfig.secretKey
         if not secret:
             logger.error("AuthConfig.secretKey not configured")
-            raise HTTPException(status_code=500, detail="server misconfigured")
+            raise HTTPException(status_code=500)
         if AuthConfig.strictSecretValidation and not isStrongAuthSecret(secret):
             logger.error("AuthConfig.secretKey too weak for strict mode")
-            raise HTTPException(status_code=500, detail="server misconfigured")
+            raise HTTPException(status_code=500)
         payload = decodeAuthToken(token, expectedTokenType="access")
         username = payload["sub"]
         currentAuthVersion = await readCurrentAuthVersion(username)

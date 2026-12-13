@@ -1,42 +1,66 @@
 /**
  * 파일명: src/features/catalog/IconDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-12
  * 설명: 기호 선택에 따라 텍스트 아이콘과 접근 가능 이름을 미리 보는 예제
  */
 
 import { Button } from '@myweb/ui/Button';
 import { Icon } from '@myweb/ui/Icon';
-import { useEasyObjRef } from '../../lib/easy/useEasyObjRef';
+import { type JSX, useState } from 'react';
 
-const iconLabels = { check: '완료 기호', warning: '경고 기호', copy: '복사 기호' };
-const iconNames = ['check', 'warning', 'copy'] as const;
+/** 아이콘 이름 계약 */
+interface IconName {
+  /** 선택 가능한 기호 이름 */
+  name: 'check' | 'warning' | 'copy';
+}
 
-/** @description 기호 선택에 따라 텍스트 아이콘과 접근 가능 이름을 미리 보는 예제 */
-function IconDocs() {
-  const [ui, uiRef] = useEasyObjRef(() => ({ symbol: 'check' as 'check' | 'warning' | 'copy' }));
-  const uiObj = uiRef.current;
+const ICON_NAME_LIST: readonly IconName['name'][] = ['check', 'warning', 'copy'];
+const ICON_LABEL_MAP: { check: string; warning: string; copy: string } = {
+  check: '완료 기호',
+  warning: '경고 기호',
+  copy: '복사 기호',
+};
+
+/**
+ * @description 기호 선택에 따라 텍스트 아이콘과 접근 가능 이름을 미리 보는 예제
+ * @returns 기호 선택 버튼과 미리보기 아이콘
+ * @throws 없음
+ */
+const IconDocs = (): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const [selectedIcon, setSelectedIcon] = useState<IconName['name']>('check');
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <div className="flex flex-wrap items-center gap-3">
       <span className="inline-flex size-11 items-center justify-center rounded-md border border-line bg-page text-heading text-accent">
-        <Icon name={ui.symbol} label={iconLabels[ui.symbol]} />
+        <Icon name={selectedIcon} label={ICON_LABEL_MAP[selectedIcon]} />
       </span>
-      {iconNames.map((name) => (
+      {ICON_NAME_LIST.map((iconName) => (
         <Button
-          key={name}
+          key={iconName}
           type="button"
-          tone="secondary"
+          aria-pressed={selectedIcon === iconName}
           size="sm"
-          aria-pressed={ui.symbol === name}
-          onClick={() => {
-            uiObj.symbol = name;
-          }}
+          tone="secondary"
+          onClick={() => setSelectedIcon(iconName)}
         >
-          <Icon name={name} /> {iconLabels[name]}
+          <Icon name={iconName} /> {ICON_LABEL_MAP[iconName]}
         </Button>
       ))}
     </div>
   );
-}
+};
 
 export { IconDocs };

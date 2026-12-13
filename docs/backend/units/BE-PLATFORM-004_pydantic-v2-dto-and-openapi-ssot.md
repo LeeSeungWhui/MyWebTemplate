@@ -117,6 +117,8 @@ FastAPI 라우터 DTO에서 생성된 `docs/contracts/api-v1.openapi.json`으로
 
 - 응답 envelope 규격(`status`, `message`, `result`, `count?`, `code?`, `requestId`)과 `204` 빈 body를 100% 보존한다.
 - 422 validation 오류 응답에 사용자 비밀번호 원문이나 내부 스택 정보가 절대 포함되지 않는다.
+- **2026-12-12 HTTP 계약(현행 정본):** 공개 업무 operation은 `GET`/`POST`만이다. 갱신은 `POST /api/v1/dashboard/{dataId}/update`, `POST /api/v1/profile/me/update`, `POST /api/v1/sample/tasks/{taskId}/update`, `POST /api/v1/sample/admin/users/{userId}/update`, `POST /api/v1/sample/admin/settings/update`, 삭제는 bodyless `POST /api/v1/dashboard/{dataId}/delete`·`POST /api/v1/sample/tasks/{taskId}/delete`다. `PUT`/`PATCH`/`DELETE` 업무 operation은 0개이고, private `/internal/bff-session/*`는 이미 POST, health/ready는 GET이다.
+- **2026-12-12 오류 정본:** `ServiceError`의 승인 status/code/message만 노출하고 알 수 없는 예외는 정제된 `500`으로 대체한다. 422는 도메인 코드(`AUTH_/DASH_/SAMPLE_422_INVALID_INPUT`, `VALID_422_REQUEST`)를 보존하고 raw `input`/`ctx`를 싣지 않는다. BFF는 이 `{code,message,requestId}`만 새 응답으로 투영하며 임의 메시지·여백 detail은 승인된 상태 fallback으로 바꾼다.
 
 ## 12. 완료 기준
 
@@ -161,6 +163,8 @@ source ./env.sh && cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYW
 - 2026-12-08: `BE-PLATFORM-003` Check R2 인계 — 잔여 기존 라우터 진단(`DashboardRouter.py:72`, `SampleRouter.py:106,290`), 수동 `FASTAPI-BE-033` 3건(`Database.py:152-159,186-190`, `DashboardService.py:43-46`) 정리 및 DB 풀 크기(`pool_size`/`max_overflow`/`pool_timeout`) INI 설정화 검토.
 - 2026-12-08: `BE-AUTH-004` (`V2-006`) Check R2 인계 — ① **R2 `P2-2`:** `backend/query/runtimeState.sql:2,58`의 `clock_timestamp()`·`pg_advisory_xact_lock(2074196001)`을 `DB-NAME-002` 수동 규칙에 맞춰 `CLOCK_TIMESTAMP()`, `PG_ADVISORY_XACT_LOCK(2074196001)`로 대문자화(BE+DB `--all` 0/0/0 마감 시 함께 검증). ② **R2 `P2-3`:** `backend/service/CommonService.py:82-92`의 `/readyz` 설정 오류 분기에서 `db: "down"` 대신 `db: "skipped"`(기존 OpenAPI enum)를 반환하고 `test_runtime_state_policy.py`에 `result.db == "skipped"` 단언을 추가(`/readyz` Pydantic v2 DTO 전환 시 함께 반영).
 - 2026-12-08 (Check R1 FAIL → R2 PASS — `output/review/20261208-v2-007-be-platform-004-check-review.md`): 전 라우터 Pydantic v2 DTO 전환, `OpenAPI.py`/`OpenAPIHelpers.py`/`RequestPayloadValidator.py` 제거, `docs/contracts/api-v1.openapi.json` (OpenAPI 3.1.0 / 31경로 / `/servers` `http://127.0.0.1:4101`) 바이트 일치, Starlette `HTTPException` 표준 envelope 및 `ResponseValidationError` PII 로그 차단, `FASTAPI-BE-031`/`033`·DB 풀 INI 설정·V2-006 R2 `P2-2`/`P2-3`·`dashboard.sql` `CHANGES()`·`ty-baseline.json` 33건 정리 완료. 룰게이트 4종 전부 **0/0/0**(`review_candidates` 0, 추가 suppression 0), 승인 PG 17.12 pytest **749/749**, FE `verify-generated` 17파일 diff 0·Biome·ESLint 25/25·`tsgo`·Vitest 13/13·Compiler 0 error 달성. R2 잔여 `P2-A`(`JsonPayloadRoute.py:25` `(ValueError, RecursionError)` 통합) 및 `P2-B`(`test_openapi_contract.py:189` 중첩 깊이 50만+)는 `BE-AUTH-005` (`V2-008`)에 인계.
+
+- 2026-12-12: 공개 HTTP를 GET/POST로 제한하고 7개 operation을 `/{id}/update`·`/{id}/delete` POST로 교체했다. OpenAPI·생성 SDK를 동시에 재생성해 diff 0을 유지하며, 본 Unit이 HTTP/DTO 계약의 단일 정본이다(`FE-WEB-START-004` Batch 2). 오류 envelope는 BFF safe projection과 짝을 이루며 raw 500 본문·Pydantic `input`/`ctx`는 노출하지 않는다.
 
 ## 18. 관련 문서
 

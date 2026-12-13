@@ -193,7 +193,7 @@ def ensureWebRequestOrigin(
         response = JSONResponse(
             status_code=403,
             content=errorResponse(
-                message=i18nTranslate("error.csrf_required", "CSRF required", loc),
+                message=i18nTranslate("error.csrf_required", "CSRF 토큰이 필요합니다", loc),
                 code="AUTH_403_ORIGIN_REQUIRED",
             ),
         )
@@ -204,7 +204,7 @@ def ensureWebRequestOrigin(
     response = JSONResponse(
         status_code=403,
         content=errorResponse(
-            message=i18nTranslate("error.csrf_required", "CSRF required", loc),
+            message=i18nTranslate("error.csrf_required", "CSRF 토큰이 필요합니다", loc),
             code="AUTH_403_ORIGIN_DENIED",
         ),
     )
@@ -260,7 +260,7 @@ def invalidInputResponse(loc: str, includeAuthHeader: bool = False) -> JSONRespo
         return JSONResponse(
             status_code=422,
             content=errorResponse(
-                message=i18nTranslate("error.invalid_input", "invalid input", loc),
+                message=i18nTranslate("error.invalid_input", "잘못된 입력입니다", loc),
                 code="AUTH_422_INVALID_INPUT",
             ),
             headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
@@ -268,7 +268,7 @@ def invalidInputResponse(loc: str, includeAuthHeader: bool = False) -> JSONRespo
     return JSONResponse(
         status_code=422,
         content=errorResponse(
-            message=i18nTranslate("error.invalid_input", "invalid input", loc),
+            message=i18nTranslate("error.invalid_input", "잘못된 입력입니다", loc),
             code="AUTH_422_INVALID_INPUT",
         ),
         headers={"Cache-Control": "no-store"},
@@ -300,7 +300,7 @@ async def retiredWebCookieRoute() -> JSONResponse:
     """The public Web cookie endpoints are permanently retired."""
     return JSONResponse(
         status_code=410,
-        content=errorResponse(message="Web cookie authentication retired", code="AUTH_410_WEB_COOKIE_RETIRED"),
+        content=errorResponse(message="웹 쿠키 인증은 더 이상 지원하지 않습니다", code="AUTH_410_WEB_COOKIE_RETIRED"),
         headers={"Cache-Control": "no-store"},
     )
 
@@ -332,9 +332,9 @@ async def signup(payload: AuthSignupRequest, request: Request, response: Respons
         mappedResponse = buildMappedErrorResponse(
             errorCode,
             messageByCode={
-                "AUTH_422_INVALID_INPUT": i18nTranslate("error.invalid_input", "invalid input", loc),
-                "AUTH_409_USER_EXISTS": i18nTranslate("auth.user_exists", "user already exists", loc),
-                "AUTH_503_DB_NOT_READY": i18nTranslate("error.db_not_ready", "database not ready", loc),
+                "AUTH_422_INVALID_INPUT": i18nTranslate("error.invalid_input", "잘못된 입력입니다", loc),
+                "AUTH_409_USER_EXISTS": i18nTranslate("auth.user_exists", "이미 가입된 사용자입니다", loc),
+                "AUTH_503_DB_NOT_READY": i18nTranslate("error.db_not_ready", "데이터베이스가 준비되지 않았습니다", loc),
             },
             includeNoStore=True,
         )
@@ -343,7 +343,7 @@ async def signup(payload: AuthSignupRequest, request: Request, response: Respons
         return JSONResponse(
             status_code=500,
             content=errorResponse(
-                message=i18nTranslate("error.server_error", "server error", loc),
+                message=i18nTranslate("error.server_error", "서버 오류가 발생했습니다", loc),
                 code="AUTH_500_SIGNUP_FAILED",
             ),
             headers={"Cache-Control": "no-store"},
@@ -392,7 +392,7 @@ async def requestPasswordReset(payload: PasswordResetRequest, request: Request, 
         return JSONResponse(
             status_code=500,
             content=errorResponse(
-                message=i18nTranslate("error.server_error", "server error", loc),
+                message=i18nTranslate("error.server_error", "서버 오류가 발생했습니다", loc),
                 code="AUTH_500_PASSWORD_RESET_FAILED",
             ),
             headers={"Cache-Control": "no-store"},
@@ -435,7 +435,7 @@ async def completePasswordReset(payload: PasswordResetCompleteRequest, request: 
         return JSONResponse(
             status_code=503,
             content=errorResponse(
-                message=i18nTranslate("error.db_not_ready", "database not ready", loc),
+                message=i18nTranslate("error.db_not_ready", "데이터베이스가 준비되지 않았습니다", loc),
                 code="AUTH_503_DB_NOT_READY",
             ),
             headers={"Cache-Control": "no-store"},
@@ -444,7 +444,7 @@ async def completePasswordReset(payload: PasswordResetCompleteRequest, request: 
         return JSONResponse(
             status_code=500,
             content=errorResponse(
-                message=i18nTranslate("error.server_error", "server error", loc),
+                message=i18nTranslate("error.server_error", "서버 오류가 발생했습니다", loc),
                 code="AUTH_500_PASSWORD_RESET_FAILED",
             ),
             headers={"Cache-Control": "no-store"},
@@ -502,7 +502,7 @@ async def changePassword(payload: PasswordChangeRequest, request: Request, respo
         return JSONResponse(
             status_code=503,
             content=errorResponse(
-                message=i18nTranslate("error.db_not_ready", "database not ready", loc),
+                message=i18nTranslate("error.db_not_ready", "데이터베이스가 준비되지 않았습니다", loc),
                 code="AUTH_503_DB_NOT_READY",
             ),
             headers={"Cache-Control": "no-store"},
@@ -511,7 +511,7 @@ async def changePassword(payload: PasswordChangeRequest, request: Request, respo
         return JSONResponse(
             status_code=500,
             content=errorResponse(
-                message=i18nTranslate("error.server_error", "server error", loc),
+                message=i18nTranslate("error.server_error", "서버 오류가 발생했습니다", loc),
                 code="AUTH_500_PASSWORD_CHANGE_FAILED",
             ),
             headers={"Cache-Control": "no-store"},
@@ -546,7 +546,7 @@ async def appLogin(payload: AuthAppLoginRequest, request: Request, response: Res
         mappedResponse = buildMappedErrorResponse(
             exc,
             messageByCode={
-                "AUTH_503_DB_NOT_READY": i18nTranslate("error.db_not_ready", "database not ready", loc),
+                "AUTH_503_DB_NOT_READY": i18nTranslate("error.db_not_ready", "데이터베이스가 준비되지 않았습니다", loc),
             },
             includeNoStore=True,
         )
@@ -558,7 +558,7 @@ async def appLogin(payload: AuthAppLoginRequest, request: Request, response: Res
     if not authResult:
         return JSONResponse(
             status_code=401,
-            content=errorResponse(message=i18nTranslate("error.invalid_credentials", "invalid credentials", loc), code="AUTH_401_INVALID"),
+            content=errorResponse(message=i18nTranslate("error.invalid_credentials", "아이디 또는 비밀번호가 올바르지 않습니다", loc), code="AUTH_401_INVALID"),
             headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
         )
 
@@ -581,7 +581,7 @@ async def appRefresh(payload: AuthAppRefreshRequest, request: Request, response:
         return JSONResponse(
             status_code=401,
             content=errorResponse(
-                message=i18nTranslate("auth.refresh_missing", "refresh token missing", loc),
+                message=i18nTranslate("auth.refresh_missing", "리프레시 토큰이 없습니다", loc),
                 code="AUTH_401_INVALID",
             ),
             headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
@@ -594,7 +594,7 @@ async def appRefresh(payload: AuthAppRefreshRequest, request: Request, response:
             content=errorResponse(
                 message=i18nTranslate(
                     "auth.state_store_unavailable",
-                    "temporary auth state storage unavailable",
+                    "인증 상태 저장소를 일시적으로 사용할 수 없습니다",
                     loc,
                 ),
                 code="AUTH_503_STATE_STORE",
@@ -606,7 +606,7 @@ async def appRefresh(payload: AuthAppRefreshRequest, request: Request, response:
         return JSONResponse(
             status_code=401,
             content=errorResponse(
-                message=i18nTranslate("auth.refresh_invalid", "invalid refresh token", loc),
+                message=i18nTranslate("auth.refresh_invalid", "유효하지 않은 리프레시 토큰입니다", loc),
                 code="AUTH_401_INVALID",
             ),
             headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
@@ -634,7 +634,7 @@ async def appLogout(request: Request, payload: AuthAppLogoutRequest | SkipJsonSc
             content=errorResponse(
                 message=i18nTranslate(
                     "auth.state_store_unavailable",
-                    "temporary auth state storage unavailable",
+                    "인증 상태 저장소를 일시적으로 사용할 수 없습니다",
                     loc,
                 ),
                 code="AUTH_503_STATE_STORE",

@@ -16,6 +16,8 @@ links:
 
 # QA Scenario: FE-WEB-START-001
 
+- 2026-12-12 supersede: 실행 당시 기록(Easy/px/구 preset 계약)은 역사 증거로 유지한다. 현행 계약은 `tanstack-start-rule-preset`, `Api.loadData`, 7섹션 마커 필수, `rem` 전용이며 [QA-FE-WEB-START-004](QA-FE-WEB-START-004.md)(`TC-RCTS-*`)가 후속 정본이다.
+
 - Unit: `docs/frontend-web/units/FE-WEB-START-001_start-workspace-and-codegen-isolation.md` · Stage 1 / `V2-001`
 - [QA master](../ops/qa-master-test-cases.md) · TC-START-001, TC-START-002, TC-ROUTE-001, TC-ROUTE-002
 - 대상: Core 4100, API 4101, BACKEND_CONFIG=config.test.ini / mywebtemplate_test; 4000/4001/3000 미바인드. Stage 1은 Redis 설치를 요구하지 않는다. `frontend-app/**` 제외.

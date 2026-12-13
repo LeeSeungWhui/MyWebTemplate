@@ -174,6 +174,8 @@ source ./env.sh && cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test uv 
 - 2026-12-08: `BE-PLATFORM-003` Check R1→R2→R3 **PASS**(`P0 0 / P1 0 / P2 3`, 영수증 `output/review/20261208-v2-005-be-platform-003-check-review.md`, `ready_for_prove` 동의). 기존 Sample 런타임이 참조하는 `T_SAMPLE_*` 4개 테이블을 `0001_v2_initial`에 포함해 런타임 DDL 0건과 Sample 테스트 호환을 동시에 충족하기로 확정(PROD 비노출·PII 차단은 `BE-AUTH-004` 소유). 가드된 `python -m db.reset_test_schema` 및 `alembic/env.py` `on_version_apply` `alembic_version` REVOKE hook을 정본 절차로 반영.
 - 2026-12-08 (R3 해소 및 확정): ① **PG 17 전제 (`R-1`) 해소** — 사용자 지시로 호스트 PostgreSQL을 16.15 → **17.12 (`lc_messages=ko_KR.UTF-8`)** 단일 클러스터로 인플레이스 업그레이드(구 PG 16 클러스터·패키지 제거) 완료. PG 17 한국어 로케일에서 드러난 문자열 기반 UNIQUE 판별 결함 4곳을 `Database.isUniqueViolationError` (SQLSTATE `23505` / 드라이버 코드 우선)로 통합하고 R2 `P2-B` 테스트 3건을 보강해 승인 PG 17.12 `pytest` **737/737 (skip 0)** 및 R3 독립 Check PASS 달성. ② **라이브 DB PUBLIC `Tc` (`P2-A`) 확정** — 사용자 승인에 따라 Stage 4 Cutover(`TC-PROVE-004`) 직전에 `REVOKE CONNECT, TEMPORARY ON DATABASE mywebtemplate FROM PUBLIC` + 실제 운영 역할 명시 `GRANT` 적용(`FE-WEB-RELEASE-001` §17 기록). ③ **잠복 결함 (`P2-C`) 인계** — 기존 HEAD의 `AuthService.upsertTokenStateEntry` PG `25P02` 동시성 경로는 `BE-AUTH-004`에 인계.
 
+- 2026-12-12: 스키마·Alembic·`alembic check`·zero runtime DDL 계약은 변경 없이 유지된다. 2026-12-12 전환은 HTTP 메서드·오류 투영에 한정되며 DB 스키마와 마이그레이션 `0001`–`0003`을 바꾸지 않는다(`FE-WEB-START-004`).
+
 ## 18. 관련 문서
 
 - `docs/index.md`

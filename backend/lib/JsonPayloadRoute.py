@@ -3,12 +3,13 @@
 from collections.abc import Callable, Coroutine
 from typing import Any, get_args
 
-from fastapi import Request, Response
+from fastapi import HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
 from dto.Common import JsonPayload
+from lib.I18n import detectLocale, translate
 from lib.Response import errorResponse
 
 
@@ -34,6 +35,15 @@ async def rejectNullJsonPayload(request: Request, payload: JsonPayload | None) -
     """
     if payload is None and await request.body():
         raise RequestValidationError([{"loc": ("body",), "type": "model_type", "msg": "Expected a JSON object"}])
+
+
+async def requireEmptyRequest(request: Request) -> None:
+    """Reject body framing or payload bytes without requiring a media type for empty POSTs."""
+    if "transfer-encoding" in request.headers or request.headers.getlist("content-length") not in ([], ["0"]):
+        raise HTTPException(status_code=415)
+    async for chunk in request.stream():
+        if chunk:
+            raise HTTPException(status_code=415)
 
 
 class JsonPayloadRoute(APIRoute):
@@ -66,6 +76,8 @@ class JsonPayloadRoute(APIRoute):
         """Never echo validation errors, input values or validator context from bodies."""
         return JSONResponse(
             status_code=422,
-            content=errorResponse(message="invalid input", code=self.bodyErrorCode),
+            content=errorResponse(
+                message=translate("error.invalid_input", "잘못된 입력입니다", detectLocale(request)), code=self.bodyErrorCode,
+            ),
             headers={"Cache-Control": "no-store"},
         )

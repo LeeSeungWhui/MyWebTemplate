@@ -66,7 +66,7 @@ def test_missing_state_key_distinguishes_readyz_and_auth_from_database_failure(m
             payload = {"username": DEMO_USER, "password": SYNTHETIC_PASSWORD}
             invalid = await client.post(LOGIN, json=payload)
             assert invalid.status_code == 503 and invalid.json()["code"] == "AUTH_503_RUNTIME_CONFIG"
-            assert invalid.json()["message"] == "runtime state configuration is invalid"
+            assert invalid.json()["message"] == "서버 설정이 올바르지 않습니다"
 
             async def mustNotWrite():
                 pytest.fail("invalid idempotency configuration attempted a write")

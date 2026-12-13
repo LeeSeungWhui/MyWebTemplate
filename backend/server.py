@@ -1,7 +1,7 @@
 """
 파일명: backend/server.py
 작성자: LSH
-갱신일: 2025-11-12
+갱신일: 2026-12-13
 설명: FastAPI 서버 기동, DB/CORS/라우터 전체 초기화 담당
 """
 
@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from configparser import ConfigParser
 from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
@@ -46,11 +47,12 @@ from lib.Middleware import (
     SecurityHeadersMiddleware,
     applyDefaultSecurityHeaders,
     drainUserAccessLogTasks,
+    resolveRequestId,
 )
 from lib.PasswordResetMail import configurePasswordResetMail
-from lib.Response import errorResponse
+from lib.Response import DEFAULT_ERROR_MESSAGE, errorResponse
 from lib.RuntimeState import requireRuntimeStateConfiguration
-from lib.ServiceError import ServiceError, buildMappedErrorResponse
+from lib.ServiceError import SERVICE_ERROR_SPECS, ServiceError, buildMappedErrorResponse
 from lib.UserAccessLog import IpGeoLookup
 
 sqlObserver = None
@@ -258,7 +260,7 @@ app.add_middleware(
     allow_origins=origins,
     allow_origin_regex=allowOriginRegex,
     allow_credentials=allowCredentials,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"]
 )
 
@@ -304,9 +306,16 @@ logger.info("router load done")
 
 @app.exception_handler(ServiceError)
 async def serviceExceptionHandler(request: Request, exc: ServiceError):
-    """Return mapped service errors without exposing driver context."""
+    """Return mapped service errors; unknown codes stay sanitized."""
     response = buildMappedErrorResponse(exc, includeNoStore=True)
-    return response if response is not None else await globalExceptionHandler(request, exc)
+    if response is not None:
+        return response
+    logger.error(json.dumps({
+        "msg": "unmapped_service_error",
+        "requestId": getattr(request.state, "requestId", None),
+        "path": request.url.path,
+    }, ensure_ascii=False))
+    return internalErrorResponse(request)
 
 
 @app.exception_handler(Exception)
@@ -349,24 +358,65 @@ async def responseValidationExceptionHandler(request: Request, exc: ResponseVali
     return internalErrorResponse(request)
 
 
+PUBLIC_STATUS_CODES = {
+    401: "AUTH_401_UNAUTHORIZED",
+    403: "AUTH_403_FORBIDDEN",
+    404: "HTTP_404_NOT_FOUND",
+    405: "HTTP_405_METHOD_NOT_ALLOWED",
+    500: "HTTP_500_INTERNAL",
+}
+PUBLIC_STATUS_MESSAGES = {
+    400: "요청이 올바르지 않습니다",
+    401: "인증이 필요합니다",
+    403: "접근 권한이 없습니다",
+    404: "요청한 리소스를 찾을 수 없습니다",
+    405: "허용되지 않은 요청 방식입니다",
+    409: "요청이 현재 상태와 충돌합니다",
+    410: "지원하지 않는 기능입니다",
+    413: "요청 본문이 너무 큽니다",
+    415: "지원하지 않는 요청 형식입니다",
+    422: "요청 형식이 올바르지 않습니다",
+    429: "요청이 너무 많습니다",
+    500: "서버 오류가 발생했습니다",
+    503: "서비스를 일시적으로 사용할 수 없습니다",
+}
+
+
+def publicStatusDefaults(statusCode: int) -> tuple[str, str]:
+    """Resolve the controlled code and message for an HTTP status."""
+    code = PUBLIC_STATUS_CODES.get(statusCode, f"HTTP_{statusCode}")
+    return code, PUBLIC_STATUS_MESSAGES.get(statusCode, DEFAULT_ERROR_MESSAGE)
+
+
+def errorJsonResponse(
+    request: Request,
+    statusCode: int,
+    content: dict[str, Any],
+    headers: dict[str, str] | None = None,
+) -> JSONResponse:
+    """Deliver one error with its canonical request identity and no-store policy."""
+    requestId = getattr(request.state, "requestId", None)
+    if not isinstance(requestId, str) or not requestId:
+        requestId = resolveRequestId(request.headers.get("X-Request-Id"))
+    content["requestId"] = requestId
+    return applyDefaultSecurityHeaders(JSONResponse(
+        status_code=statusCode,
+        content=content,
+        headers={**(headers or {}), "Cache-Control": "no-store", "X-Request-Id": requestId},
+    ))
+
+
 def internalErrorResponse(request: Request):
     """Return the shared 500 envelope without exception detail."""
-    requestId = getattr(request.state, "requestId", None)
-    content = errorResponse(
-        message="internal server error",
-        result={"path": request.url.path},
-        code="HTTP_500_INTERNAL",
+    return errorJsonResponse(
+        request,
+        500,
+        errorResponse(
+            message="서버 오류가 발생했습니다",
+            result={"path": request.url.path},
+            code="HTTP_500_INTERNAL",
+        ),
     )
-    if requestId:
-        content["requestId"] = requestId
-    return applyDefaultSecurityHeaders(JSONResponse(
-        status_code=500,
-        content=content,
-        headers={
-            "Cache-Control": "no-store",
-            **({"X-Request-Id": requestId} if requestId else {}),
-        },
-    ))
 
 
 def sanitizeValidationErrors(errors: Sequence[dict]) -> list[ValidationIssue]:
@@ -387,87 +437,37 @@ async def requestValidationExceptionHandler(request: Request, exc: RequestValida
     반환값: status=422 표준 JSONResponse
     갱신일: 2026-02-28
     """
-    requestId = getattr(request.state, "requestId", None)
     content = errorResponse(
-        message="invalid request",
+        message="요청 형식이 올바르지 않습니다",
         result=RequestValidationResult(
             path=request.url.path,
             detail=sanitizeValidationErrors(exc.errors()),
         ),
         code="VALID_422_REQUEST",
     )
-    if requestId:
-        content["requestId"] = requestId
-    return applyDefaultSecurityHeaders(JSONResponse(
-        status_code=422,
-        content=content,
-        headers={
-            "Cache-Control": "no-store",
-            **({"X-Request-Id": requestId} if requestId else {}),
-        },
-    ))
+    return errorJsonResponse(request, 422, content)
 
 
 @app.exception_handler(StarletteHTTPException)
 async def httpExceptionHandler(request: Request, exc: StarletteHTTPException):
     """
-    설명: HTTPException을 표준 에러 응답으로 변환하고 401 헤더 보강
-    처리 규칙: detail dict의 message/code를 우선 사용하고 없으면 status 기반 기본 코드를 부여
-    반환값: code/path/detail을 포함한 표준 JSONResponse를 반환
-    갱신일: 2026-02-24
+    설명: HTTPException을 통제된 공개 상태/코드/메시지로 변환하고 401 헤더 보강
+    처리 규칙: 등록된 서비스 코드만 채택하고 임의 detail/내부 문자열은 상태 기본값으로 대체
+    반환값: Allow/WWW-Authenticate/Retry-After를 보존한 표준 JSONResponse
+    갱신일: 2026-12-12
     """
-    headers = dict(getattr(exc, "headers", None) or {})
-    requestId = getattr(request.state, "requestId", None)
-    headers["Cache-Control"] = "no-store"
-    if requestId:
-        headers["X-Request-Id"] = requestId
-
-    # 401은 인증 방식에 맞춰 WWW-Authenticate 헤더를 유지/보강한다.
-    if int(getattr(exc, "status_code", 500) or 500) == 401:
-        headers.setdefault("WWW-Authenticate", "Bearer")
-
     statusCode = int(getattr(exc, "status_code", 500) or 500)
+    if statusCode < 400:
+        statusCode = 500
+    code, message = publicStatusDefaults(statusCode)
     detail = getattr(exc, "detail", None)
-    message = detail if isinstance(detail, str) and detail else "error"
-    publicDetail = detail if isinstance(detail, str) else None
-
-    # detail dict는 공개 허용된 문자열 필드만 정규화한다.
-    code = None
     if isinstance(detail, dict):
-        messageValue = detail.get("message")
-        detailValue = detail.get("detail")
-        codeValue = detail.get("code")
-        if isinstance(messageValue, str) and messageValue:
-            message = messageValue
-        elif isinstance(detailValue, str) and detailValue:
-            message = detailValue
-        if isinstance(detailValue, str):
-            publicDetail = detailValue
-        if isinstance(codeValue, str) and codeValue:
-            code = codeValue
+        spec = SERVICE_ERROR_SPECS.get(detail.get("code") if isinstance(detail.get("code"), str) else "")
+        if spec is not None and spec.statusCode == statusCode:
+            code, message = spec.responseCode, spec.defaultMessage
 
-    if not code:
-        if statusCode == 401:
-            code = "AUTH_401_UNAUTHORIZED"
-        elif statusCode == 403:
-            code = "AUTH_403_FORBIDDEN"
-        elif statusCode == 404:
-            code = "HTTP_404_NOT_FOUND"
-        else:
-            code = f"HTTP_{statusCode}"
-
-    result = {"path": request.url.path}
-    if publicDetail is not None:
-        result["detail"] = publicDetail
-    content = errorResponse(
-        message=message,
-        result=result,
-        code=code,
-    )
-    if requestId:
-        content["requestId"] = requestId
-    return applyDefaultSecurityHeaders(JSONResponse(
-        status_code=statusCode,
-        content=content,
-        headers=headers,
-    ))
+    headers = dict(getattr(exc, "headers", None) or {})
+    if statusCode == 401:
+        headers.setdefault("WWW-Authenticate", "Bearer")
+    content = errorResponse(message=message, result={"path": request.url.path}, code=code)
+    return errorJsonResponse(request, statusCode, content, headers)

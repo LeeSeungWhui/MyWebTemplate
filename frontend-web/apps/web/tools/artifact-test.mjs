@@ -24,12 +24,7 @@ import {
   provisionFixtures,
   sessionOrigin,
 } from '../tests/artifact/fixtures.mjs';
-import {
-  verifyAccountRoutes,
-  verifyHeaders,
-  verifyIsolation,
-  verifyLoginFlow,
-} from '../tests/artifact/flows.mjs';
+import { verifyAccountRoutes, verifyHeaders, verifyIsolation, verifyLoginFlow } from '../tests/artifact/flows.mjs';
 import { verifyShowcasePair } from '../tests/artifact/showcase.mjs';
 import { startTls, webListener, webOrigin } from '../tests/artifact/tls.mjs';
 import { verifyTrust } from '../tests/artifact/trust.mjs';
@@ -55,8 +50,7 @@ const candidates = ['nitro', 'srvx'];
 const requested = process.argv.slice(2);
 const selected = requested.length > 0 ? requested : ['headers', 'isolation', 'trust'];
 const evidenceUnit = selected.includes('dashboard') ? 'fe-web-dashboard-002' : 'fe-web-auth-004';
-const evidence =
-  process.env.MYWEB_ARTIFACT_EVIDENCE_DIR ?? join(repo, 'output/go-check', evidenceUnit);
+const evidence = process.env.MYWEB_ARTIFACT_EVIDENCE_DIR ?? join(repo, 'output/go-check', evidenceUnit);
 const needsBackend = selected.some((mode) => mode !== 'headers');
 const needsBrowser = selected.some((mode) => mode !== 'trust' && mode !== 'adapters');
 const ownedChildren = new Set();
@@ -64,9 +58,7 @@ const ownedChildren = new Set();
 /** @description 전용 HTTP·TLS 포트 및 제품 운영 포트의 다른 리스너 감지 */
 function assertPortsFree() {
   const lines = execFileSync('ss', ['-ltnH'], { encoding: 'utf8' }).trim().split('\n');
-  const occupied = lines.some((line) =>
-    guardedPorts.has(Number(line.trim().split(/\s+/)[3]?.split(':').at(-1))),
-  );
+  const occupied = lines.some((line) => guardedPorts.has(Number(line.trim().split(/\s+/)[3]?.split(':').at(-1))));
   check(!occupied, 'a guarded TCP port is already listening');
 }
 
@@ -82,10 +74,7 @@ function start(command, args, cwd, env) {
 /** @description 지정한 실제 준비 상태가 돌아올 때까지 실행 소유 프로세스 확인 */
 async function awaitHttp(child, url, label, status = 200) {
   for (let attempt = 0; attempt < 60; attempt += 1) {
-    check(
-      child.pid && child.exitCode === null && child.signalCode === null,
-      `${label} did not start`,
-    );
+    check(child.pid && child.exitCode === null && child.signalCode === null, `${label} did not start`);
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(750) });
       await response.body?.cancel();
@@ -186,15 +175,9 @@ async function setSessionMode(mode) {
     return;
   }
   const fault = mode === 'db-fault';
-  const args = fault
-    ? [join(app, 'tests/artifact/session-db-fault.py')]
-    : ['-m', 'internal.session_router'];
+  const args = fault ? [join(app, 'tests/artifact/session-db-fault.py')] : ['-m', 'internal.session_router'];
   session = start(python, args, backendDir, { ...backendEnv, PYTHONPATH: backendDir });
-  await awaitHttp(
-    session,
-    sessionOrigin + (fault ? '/healthz' : '/readyz'),
-    `session listener (${mode})`,
-  );
+  await awaitHttp(session, sessionOrigin + (fault ? '/healthz' : '/readyz'), `session listener (${mode})`);
   if (fault) await awaitHttp(session, `${sessionOrigin}/readyz`, 'exhausted PostgreSQL pool', 503);
 }
 
@@ -214,10 +197,7 @@ async function verifyProdStartup(executable, env) {
     const child = start(process.execPath, [executable], app, { ...env, ...overrides });
     try {
       const [code] = await once(child, 'exit', { signal: AbortSignal.timeout(4_000) });
-      check(
-        Number.isInteger(code) && code !== 0 && webListeners().length === 0,
-        `prod startup rejects ${name}`,
-      );
+      check(Number.isInteger(code) && code !== 0 && webListeners().length === 0, `prod startup rejects ${name}`);
     } finally {
       await stop(child);
     }
@@ -229,10 +209,7 @@ async function verifyProdStartup(executable, env) {
 async function withArtifact(target, run) {
   const root = join(app, 'dist', target);
   const { adapter } = JSON.parse(await readFile(join(root, 'compiler-report.json'), 'utf8'));
-  check(
-    candidates.includes(adapter) && (target === 'prod' || target === adapter),
-    'built adapter identity',
-  );
+  check(candidates.includes(adapter) && (target === 'prod' || target === adapter), 'built adapter identity');
   const entry = adapter === 'nitro' ? 'nitro/server/index.mjs' : 'server/srvxEntry.js';
   const publicDir = join(root, adapter === 'nitro' ? 'nitro/public' : 'client');
   const executable = join(root, entry);
@@ -315,8 +292,7 @@ let failed = false;
 
 try {
   check(
-    new Set(selected).size === selected.length &&
-      selected.every((mode) => knownModes.includes(mode)),
+    new Set(selected).size === selected.length && selected.every((mode) => knownModes.includes(mode)),
     'unknown or repeated artifact mode',
   );
   assertPortsFree();
@@ -335,17 +311,7 @@ try {
     );
     backend = start(
       python,
-      [
-        '-m',
-        'uvicorn',
-        'server:app',
-        '--host',
-        '127.0.0.1',
-        '--port',
-        '4101',
-        '--no-access-log',
-        '--no-proxy-headers',
-      ],
+      ['-m', 'uvicorn', 'server:app', '--host', '127.0.0.1', '--port', '4101', '--no-access-log', '--no-proxy-headers'],
       backendDir,
       backendEnv,
     );
@@ -389,17 +355,11 @@ try {
         }),
       isolation: async () => {
         const ssr = await measure(() => verifyIsolation(tls, accounts.slice(0, 2)));
-        const browserFlow = await measure(() =>
-          verifyLoginFlow(observedBrowser, accounts[0], true),
-        );
+        const browserFlow = await measure(() => verifyLoginFlow(observedBrowser, accounts[0], true));
         const accountRoutes = await measure(() =>
-          verifyAccountRoutes(tls, observedBrowser, accounts[2], (...values) =>
-            dbOperation('reset-token', values),
-          ),
+          verifyAccountRoutes(tls, observedBrowser, accounts[2], (...values) => dbOperation('reset-token', values)),
         );
-        const passed = [ssr, browserFlow, accountRoutes].every(
-          (result) => result.status === 'PASS',
-        );
+        const passed = [ssr, browserFlow, accountRoutes].every((result) => result.status === 'PASS');
         return {
           status: passed ? 'PASS' : 'FAIL',
           ssr,
@@ -416,10 +376,7 @@ try {
       ime: () => verifyLoginFlow(observedBrowser, accounts[0], true),
       'login-list-filter-logout': () => verifyLoginFlow(observedBrowser, accounts[0]),
       adapters: async () => {
-        check(
-          report.candidates[artifact.adapter]?.status === 'PASS',
-          'selected adapter candidate status',
-        );
+        check(report.candidates[artifact.adapter]?.status === 'PASS', 'selected adapter candidate status');
         return {
           assets: await verifyAssets(artifact.publicDir),
           drain: await verifyDrain(artifact.web, artifact.observations, accounts[0]),
@@ -439,12 +396,8 @@ try {
         '/dashboard/tasks',
         '/dashboard/settings',
       ];
-      const fullRun = ['headers', 'isolation', 'dashboard'].every((mode) =>
-        selected.includes(mode),
-      );
-      const missingRoutes = fullRun
-        ? allRoutes.filter((path) => !details.paths.includes(path))
-        : [];
+      const fullRun = ['headers', 'isolation', 'dashboard'].every((mode) => selected.includes(mode));
+      const missingRoutes = fullRun ? allRoutes.filter((path) => !details.paths.includes(path)) : [];
       const pass = details.documents > 0 && details.violations === 0 && missingRoutes.length === 0;
       report.coreCsp = { status: pass ? 'PASS' : 'FAIL', ...details, missingRoutes };
       failed ||= !pass;
@@ -455,12 +408,7 @@ try {
   report.environment = { status: 'BLOCKED', reason: describe(error) };
 } finally {
   const cleanupErrors = [];
-  for (const action of [
-    () => browser?.close(),
-    () => tls?.close(),
-    () => stop(session),
-    () => stop(backend),
-  ]) {
+  for (const action of [() => browser?.close(), () => tls?.close(), () => stop(session), () => stop(backend)]) {
     try {
       await action();
     } catch (error) {
@@ -469,10 +417,7 @@ try {
   }
   try {
     if (accounts)
-      report.fixtureCleanup = dbOperation('restore', [
-        accounts.map((account) => account.username),
-        baseline,
-      ]);
+      report.fixtureCleanup = dbOperation('restore', [accounts.map((account) => account.username), baseline]);
     if (preflightPassed) assertPortsFree();
     check(ownedChildren.size === 0, 'owned child process remains');
     if (originalHygiene)

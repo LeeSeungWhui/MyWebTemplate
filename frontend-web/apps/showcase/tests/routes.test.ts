@@ -51,23 +51,20 @@ test.each([
   ['/sample/portfolio', '리포트 제안서', '샘플'],
   ['/portfolio', 'Weekly Pulse', '포트폴리오'],
   ['/component', '컴포넌트 카탈로그', '컴포넌트'],
-])(
-  'renders real fixture content and the correct current link for %s',
-  async (path, marker, label) => {
-    const html = await renderPage(path);
-    expect(html).toContain(marker);
-    expect(html.match(/<header\b/g) ?? []).toHaveLength(1);
-    expect(html.match(/<main\b/g) ?? []).toHaveLength(1);
-    expect(html.match(/href="#main-content"/g) ?? []).toHaveLength(1);
-    expect(mainOf(html)).toMatch(/<main\b[^>]*id="main-content"[^>]*>/);
-    const current = [...headerOf(html).matchAll(/<a\b[^>]*aria-current="page"[^>]*>([^<]+)<\/a>/g)];
-    expect(current.map(([, text]) => text)).toEqual([label]);
-    if (path !== '/') {
-      expect(current[0][0]).toContain('aria-[current=page]:font-semibold');
-      expect(current[0][0]).toContain('aria-[current=page]:text-accent');
-    }
-  },
-);
+])('renders real fixture content and the correct current link for %s', async (path, marker, label) => {
+  const html = await renderPage(path);
+  expect(html).toContain(marker);
+  expect(html.match(/<header\b/g) ?? []).toHaveLength(1);
+  expect(html.match(/<main\b/g) ?? []).toHaveLength(1);
+  expect(html.match(/href="#main-content"/g) ?? []).toHaveLength(1);
+  expect(mainOf(html)).toMatch(/<main\b[^>]*id="main-content"[^>]*>/);
+  const current = [...headerOf(html).matchAll(/<a\b[^>]*aria-current="page"[^>]*>([^<]+)<\/a>/g)];
+  expect(current.map(([, text]) => text)).toEqual([label]);
+  if (path !== '/') {
+    expect(current[0][0]).toContain('aria-[current=page]:font-semibold');
+    expect(current[0][0]).toContain('aria-[current=page]:text-accent');
+  }
+});
 
 test('home separates the five numbered samples from its reference destinations', async () => {
   const main = mainOf(await renderPage('/'));
@@ -84,10 +81,7 @@ test('home separates the five numbered samples from its reference destinations',
     '/portfolio',
   ]);
   expect(
-    Array.from(
-      main.matchAll(/<span\b[^>]*aria-hidden="true"[^>]*>(0[1-5])<\/span>/g),
-      ([, number]) => number,
-    ),
+    Array.from(main.matchAll(/<span\b[^>]*aria-hidden="true"[^>]*>(0[1-5])<\/span>/g), ([, number]) => number),
   ).toEqual(['01', '02', '03', '04', '05']);
   expect(main).toMatch(/href="\/sample"[^>]*>전체 보기 →<\/a>/);
   expect(main).toContain('>컴포넌트 카탈로그</span>');

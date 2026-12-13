@@ -19,9 +19,7 @@ import { readObservations } from './trust.mjs';
 async function verifyAssets(publicDir) {
   const entries = await readdir(publicDir);
   check(
-    !entries.some((name) =>
-      ['compiler-report.json', 'nitro', 'nitro.json', 'server'].includes(name),
-    ),
+    !entries.some((name) => ['compiler-report.json', 'nitro', 'nitro.json', 'server'].includes(name)),
     'private build artifacts must not be served as static assets',
   );
   const built = (await readdir(join(publicDir, 'assets'))).sort();
@@ -41,10 +39,7 @@ async function verifyAssets(publicDir) {
       let bytes = 0;
       for await (const chunk of response.body) bytes += chunk.byteLength;
       const contentType = response.headers.get('content-type') ?? '';
-      check(
-        response.status === 200 && mime.test(contentType) && bytes > 0,
-        'static asset status/MIME',
-      );
+      check(response.status === 200 && mime.test(contentType) && bytes > 0, 'static asset status/MIME');
       return { path, status: response.status, contentType, bytes };
     }),
   );
@@ -70,9 +65,7 @@ async function waitFor(predicate, reason) {
 
 /** @description SIGTERM 이후 실제 진행 중인 BFF 로그인 응답과 개별 쿠키 헤더 보존 */
 async function verifyDrain(web, observations, account) {
-  const requestBody = Buffer.from(
-    JSON.stringify({ username: account.username, password: account.password }),
-  );
+  const requestBody = Buffer.from(JSON.stringify({ username: account.username, password: account.password }));
   const before = (await readObservations(observations)).length;
   const result = Promise.withResolvers();
   // The response may fail before both drain preconditions are observed.
@@ -103,9 +96,7 @@ async function verifyDrain(web, observations, account) {
             names.join(',') === '__Host-sid' &&
             cookies.every(
               (cookie) =>
-                !cookie.includes(',') &&
-                /;\s*HttpOnly(?:;|$)/i.test(cookie) &&
-                /;\s*Secure(?:;|$)/i.test(cookie),
+                !cookie.includes(',') && /;\s*HttpOnly(?:;|$)/i.test(cookie) && /;\s*Secure(?:;|$)/i.test(cookie),
             ),
         });
       });
@@ -124,15 +115,9 @@ async function verifyDrain(web, observations, account) {
     void exit.catch(() => {});
     const started = performance.now();
     check(web.kill('SIGTERM'), 'SIGTERM delivery');
-    await waitFor(
-      () => webListeners().length === 0,
-      'web kept accepting connections after SIGTERM',
-    );
+    await waitFor(() => webListeners().length === 0, 'web kept accepting connections after SIGTERM');
     const [response, [exitCode, exitSignal]] = await Promise.all([result.promise, exit]);
-    check(
-      response.httpStatus === 204 && response.complete,
-      'active login response truncated by SIGTERM',
-    );
+    check(response.httpStatus === 204 && response.complete, 'active login response truncated by SIGTERM');
     check(response.secureSidCookie, 'single secure HttpOnly SID on the wire');
     check(exitCode === 0 && exitSignal === null, 'adapter graceful exit code');
     return {

@@ -1,11 +1,15 @@
 /**
  * 파일명: src/routes/reset-password/-loader.ts
  * 작성자: LSH
- * 갱신일: 2026-12-08
- * 설명: 서버 조회 없이 렌더링하는 공개 인증 로더
+ * 갱신일: 2026-12-12
+ * 설명: 조회가 필요 없는 비밀번호 재설정 완료 로더
  */
 
-/** @description 브라우저와 서버에서 동일한 정적 폼 초기화 */
-function loadResetPassword(): void {}
+/**
+ * @description 재설정 완료 화면의 서버 데이터 사전 조회 없음
+ * @returns 없음
+ * @throws 없음
+ */
+const loadResetPassword = (): void => {};
 
 export { loadResetPassword };

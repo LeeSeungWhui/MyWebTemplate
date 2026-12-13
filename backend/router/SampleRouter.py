@@ -1,13 +1,13 @@
 """
 파일명: backend/router/SampleRouter.py
 작성자: LSH
-갱신일: 2026-04-08
+갱신일: 2026-12-13
 설명: 공개 sample 페이지용 DB 연동 API 라우터
 """
 
 from typing import Annotated
 
-from fastapi import APIRouter, Header, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from dto.Common import PageQuery, SuccessResponse, apiResponses
@@ -31,9 +31,11 @@ from dto.Sample import (
     SampleTaskWriteRequest,
 )
 
-from lib.JsonPayloadRoute import JsonPayloadRoute
+from lib.I18n import detectLocale
+from lib.JsonPayloadRoute import JsonPayloadRoute, requireEmptyRequest
 from lib.Response import successResponse
 from lib.ServiceError import buildMappedErrorResponse
+from router.AuthRouter import ensureWebRequestOrigin
 from service import SampleService
 
 class SamplePayloadRoute(JsonPayloadRoute):
@@ -43,6 +45,9 @@ class SamplePayloadRoute(JsonPayloadRoute):
 router = APIRouter(prefix="/api/v1/sample", tags=["sample"], route_class=SamplePayloadRoute)
 formsRouter = APIRouter(prefix="/forms", tags=["sample"], route_class=SamplePayloadRoute)
 adminRouter = APIRouter(prefix="/admin", tags=["sample"], route_class=SamplePayloadRoute)
+taskActionRouter = APIRouter(prefix="/tasks", tags=["sample"], route_class=SamplePayloadRoute)
+adminUserActionRouter = APIRouter(prefix="/users", tags=["sample"], route_class=SamplePayloadRoute)
+adminSettingsActionRouter = APIRouter(prefix="/settings", tags=["sample"], route_class=SamplePayloadRoute)
 
 
 def handleSampleError(exc: Exception) -> JSONResponse:
@@ -163,8 +168,9 @@ async def createSampleTask(payload: SampleTaskWriteRequest, response: Response,
         return handleSampleError(exc)
 
 
-@router.put("/tasks/{taskId}", response_model=SuccessResponse[SampleTaskItem],
-            response_model_exclude_unset=True, responses=apiResponses(400, 404, 422, 503))
+@taskActionRouter.post("/{taskId}/update", response_model=SuccessResponse[SampleTaskItem],
+                       response_model_exclude_unset=True, responses=apiResponses(400, 404, 422, 503),
+                       operation_id="updateSampleTask_api_v1_sample_tasks__taskId__update_post")
 async def updateSampleTask(taskId: int, payload: SampleTaskPatchRequest, response: Response):
     """
     설명: 공개 sample 업무 단건 수정
@@ -179,14 +185,19 @@ async def updateSampleTask(taskId: int, payload: SampleTaskPatchRequest, respons
         return handleSampleError(exc)
 
 
-@router.delete("/tasks/{taskId}", response_model=SuccessResponse[SampleTaskDeleteResult],
-               response_model_exclude_unset=True, responses=apiResponses(404, 422, 503))
-async def deleteSampleTask(taskId: int, response: Response):
+@taskActionRouter.post("/{taskId}/delete", response_model=SuccessResponse[SampleTaskDeleteResult],
+                       response_model_exclude_unset=True, responses=apiResponses(403, 404, 415, 422, 503),
+                       dependencies=[Depends(requireEmptyRequest)],
+                       operation_id="deleteSampleTask_api_v1_sample_tasks__taskId__delete_post")
+async def deleteSampleTask(taskId: int, request: Request, response: Response):
     """
     설명: 공개 sample 업무 단건 삭제
     반환값: 삭제된 ID 메타를 담은 successResponse(message=deleted)
-    갱신일: 2026-03-06
+    갱신일: 2026-12-13
     """
+    originError = ensureWebRequestOrigin(request, detectLocale(request), required=False)
+    if originError is not None:
+        return originError
     try:
         result = await SampleService.deleteSampleTask(taskId)
         response.headers["Cache-Control"] = "no-store"
@@ -279,8 +290,9 @@ async def createSampleAdminUser(payload: SampleAdminUserWriteRequest, response: 
         return handleSampleError(exc)
 
 
-@adminRouter.put("/users/{userId}", response_model=SuccessResponse[SampleAdminUserItem],
-                 response_model_exclude_unset=True, responses=apiResponses(400, 404, 422, 503))
+@adminUserActionRouter.post("/{userId}/update", response_model=SuccessResponse[SampleAdminUserItem],
+                            response_model_exclude_unset=True, responses=apiResponses(400, 404, 422, 503),
+                            operation_id="updateSampleAdminUser_api_v1_sample_admin_users__userId__update_post")
 async def updateSampleAdminUser(userId: int, payload: SampleAdminUserPatchRequest, response: Response):
     """
     설명: 공개 sample 관리자 사용자 단건 수정
@@ -311,8 +323,9 @@ async def getSampleAdminSettings(response: Response):
         return handleSampleError(exc)
 
 
-@adminRouter.put("/settings", response_model=SuccessResponse[SampleAdminSettingsResult],
-                 response_model_exclude_unset=True, responses=apiResponses(400, 422, 503))
+@adminSettingsActionRouter.post("/update", response_model=SuccessResponse[SampleAdminSettingsResult],
+                                response_model_exclude_unset=True, responses=apiResponses(400, 422, 503),
+                                operation_id="updateSampleAdminSettings_api_v1_sample_admin_settings_update_post")
 async def updateSampleAdminSettings(payload: SampleAdminSettingsUpdateRequest, response: Response):
     """
     설명: 공개 sample 관리자 시스템 설정 저장
@@ -327,5 +340,8 @@ async def updateSampleAdminSettings(payload: SampleAdminSettingsUpdateRequest, r
         return handleSampleError(exc)
 
 
+router.include_router(taskActionRouter)
 router.include_router(formsRouter)
+adminRouter.include_router(adminUserActionRouter)
+adminRouter.include_router(adminSettingsActionRouter)
 router.include_router(adminRouter)

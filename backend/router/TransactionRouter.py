@@ -56,14 +56,14 @@ async def testUniqueViolation(user=Depends(getCurrentUser)):
             return JSONResponse(
                 status_code=409,
                 content=errorResponse(
-                    message="unique constraint violation",
+                    message="고유 제약 조건을 위반했습니다",
                     code="TX_409_UNIQUE",
                 ),
             )
         return JSONResponse(
             status_code=500,
             content=errorResponse(
-                message="transaction test failed",
+                message="트랜잭션 테스트에 실패했습니다",
                 code="TX_500_INTERNAL",
             ),
         )

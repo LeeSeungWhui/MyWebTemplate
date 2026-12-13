@@ -17,9 +17,7 @@ const dashboardFault = process.env.MYWEB_QA_DASHBOARD_FAULT;
 globalThis.fetch = (input, init) => {
   const target = new URL(input instanceof Request ? input.url : String(input));
   if (target.origin === apiOrigin || target.origin === sessionOrigin) {
-    const headers = new Headers(
-      init?.headers ?? (input instanceof Request ? input.headers : undefined),
-    );
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
     const audience = target.origin === apiOrigin ? 'public-api' : 'bff-session';
     const names = [
       'x-request-id',

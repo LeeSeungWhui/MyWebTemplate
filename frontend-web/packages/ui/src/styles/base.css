@@ -1,36 +1,41 @@
 /**
  * 파일명: src/styles/base.css
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-13
  * 설명: 공통 색상·레이아웃 토큰 및 포커스·오버레이 스타일
  */
 
 @theme {
-  --spacing: 4px;
-  --spacing-header: 64px;
+  --spacing: 0.25rem;
+  --spacing-header: 4rem;
   --breakpoint-*: initial;
   --breakpoint-tablet: 768px;
   --breakpoint-desktop: 1280px;
   --breakpoint-wide: 1468px;
-  --container-shell: 1468px;
-  --container-content: 1160px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --text-xs: 12px;
-  --text-xs--line-height: 16px;
-  --text-sm: 14px;
-  --text-sm--line-height: 20px;
-  --text-base: 16px;
-  --text-base--line-height: 24px;
-  --text-lg: 18px;
-  --text-lg--line-height: 26px;
-  --text-heading: 24px;
-  --text-heading--line-height: 32px;
-  --text-title: 36px;
-  --text-title--line-height: 44px;
-  --text-display: 56px;
-  --text-display--line-height: 64px;
+  --container-shell: 91.75rem;
+  --container-content: 72.5rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --shadow-xs: 0 0.0625rem 0.125rem 0 rgb(0 0 0 / 0.05);
+  --shadow-sm: 0 0.0625rem 0.1875rem 0 rgb(0 0 0 / 0.1), 0 0.0625rem 0.125rem -0.0625rem rgb(0 0 0 / 0.1);
+  --shadow-md: 0 0.25rem 0.375rem -0.0625rem rgb(0 0 0 / 0.1), 0 0.125rem 0.25rem -0.125rem rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 0.625rem 0.9375rem -0.1875rem rgb(0 0 0 / 0.1), 0 0.25rem 0.375rem -0.25rem rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 1.25rem 1.5625rem -0.3125rem rgb(0 0 0 / 0.1), 0 0.5rem 0.625rem -0.375rem rgb(0 0 0 / 0.1);
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.625rem;
+  --text-heading: 1.5rem;
+  --text-heading--line-height: 2rem;
+  --text-title: 2.25rem;
+  --text-title--line-height: 2.75rem;
+  --text-display: 3.5rem;
+  --text-display--line-height: 4rem;
 }
 
 @theme inline {
@@ -191,7 +196,7 @@
 
   :focus-visible {
     outline: 2px solid var(--focus);
-    outline-offset: 3px;
+    outline-offset: 0.1875rem;
   }
 
   dialog[data-variant="drawer"] {
@@ -226,7 +231,7 @@
 
   dialog[data-variant="modal"] {
     opacity: 0;
-    transform: translateY(12px) scale(0.98);
+    transform: translateY(0.75rem) scale(0.98);
     transition:
       transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
       opacity 200ms ease,
@@ -275,14 +280,14 @@
 
     dialog[data-variant="modal"][open] {
       opacity: 0;
-      transform: translateY(12px) scale(0.98);
+      transform: translateY(0.75rem) scale(0.98);
     }
   }
 
   @keyframes myweb-toast-in {
     from {
       opacity: 0;
-      transform: translateY(12px);
+      transform: translateY(0.75rem);
     }
 
     to {

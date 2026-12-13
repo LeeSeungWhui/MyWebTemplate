@@ -2369,48 +2369,6 @@ export type DataTemplateStatsApiV1DashboardStatsGetResponses = {
 
 export type DataTemplateStatsApiV1DashboardStatsGetResponse = DataTemplateStatsApiV1DashboardStatsGetResponses[keyof DataTemplateStatsApiV1DashboardStatsGetResponses];
 
-export type DeleteDataTemplateApiV1DashboardDataIdDeleteData = {
-    body?: never;
-    path: {
-        /**
-         * Dataid
-         */
-        dataId: number;
-    };
-    query?: never;
-    url: '/api/v1/dashboard/{dataId}';
-};
-
-export type DeleteDataTemplateApiV1DashboardDataIdDeleteErrors = {
-    /**
-     * Unauthorized
-     */
-    401: ErrorResponse;
-    /**
-     * Not Found
-     */
-    404: ErrorResponse;
-    /**
-     * Unprocessable Content
-     */
-    422: ErrorResponse;
-    /**
-     * Service Unavailable
-     */
-    503: ErrorResponse;
-};
-
-export type DeleteDataTemplateApiV1DashboardDataIdDeleteError = DeleteDataTemplateApiV1DashboardDataIdDeleteErrors[keyof DeleteDataTemplateApiV1DashboardDataIdDeleteErrors];
-
-export type DeleteDataTemplateApiV1DashboardDataIdDeleteResponses = {
-    /**
-     * Successful Response
-     */
-    200: DashboardDeleteResponse;
-};
-
-export type DeleteDataTemplateApiV1DashboardDataIdDeleteResponse = DeleteDataTemplateApiV1DashboardDataIdDeleteResponses[keyof DeleteDataTemplateApiV1DashboardDataIdDeleteResponses];
-
 export type GetDataTemplateDetailApiV1DashboardDataIdGetData = {
     body?: never;
     path: {
@@ -2453,7 +2411,7 @@ export type GetDataTemplateDetailApiV1DashboardDataIdGetResponses = {
 
 export type GetDataTemplateDetailApiV1DashboardDataIdGetResponse = GetDataTemplateDetailApiV1DashboardDataIdGetResponses[keyof GetDataTemplateDetailApiV1DashboardDataIdGetResponses];
 
-export type UpdateDataTemplateApiV1DashboardDataIdPutData = {
+export type UpdateDataTemplateApiV1DashboardDataIdUpdatePostData = {
     body: DashboardPatchRequest;
     path: {
         /**
@@ -2462,10 +2420,10 @@ export type UpdateDataTemplateApiV1DashboardDataIdPutData = {
         dataId: number;
     };
     query?: never;
-    url: '/api/v1/dashboard/{dataId}';
+    url: '/api/v1/dashboard/{dataId}/update';
 };
 
-export type UpdateDataTemplateApiV1DashboardDataIdPutErrors = {
+export type UpdateDataTemplateApiV1DashboardDataIdUpdatePostErrors = {
     /**
      * Bad Request
      */
@@ -2488,16 +2446,58 @@ export type UpdateDataTemplateApiV1DashboardDataIdPutErrors = {
     503: ErrorResponse;
 };
 
-export type UpdateDataTemplateApiV1DashboardDataIdPutError = UpdateDataTemplateApiV1DashboardDataIdPutErrors[keyof UpdateDataTemplateApiV1DashboardDataIdPutErrors];
+export type UpdateDataTemplateApiV1DashboardDataIdUpdatePostError = UpdateDataTemplateApiV1DashboardDataIdUpdatePostErrors[keyof UpdateDataTemplateApiV1DashboardDataIdUpdatePostErrors];
 
-export type UpdateDataTemplateApiV1DashboardDataIdPutResponses = {
+export type UpdateDataTemplateApiV1DashboardDataIdUpdatePostResponses = {
     /**
      * Successful Response
      */
     200: DashboardItemResponse;
 };
 
-export type UpdateDataTemplateApiV1DashboardDataIdPutResponse = UpdateDataTemplateApiV1DashboardDataIdPutResponses[keyof UpdateDataTemplateApiV1DashboardDataIdPutResponses];
+export type UpdateDataTemplateApiV1DashboardDataIdUpdatePostResponse = UpdateDataTemplateApiV1DashboardDataIdUpdatePostResponses[keyof UpdateDataTemplateApiV1DashboardDataIdUpdatePostResponses];
+
+export type DeleteDataTemplateApiV1DashboardDataIdDeletePostData = {
+    body?: never;
+    path: {
+        /**
+         * Dataid
+         */
+        dataId: number;
+    };
+    query?: never;
+    url: '/api/v1/dashboard/{dataId}/delete';
+};
+
+export type DeleteDataTemplateApiV1DashboardDataIdDeletePostErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteDataTemplateApiV1DashboardDataIdDeletePostError = DeleteDataTemplateApiV1DashboardDataIdDeletePostErrors[keyof DeleteDataTemplateApiV1DashboardDataIdDeletePostErrors];
+
+export type DeleteDataTemplateApiV1DashboardDataIdDeletePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: DashboardDeleteResponse;
+};
+
+export type DeleteDataTemplateApiV1DashboardDataIdDeletePostResponse = DeleteDataTemplateApiV1DashboardDataIdDeletePostResponses[keyof DeleteDataTemplateApiV1DashboardDataIdDeletePostResponses];
 
 export type GetMyProfileApiV1ProfileMeGetData = {
     body?: never;
@@ -2532,14 +2532,14 @@ export type GetMyProfileApiV1ProfileMeGetResponses = {
 
 export type GetMyProfileApiV1ProfileMeGetResponse = GetMyProfileApiV1ProfileMeGetResponses[keyof GetMyProfileApiV1ProfileMeGetResponses];
 
-export type UpdateMyProfileApiV1ProfileMePutData = {
+export type UpdateMyProfileApiV1ProfileMeUpdatePostData = {
     body: ProfileUpdateRequest;
     path?: never;
     query?: never;
-    url: '/api/v1/profile/me';
+    url: '/api/v1/profile/me/update';
 };
 
-export type UpdateMyProfileApiV1ProfileMePutErrors = {
+export type UpdateMyProfileApiV1ProfileMeUpdatePostErrors = {
     /**
      * Bad Request
      */
@@ -2562,16 +2562,16 @@ export type UpdateMyProfileApiV1ProfileMePutErrors = {
     503: ErrorResponse;
 };
 
-export type UpdateMyProfileApiV1ProfileMePutError = UpdateMyProfileApiV1ProfileMePutErrors[keyof UpdateMyProfileApiV1ProfileMePutErrors];
+export type UpdateMyProfileApiV1ProfileMeUpdatePostError = UpdateMyProfileApiV1ProfileMeUpdatePostErrors[keyof UpdateMyProfileApiV1ProfileMeUpdatePostErrors];
 
-export type UpdateMyProfileApiV1ProfileMePutResponses = {
+export type UpdateMyProfileApiV1ProfileMeUpdatePostResponses = {
     /**
      * Successful Response
      */
     200: ProfileMeResponse;
 };
 
-export type UpdateMyProfileApiV1ProfileMePutResponse = UpdateMyProfileApiV1ProfileMePutResponses[keyof UpdateMyProfileApiV1ProfileMePutResponses];
+export type UpdateMyProfileApiV1ProfileMeUpdatePostResponse = UpdateMyProfileApiV1ProfileMeUpdatePostResponses[keyof UpdateMyProfileApiV1ProfileMeUpdatePostResponses];
 
 export type GetSampleOverviewApiV1SampleOverviewGetData = {
     body?: never;
@@ -2724,44 +2724,6 @@ export type CreateSampleTaskApiV1SampleTasksPostResponses = {
 
 export type CreateSampleTaskApiV1SampleTasksPostResponse = CreateSampleTaskApiV1SampleTasksPostResponses[keyof CreateSampleTaskApiV1SampleTasksPostResponses];
 
-export type DeleteSampleTaskApiV1SampleTasksTaskIdDeleteData = {
-    body?: never;
-    path: {
-        /**
-         * Taskid
-         */
-        taskId: number;
-    };
-    query?: never;
-    url: '/api/v1/sample/tasks/{taskId}';
-};
-
-export type DeleteSampleTaskApiV1SampleTasksTaskIdDeleteErrors = {
-    /**
-     * Not Found
-     */
-    404: ErrorResponse;
-    /**
-     * Unprocessable Content
-     */
-    422: ErrorResponse;
-    /**
-     * Service Unavailable
-     */
-    503: ErrorResponse;
-};
-
-export type DeleteSampleTaskApiV1SampleTasksTaskIdDeleteError = DeleteSampleTaskApiV1SampleTasksTaskIdDeleteErrors[keyof DeleteSampleTaskApiV1SampleTasksTaskIdDeleteErrors];
-
-export type DeleteSampleTaskApiV1SampleTasksTaskIdDeleteResponses = {
-    /**
-     * Successful Response
-     */
-    200: SuccessResponseSampleTaskDeleteResult;
-};
-
-export type DeleteSampleTaskApiV1SampleTasksTaskIdDeleteResponse = DeleteSampleTaskApiV1SampleTasksTaskIdDeleteResponses[keyof DeleteSampleTaskApiV1SampleTasksTaskIdDeleteResponses];
-
 export type GetSampleTaskDetailApiV1SampleTasksTaskIdGetData = {
     body?: never;
     path: {
@@ -2800,7 +2762,7 @@ export type GetSampleTaskDetailApiV1SampleTasksTaskIdGetResponses = {
 
 export type GetSampleTaskDetailApiV1SampleTasksTaskIdGetResponse = GetSampleTaskDetailApiV1SampleTasksTaskIdGetResponses[keyof GetSampleTaskDetailApiV1SampleTasksTaskIdGetResponses];
 
-export type UpdateSampleTaskApiV1SampleTasksTaskIdPutData = {
+export type UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostData = {
     body: SampleTaskPatchRequest;
     path: {
         /**
@@ -2809,10 +2771,10 @@ export type UpdateSampleTaskApiV1SampleTasksTaskIdPutData = {
         taskId: number;
     };
     query?: never;
-    url: '/api/v1/sample/tasks/{taskId}';
+    url: '/api/v1/sample/tasks/{taskId}/update';
 };
 
-export type UpdateSampleTaskApiV1SampleTasksTaskIdPutErrors = {
+export type UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostErrors = {
     /**
      * Bad Request
      */
@@ -2831,16 +2793,62 @@ export type UpdateSampleTaskApiV1SampleTasksTaskIdPutErrors = {
     503: ErrorResponse;
 };
 
-export type UpdateSampleTaskApiV1SampleTasksTaskIdPutError = UpdateSampleTaskApiV1SampleTasksTaskIdPutErrors[keyof UpdateSampleTaskApiV1SampleTasksTaskIdPutErrors];
+export type UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostError = UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostErrors[keyof UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostErrors];
 
-export type UpdateSampleTaskApiV1SampleTasksTaskIdPutResponses = {
+export type UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostResponses = {
     /**
      * Successful Response
      */
     200: SuccessResponseSampleTaskItem;
 };
 
-export type UpdateSampleTaskApiV1SampleTasksTaskIdPutResponse = UpdateSampleTaskApiV1SampleTasksTaskIdPutResponses[keyof UpdateSampleTaskApiV1SampleTasksTaskIdPutResponses];
+export type UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostResponse = UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostResponses[keyof UpdateSampleTaskApiV1SampleTasksTaskIdUpdatePostResponses];
+
+export type DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostData = {
+    body?: never;
+    path: {
+        /**
+         * Taskid
+         */
+        taskId: number;
+    };
+    query?: never;
+    url: '/api/v1/sample/tasks/{taskId}/delete';
+};
+
+export type DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostErrors = {
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Unsupported Media Type
+     */
+    415: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostError = DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostErrors[keyof DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostErrors];
+
+export type DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SuccessResponseSampleTaskDeleteResult;
+};
+
+export type DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostResponse = DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostResponses[keyof DeleteSampleTaskApiV1SampleTasksTaskIdDeletePostResponses];
 
 export type GetSampleFormMetaApiV1SampleFormsMetaGetData = {
     body?: never;
@@ -2999,48 +3007,6 @@ export type CreateSampleAdminUserApiV1SampleAdminUsersPostResponses = {
 
 export type CreateSampleAdminUserApiV1SampleAdminUsersPostResponse = CreateSampleAdminUserApiV1SampleAdminUsersPostResponses[keyof CreateSampleAdminUserApiV1SampleAdminUsersPostResponses];
 
-export type UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutData = {
-    body: SampleAdminUserPatchRequest;
-    path: {
-        /**
-         * Userid
-         */
-        userId: number;
-    };
-    query?: never;
-    url: '/api/v1/sample/admin/users/{userId}';
-};
-
-export type UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutErrors = {
-    /**
-     * Bad Request
-     */
-    400: ErrorResponse;
-    /**
-     * Not Found
-     */
-    404: ErrorResponse;
-    /**
-     * Unprocessable Content
-     */
-    422: ErrorResponse;
-    /**
-     * Service Unavailable
-     */
-    503: ErrorResponse;
-};
-
-export type UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutError = UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutErrors[keyof UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutErrors];
-
-export type UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutResponses = {
-    /**
-     * Successful Response
-     */
-    200: SuccessResponseSampleAdminUserItem;
-};
-
-export type UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutResponse = UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutResponses[keyof UpdateSampleAdminUserApiV1SampleAdminUsersUserIdPutResponses];
-
 export type GetSampleAdminSettingsApiV1SampleAdminSettingsGetData = {
     body?: never;
     path?: never;
@@ -3066,14 +3032,56 @@ export type GetSampleAdminSettingsApiV1SampleAdminSettingsGetResponses = {
 
 export type GetSampleAdminSettingsApiV1SampleAdminSettingsGetResponse = GetSampleAdminSettingsApiV1SampleAdminSettingsGetResponses[keyof GetSampleAdminSettingsApiV1SampleAdminSettingsGetResponses];
 
-export type UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutData = {
+export type UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostData = {
+    body: SampleAdminUserPatchRequest;
+    path: {
+        /**
+         * Userid
+         */
+        userId: number;
+    };
+    query?: never;
+    url: '/api/v1/sample/admin/users/{userId}/update';
+};
+
+export type UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostError = UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostErrors[keyof UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostErrors];
+
+export type UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SuccessResponseSampleAdminUserItem;
+};
+
+export type UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostResponse = UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostResponses[keyof UpdateSampleAdminUserApiV1SampleAdminUsersUserIdUpdatePostResponses];
+
+export type UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostData = {
     body: SampleAdminSettingsUpdateRequest;
     path?: never;
     query?: never;
-    url: '/api/v1/sample/admin/settings';
+    url: '/api/v1/sample/admin/settings/update';
 };
 
-export type UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutErrors = {
+export type UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostErrors = {
     /**
      * Bad Request
      */
@@ -3088,16 +3096,16 @@ export type UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutErrors = {
     503: ErrorResponse;
 };
 
-export type UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutError = UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutErrors[keyof UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutErrors];
+export type UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostError = UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostErrors[keyof UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostErrors];
 
-export type UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutResponses = {
+export type UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostResponses = {
     /**
      * Successful Response
      */
     200: SuccessResponseSampleAdminSettingsResult;
 };
 
-export type UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutResponse = UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutResponses[keyof UpdateSampleAdminSettingsApiV1SampleAdminSettingsPutResponses];
+export type UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostResponse = UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostResponses[keyof UpdateSampleAdminSettingsApiV1SampleAdminSettingsUpdatePostResponses];
 
 export type TestSingleApiV1TransactionTestSinglePostData = {
     body?: never;

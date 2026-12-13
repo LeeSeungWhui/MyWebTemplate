@@ -2368,14 +2368,16 @@
             }
           }
         }
-      },
-      "put": {
+      }
+    },
+    "/api/v1/dashboard/{dataId}/update": {
+      "post": {
         "tags": [
           "dashboard"
         ],
         "summary": "Updatedatatemplate",
-        "description": "설명: 부분 수정 payload(excludeNone)를 서비스에 위임해 수정 결과를 반환하 엔드포인트\n반환값: 수정 완료 엔티티를 포함한 successResponse(message=updated)\n갱신일: 2026-02-22",
-        "operationId": "updateDataTemplate_api_v1_dashboard__dataId__put",
+        "description": "설명: 부분 수정 payload(excludeNone)를 서비스에 위임해 수정 결과를 반환하 엔드포인트\n반환값: 수정 완료 엔티티를 포함한 successResponse(message=updated)\n갱신일: 2026-12-12",
+        "operationId": "updateDataTemplate_api_v1_dashboard__dataId__update_post",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -2518,14 +2520,16 @@
             }
           }
         }
-      },
-      "delete": {
+      }
+    },
+    "/api/v1/dashboard/{dataId}/delete": {
+      "post": {
         "tags": [
           "dashboard"
         ],
         "summary": "Deletedatatemplate",
-        "description": "설명: 삭제 서비스 호출 결과를 successResponse(message=deleted)로 직렬화하 엔드포인트\n반환값: 삭제 결과 정보를 담은 successResponse(message=deleted)\n갱신일: 2026-02-22",
-        "operationId": "deleteDataTemplate_api_v1_dashboard__dataId__delete",
+        "description": "설명: 삭제 서비스 호출 결과를 successResponse(message=deleted)로 직렬화하 엔드포인트\n반환값: 삭제 결과 정보를 담은 successResponse(message=deleted)\n갱신일: 2026-12-12",
+        "operationId": "deleteDataTemplate_api_v1_dashboard__dataId__delete_post",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -2735,14 +2739,17 @@
             "OAuth2PasswordBearer": []
           }
         ]
-      },
-      "put": {
+      }
+    },
+    "/api/v1/profile/me/update": {
+      "post": {
         "tags": [
+          "profile",
           "profile"
         ],
         "summary": "Updatemyprofile",
         "description": "설명: 인증 사용자 프로필 수정\n처리 규칙: None 필드는 제외한 payload만 서비스로 전달\n실패 동작: 서비스 예외는 handleProfileError에서 공통 에러 응답으로 변환\n갱신일: 2026-02-22",
-        "operationId": "updateMyProfile_api_v1_profile_me_put",
+        "operationId": "updateMyProfile_api_v1_profile_me_update_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3375,14 +3382,17 @@
             }
           }
         }
-      },
-      "put": {
+      }
+    },
+    "/api/v1/sample/tasks/{taskId}/update": {
+      "post": {
         "tags": [
+          "sample",
           "sample"
         ],
         "summary": "Updatesampletask",
         "description": "설명: 공개 sample 업무 단건 수정\n반환값: 수정된 업무 dict를 담은 successResponse(message=updated)\n갱신일: 2026-03-06",
-        "operationId": "updateSampleTask_api_v1_sample_tasks__taskId__put",
+        "operationId": "updateSampleTask_api_v1_sample_tasks__taskId__update_post",
         "parameters": [
           {
             "name": "taskId",
@@ -3496,14 +3506,17 @@
             }
           }
         }
-      },
-      "delete": {
+      }
+    },
+    "/api/v1/sample/tasks/{taskId}/delete": {
+      "post": {
         "tags": [
+          "sample",
           "sample"
         ],
         "summary": "Deletesampletask",
-        "description": "설명: 공개 sample 업무 단건 삭제\n반환값: 삭제된 ID 메타를 담은 successResponse(message=deleted)\n갱신일: 2026-03-06",
-        "operationId": "deleteSampleTask_api_v1_sample_tasks__taskId__delete",
+        "description": "설명: 공개 sample 업무 단건 삭제\n반환값: 삭제된 ID 메타를 담은 successResponse(message=deleted)\n갱신일: 2026-12-13",
+        "operationId": "deleteSampleTask_api_v1_sample_tasks__taskId__delete_post",
         "parameters": [
           {
             "name": "taskId",
@@ -3534,8 +3547,44 @@
               }
             }
           },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not Found",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
             "headers": {
               "Cache-Control": {
                 "schema": {
@@ -4037,15 +4086,65 @@
         }
       }
     },
-    "/api/v1/sample/admin/users/{userId}": {
-      "put": {
+    "/api/v1/sample/admin/settings": {
+      "get": {
         "tags": [
+          "sample",
+          "sample"
+        ],
+        "summary": "Getsampleadminsettings",
+        "description": "설명: 공개 sample 관리자 시스템 설정/권한 맵 조회\n반환값: systemSetting/rolePermissionMap dict를 담은 successResponse\n갱신일: 2026-03-06",
+        "operationId": "getSampleAdminSettings_api_v1_sample_admin_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_SampleAdminSettingsResult_"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sample/admin/users/{userId}/update": {
+      "post": {
+        "tags": [
+          "sample",
           "sample",
           "sample"
         ],
         "summary": "Updatesampleadminuser",
         "description": "설명: 공개 sample 관리자 사용자 단건 수정\n반환값: 수정된 사용자 dict를 담은 successResponse(message=updated)\n갱신일: 2026-03-06",
-        "operationId": "updateSampleAdminUser_api_v1_sample_admin_users__userId__put",
+        "operationId": "updateSampleAdminUser_api_v1_sample_admin_users__userId__update_post",
         "parameters": [
           {
             "name": "userId",
@@ -4161,62 +4260,16 @@
         }
       }
     },
-    "/api/v1/sample/admin/settings": {
-      "get": {
+    "/api/v1/sample/admin/settings/update": {
+      "post": {
         "tags": [
           "sample",
-          "sample"
-        ],
-        "summary": "Getsampleadminsettings",
-        "description": "설명: 공개 sample 관리자 시스템 설정/권한 맵 조회\n반환값: systemSetting/rolePermissionMap dict를 담은 successResponse\n갱신일: 2026-03-06",
-        "operationId": "getSampleAdminSettings_api_v1_sample_admin_settings_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "example": "no-store"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponse_SampleAdminSettingsResult_"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "example": "no-store"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
           "sample",
           "sample"
         ],
         "summary": "Updatesampleadminsettings",
         "description": "설명: 공개 sample 관리자 시스템 설정 저장\n반환값: 저장된 설정 dict를 담은 successResponse(message=updated)\n갱신일: 2026-03-06",
-        "operationId": "updateSampleAdminSettings_api_v1_sample_admin_settings_put",
+        "operationId": "updateSampleAdminSettings_api_v1_sample_admin_settings_update_post",
         "requestBody": {
           "content": {
             "application/json": {
