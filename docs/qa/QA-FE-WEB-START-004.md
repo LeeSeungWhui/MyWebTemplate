@@ -20,7 +20,8 @@ links:
 - [QA master](../ops/qa-master-test-cases.md) · TC-RCTS-001 ~ TC-RCTS-009
 - 대상: Core 4100, API 4101, 내부 세션 4102, Core TLS `https://web.localhost:4443`, Showcase `http://showcase.localhost:4110`; `BACKEND_CONFIG=config.test.ini` / `mywebtemplate_test`. `frontend-app/**` 제외.
 - 수행 경계: main-owned native `DISPLAY=:0` Chrome(`hwiserver-computer-use`)이 screen/mixed Prove를 소유한다. Playwright는 Go smoke 전용이다. 비시각 행은 지정한 command/API/DB 근거를 쓴다. UI 기준: [v2 no-design fallback](../frontend-web/page-design-spec.md).
-- 2026-12-13: [Go 실행 행렬](../../output/go-check/fe-web-start-004/go-report.md) 9/9 PASS, [독립 검토 및 Check](../../output/go-check/fe-web-start-004/check-report.md) 통과. `executed`는 Go smoke에 한하며 Batch 9 전체 실행 9행은 `NOT_RUN`이다.
+- 2026-12-13: [Go 실행 행렬](../../output/go-check/fe-web-start-004/go-report.md) 9/9 PASS, [독립 검토 및 Check](../../output/go-check/fe-web-start-004/check-report.md) 통과. `initial_status`는 Go 종료 시점 기준이다. 전체 검증은 아래 별도 판정에 따른다.
+- Batch 9 전체 실행은 [Prove 판정](../../output/prove/20261213-v2-014-batch9/prove-report.md)과 [증거 요약](../../output/prove/20261213-v2-014-batch9/evidence-summary.md)에 별도 기록한다. 승인된 측정 도구는 테스트 복사본(`@vitest/coverage-v8` 4.1.8)과 전용 Chrome([axe DevTools](https://chromewebstore.google.com/detail/axe-devtools-web-accessib/lhdoppojpmngadmnindnejefpokejbdd))에만 설치한다. 앱의 의존성·잠금 파일은 바꾸지 않는다.
 
 ## 실행 행: AC ↔ TC ↔ 단계
 

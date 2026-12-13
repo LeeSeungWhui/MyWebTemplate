@@ -176,7 +176,7 @@ def buildMappedErrorResponse(
     if spec is None:
         return None
     override = messageByCode.get(errorCode) if messageByCode else None
-    message = override if isSafeErrorMessage(override) else spec.defaultMessage
+    message = override if override is not None and isSafeErrorMessage(override) else spec.defaultMessage
     response = JSONResponse(
         status_code=spec.statusCode,
         content=errorResponse(

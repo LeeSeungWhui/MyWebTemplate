@@ -399,11 +399,13 @@ def errorJsonResponse(
     if not isinstance(requestId, str) or not requestId:
         requestId = resolveRequestId(request.headers.get("X-Request-Id"))
     content["requestId"] = requestId
-    return applyDefaultSecurityHeaders(JSONResponse(
+    response = JSONResponse(
         status_code=statusCode,
         content=content,
         headers={**(headers or {}), "Cache-Control": "no-store", "X-Request-Id": requestId},
-    ))
+    )
+    applyDefaultSecurityHeaders(response)
+    return response
 
 
 def internalErrorResponse(request: Request):
