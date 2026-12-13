@@ -75,7 +75,7 @@ const HomeView = ({ context }: HomeViewProps): JSX.Element => {
         <div className="grid min-w-0 justify-items-start gap-6">
           <p className="text-sm font-semibold text-accent">웹 애플리케이션 템플릿</p>
           <div className="space-y-4">
-            <h1 className="font-semibold text-title tablet:text-display wrap-anywhere">MyWebTemplate</h1>
+            <h1 className="font-semibold text-3xl tablet:text-display wrap-anywhere">MyWebTemplate</h1>
             <p className="max-w-[33.75rem] text-muted wrap-break-word break-keep">
               공개 페이지와 업무 화면을 만드는 웹 애플리케이션의 출발점입니다. 라우팅, 스타일 토큰, API 계약을 하나의
               워크스페이스에서 관리합니다.
