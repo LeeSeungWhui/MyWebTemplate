@@ -6,7 +6,7 @@ name: React Common v1.1 & TanStack Start v1.0 Standard Integration (Step 2)
 status: set
 spec_status: set
 build_status: implemented
-verification_status: check_passed
+verification_status: prove_pass
 priority: P0
 source_of_truth: docs
 owner: myweb-template
@@ -246,7 +246,8 @@ pnpm -C frontend-web --filter @myweb/showcase run compiler:check
 - 단계: Step 2 (Batch 0–9 순차, 한 writer).
 - 소유 경계: 단일 `coder` 워커 → 독립 `reviewer` 검토 → 메인 수용. `docs/set/READY-SET-*.md`는 메인 소유다.
 - 보고 경계: Batch 종료마다 결과·검증 증거·독립 Check 판정·잔여 위험을 사용자에게 보고하고 확인한 뒤 다음 Batch로 진행한다.
-- 2026-12-13 Batch 8: [Go smoke 9/9](../../../output/go-check/fe-web-start-004/go-report.md), [독립 구현 검토](../../../output/review/20261212-step2-fe-web-start-004-review.md), [Check 통과](../../../output/go-check/fe-web-start-004/check-report.md). Batch 9의 전체 Prove는 미실행이다.
+- 2026-12-13 Batch 8: [Go smoke 9/9](../../../output/go-check/fe-web-start-004/go-report.md), [독립 구현 검토](../../../output/review/20261212-step2-fe-web-start-004-review.md), [Check 통과](../../../output/go-check/fe-web-start-004/check-report.md).
+- 2026-12-13 Batch 9: [수정분 독립 검토](../../../output/review/20261213-v2-014-batch9-corrections.md) 후 [격리 Prove 9/9 PASS](../../../output/prove/20261213-v2-014-batch9/prove-report.md). [시나리오 및 검증 수치](../../qa/QA-FE-WEB-START-004.md#batch-9) · [원본 근거](../../../output/prove/20261213-v2-014-batch9/evidence-summary.md). Web + Backend 소스 후보는 `0b1299f`이며 운영 컷오버는 포함하지 않는다.
 - TC-RCTS-002~006의 가입·중복·요청 제한·계정 변경·쓰기에는 전용 `config.test.ini`와 `mywebtemplate_test` 변경 승인(`MYWEB_TEST_DB_MUTATION_APPROVED=1`)이 필요하다. 승인된 테스트 초기화 절차(`backend/tests/conftest.py`) 후 격리 환경에서 서로 다른 테스트 계정 A/B를 가입시킨다. 동시 fixture 초기화는 금지한다. 승인·계정이 없으면 해당 실행은 BLOCKED다.
 - `frontend-app/**` 변경 금지; 승인 없는 운영 배포/live DB 변형/VCS 변형 금지.
 - AC-08의 로컬 Go는 검사기 회귀·무시 제외 규칙·CI 작업 정의·산출물을 확인한다. 실제 커밋·푸시와 원격 CI는 별도 승인 후 Batch 9에서만 검증하며 승인이 없으면 그 증거를 BLOCKED로 기록한다.

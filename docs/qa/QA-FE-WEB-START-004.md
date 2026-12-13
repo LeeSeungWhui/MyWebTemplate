@@ -20,8 +20,27 @@ links:
 - [QA master](../ops/qa-master-test-cases.md) · TC-RCTS-001 ~ TC-RCTS-009
 - 대상: Core 4100, API 4101, 내부 세션 4102, Core TLS `https://web.localhost:4443`, Showcase `http://showcase.localhost:4110`; `BACKEND_CONFIG=config.test.ini` / `mywebtemplate_test`. `frontend-app/**` 제외.
 - 수행 경계: main-owned native `DISPLAY=:0` Chrome(`hwiserver-computer-use`)이 screen/mixed Prove를 소유한다. Playwright는 Go smoke 전용이다. 비시각 행은 지정한 command/API/DB 근거를 쓴다. UI 기준: [v2 no-design fallback](../frontend-web/page-design-spec.md).
-- 2026-12-13: [Go 실행 행렬](../../output/go-check/fe-web-start-004/go-report.md) 9/9 PASS, [독립 검토 및 Check](../../output/go-check/fe-web-start-004/check-report.md) 통과. `initial_status`는 Go 종료 시점 기준이다. 전체 검증은 아래 별도 판정에 따른다.
+- 2026-12-13: [Go 실행 행렬](../../output/go-check/fe-web-start-004/go-report.md) 9/9 PASS, [독립 검토 및 Check](../../output/go-check/fe-web-start-004/check-report.md) 통과. 아래 각 행은 해당 단계 종료 시점의 판정이다. Go와 전체 실행의 증거를 구분한다.
 - Batch 9 전체 실행은 [Prove 판정](../../output/prove/20261213-v2-014-batch9/prove-report.md)과 [증거 요약](../../output/prove/20261213-v2-014-batch9/evidence-summary.md)에 별도 기록한다. 승인된 측정 도구는 테스트 복사본(`@vitest/coverage-v8` 4.1.8)과 전용 Chrome([axe DevTools](https://chromewebstore.google.com/detail/axe-devtools-web-accessib/lhdoppojpmngadmnindnejefpokejbdd))에만 설치한다. 앱의 의존성·잠금 파일은 바꾸지 않는다.
+
+<a id="batch-9"></a>
+## Batch 9 인수 결과 · 2026-12-13
+
+**격리 Prove 9/9 PASS.** Web + Backend 후보 [0b1299f](https://github.com/LeeSeungWhui/MyWebTemplate/commit/0b1299ff78636f1168df75c2c2c221e9f201c90e). [웹 CI](https://github.com/LeeSeungWhui/MyWebTemplate/actions/runs/49052127867) 통과, [백엔드 CI](https://github.com/LeeSeungWhui/MyWebTemplate/actions/runs/49047137672) Python 3.14·3.15 각각 796건 통과. 백엔드와 해당 워크플로는 검증한 `fe7919f` 이후 동일하다. 운영 배포·앱 포팅은 포함하지 않는다.
+
+- 실제 Chrome에서 실패 후 로그인, 업무 생성·수정·새로고침·삭제, 두 계정과 탭 분리, 한글 조합·확정·제출을 검증했다. Showcase는 dev/test/prod마다 9경로·33섹션을 확인했다.
+- 5경로 × 4너비 × 2테마를 대조했다. axe 자동 검사 0건, Lighthouse Desktop 3회씩 총 15회에서 성능·접근성 각각 100점. 아래 시간값은 같은 장비의 Chrome Performance 3회 중앙값으로 운영 사용자 통계가 아니다.
+- 초기 JS는 응답 본문 기준으로 중복을 제거한 gzip 바이트다. 최초 카탈로그 203,627바이트와 코드 스크롤 영역의 axe Serious 33건을 수정한 뒤 재측정했다. 320px 랜딩 제목도 두 테마에서 한 줄로 확인했다.
+
+| 경로 | 초기 JS (바이트) | LCP (초) | INP (ms) | CLS |
+| --- | ---: | ---: | ---: | ---: |
+| Core `/` | 157,488 | 0.13 | 40 | 0 |
+| Core `/login` | 175,168 | 0.14 | 40 | 0 |
+| Core `/dashboard/tasks` | 185,630 | 0.22 | 40 | 0 |
+| Showcase `/component` | 192,761 | 0.21 | 32 | 0 |
+| Showcase `/sample/form` | 150,632 | 0.15 | 32 | 0 |
+
+라인 커버리지: Core 80.91% (191건 통과), Showcase 79.39% (104건 통과). Compiler는 Core 8뷰·Showcase 9뷰와 도달 컴포넌트·폼을 모두 확인했다. Showcase를 물리적으로 제외한 Core OFF 오프라인 빌드·SBOM·SSR 검사도 통과했다. 전용 DB의 전후 상태 계수는 동일하다. 상세 로그와 마스킹된 화면은 위 로컬 증거 경로에 보관한다.
 
 ## 실행 행: AC ↔ TC ↔ 단계
 
@@ -36,15 +55,15 @@ links:
 | <a id="ac-07"></a>START-004-AC-07-go-smoke-mixed | AC-07 | TC-RCTS-007 | go-smoke | mixed | AC-07: Showcase가 9개 라우트·33개 카탈로그 섹션(`#dataclass` 유지)을 렌더하고 backend 호출·`valtio`가 0건이다. | PASS |
 | <a id="ac-08"></a>START-004-AC-08-go-smoke-command | AC-08 | TC-RCTS-008 | go-smoke | command | AC-08: `rem` 스타일과 RC-23 예외 판정이 검사기 회귀 테스트와 Core ON/OFF·Showcase CSS 및 SSR 검사에서 통과한다. 실측 예산은 아래 full-run에서 별도 판정한다. | PASS |
 | <a id="ac-09"></a>START-004-AC-09-go-smoke-command | AC-09 | TC-RCTS-009 | go-smoke | command | AC-09: Compiler 1.0이 Core 8뷰·Showcase 9뷰와 도달 UI/form 어댑터를 컴파일하고, Core OFF 오프라인 빌드·SBOM에 `valtio`가 없으며 `--retired valtio`가 통과한다. | PASS |
-| START-004-PROVE-1 | AC-01 | TC-RCTS-001 | full-run | command | 수정본의 커밋 전 `--changed` 증거와 소스 지문을 후보에 대조한다. 깨끗한 후보에서는 001의 `--all` 세 조합과 수동 원장을 검증한다. `not_run`은 통과로 세지 않는다. | NOT_RUN |
-| START-004-PROVE-2 | AC-02 | TC-RCTS-002 | full-run | api | 격리 API에서 일곱 POST, 거절·소유권·빈 본문 결과를 요청·읽기 기록과 대조한다. | NOT_RUN |
-| START-004-PROVE-3 | AC-03 | TC-RCTS-003 | full-run | api | 공개/내부 오류의 4xx·5xx 및 언어별 결과와 요청 ID 일치 여부를 남긴다. | NOT_RUN |
-| START-004-PROVE-4 | AC-04 | TC-RCTS-004 | full-run | mixed | 게스트 `/login` 실패→재시도→성공, 회원 `/dashboard/tasks` 빈 목록→추가→편집→새로고침→삭제와 004의 동시 요청을 검증한다. | NOT_RUN |
-| START-004-PROVE-5 | AC-05 | TC-RCTS-005 | full-run | mixed | A/B의 동시 SSR 및 A1 로그아웃 후 A2와 B의 보호 URL 재진입 결과를 화면·API로 대조한다. | NOT_RUN |
-| START-004-PROVE-6 | AC-06 | TC-RCTS-006 | full-run | mixed | 게스트 인증, 회원 설정, Showcase의 실제 키보드·IME 입력과 무효 입력 수정을 화면 및 제출 건수로 확인한다. | NOT_RUN |
-| START-004-PROVE-7 | AC-07 | TC-RCTS-007 | full-run | mixed | 별도 호스트에서 007의 경로·섹션·데모 조작·초기화와 백엔드 호출 0건을 확인한다. | NOT_RUN |
-| START-004-PROVE-8 | AC-08 | TC-RCTS-008 | full-run | mixed | 008의 테마·폭·키보드·동작 감소와 접근성·성능·커버리지를 실측하고 원본 결과를 보관한다. | NOT_RUN |
-| START-004-PROVE-9 | AC-09 | TC-RCTS-009 | full-run | command | 009의 Compiler 도달 집합과 OFF 사본의 의존 트리·라우트·CSS·SSR 결과를 배포 후보와 대조한다. | NOT_RUN |
+| START-004-PROVE-1 | AC-01 | TC-RCTS-001 | full-run | command | 수정본의 커밋 전 `--changed` 증거와 소스 지문을 후보에 대조한다. 깨끗한 후보에서는 001의 `--all` 세 조합과 수동 원장을 검증한다. `not_run`은 통과로 세지 않는다. | PASS |
+| START-004-PROVE-2 | AC-02 | TC-RCTS-002 | full-run | api | 격리 API에서 일곱 POST, 거절·소유권·빈 본문 결과를 요청·읽기 기록과 대조한다. | PASS |
+| START-004-PROVE-3 | AC-03 | TC-RCTS-003 | full-run | api | 공개/내부 오류의 4xx·5xx 및 언어별 결과와 요청 ID 일치 여부를 남긴다. | PASS |
+| START-004-PROVE-4 | AC-04 | TC-RCTS-004 | full-run | mixed | 게스트 `/login` 실패→재시도→성공, 회원 `/dashboard/tasks` 빈 목록→추가→편집→새로고침→삭제와 004의 동시 요청을 검증한다. | PASS |
+| START-004-PROVE-5 | AC-05 | TC-RCTS-005 | full-run | mixed | A/B의 동시 SSR 및 A1 로그아웃 후 A2와 B의 보호 URL 재진입 결과를 화면·API로 대조한다. | PASS |
+| START-004-PROVE-6 | AC-06 | TC-RCTS-006 | full-run | mixed | 게스트 인증, 회원 설정, Showcase의 실제 키보드·IME 입력과 무효 입력 수정을 화면 및 제출 건수로 확인한다. | PASS |
+| START-004-PROVE-7 | AC-07 | TC-RCTS-007 | full-run | mixed | 별도 호스트에서 007의 경로·섹션·데모 조작·초기화와 백엔드 호출 0건을 확인한다. | PASS |
+| START-004-PROVE-8 | AC-08 | TC-RCTS-008 | full-run | mixed | 008의 테마·폭·키보드·동작 감소와 접근성·성능·커버리지를 실측하고 원본 결과를 보관한다. | PASS |
+| START-004-PROVE-9 | AC-09 | TC-RCTS-009 | full-run | command | 009의 Compiler 도달 집합과 OFF 사본의 의존 트리·라우트·CSS·SSR 결과를 배포 후보와 대조한다. | PASS |
 
 ## 재현 절차와 증거
 
