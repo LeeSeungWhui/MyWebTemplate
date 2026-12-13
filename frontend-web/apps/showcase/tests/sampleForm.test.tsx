@@ -2,7 +2,7 @@
 /**
  * 파일명: tests/sampleForm.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-13
  * 설명: Showcase 업무 신청 화면의 검증·요약·첫 오류 포커스 회귀 검증
  */
 
@@ -37,7 +37,7 @@ const findNode = <T extends HTMLElement>(selector: string): T => {
 };
 
 /** @description React 제어 입력에 새 문자열 값 전달 */
-const changeValue = (control: HTMLInputElement, nextValue: string): void => {
+const changeValue = (control: HTMLInputElement | HTMLTextAreaElement, nextValue: string): void => {
   act(() => {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), 'value')?.set?.call(control, nextValue);
     control.dispatchEvent(new InputEvent('input', { bubbles: true, data: nextValue }));
@@ -64,6 +64,21 @@ test('submits the parsed sample form and renders the Korean summary only after s
     await Promise.resolve();
   });
   expect(container.textContent).toContain('데모 접수: 기획 · 2026-12-12 13:30 · 일반 · 리마인더');
+});
+
+test('rejects invalid calendar dates, non-minute times and a whitespace-only note with localized errors', async () => {
+  changeValue(findNode<HTMLInputElement>('#request-team'), '기획');
+  chooseOption('기획');
+  changeValue(findNode<HTMLInputElement>('#request-date'), '2026-02-29');
+  changeValue(findNode<HTMLInputElement>('#request-time'), '13:30:59');
+  changeValue(findNode<HTMLTextAreaElement>('#request-note'), '   ');
+  await act(async () => {
+    findNode<HTMLButtonElement>('button[type="submit"]').click();
+  });
+  expect(container.textContent).toContain('날짜를 입력해 주세요.');
+  expect(container.textContent).toContain('시간을 입력해 주세요.');
+  expect(container.textContent).toContain('신청 메모를 입력해 주세요.');
+  expect(container.textContent).not.toContain('데모 접수:');
 });
 
 test('shows the validation alert and focuses the first invalid control', async () => {

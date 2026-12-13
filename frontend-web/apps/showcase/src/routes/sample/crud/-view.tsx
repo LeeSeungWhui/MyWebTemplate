@@ -32,12 +32,18 @@ const FILTER_OPTION_LIST: readonly SelectOption[] = [
 ];
 const taskEditorSchema = z.object({
   id: z.string(),
-  title: z.string().trim().min(1, '업무 제목을 입력해 주세요.').max(100, '업무 제목은 100자 이하여야 합니다.'),
+  title: z
+    .string()
+    .check(
+      z.trim(),
+      z.minLength(1, '업무 제목을 입력해 주세요.'),
+      z.maxLength(100, '업무 제목은 100자 이하여야 합니다.'),
+    ),
   status: z.enum(['대기', '진행', '완료']),
 });
 const taskFilterSchema = z.object({
-  keyword: z.string().max(100).catch(''),
-  status: z.enum(['', '대기', '진행', '완료']).catch(''),
+  keyword: z.catch(z.string().check(z.maxLength(100)), ''),
+  status: z.catch(z.enum(['', '대기', '진행', '완료']), ''),
 });
 
 /** 업무 편집 폼 값 계약 */

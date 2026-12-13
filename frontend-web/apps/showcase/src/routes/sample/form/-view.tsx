@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/sample/form/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-13
  * 설명: 확장 폼 어댑터로 검증하는 Showcase 업무 신청 화면
  */
 
@@ -19,7 +19,13 @@ const formSchema = z.object({
   date: z.iso.date({ error: '날짜를 입력해 주세요.' }),
   time: z.iso.time({ precision: -1, error: '시간을 입력해 주세요.' }),
   isReminder: z.boolean(),
-  note: z.string().trim().min(1, '신청 메모를 입력해 주세요.').max(2000, '신청 메모는 2000자 이하여야 합니다.'),
+  note: z
+    .string()
+    .check(
+      z.trim(),
+      z.minLength(1, '신청 메모를 입력해 주세요.'),
+      z.maxLength(2000, '신청 메모는 2000자 이하여야 합니다.'),
+    ),
 });
 const SAMPLE_FORM_ID = 'sample-form';
 

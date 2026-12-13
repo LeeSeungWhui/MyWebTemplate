@@ -10,6 +10,7 @@ import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/rea
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { crudSearch } from '../src/routes/sample/crud/-loader';
 import { routeTree } from '../src/routeTree.gen';
 
 vi.mock('../src/styles/app.css?url', () => ({ default: 'data:text/css,' }));
@@ -66,6 +67,20 @@ const submitTitle = async (title: string): Promise<void> => {
     await Promise.resolve();
   });
 };
+
+test('keeps valid filters and falls back independently for invalid search fields', () => {
+  expect(crudSearch.parse({})).toEqual({});
+  const keyword = '가'.repeat(100);
+  expect(crudSearch.parse({ keyword, status: '진행', page: 1 })).toEqual({ keyword, status: '진행', page: 1 });
+  for (const page of [0, -1, 1.5, '2', Number.MAX_SAFE_INTEGER + 1]) {
+    expect(crudSearch.parse({ keyword, status: '진행', page })).toEqual({ keyword, status: '진행', page: undefined });
+  }
+  expect(crudSearch.parse({ keyword: '가'.repeat(101), status: 'invalid', page: 2 })).toEqual({
+    keyword: undefined,
+    status: undefined,
+    page: 2,
+  });
+});
 
 test('adds a stable row once and keeps the filtered page state after navigation', async () => {
   await renderCrud('/sample/crud');

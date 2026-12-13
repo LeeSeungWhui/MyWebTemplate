@@ -1,13 +1,13 @@
 /**
  * 파일명: src/lib/schema.ts
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-13
  * 설명: CSP와 호환되는 Showcase 스키마 검증 설정
  */
 
-import { z } from 'zod';
+import { z } from 'zod/mini';
 
-// Disable both Zod's generated validators and its Function capability probe.
-z.config({ jitless: true });
+// 동적 코드 생성을 차단하고 기존 기본 영문 오류 메시지를 유지한다.
+z.config({ ...z.locales.en(), jitless: true });
 
 export { z };

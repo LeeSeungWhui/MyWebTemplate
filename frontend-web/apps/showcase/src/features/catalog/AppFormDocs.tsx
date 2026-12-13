@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/catalog/AppFormDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-13
  * 설명: 제출 폼과 안정 ID 목록을 useAppForm·useImmer로 구성하는 예제
  */
 
@@ -14,7 +14,13 @@ import { z } from '../../lib/schema';
 
 const TASK_FORM_ID = 'doc-task-form';
 const taskSchema = z.object({
-  title: z.string().trim().min(1, '업무 이름을 입력해 주세요.').max(100, '업무 이름은 100자 이하여야 합니다.'),
+  title: z
+    .string()
+    .check(
+      z.trim(),
+      z.minLength(1, '업무 이름을 입력해 주세요.'),
+      z.maxLength(100, '업무 이름은 100자 이하여야 합니다.'),
+    ),
 });
 
 /** 업무 폼 값 계약 */

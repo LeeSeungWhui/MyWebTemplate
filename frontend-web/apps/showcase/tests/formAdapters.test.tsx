@@ -20,7 +20,7 @@ const adapterSchema = z.object({
   date: z.iso.date({ error: '날짜를 입력해 주세요.' }),
   time: z.iso.time({ precision: -1, error: '시간을 입력해 주세요.' }),
   isReminder: z.boolean(),
-  note: z.string().trim().min(1, '메모를 입력해 주세요.').max(2000),
+  note: z.string().check(z.trim(), z.minLength(1, '메모를 입력해 주세요.'), z.maxLength(2000)),
 });
 const TEST_FORM_ID = 'showcase-adapter-form';
 

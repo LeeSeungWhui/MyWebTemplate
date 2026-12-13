@@ -12,6 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
 import { EasyChart } from '../src/components/EasyChart';
 import { AppFormDocs } from '../src/features/catalog/AppFormDocs';
+import { CodeBlock } from '../src/features/catalog/CodeBlock';
 import { TableOfContents } from '../src/features/catalog/TableOfContents';
 import { CatalogView } from '../src/routes/component/-view';
 
@@ -70,6 +71,9 @@ test('renders the full v1 section order and 33 matching links with live v2 examp
     expect(heading?.tagName, section.id).toBe('H2');
     expect(section.querySelector('dl dt'), section.id).not.toBeNull();
     expect(section.querySelector('pre code')?.textContent, section.id).toContain('export {');
+    const panel = section.querySelector('figure > pre');
+    expect(panel?.getAttribute('role'), section.id).not.toBe('region');
+    expect(panel?.getAttribute('title'), section.id).toBe(`${heading?.textContent} 구현 코드`);
     expect(section.querySelector('figure button[aria-label$="코드 복사"]'), section.id).not.toBeNull();
   }
   expect(document.querySelector('#comboboxes input')?.getAttribute('placeholder')).toBe('팀 이름을 검색해 주세요');
@@ -83,6 +87,68 @@ test('renders the full v1 section order and 33 matching links with live v2 examp
   expect(document.querySelector('button[aria-label="맨 위로 이동"]')?.hasAttribute('hidden')).toBe(true);
   expect(markup).not.toContain(' style=');
   expect(document.querySelector('svg')).toBeNull();
+});
+
+test('supports keyboard focus and native scroll keys without changing the text copied', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  let updateSize: ResizeObserverCallback | undefined;
+  const disconnect = vi.fn();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: ResizeObserverCallback) {
+        updateSize = callback;
+      }
+      observe = vi.fn();
+      disconnect = disconnect;
+    },
+  );
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const snippet = 'export const title = "업무";';
+  try {
+    act(() => root.render(<CodeBlock source={`/** 설명 */\n  ${snippet}  \n`} title="업무" />));
+    const panel = container.querySelector('pre');
+    const button = container.querySelector('button');
+    if (!panel || !button) throw new Error('Missing code or copy action');
+    expect(panel.title).toBe('업무 구현 코드');
+    const resize = (width: number, height: number) => {
+      Object.defineProperties(panel, {
+        clientWidth: { value: width, configurable: true },
+        clientHeight: { value: height, configurable: true },
+        scrollWidth: { value: 320, configurable: true },
+        scrollHeight: { value: 480, configurable: true },
+      });
+      act(() => updateSize?.([], {} as ResizeObserver));
+    };
+    resize(320, 480);
+    expect(panel.hasAttribute('tabindex')).toBe(false);
+    resize(319, 480);
+    expect(panel.tabIndex).toBe(0);
+    resize(320, 479);
+    expect(panel.tabIndex).toBe(0);
+    panel.focus();
+    expect(document.activeElement).toBe(panel);
+    for (const key of ['PageDown', 'ArrowRight']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      panel.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(panel.textContent).toBe(snippet);
+    await act(async () => button.click());
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(snippet);
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('코드를 복사했습니다.');
+    resize(320, 480);
+    expect(panel.hasAttribute('tabindex')).toBe(false);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+  expect(disconnect).toHaveBeenCalledOnce();
 });
 
 test.each([1, 2])('redraws height-only resizes and aligns pointer and keyboard at DPR %i', (ratio) => {
