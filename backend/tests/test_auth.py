@@ -31,7 +31,7 @@ def findCookie(headers, name):
     return ""
 
 
-WEB_ORIGIN_HEADERS = {"Origin": "http://localhost:3000"}
+WEB_ORIGIN_HEADERS = {"Origin": "https://web.localhost:4443"}
 
 
 def testIsSecureRequestIgnoresForwardedProtoWhenProxyHeadersUntrusted(monkeypatch):

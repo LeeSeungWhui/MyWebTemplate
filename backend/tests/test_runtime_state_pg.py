@@ -265,7 +265,7 @@ def test_password_change_rate_limit_denies_before_second_service_call(monkeypatc
             transport=httpx.ASGITransport(app=app), base_url="http://testserver",
         ) as client:
             access = createAccessToken({"sub": "demo@demo.demo"}).accessToken
-            headers = {"Origin": "http://localhost:3000", "Authorization": f"Bearer {access}"}
+            headers = {"Origin": "https://web.localhost:4443", "Authorization": f"Bearer {access}"}
             payload = {"currentPassword": "synthetic-current", "newPassword": "synthetic-new"}
             path = "/api/v1/auth/password-change"
             first = await client.post(path, json=payload, headers=headers)

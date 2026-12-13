@@ -524,7 +524,7 @@ def testLoopbackListenersUseEncryptedSessionsAndOnePgRotation(monkeypatch):
             bearer = (await private("authorize", {"sid": sid1})).json()["result"]["accessToken"]
             changedPassword = "password-after-change"
             changed = await http.post(webUrl + "/api/v1/auth/password-change", headers={
-                "Authorization": f"Bearer {bearer}", "Origin": "http://localhost:3000",
+                "Authorization": f"Bearer {bearer}", "Origin": "https://web.localhost:4443",
             }, json={"currentPassword": DEMO["password"], "newPassword": changedPassword})
             assert changed.status_code == 200
             for revoked in (sid1, sid2):

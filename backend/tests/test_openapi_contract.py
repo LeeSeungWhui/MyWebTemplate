@@ -229,7 +229,7 @@ def testOversizeJsonIntegerKeepsAuthPrecedenceAndDomainError(publicApiClient, mo
     with pytest.raises(ValueError):
         json.loads(body)
     path = "/api/v1/auth/password-change"
-    headers = {"Content-Type": "application/json", "Origin": "http://localhost:3000"}
+    headers = {"Content-Type": "application/json", "Origin": "https://web.localhost:4443"}
     monkeypatch.setattr(AuthConfig, "tokenEnable", True)
     anonymous = publicApiClient.post(path, content=body, headers=headers)
     assertErrorEnvelope(anonymous, 401, "AUTH_401_UNAUTHORIZED")
