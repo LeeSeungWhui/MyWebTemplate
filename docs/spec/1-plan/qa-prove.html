@@ -186,7 +186,7 @@
               <tr><td><code>TC-TASKINPUT-004</code></td><td>FE-WEB-DASHBOARD-003 AC-04 · 재시도·초안·계정 전환</td><td><code>mixed</code></td><td>등록 중 연속 클릭→실패→동일 입력 재시도 시 요청 1건·같은 키 재사용, 본문 변경 시 새 키, 수정 뒤 두 목록·통계·상세만 무효화, 취소·B 전환·삭제·프로필 응답 경계를 확인한다. Prove에서 게스트 차단→A 흐름→새로고침/뒤로가기→B 전환·초안/알림 1회·계정 격리면 PASS.</td></tr>
 
               <tr><td><code>TC-FEEDBACK-001</code></td><td>FE-WEB-DASHBOARD-004 AC-01 · 두 화면 복수 오류</td><td><code>mixed</code></td><td>업무 추가/수정과 비밀번호 변경의 복수 오류 배열 순서를 바꿔 화면상 첫 실패 필드·문구 출처·ref가 선택되는지 비교한다. 문자/객체 메시지·명시 문구/ref·생략 시 기본 탐색 결과를 기록하고 중복 안내 0이면 PASS.</td></tr>
-              <tr><td><code>TC-FEEDBACK-002</code></td><td>FE-WEB-DASHBOARD-004 AC-02 · 모달 첫 실패 1회</td><td><code>native_screen</code></td><td>업무 신규/수정 모달에서 빈 제목과 다른 오류를 함께 제출한다. 다이얼로그 1개·전송 0·중복 인라인/토스트 0, 확인/Escape 후 업무 모달 유지·스크롤 영역 첫 오류 필드 포커스·aria 연결 유지면 PASS.</td></tr>
+              <tr><td><code>TC-FEEDBACK-002</code></td><td>FE-WEB-DASHBOARD-004 AC-02 · 모달 첫 실패 1회</td><td><code>mixed</code></td><td>Go: 업무 신규/수정 모달의 제목·상태·금액 복수 오류를 명령 시험한다. 다이얼로그 1개·전송 0·중복 인라인/토스트 0, 확인/Escape 후 업무 모달 유지·첫 오류 필드 포커스·aria 연결 유지면 PASS. Prove: 실제 브라우저 화면은 <code>&lt;input type="number"&gt;</code>·<code>&lt;select&gt;</code> 제약으로 빈 제목만 검증한다.</td></tr>
               <tr><td><code>TC-FEEDBACK-003</code></td><td>FE-WEB-DASHBOARD-004 AC-03 · 비밀번호 재제출·현재 오류</td><td><code>mixed</code></td><td>비밀번호 변경에서 모두 빈 값→짧은 새 비밀번호→현재와 동일→확인 불일치 순으로 재제출한다. 매회 해당 첫 문구·포커스 1개·전송 0, 이후 유효 제출의 키 2개·서버 400/429 인라인, 성공 시 초기화·<code>identityChanges.notify</code>·<code>/login</code>·재인증이면 PASS.</td></tr>
               <tr><td><code>TC-FEEDBACK-004</code></td><td>FE-WEB-DASHBOARD-004 AC-04 · 포커스 도난·손실·IME·지연</td><td><code>mixed</code></td><td>숨김·비활성·inert·다른 폼이 첫 대상일 때 다음 유효 오류 우선, 모두 부적격·닫기 전 ref 교체·동일 ID 재마운트·한글 조합 Enter/229+80ms·지연 검증 중 연속 클릭을 시험한다. 입력 손실·포커스 도난·조합 중 제출·중복 요청 0이면 PASS.</td></tr>
               <tr><td><code>TC-FEEDBACK-005</code></td><td>FE-WEB-DASHBOARD-004 AC-05 · 정규화·빈 금액=0</td><td><code>mixed</code></td><td>제목·설명 양끝 공백, 금액 빈 값·공백·0·소수를 넣어 <code>parse</code> 결과와 실제 전송을 비교한다. 빈 금액/공백은 숫자 0, 실패 후 입력·키 유지·확인값 미전송, 로그인/프로필/Showcase 기존 계약 불변, Prove에서 실제 DB 저장값 일치면 PASS.</td></tr>
@@ -325,7 +325,7 @@
 
       <section class="spec-section">
         <h2><span class="sec-num">8</span> 미완료 Prove 행 · 실행 단계</h2>
-        <p class="muted">구현·Check가 끝난 V2-024~028의 열린 Prove 행과 미착수 029~031의 계획 Prove 행은 모두 현재 <code>NOT_RUN</code>이다. 아래 표는 각 행을 바로 실행할 수 있도록 단계와 기대 결과를 함께 둔다. Go PASS·이전 행 결과를 Prove PASS로 복사하지 않는다.</p>
+        <p class="muted">구현·Check가 끝난 V2-024~029의 열린 Prove 행과 미착수 030~031의 계획 Prove 행은 모두 현재 <code>NOT_RUN</code>이다. 아래 표는 각 행을 바로 실행할 수 있도록 단계와 기대 결과를 함께 둔다. Go PASS·이전 행 결과를 Prove PASS로 복사하지 않는다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -337,8 +337,8 @@
               <tr><td>V2-015</td><td>Prove 11/11 PASS. <code>TC-DX-001~011</code> PASS.</td></tr>
               <tr><td>V2-016 App</td><td>Go 9/9 PASS. <code>APP-PROVE-01</code> PASS(의존성 재설치·3플랫폼 export 번들, 네이티브 실기기 실행 증거 아님), <code>APP-PROVE-02~09</code> <strong>BLOCKED</strong>(Android/iOS 장치 없음, 04는 테스트 메일 승인 필요).</td></tr>
               <tr><td>V2-017~023</td><td>017 기준선 기록, 018 2 PASS / 2 BLOCKED(미채택), 019 Go PASS(미채택), 020 FAIL(02, 04, 미채택), 021~023 미개시. 재계획과 사용자 확인 전 재사용 금지.</td></tr>
-              <tr><td>V2-024~028</td><td>구현·Go/Check PASS(로컬 <code>output/</code> 보고 기준). Prove <strong>NOT_RUN</strong>; 아래 상세 실행표 참조. V2-027은 드레인 조건 전 배포 금지.</td></tr>
-              <tr><td>V2-029~031</td><td>미착수. <code>FEEDBACK-PROVE-01~05</code>, <code>NODTO-PROVE-01~06</code>, <code>ASSET-PROVE-01~07</code> 계획 행 <strong>NOT_RUN</strong>; 아래 실행표 참조.</td></tr>
+              <tr><td>V2-024~029</td><td>구현·Go/Check PASS(로컬 <code>output/</code> 보고 기준). Prove <strong>NOT_RUN</strong>; 아래 상세 실행표 참조. V2-027은 드레인 조건 전 배포 금지. V2-029는 <code>FEEDBACK-PROVE-01~05</code> Prove <strong>NOT_RUN</strong>.</td></tr>
+              <tr><td>V2-030~031</td><td>미착수. <code>NODTO-PROVE-01~06</code>, <code>ASSET-PROVE-01~07</code> 계획 행 <strong>NOT_RUN</strong>; 아래 실행표 참조.</td></tr>
               <tr><td><code>TC-RESET-004</code></td><td>실제 비밀번호 재설정 메일 전송 미검증 — <code>SKIPPED_BY_USER_SCOPE_DECISION</code>(사용자 승인 제외). 외부 메일 제공자·계정 승인 전까지 유지.</td></tr>
               <tr><td>구 조건부 행</td><td><code>BASE-PROVE-02</code>, <code>JSON-PROVE-01</code>은 아카이브·명시 승인 없으면 BLOCKED였다(폐기 실험 기록).</td></tr>
             </tbody>
@@ -433,14 +433,14 @@
           </table>
         </div>
 
-        <h3>미착수 단위 · FEEDBACK / NODTO / ASSET 계획 Prove 행 (NOT_RUN)</h3>
+        <h3>V2-029 FEEDBACK(구현·Check 완료) · 미착수 NODTO / ASSET 계획 Prove 행 (NOT_RUN)</h3>
         <div class="table-wrap">
           <table>
             <thead>
               <tr><th class="col-s">행 · AC</th><th class="col-s">모드</th><th class="col-l">실행 단계</th><th class="col-l">기대 · 합격 기준</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>FEEDBACK-PROVE-01</code><br/>AC-01</td><td><code>mixed</code></td><td>command/native_screen: 검토자가 두 화면의 첫 실패 순서를 먼저 적는다. 게스트 보호 진입→로그인 후 업무/보안 탭에서 복수 오류를 제출해 예상 문구·초점 순서와 비교한다.</td><td>두 화면 복수 오류에서 화면상 첫 실패만 1회 안내, 중복 다이얼로그/전송 0, 필드 포커스 복원 일치.</td></tr>
+              <tr><td><code>FEEDBACK-PROVE-01</code><br/>AC-01</td><td><code>mixed</code></td><td>command/native_screen: 검토자가 두 화면의 첫 실패 순서를 먼저 적는다. 게스트 보호 진입→로그인 후 업무 탭은 빈 제목, 보안 탭은 복수 오류를 제출해 예상 문구·초점 순서와 비교한다.</td><td>두 화면 각각의 조건(업무 빈 제목, 보안 복수 오류)에서 화면상 첫 실패만 1회 안내, 중복 다이얼로그/전송 0, 필드 포커스 복원 일치.</td></tr>
               <tr><td><code>FEEDBACK-PROVE-02</code><br/>AC-02</td><td><code>native_screen</code></td><td><code>/dashboard/tasks</code>에서 신규·수정 각각 제목을 비워 제출→확인→재제출→Escape를 진행한다. 한 확인창만 보이고 업무 모달·다른 입력이 보존되며 스크롤 영역 첫 필드로 돌아오는지 캡처한다.</td><td>다이얼로그 1개, 전송 0, 모달/입력 보존, 확인·Escape 후 첫 오류 필드 포커스·aria 연결 유지.</td></tr>
               <tr><td><code>FEEDBACK-PROVE-03</code><br/>AC-03</td><td><code>mixed</code></td><td>native_screen/api: <code>/dashboard/settings?tab=security</code>에서 순차 오류를 고치고 잘못된 현재값의 서버 안내를 확인한다. 올바른 변경 후 기존 세션 종료·<code>/login</code>·재인증을 확인하고 전송 키/상태만 남긴다.</td><td>매 단계 첫 문구·포커스 1개·전송 0, 서버 400/429 인라인, 성공 시 초기화·전 세션 종료·<code>/login</code> 복귀.</td></tr>
               <tr><td><code>FEEDBACK-PROVE-04</code><br/>AC-04</td><td><code>mixed</code></td><td>native_screen/command: 재로그인 후 실제 한글 조합 중 Enter→확정→연속 입력·저장→취소·재열기를 진행한다. 유실·이전 초점 탈취·조합 중 제출이 0인지, 동일 조작 입력/표시 순서·지연과 별도 숨김/교체 시험을 비교한다.</td><td>입력 손실·포커스 도난·조합 중 제출·중복 요청 0, 숨김/비활성/inert/ref 교체/재마운트 경계 일치.</td></tr>

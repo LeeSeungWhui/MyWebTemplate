@@ -2,11 +2,11 @@
 /**
  * 파일명: tests/form/appForm.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-22
  * 설명: 공용 폼 어댑터의 값·오류·포커스·제출 상태 회귀 검증
  */
 
-import { focusInvalidField, useAppForm, useValidation } from '@myweb/ui/form';
+import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { ValidationHost } from '@myweb/ui/form/ValidationHost';
 import type { SelectOption } from '@myweb/ui/Select';
 import { act, createRef, type JSX, useRef } from 'react';
@@ -363,3 +363,291 @@ test.each([
     expect(focus).not.toHaveBeenCalled();
   },
 );
+
+const SCREEN_ORDER_FORM_ID = 'screen-order-validation-form';
+const MESSAGE_SOURCE_FORM_ID = 'message-source-validation-form';
+const INELIGIBLE_FORM_ID = 'ineligible-validation-form';
+const REPLACE_FORM_ID = 'replace-target-validation-form';
+
+/**
+ * @description 화면 순서와 반대 순서로 생성한 오류 가운데 첫 화면 필드를 선택하는 시험 폼
+ * @returns 첫 필드에 포커스를 복원하는 검증 폼
+ * @throws 없음
+ */
+const ScreenOrderHarness = (): JSX.Element => {
+  const validate = useValidation(SCREEN_ORDER_FORM_ID);
+  const firstRef = useRef<HTMLInputElement>(null);
+  const secondRef = useRef<HTMLInputElement>(null);
+  const form = useAppForm({
+    formId: SCREEN_ORDER_FORM_ID,
+    defaultValues: { first: '', second: '' },
+    validators: {
+      onSubmit: () => ({
+        fields: {
+          second: ['둘째 필드 오류'],
+          first: ['첫째 필드 오류'],
+        },
+      }),
+    },
+    onSubmitInvalid: ({ formApi }) => {
+      const firstIssue = getFieldError(formApi, 'first');
+      if (!validate(firstIssue === undefined, firstIssue, firstRef)) return;
+      const secondIssue = getFieldError(formApi, 'second');
+      if (!validate(secondIssue === undefined, secondIssue, secondRef)) return;
+    },
+  });
+  return (
+    <form.AppForm>
+      <form
+        id={SCREEN_ORDER_FORM_ID}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submitAppForm(form);
+        }}
+      >
+        <form.AppField name="first">
+          {(field) => <field.Input id="screen-order-first" ref={firstRef} label="첫째 필드" />}
+        </form.AppField>
+        <form.AppField name="second">
+          {(field) => <field.Input id="screen-order-second" ref={secondRef} label="둘째 필드" />}
+        </form.AppField>
+        <form.SubmitButton label="확인" />
+      </form>
+    </form.AppForm>
+  );
+};
+
+/** 메시지 출처 시험 폼 계약 */
+interface MessageSourceHarnessProps {
+  /** 검증기가 생성할 필드 오류 값 */
+  errorValue: unknown;
+}
+
+/**
+ * @description 원시 필드 오류 값 하나로 검증 대화상자를 여는 시험 폼
+ * @param props - 검증기가 반환할 필드 오류 값
+ * @returns 메시지 출처를 검사하는 검증 폼
+ * @throws 없음
+ */
+const MessageSourceHarness = ({ errorValue }: MessageSourceHarnessProps): JSX.Element => {
+  const validate = useValidation(MESSAGE_SOURCE_FORM_ID);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const form = useAppForm({
+    formId: MESSAGE_SOURCE_FORM_ID,
+    defaultValues: { messageField: '' },
+    validators: {
+      onSubmit: () => ({
+        fields: { messageField: errorValue },
+      }),
+    },
+    onSubmitInvalid: ({ formApi }) => {
+      const fieldIssue = getFieldError(formApi, 'messageField');
+      if (!validate(fieldIssue === undefined, fieldIssue, fieldRef)) return;
+    },
+  });
+  return (
+    <form.AppForm>
+      <form
+        id={MESSAGE_SOURCE_FORM_ID}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submitAppForm(form);
+        }}
+      >
+        <form.AppField name="messageField">
+          {(field) => <field.Input id="message-source-field" ref={fieldRef} label="메시지 필드" />}
+        </form.AppField>
+        <form.SubmitButton label="확인" />
+      </form>
+    </form.AppForm>
+  );
+};
+
+/** 부적격 대상 검증 시험 폼 계약 */
+interface IneligibleTargetHarnessProps {
+  /** 유효 대상까지 진행하지 않고 부적격 대상만 검사할지 여부 */
+  onlyIneligible?: boolean;
+}
+
+/**
+ * @description inert와 다른 폼 대상 뒤 유효 대상까지 검사하는 시험 폼
+ * @param props - 부적격 대상만 검사할지 여부
+ * @returns 부적격 대상 건너뛰기와 지연 안내를 검사하는 폼
+ * @throws 없음
+ */
+const IneligibleTargetHarness = ({ onlyIneligible = false }: IneligibleTargetHarnessProps): JSX.Element => {
+  const validate = useValidation(INELIGIBLE_FORM_ID);
+  const inertRef = useRef<HTMLInputElement>(null);
+  const otherFormRef = useRef<HTMLInputElement>(null);
+  const eligibleRef = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <form id={INELIGIBLE_FORM_ID}>
+        <div inert>
+          <input ref={inertRef} id="inert-target" aria-invalid="true" />
+        </div>
+        <input ref={eligibleRef} id="eligible-target" aria-invalid="true" />
+        <button
+          id="ineligible-trigger"
+          type="button"
+          onClick={() => {
+            if (!validate(false, '숨김 대상', inertRef)) return;
+            if (!validate(false, '다른 폼 대상', otherFormRef)) return;
+            if (onlyIneligible) return;
+            validate(false, '유효 대상', eligibleRef);
+          }}
+        >
+          검증
+        </button>
+      </form>
+      <form id="other-validation-form">
+        <input ref={otherFormRef} id="other-form-target" aria-invalid="true" />
+      </form>
+    </>
+  );
+};
+
+/** 교체 입력 검증 시험 폼 계약 */
+interface ReplaceTargetHarnessProps {
+  /** 같은 식별자 입력의 React key */
+  inputKey: string;
+}
+
+/**
+ * @description 동일 식별자 입력을 교체할 수 있는 검증 시험 폼
+ * @param props - 입력에 적용할 key
+ * @returns 같은 ID로 재마운트되는 검증 폼
+ * @throws 없음
+ */
+const ReplaceTargetHarness = ({ inputKey }: ReplaceTargetHarnessProps): JSX.Element => {
+  const validate = useValidation(REPLACE_FORM_ID);
+  const targetRef = useRef<HTMLInputElement>(null);
+  return (
+    <form id={REPLACE_FORM_ID}>
+      <input key={inputKey} ref={targetRef} id="replace-target" aria-invalid="true" />
+      <button type="button" id="replace-trigger" onClick={() => validate(false, '교체 대상 오류', targetRef)}>
+        검증
+      </button>
+    </form>
+  );
+};
+
+test('selects the first failing field in screen order even when errors are generated in reverse order', async () => {
+  act(() =>
+    root.render(
+      <ValidationHost>
+        <ScreenOrderHarness />
+      </ValidationHost>,
+    ),
+  );
+  await act(async () => {
+    findNode<HTMLButtonElement>('button[type="submit"]').click();
+    await Promise.resolve();
+  });
+  const alert = findNode<HTMLDialogElement>('dialog[role="alertdialog"][open]');
+  expect(alert.textContent).toContain('첫째 필드 오류');
+  expect(alert.textContent).not.toContain('둘째 필드 오류');
+  expect(container.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+  act(() => alert.querySelector('button')?.click());
+  await vi.waitFor(() => expect(document.activeElement?.id).toBe('screen-order-first'));
+});
+
+test.each([
+  ['문자열 오류', ['문자열 오류'], '문자열 오류'],
+  ['객체 메시지 오류', [{ message: '객체 메시지 오류' }], '객체 메시지 오류'],
+  ['메시지 없는 객체 오류', [{ code: 'EMPTY' }], '입력한 내용을 확인해 주세요.'],
+] as const)('shows the field error source for %s and restores focus', async (_label, errorValue, expectedMessage) => {
+  act(() =>
+    root.render(
+      <ValidationHost>
+        <MessageSourceHarness errorValue={errorValue} />
+      </ValidationHost>,
+    ),
+  );
+  await act(async () => {
+    findNode<HTMLButtonElement>('button[type="submit"]').click();
+    await Promise.resolve();
+  });
+  const alert = findNode<HTMLDialogElement>('dialog[role="alertdialog"][open]');
+  expect(alert.textContent).toContain(expectedMessage);
+  expect(container.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+  act(() => alert.querySelector('button')?.click());
+  await vi.waitFor(() => expect(document.activeElement?.id).toBe('message-source-field'));
+});
+
+test('skips inert and other-form targets and announces the first eligible field', async () => {
+  act(() =>
+    root.render(
+      <ValidationHost>
+        <IneligibleTargetHarness />
+      </ValidationHost>,
+    ),
+  );
+  await act(async () => {
+    findNode<HTMLButtonElement>('#ineligible-trigger').click();
+    await Promise.resolve();
+  });
+  const alert = findNode<HTMLDialogElement>('dialog[role="alertdialog"][open]');
+  expect(alert.textContent).toContain('유효 대상');
+  expect(alert.textContent).not.toMatch(/숨김 대상|다른 폼 대상/);
+  expect(container.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+  act(() => alert.querySelector('button')?.click());
+  await vi.waitFor(() => expect(document.activeElement?.id).toBe('eligible-target'));
+});
+
+test('shows a single deferred notice when every error target is ineligible', async () => {
+  act(() =>
+    root.render(
+      <ValidationHost>
+        <IneligibleTargetHarness onlyIneligible />
+      </ValidationHost>,
+    ),
+  );
+  const inertTarget = findNode<HTMLInputElement>('#inert-target');
+  const otherTarget = findNode<HTMLInputElement>('#other-form-target');
+  const inertFocus = vi.spyOn(inertTarget, 'focus');
+  const otherFocus = vi.spyOn(otherTarget, 'focus');
+  await act(async () => {
+    findNode<HTMLButtonElement>('#ineligible-trigger').click();
+    await Promise.resolve();
+  });
+  await vi.waitFor(() => expect(container.querySelector('dialog[role="alertdialog"][open]')).not.toBeNull());
+  const alert = findNode<HTMLDialogElement>('dialog[role="alertdialog"][open]');
+  expect(alert.textContent).toContain('숨김 대상');
+  expect(alert.textContent).not.toContain('다른 폼 대상');
+  expect(container.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+  act(() => alert.querySelector('button')?.click());
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  expect(inertFocus).not.toHaveBeenCalled();
+  expect(otherFocus).not.toHaveBeenCalled();
+});
+
+test('does not steal focus to an input replaced under the same id while the notice is open', async () => {
+  act(() =>
+    root.render(
+      <ValidationHost>
+        <ReplaceTargetHarness inputKey="initial" />
+      </ValidationHost>,
+    ),
+  );
+  await act(async () => {
+    findNode<HTMLButtonElement>('#replace-trigger').click();
+    await Promise.resolve();
+  });
+  const alert = findNode<HTMLDialogElement>('dialog[role="alertdialog"][open]');
+  act(() =>
+    root.render(
+      <ValidationHost>
+        <ReplaceTargetHarness inputKey="replacement" />
+      </ValidationHost>,
+    ),
+  );
+  const replacement = findNode<HTMLInputElement>('#replace-target');
+  const replacementFocus = vi.spyOn(replacement, 'focus');
+  act(() => alert.querySelector('button')?.click());
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  expect(replacementFocus).not.toHaveBeenCalled();
+  expect(document.activeElement).not.toBe(replacement);
+});

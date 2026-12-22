@@ -1,13 +1,13 @@
 /**
  * 파일명: src/features/tasks/TaskEditor.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-22
  * 설명: 업무 생성·수정 폼과 모달 내 저장 상태
  */
 
 import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
-import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
+import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Modal } from '@myweb/ui/Modal';
 import type { JSX } from 'react';
 import { useRef, useState } from 'react';
@@ -77,11 +77,11 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
     },
     validators: { onSubmit: taskValidation },
     onSubmitInvalid: ({ formApi }) => {
-      const titleIssue = firstFieldError(formApi.getFieldMeta('dataNm')?.errors ?? []);
+      const titleIssue = getFieldError(formApi, 'dataNm');
       if (!validate(titleIssue === undefined, titleIssue, titleRef)) return;
-      const statusIssue = firstFieldError(formApi.getFieldMeta('statCd')?.errors ?? []);
+      const statusIssue = getFieldError(formApi, 'statCd');
       if (!validate(statusIssue === undefined, statusIssue, statusRef)) return;
-      const amountIssue = firstFieldError(formApi.getFieldMeta('amt')?.errors ?? []);
+      const amountIssue = getFieldError(formApi, 'amt');
       if (!validate(amountIssue === undefined, amountIssue, amountRef)) return;
       focusInvalidField(TASK_EDITOR_FORM_ID);
     },

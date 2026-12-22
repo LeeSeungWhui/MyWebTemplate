@@ -1,7 +1,7 @@
 /**
  * 파일명: src/form/useAppForm.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-22
  * 설명: 공용 제어 컴포넌트를 등록한 단일 TanStack Form 팩토리
  */
 
@@ -15,6 +15,7 @@ import { FormSwitch } from './FormSwitch';
 import { FormTextarea } from './FormTextarea';
 import { firstFieldError } from './firstFieldError';
 import { focusInvalidField } from './focusInvalidField';
+import { getFieldError } from './getFieldError';
 import { SubmitButton } from './SubmitButton';
 import { useValidation } from './useValidation';
 import { useValidationDescription } from './useValidationDescription';
@@ -57,6 +58,7 @@ export {
   firstFieldError,
   focusInvalidField,
   formContext,
+  getFieldError,
   submitAppForm,
   useAppForm,
   useFieldContext,

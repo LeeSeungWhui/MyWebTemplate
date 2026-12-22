@@ -2,7 +2,7 @@
 /**
  * 파일명: tests/settings/settingsFlows.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-22
  * 설명: 설정 탭 사전 조회 분기, 두 독립 폼과 비밀번호 변경 상태 회귀 검증
  */
 
@@ -301,4 +301,108 @@ test('omits confirmation, focuses the current password on 400 and projects Retry
     expect(passwordBody).toEqual({ currentPassword: 'old-password', newPassword: 'new-password-1' });
     expect('confirmation' in passwordBody).toBe(false);
   }
+});
+
+test('walks password validation in field order, keeps spaces in the two-key body and clears after success', async () => {
+  const { context, notify } = createSettingsContext();
+  const requestBodyList: string[] = [];
+  fetchMock.mockImplementation(async (input) => {
+    const captured = await captureRequest(input);
+    requestBodyList.push(captured.body);
+    return Response.json({ status: true, message: '', result: { changed: true } }, { status: 200 });
+  });
+  const replaceSpy = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
+  renderView(
+    <ValidationHost>
+      <PasswordSettings context={context} />
+    </ValidationHost>,
+    context,
+  );
+  const current = container.querySelector<HTMLInputElement>('#current-password');
+  const next = container.querySelector<HTMLInputElement>('#new-password');
+  const confirmation = container.querySelector<HTMLInputElement>('#confirm-password');
+  if (!current || !next || !confirmation) throw new Error('Missing password inputs');
+  const invalidSteps = [
+    {
+      values: ['', '', ''] as const,
+      message: '현재 비밀번호를 입력해 주세요.',
+      forbidden: '',
+      target: current,
+      dismiss: 'confirm' as const,
+    },
+    {
+      values: [' old pass ', 'short', ''] as const,
+      message: '새 비밀번호를 8자 이상 입력해 주세요.',
+      forbidden: '',
+      target: next,
+      dismiss: 'cancel' as const,
+    },
+    {
+      values: ['short', 'short', ''] as const,
+      message: '새 비밀번호를 8자 이상 입력해 주세요.',
+      forbidden: '현재 비밀번호와 다른 비밀번호를 입력해 주세요.',
+      target: next,
+      dismiss: 'confirm' as const,
+    },
+    {
+      values: ['same-pass-1', 'same-pass-1', 'same-pass-1'] as const,
+      message: '현재 비밀번호와 다른 비밀번호를 입력해 주세요.',
+      forbidden: '',
+      target: next,
+      dismiss: 'confirm' as const,
+    },
+    {
+      values: ['old-password', 'new-password-1', 'different-pass'] as const,
+      message: '새 비밀번호가 일치하지 않습니다.',
+      forbidden: '',
+      target: confirmation,
+      dismiss: 'cancel' as const,
+    },
+  ];
+  for (const step of invalidSteps) {
+    changeValue(current, step.values[0]);
+    changeValue(next, step.values[1]);
+    changeValue(confirmation, step.values[2]);
+    await act(async () => {
+      findButton((button) => button.textContent === '비밀번호 변경').click();
+      await Promise.resolve();
+    });
+    const notices = container.querySelectorAll<HTMLDialogElement>('dialog[role="alertdialog"][open]');
+    expect(notices).toHaveLength(1);
+    const notice = notices[0];
+    if (!notice) throw new Error('Missing password validation notice');
+    expect(notice.textContent).toContain(step.message);
+    if (step.forbidden) expect(notice.textContent).not.toContain(step.forbidden);
+    expect(container.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(context.notificationStore.getState().notificationList).toHaveLength(0);
+    if (step.dismiss === 'confirm') {
+      act(() => notice.querySelector('button')?.click());
+    } else {
+      act(() => {
+        notice.dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true }));
+      });
+    }
+    await vi.waitFor(() => expect(document.activeElement).toBe(step.target));
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+  }
+  changeValue(current, '  old pass  ');
+  changeValue(next, '  next pass  ');
+  changeValue(confirmation, '  next pass  ');
+  await act(async () => {
+    findButton((button) => button.textContent === '비밀번호 변경').click();
+    await vi.waitFor(() => expect(requestBodyList).toHaveLength(1));
+  });
+  const requestBody = JSON.parse(requestBodyList[0]) as Record<string, unknown>;
+  expect(Object.keys(requestBody).sort()).toEqual(['currentPassword', 'newPassword']);
+  expect(requestBody).toEqual({ currentPassword: '  old pass  ', newPassword: '  next pass  ' });
+  await act(async () => {
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(replaceSpy).toHaveBeenCalledExactlyOnceWith('/login'));
+  });
+  expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(current.value).toBe('');
+  expect(next.value).toBe('');
+  expect(confirmation.value).toBe('');
 });

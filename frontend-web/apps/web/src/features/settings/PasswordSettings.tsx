@@ -1,12 +1,12 @@
 /**
  * 파일명: src/features/settings/PasswordSettings.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-22
  * 설명: 비밀번호 변경 검증, 제한 안내 및 인증 상태 정리
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
+import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
 import { useRef, useState } from 'react';
 import { CHANGE_PASSWORD } from '../../features/auth/authOperations';
@@ -60,11 +60,11 @@ const PasswordSettings = ({ context }: PasswordSettingsProps): JSX.Element => {
     defaultValues: { currentPassword: '', newPassword: '', confirmation: '' },
     validators: { onSubmit: passwordValidation },
     onSubmitInvalid: ({ formApi }) => {
-      const currentIssue = firstFieldError(formApi.getFieldMeta('currentPassword')?.errors ?? []);
+      const currentIssue = getFieldError(formApi, 'currentPassword');
       if (!validate(currentIssue === undefined, currentIssue, currentPasswordRef)) return;
-      const newPasswordIssue = firstFieldError(formApi.getFieldMeta('newPassword')?.errors ?? []);
+      const newPasswordIssue = getFieldError(formApi, 'newPassword');
       if (!validate(newPasswordIssue === undefined, newPasswordIssue, newPasswordRef)) return;
-      const confirmationIssue = firstFieldError(formApi.getFieldMeta('confirmation')?.errors ?? []);
+      const confirmationIssue = getFieldError(formApi, 'confirmation');
       if (!validate(confirmationIssue === undefined, confirmationIssue, confirmationRef)) return;
       focusInvalidField(PASSWORD_FORM_ID);
     },

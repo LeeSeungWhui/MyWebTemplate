@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/form/formTypes.test.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-22
  * 설명: 공용 폼 팩토리의 필드 이름·값 종류·확장 경계 타입 실패 검증
  */
 
@@ -96,6 +96,56 @@ export { BaseFactoryBoundaryProbe };
 `,
     );
     writeFileSync(
+      join(tempDir, 'probe-get-field-error-typo.tsx'),
+      `import { getFieldError, useAppForm } from '@myweb/ui/form';
+const form = useAppForm({
+  defaultValues: { nickname: '' },
+  onSubmitInvalid: ({ formApi }) => {
+    getFieldError(formApi, 'unknownField');
+  },
+});
+void form;
+`,
+    );
+    writeFileSync(
+      join(tempDir, 'probe-get-field-error-ref.tsx'),
+      `import { useRef } from 'react';
+import { useAppForm } from '@myweb/ui/form';
+const form = useAppForm({ defaultValues: { role: 'normal' } });
+const BadRefProbe = () => {
+  const inputRef = useRef<HTMLInputElement>(null);
+  return (
+    <form.AppForm>
+      <form.AppField name="role">
+        {(field) => (
+          <field.Select
+            id="probe-role"
+            ref={inputRef}
+            label="역할"
+            options={[{ value: 'normal', label: '일반' }]}
+          />
+        )}
+      </form.AppField>
+    </form.AppForm>
+  );
+};
+export { BadRefProbe };
+`,
+    );
+    writeFileSync(
+      join(tempDir, 'probe-get-field-error-valid.tsx'),
+      `import { getFieldError, useAppForm } from '@myweb/ui/form';
+const form = useAppForm({
+  defaultValues: { nickname: '' },
+  onSubmitInvalid: ({ formApi }) => {
+    const message = getFieldError(formApi, 'nickname');
+    void message;
+  },
+});
+void form;
+`,
+    );
+    writeFileSync(
       join(tempDir, 'probe-valid.tsx'),
       `import { focusInvalidField, useAppForm } from '@myweb/ui/form';
 const form = useAppForm({
@@ -118,6 +168,9 @@ export { ValidProbe };
     expect(diagnostics).toMatch(/probe-field-kind\.tsx\(\d+,\d+\): error TS2322/);
     expect(diagnostics).toMatch(/probe-unknown-field\.tsx\(\d+,\d+\): error TS2322/);
     expect(diagnostics).toMatch(/probe-showcase-adapter\.tsx\(\d+,\d+\): error TS2339/);
+    expect(diagnostics).toMatch(/probe-get-field-error-typo\.tsx\(\d+,\d+\): error TS2345/);
+    expect(diagnostics).toMatch(/probe-get-field-error-ref\.tsx\(\d+,\d+\): error TS2322/);
+    expect(diagnostics).not.toMatch(/probe-get-field-error-valid\.tsx\(\d+,\d+\): error/);
     expect(diagnostics).not.toMatch(/probe-valid\.tsx\(\d+,\d+\): error/);
   } finally {
     rmSync(tempDir, { recursive: true, force: true });

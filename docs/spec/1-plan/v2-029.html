@@ -16,7 +16,7 @@
         <div>
           <h1>V2-029 · 업무·비밀번호 폼 첫 오류 안내 간소화</h1>
           <p class="page-sub">
-            단위 <code>FE-WEB-DASHBOARD-004</code> · 상태 <strong>pending (미착수)</strong>.
+            단위 <code>FE-WEB-DASHBOARD-004</code> · 상태 <strong>Go·Check PASS · Prove NOT_RUN</strong>.
             연결: <a href="./dashboard.html">대시보드·업무 기획</a> ·
             <a href="./settings.html">설정 기획</a> ·
             <a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07</a> ·
@@ -25,7 +25,7 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="draft">미착수 · 029</span>
+        <span class="status-badge" data-status="review">구현 완료 · Prove 대기</span>
       </div>
 
       <section class="spec-section">
@@ -63,8 +63,8 @@
                 <td><code>NotificationsForm.tsx</code>, <code>ProfileForm.tsx</code>, tasks <code>-view.tsx</code> 검색 폼, forgot/login/reset/signup 폼, Showcase <code>AppFormDocs.tsx</code>, Showcase crud/form 폼. 이번 행에서 확장하지 않는다.</td>
               </tr>
               <tr>
-                <td>현행 반복 지점</td>
-                <td><code>TaskEditor.tsx</code> 제출 핸들러(검증 메타 조회 후 첫 오류 안내·포커스), <code>PasswordSettings.tsx</code> 제출 핸들러의 동일 패턴.</td>
+                <td>반복 지점 (해소)</td>
+                <td>두 화면이 <code>getFieldError(formApi, '필드명')</code>으로 읽는다.</td>
               </tr>
             </tbody>
           </table>
@@ -155,8 +155,8 @@
               </tr>
               <tr>
                 <td>02 → <code>TC-FEEDBACK-002</code>: 모달 첫 실패 1회, 같은 필드 복귀</td>
-                <td>신규·수정에서 빈 제목 + 다른 오류. 다이얼로그 1개, 전송 0, 중복 0. 확인과 Escape 각각 검증.</td>
-                <td><code>/dashboard/tasks</code> 신규·수정: 빈 제출 → 확인 → 재제출 → Escape. 모달·입력·스크롤 복귀 캡처.</td>
+                <td>제목·상태·금액 복수 오류는 명령 시험(신규·수정). 다이얼로그 1개, 전송 0, 중복 0. 확인과 Escape 각각 검증.</td>
+                <td>실제 브라우저 화면은 <code>&lt;input type="number"&gt;</code>·<code>&lt;select&gt;</code> 제약으로 빈 제목만 검증(확인·Escape·모달/스크롤 복귀 캡처).</td>
               </tr>
               <tr>
                 <td>03 → <code>TC-FEEDBACK-003</code>: 비밀번호 재제출은 현재 오류 사용</td>
@@ -188,7 +188,7 @@
             <tbody>
               <tr>
                 <td>테스트 명령</td>
-                <td><code>source ./env.sh</code> 및 <code>export TMPDIR=$HOME/.cache</code> 후 <code>vitest run tests/tasks/tasksFlows.test.tsx tests/settings/settingsFlows.test.tsx tests/form/appForm.test.tsx tests/form/loginForm.test.tsx tests/form/formTypes.test.ts</code>(5개 모두 존재) + 경계 테스트; <code>@myweb/ui</code> quality(<code>pnpm -C frontend-web --filter @myweb/ui run quality</code>); 두 앱 <code>@myweb/web</code>·<code>@myweb/showcase</code> 각각 quality·test·Compiler(<code>run compiler:check</code>); 산출물 검사(<code>check_ui_artifact.py</code>); <code>python3 -B scripts/cli/check_manual_api.py .</code>; V2-025 <code>check_column_identity.py --self-test</code>·제품 <code>--all</code>; 프로필 §6 <code>biome check</code>·<code>eslint --max-warnings 0</code>·<code>tsgo --noEmit</code>·<code>hwi-rule-gate</code>·<code>doc_sync</code>·<code>qa_case_sync</code>.</td>
+                <td><code>source ./env.sh</code> 및 <code>export TMPDIR=$HOME/.cache</code> 후 <code>vitest run tests/tasks/tasksFlows.test.tsx tests/settings/settingsFlows.test.tsx tests/form/appForm.test.tsx tests/form/loginForm.test.tsx tests/form/formTypes.test.ts</code>(5개 모두 존재) + 경계 테스트; <code>@myweb/ui</code> quality(<code>pnpm -C frontend-web --filter @myweb/ui run quality</code>); 두 앱 <code>@myweb/web</code>·<code>@myweb/showcase</code> 각각 quality·test·<code>build:prod</code> 실행 후 compiler(<code>run compiler:check</code>); 산출물 검사(<code>check_ui_artifact.py</code>); <code>python3 -B scripts/cli/check_manual_api.py .</code>; V2-025 <code>check_column_identity.py --self-test</code>·제품 <code>--all</code>; 프로필 §6 <code>biome check</code>·<code>eslint --max-warnings 0</code>·<code>tsgo --noEmit</code>·<code>hwi-rule-gate</code>·<code>python3 -B /home/hwi/.omp/agent/skills/hwi-spec-portal/scripts/publish_spec.py --source docs/spec --slug mywebtemplate --dry-run</code>.</td>
               </tr>
               <tr>
                 <td>화면 Prove 환경</td>

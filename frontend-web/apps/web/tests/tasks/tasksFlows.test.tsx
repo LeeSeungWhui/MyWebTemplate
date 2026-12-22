@@ -2,10 +2,11 @@
 /**
  * 파일명: tests/tasks/tasksFlows.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-22
  * 설명: 업무 필터 초안 보존, 생성·수정·삭제와 마지막 페이지 복구 검증
  */
 
+import { ValidationHost } from '@myweb/ui/form/ValidationHost';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -14,6 +15,7 @@ import type { TaskList } from '../../src/features/tasks/acceptTasks';
 import { TaskEditor } from '../../src/features/tasks/TaskEditor';
 import { TaskUpdateEditor } from '../../src/features/tasks/TaskUpdateEditor';
 import { GET_STATS, GET_TASK, LIST_TASKS } from '../../src/features/tasks/taskOperations';
+import { taskValidation } from '../../src/features/tasks/taskValidation';
 import type { ApiRouteContext } from '../../src/lib/api/client';
 import { queryKey } from '../../src/lib/api/queryKey';
 import { createIdentityChanges } from '../../src/lib/auth/session';
@@ -160,10 +162,28 @@ const renderView = (element: ReactNode, context: ApiRouteContext): void => {
  * @returns 없음
  * @throws 없음
  */
-const changeValue = (control: HTMLInputElement, nextValue: string): void => {
+const changeValue = (control: HTMLInputElement | HTMLTextAreaElement, nextValue: string): void => {
   act(() => {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), 'value')?.set?.call(control, nextValue);
     control.dispatchEvent(new InputEvent('input', { bubbles: true, data: nextValue }));
+  });
+};
+
+/**
+ * @description 허용되지 않은 업무 상태 선택 값을 추가하고 선택
+ * @returns 없음
+ * @throws 없음
+ */
+const chooseArchivedStatus = (): void => {
+  const status = container.querySelector<HTMLSelectElement>('#task-status');
+  if (!status) throw new Error('Missing task status');
+  act(() => {
+    const archivedOption = document.createElement('option');
+    archivedOption.value = 'archived';
+    archivedOption.textContent = '보관';
+    status.append(archivedOption);
+    status.value = 'archived';
+    status.dispatchEvent(new Event('change', { bubbles: true }));
   });
 };
 
@@ -870,4 +890,159 @@ test('deletes from the last page, invalidation recovers to the previous page and
   act(() => dismiss.click());
   expect(container.textContent).not.toContain('업무를 삭제했습니다.');
   expect(document.activeElement).toBe(newTaskButton);
+});
+
+const invalidTaskStatusMessage = 'Invalid option: expected one of "ready"|"pending"|"running"|"done"|"failed"';
+
+test.each(['create', 'update'] as const)(
+  'shows one first invalid field notice in the %s modal through confirm and Escape',
+  async (mode) => {
+    const context = createTaskContext();
+    const onSaved = vi.fn<(dataNo: number, isNew: boolean) => void>();
+    const onClose = vi.fn<() => void>();
+    if (mode === 'update') {
+      context.queryClient.setQueryData(queryKey(GET_TASK, { path: { dataNo: 1 } }), detailPayload);
+      renderView(
+        <ValidationHost>
+          <TaskUpdateEditor dataNo={1} onClose={onClose} onMissing={vi.fn()} onSaved={onSaved} />
+        </ValidationHost>,
+        context,
+      );
+    } else {
+      renderView(
+        <ValidationHost>
+          <TaskEditor onClose={onClose} onSaved={onSaved} />
+        </ValidationHost>,
+        context,
+      );
+    }
+    const title = container.querySelector<HTMLInputElement>('#task-title');
+    const status = container.querySelector<HTMLSelectElement>('#task-status');
+    const amount = container.querySelector<HTMLInputElement>('#task-amount');
+    if (!title || !status || !amount) throw new Error('Missing task fields');
+    if (mode === 'update') changeValue(title, '');
+    changeValue(amount, '1e999');
+    chooseArchivedStatus();
+
+    const submitAndExpectNotice = async (): Promise<HTMLDialogElement> => {
+      await act(async () => {
+        findButton((button) => button.textContent === '업무 저장').click();
+        await Promise.resolve();
+      });
+      const noticeList = container.querySelectorAll<HTMLDialogElement>('dialog[role="alertdialog"][open]');
+      expect(noticeList).toHaveLength(1);
+      const notice = noticeList[0];
+      if (!notice) throw new Error('Missing task validation notice');
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect(container.querySelectorAll('dialog[role="alertdialog"]')).toHaveLength(1);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(context.notificationStore.getState().notificationList).toHaveLength(0);
+      expect(
+        container.querySelector('dialog[data-variant="modal"]:not([role="alertdialog"])')?.hasAttribute('open'),
+      ).toBe(true);
+      return notice;
+    };
+
+    let notice = await submitAndExpectNotice();
+    expect(notice.textContent).toContain('제목을 입력해 주세요.');
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    expect(status.getAttribute('aria-invalid')).toBe('true');
+    expect(amount.getAttribute('aria-invalid')).toBe('true');
+    act(() => notice.querySelector('button')?.click());
+    await vi.waitFor(() => expect(document.activeElement).toBe(title));
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+
+    notice = await submitAndExpectNotice();
+    expect(notice.textContent).toContain('제목을 입력해 주세요.');
+    act(() => {
+      notice.dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true }));
+    });
+    await vi.waitFor(() => expect(document.activeElement).toBe(title));
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(
+      container.querySelector('dialog[data-variant="modal"]:not([role="alertdialog"])')?.hasAttribute('open'),
+    ).toBe(true);
+
+    changeValue(title, ' 한글 업무 ');
+    notice = await submitAndExpectNotice();
+    expect(notice.textContent).toContain(invalidTaskStatusMessage);
+    expect(notice.textContent).not.toContain('제목을 입력해 주세요.');
+    act(() => notice.querySelector('button')?.click());
+    await vi.waitFor(() => expect(document.activeElement).toBe(status));
+
+    act(() => {
+      status.value = 'ready';
+      status.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    notice = await submitAndExpectNotice();
+    expect(notice.textContent).toContain('유효한 금액을 입력해 주세요.');
+    act(() => notice.querySelector('button')?.click());
+    await vi.waitFor(() => expect(document.activeElement).toBe(amount));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(context.notificationStore.getState().notificationList).toHaveLength(0);
+  },
+);
+
+test.each(['', '0', '12.5'] as const)(
+  'trims padded text and sends amount %j while keeping the draft and idempotency key on failure',
+  async (amountValue) => {
+    const context = createTaskContext();
+    const onSaved = vi.fn<(dataNo: number, isNew: boolean) => void>();
+    const message = '잠시 후 다시 시도해 주세요.';
+    fetchMock.mockImplementation(async (input) => {
+      await captureRequest(input);
+      if (capturedRequestList.length === 1) {
+        return Response.json(
+          { status: false, code: 'DASH_429', message },
+          { status: 429, headers: { 'Retry-After': '5' } },
+        );
+      }
+      return Response.json(
+        { ...detailPayload, result: { ...detailPayload.result, dataNo: 7, dataNm: '새 업무' } },
+        { status: 201 },
+      );
+    });
+    renderView(<TaskEditor onClose={vi.fn()} onSaved={onSaved} />, context);
+    const title = container.querySelector<HTMLInputElement>('#task-title');
+    const description = container.querySelector<HTMLTextAreaElement>('#task-description');
+    const amount = container.querySelector<HTMLInputElement>('#task-amount');
+    if (!title || !description || !amount) throw new Error('Missing task fields');
+    changeValue(title, '  패딩 업무  ');
+    changeValue(description, '  패딩 설명  ');
+    changeValue(amount, amountValue);
+    const submit = findButton((button) => button.textContent === '업무 저장');
+    await act(async () => {
+      submit.click();
+      await vi.waitFor(() => expect(capturedRequestList).toHaveLength(1));
+      await vi.waitFor(() => expect(container.textContent).toContain(message));
+    });
+    const expectedAmount = amountValue === '' ? 0 : Number(amountValue);
+    expect(JSON.parse(capturedRequestList[0].body)).toEqual({
+      dataNm: '패딩 업무',
+      statCd: 'ready',
+      dataDesc: '패딩 설명',
+      amt: expectedAmount,
+    });
+    expect(capturedRequestList[0].idempotencyKey).toMatch(/^[\da-f-]{36}$/);
+    expect(title.value).toBe('  패딩 업무  ');
+    expect(description.value).toBe('  패딩 설명  ');
+    expect(amount.value).toBe(amountValue);
+    expect(onSaved).not.toHaveBeenCalled();
+    await act(async () => {
+      submit.click();
+      await vi.waitFor(() => expect(onSaved).toHaveBeenCalledExactlyOnceWith(7, true));
+    });
+    expect(capturedRequestList).toHaveLength(2);
+    expect(capturedRequestList[1].body).toBe(capturedRequestList[0].body);
+    expect(capturedRequestList[1].idempotencyKey).toBe(capturedRequestList[0].idempotencyKey);
+  },
+);
+
+test('parses a whitespace-only amount as zero in the shared task validation', () => {
+  expect(taskValidation.parse({ dataNm: '  제목  ', dataDesc: '  설명  ', statCd: 'ready', amt: '  ' })).toEqual({
+    dataNm: '제목',
+    dataDesc: '설명',
+    statCd: 'ready',
+    amt: 0,
+  });
 });
