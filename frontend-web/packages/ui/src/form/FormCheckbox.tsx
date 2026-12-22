@@ -10,6 +10,7 @@ import { Checkbox } from '../components/Checkbox';
 import { fieldDescription } from '../components/fieldDescription';
 import { firstFieldError } from './firstFieldError';
 import { useFieldContext } from './useAppForm';
+import { useValidationDescription } from './useValidationDescription';
 
 /** 불리언 체크박스 어댑터 계약 */
 interface FormCheckboxProps {
@@ -43,6 +44,7 @@ const FormCheckbox = ({ ref, ...props }: FormCheckboxProps): JSX.Element => {
   const errorMessage = firstFieldError(field.state.meta.errors) ?? props.serverError;
 
   /* 4. 커스텀 훅 ================================================================================================================== */
+  const fieldValidation = useValidationDescription(field);
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -61,13 +63,18 @@ const FormCheckbox = ({ ref, ...props }: FormCheckboxProps): JSX.Element => {
         checked={field.state.value}
         disabled={props.disabled}
         onValueChange={field.handleChange}
-        onBlur={field.handleBlur}
+        onBlur={fieldValidation.onBlur}
       />
       {errorMessage && (
         <p
           id={`${props.id}-error`}
-          role="alert"
-          className="flex items-center gap-1.5 text-xs font-medium text-danger wrap-break-word break-keep"
+          role={fieldValidation.isDescriptionOnly ? undefined : 'alert'}
+          hidden={fieldValidation.isDescriptionOnly}
+          className={
+            fieldValidation.isDescriptionOnly
+              ? 'hidden'
+              : 'flex items-center gap-1.5 text-xs font-medium text-danger wrap-break-word break-keep'
+          }
         >
           <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
           {errorMessage}

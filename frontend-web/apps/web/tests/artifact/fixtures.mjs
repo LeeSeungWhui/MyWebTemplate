@@ -88,14 +88,14 @@ async function provisionFixtures(accounts) {
     check(login.status === 200 && login.headers.getSetCookie().length === 0, `fixture App JSON login ${login.status}`);
     const { result } = await login.json();
     check(result?.accessToken && result?.refreshToken, 'fixture App JSON credentials present');
-    for (const title of [`한글 검증 ${account.marker}`, account.otherTitle]) {
+    for (const dataNm of [`한글 검증 ${account.marker}`, account.otherTitle]) {
       const created = await fetch(`${apiOrigin}/api/v1/dashboard`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           authorization: `Bearer ${result.accessToken}`,
         },
-        body: JSON.stringify({ title, status: 'ready' }),
+        body: JSON.stringify({ dataNm, statCd: 'ready' }),
       });
       await created.body?.cancel();
       check(created.status === 201, `fixture task creation HTTP ${created.status}`);

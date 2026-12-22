@@ -17,6 +17,8 @@ interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   ref?: Ref<HTMLTextAreaElement>;
   /** 연결 레이블 식별자 */
   id: string;
+  /** 작은 편집 대화상자의 두 줄 높이 허용 */
+  compact?: boolean;
   /** 화면 레이블 */
   label: string;
   /** 현재 문자열 값 */
@@ -33,7 +35,16 @@ interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
  * @returns 레이블과 오류가 연결된 여러 줄 입력
  * @throws 없음
  */
-const Textarea = ({ id, label, value, error, onValueChange, className, ...props }: TextareaProps): JSX.Element => {
+const Textarea = ({
+  id,
+  label,
+  value,
+  error,
+  onValueChange,
+  compact = false,
+  className,
+  ...props
+}: TextareaProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
@@ -56,7 +67,7 @@ const Textarea = ({ id, label, value, error, onValueChange, className, ...props 
         aria-describedby={fieldDescription(id, error, props['aria-describedby'])}
         value={value}
         onChange={(event) => onValueChange(event.currentTarget.value)}
-        className={`min-h-[6rem] w-full resize-y rounded-md border border-control bg-surface px-3 py-2 text-base text-content shadow-xs transition-colors placeholder:text-muted hover:border-accent/60 focus:border-accent disabled:bg-surface-subtle disabled:opacity-60 aria-invalid:border-danger aria-invalid:bg-danger-soft/30 tablet:text-sm ${className ?? ''}`}
+        className={`${compact ? 'min-h-[4rem]' : 'min-h-[6rem]'} w-full resize-y rounded-md border border-control bg-surface px-3 py-2 text-base text-content shadow-xs transition-colors placeholder:text-muted hover:border-accent/60 focus:border-accent disabled:bg-surface-subtle disabled:opacity-60 aria-invalid:border-danger aria-invalid:bg-danger-soft/30 tablet:text-sm ${className ?? ''}`}
       />
     </FieldFrame>
   );

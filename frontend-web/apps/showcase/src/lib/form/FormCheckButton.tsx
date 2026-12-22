@@ -6,7 +6,7 @@
  */
 
 import { fieldDescription } from '@myweb/ui/fieldDescription';
-import { firstFieldError, useFieldContext } from '@myweb/ui/form';
+import { firstFieldError, useFieldContext, useValidationDescription } from '@myweb/ui/form';
 import type { JSX, Ref } from 'react';
 import { CheckButton } from '../../components/CheckButton';
 
@@ -42,6 +42,7 @@ const FormCheckButton = ({ ref, ...props }: FormCheckButtonProps): JSX.Element =
   const errorMessage = firstFieldError(field.state.meta.errors) ?? props.serverError;
 
   /* 4. 커스텀 훅 ================================================================================================================== */
+  const fieldValidation = useValidationDescription(field);
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -60,13 +61,18 @@ const FormCheckButton = ({ ref, ...props }: FormCheckButtonProps): JSX.Element =
         checked={field.state.value}
         disabled={props.disabled}
         onChange={field.handleChange}
-        onBlur={field.handleBlur}
+        onBlur={fieldValidation.onBlur}
       />
       {errorMessage && (
         <p
           id={`${props.id}-error`}
-          role="alert"
-          className="flex items-center gap-1.5 text-xs font-medium text-danger wrap-break-word break-keep"
+          role={fieldValidation.isDescriptionOnly ? undefined : 'alert'}
+          hidden={fieldValidation.isDescriptionOnly}
+          className={
+            fieldValidation.isDescriptionOnly
+              ? 'hidden'
+              : 'flex items-center gap-1.5 text-xs font-medium text-danger wrap-break-word break-keep'
+          }
         >
           <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
           {errorMessage}

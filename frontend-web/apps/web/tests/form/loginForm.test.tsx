@@ -6,6 +6,7 @@
  * 설명: Core 로그인 화면의 검증·자격 전달·세션 이동 회귀 검증
  */
 
+import { ValidationHost } from '@myweb/ui/form/ValidationHost';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -59,7 +60,7 @@ const createLoginContext = (): LoginContextResult => {
   const notify = vi.fn<() => void>();
   const context = getRouter().options.context;
   context.identityChanges.notify = notify;
-  context.apiClient.setConfig({ fetch: transport });
+  context.apiClient = transport;
   routerState.context = context;
   return { context, notify };
 };
@@ -85,7 +86,9 @@ const renderLogin = (context: ApiRouteContext): void => {
     root.render(
       <QueryClientProvider client={context.queryClient}>
         <NotificationHost notificationStore={context.notificationStore} />
-        <LoginView context={context} nextPath="/dashboard" />
+        <ValidationHost>
+          <LoginView context={context} nextPath="/dashboard" />
+        </ValidationHost>
       </QueryClientProvider>,
     ),
   );
@@ -97,7 +100,7 @@ test('StrictMode consumes the reset link once and clears it after submission', a
   const previousUrl = window.location.href;
   window.history.replaceState(null, '', `/reset-password?token=old#token=${token}`);
   const scrub = vi.spyOn(window.history, 'replaceState');
-  transport.mockResolvedValue(Response.json({ status: true, result: { completed: true } }));
+  transport.mockResolvedValue(Response.json({ status: true, message: '완료', result: { completed: true } }));
   try {
     await act(async () => {
       root.render(
@@ -181,7 +184,7 @@ test('shows the backend credentials message and keeps the destination for a 401 
 });
 
 test.each(['network', 'non-json', 'gateway', 'unexpected-200', 'abort', 'cancel'])(
-  'real login SDK presents %s failure exactly once or stays quiet on cancellation',
+  'real login request presents %s failure exactly once or stays quiet on cancellation',
   async (kind) => {
     const { context, notify } = createLoginContext();
     const replace = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
@@ -219,5 +222,100 @@ test('renders field errors for an empty submission without calling the transport
     await Promise.resolve();
   });
   expect(container.textContent).toContain('올바른 이메일 주소를 입력해 주세요.');
+  expect(transport).not.toHaveBeenCalled();
+});
+
+/** @description 실패한 제출의 단일 확인창 표시 대기 */
+const submitInvalid = async (): Promise<HTMLDialogElement> => {
+  await act(async () => {
+    findNode<HTMLButtonElement>('button[type="submit"]').click();
+    await Promise.resolve();
+  });
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  return findNode<HTMLDialogElement>('dialog[role="alertdialog"][open]');
+};
+
+test('one validation alert at a time, confirm and Escape restore the failing field, corrected values save once', async () => {
+  const { context, notify } = createLoginContext();
+  const replace = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
+  transport.mockResolvedValue(new Response(null, { status: 204 }));
+  renderLogin(context);
+  const email = findNode<HTMLInputElement>('#login-email');
+  const password = findNode<HTMLInputElement>('#login-password');
+  const first = await submitInvalid();
+  expect(first.textContent).toContain('올바른 이메일 주소를 입력해 주세요.');
+  expect(first.textContent).not.toContain('비밀번호를 8자 이상');
+  expect(first.querySelectorAll('button')).toHaveLength(1);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+  expect(context.notificationStore.getState().notificationList).toHaveLength(0);
+  expect(document.activeElement).not.toBe(email);
+  expect(email.getAttribute('aria-invalid')).toBe('true');
+  const description = document.getElementById(email.getAttribute('aria-describedby') ?? '');
+  expect(description?.hidden).toBe(true);
+  expect(description?.textContent).toContain('올바른 이메일 주소를 입력해 주세요.');
+  act(() => first.querySelector('button')?.click());
+  await vi.waitFor(() => expect(document.activeElement).toBe(email));
+  changeValue(email, ' user@example.com ');
+  const second = await submitInvalid();
+  expect(second.textContent).toContain('비밀번호를 8자 이상 입력해 주세요.');
+  act(() => {
+    second.dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true }));
+  });
+  await vi.waitFor(() => expect(document.activeElement).toBe(password));
+  expect(transport).not.toHaveBeenCalled();
+  changeValue(password, 'password1');
+  await act(async () => {
+    findNode<HTMLButtonElement>('button[type="submit"]').click();
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce());
+  });
+  expect(transport).toHaveBeenCalledOnce();
+  expect(replace).toHaveBeenCalledWith('/dashboard');
+  const request = transport.mock.calls[0][0];
+  if (!(request instanceof Request)) throw new Error('BFF request expected');
+  expect(await request.json()).toEqual({ username: 'user@example.com', password: 'password1', rememberMe: false });
+  expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+});
+
+test('resubmitting a still-invalid email refreshes the first issue even when the password was untouched', async () => {
+  const { context } = createLoginContext();
+  renderLogin(context);
+  const email = findNode<HTMLInputElement>('#login-email');
+  const password = findNode<HTMLInputElement>('#login-password');
+  for (const invalidEmail of ['bad', 'bad2']) {
+    changeValue(email, invalidEmail);
+    const alert = await submitInvalid();
+    expect(alert.textContent).toContain('올바른 이메일 주소를 입력해 주세요.');
+    expect(alert.textContent).not.toContain('비밀번호를 8자 이상');
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+    expect(password.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(email.getAttribute('aria-describedby') ?? '')?.textContent).toContain(
+      '올바른 이메일 주소를 입력해 주세요.',
+    );
+    act(() => alert.querySelector('button')?.click());
+    await vi.waitFor(() => expect(document.activeElement).toBe(email));
+  }
+  expect(transport).not.toHaveBeenCalled();
+});
+
+test('late dismissal never transfers focus to a newly mounted form with the same IDs', async () => {
+  const { context } = createLoginContext();
+  renderLogin(context);
+  const first = await submitInvalid();
+  act(() =>
+    root.render(
+      <QueryClientProvider client={context.queryClient}>
+        <NotificationHost notificationStore={context.notificationStore} />
+        <ValidationHost>
+          <LoginView key="replacement" context={context} nextPath="/dashboard" />
+        </ValidationHost>
+      </QueryClientProvider>,
+    ),
+  );
+  const replacement = findNode<HTMLInputElement>('#login-email');
+  const focus = vi.spyOn(replacement, 'focus');
+  act(() => first.querySelector('button')?.click());
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  expect(focus).not.toHaveBeenCalled();
   expect(transport).not.toHaveBeenCalled();
 });

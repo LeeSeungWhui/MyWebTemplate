@@ -45,10 +45,9 @@ def testAlembicRefusesNonTestBeforeEngineCreation(
     monkeypatch.setattr(sqlalchemyAsync, "create_async_engine", unexpectedEngine)
     handler = getattr(command, operation)
     args = ("head",) if operation == "upgrade" else ()
-    with pytest.raises(
-        RuntimeError,
-        match="Non-test database target requires MYWEB_ALLOW_NON_TEST_DB=1",
-    ):
+    unsupported = dbType in {"mysql", "mariadb"} or (dbType == "sqlite" and appEnv != "test")
+    reason = "Unsupported database target type" if unsupported else "Non-test database target requires MYWEB_ALLOW_NON_TEST_DB=1"
+    with pytest.raises(RuntimeError, match=reason):
         handler(config, *args)
     if dbType == "sqlite":
         assert not Path(target).exists()

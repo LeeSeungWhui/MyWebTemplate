@@ -6,21 +6,17 @@
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { focusInvalidField, useAppForm } from '@myweb/ui/form';
+import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Link } from '@tanstack/react-router';
-import { type JSX, useEffect, useState } from 'react';
+import { type JSX, useEffect, useRef, useState } from 'react';
 import { AuthScreen } from '../../features/auth/AuthScreen';
-import { passwordField } from '../../features/auth/passwordField';
+import { COMPLETE_RESET } from '../../features/auth/authOperations';
 import { consumeResetLink } from '../../features/auth/resetLink';
+import { resetValidation } from '../../features/auth/resetValidation';
 import * as Api from '../../lib/api';
-import { type ApiRouteContext, createResetPasswordWebMutation } from '../../lib/api/client';
+import type { ApiRouteContext } from '../../lib/api/client';
 import { extractApiError } from '../../lib/api/extractApiError';
-import { z } from '../../lib/schema';
 
-const resetSchema = z.object({
-  token: z.string().min(1, '유효한 재설정 링크가 필요합니다.'),
-  newPassword: passwordField,
-});
 const RESET_FORM_ID = 'reset-password-form';
 const INVALID_LINK_MESSAGE = '재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.';
 
@@ -40,20 +36,27 @@ const ResetPasswordView = ({ context }: ResetPasswordViewProps): JSX.Element => 
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const resetMutation = Api.usePost(createResetPasswordWebMutation, { silentError: true });
+  const resetMutation = Api.usePost(COMPLETE_RESET, { silentError: true });
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [submitError, setSubmitError] = useState('');
   const [hasResetToken, setHasResetToken] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const validate = useValidation(RESET_FORM_ID);
   const resetForm = useAppForm({
+    formId: RESET_FORM_ID,
     defaultValues: { token: '', newPassword: '' },
-    validators: { onSubmit: resetSchema },
-    /** @description 제출 오류를 안내하고 첫 잘못된 필드로 포커스 */
-    onSubmitInvalid: () => focusInvalidField(RESET_FORM_ID),
+    validators: { onSubmit: resetValidation },
+    /** @description 첫 오류를 안내하고 확인 후 해당 필드로 이동 */
+    onSubmitInvalid: ({ formApi }) => {
+      const passwordIssue = firstFieldError(formApi.getFieldMeta('newPassword')?.errors ?? []);
+      if (!validate(passwordIssue === undefined, passwordIssue, passwordRef)) return;
+      focusInvalidField(RESET_FORM_ID);
+    },
     /** @description 비밀번호 변경 후 계정의 다른 탭 캐시와 현재 자격 메모리 정리 */
     onSubmit: async ({ value }) => {
-      const resetBody = resetSchema.parse(value);
+      const resetBody = resetValidation.parse(value);
       setSubmitError('');
       try {
         await resetMutation.mutateAsync({ body: resetBody });
@@ -116,13 +119,19 @@ const ResetPasswordView = ({ context }: ResetPasswordViewProps): JSX.Element => 
             onSubmit={(submitEvent) => {
               submitEvent.preventDefault();
               if (resetForm.state.isSubmitting) return;
-              void resetForm.handleSubmit();
+              void submitAppForm(resetForm);
             }}
             className="grid gap-4"
           >
             <resetForm.AppField name="newPassword">
               {(field) => (
-                <field.Input id="reset-password" type="password" label="새 비밀번호" autoComplete="new-password" />
+                <field.Input
+                  id="reset-password"
+                  type="password"
+                  ref={passwordRef}
+                  label="새 비밀번호"
+                  autoComplete="new-password"
+                />
               )}
             </resetForm.AppField>
             <resetForm.SubmitButton label="비밀번호 변경" pendingLabel="변경 중…" />

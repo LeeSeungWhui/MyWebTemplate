@@ -14,6 +14,10 @@ import stat
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
+from lib.Project import DEFAULT_FILE, ProjectSettings, loadProject
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
 SERVICES = ("web", "api", "session", "showcase", "migrator")
@@ -101,8 +105,21 @@ def qa_listeners() -> dict[str, str]:
     }
 
 
+def project_values(project: ProjectSettings) -> dict[str, str]:
+    """Use separate DNS and regex-safe SNI literals for each endpoint."""
+    values = {"PROJECT_NAME": project["name"]}
+    for service, url in project["live"].items():
+        host = urlsplit(url).netloc
+        key = "WEB" if service == "core" else service.upper()
+        values[f"{key}_HOST"] = host
+        values[f"{key}_SNI"] = host.replace(".", r"\.")
+    return values
+
+
 def render(root: Path) -> None:
     """Render all inputs and report the expected, actual and generated file mapping."""
+    project = loadProject()
+    live = project["live"]
     expected = {"README.md": "classification only"}
     expected.update({f"env/{name}.env.example": f"env/{name}.env" for name in SERVICES})
     expected.update({f"systemd/mywebtemplate-{name}.service": f"units/mywebtemplate-{name}.service" for name in SERVICES})
@@ -123,6 +140,7 @@ def render(root: Path) -> None:
     )
     nginx_values = {f"TLS_CERT_{name}": str(cert) for name in ("DEFAULT", "WEB", "API", "SHOWCASE", "DEV")}
     nginx_values.update({f"TLS_KEY_{name}": str(key) for name in ("DEFAULT", "WEB", "API", "SHOWCASE", "DEV")})
+    nginx_values.update(project_values(project))
     for variable, filename in SNIPPETS.items():
         snippet = root / filename
         snippet.touch()
@@ -160,9 +178,18 @@ def render(root: Path) -> None:
         "MIGRATOR_OS_USER": pwd.getpwuid(os.getuid()).pw_name,
         "MIGRATOR_OS_GROUP": grp.getgrgid(os.getgid()).gr_name,
     }
+    unit_values["PROJECT_NAME"] = project["name"]
+    project_file = root / "backend" / "project.json"
+    shutil.copyfile(DEFAULT_FILE, project_file)
+    settings = {
+        "web": {"PUBLIC_ORIGIN": live["core"], "VITE_SHOWCASE_URL": live["showcase"],
+                "BACKEND_ORIGIN": "http://127.0.0.1:4001", "BFF_SESSION_STORE_ORIGIN": "http://127.0.0.1:4002"},
+        "showcase": {"SHOWCASE_ORIGIN": live["showcase"]},
+        **{name: {"MYWEB_PROJECT_FILE": str(project_file)} for name in ("api", "session", "migrator")},
+    }
     for name in SERVICES:
         env = root / f"env/{name}.env"
-        runtime = UNIT_RUNTIME.get(name, {})
+        runtime = {"APP_ENV": "prod", **UNIT_RUNTIME.get(name, {}), **settings.get(name, {})}
         render_env(f"env/{name}.env.example", env, runtime)
         unit_values[f"ENV_FILE_{name.upper()}"] = str(env)
         unit = f"mywebtemplate-{name}.service"

@@ -1,0 +1,6 @@
+{
+  "name": "column-identity-parser",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": { "@babel/parser": "7.29.7" }
+}

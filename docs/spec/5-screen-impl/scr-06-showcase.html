@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCR-09~17 · Showcase 구현설계 — 5. 화면구현설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="5-screen-impl">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>SCR-09~17 · Showcase 구현설계</h1>
+          <p class="page-sub">별도 호스트 Showcase 9개 화면의 라우트 트리오·no-op 로더·로컬 컴포넌트·폼·정적 픽스처·CSP/테마 wiring. API 호출 0건.</p>
+        </div>
+        <span class="status-badge" data-status="draft">Stage 2 검토중</span>
+      </div>
+
+      <section class="spec-section" id="showcase-routes">
+        <h2><span class="sec-num">1</span> 9개 라우트 · 파일 트리오</h2>
+        <p>모든 경로는 <code>frontend-web/apps/showcase/src/routes/&lt;path&gt;/{index.tsx,-loader.ts,-view.tsx}</code> 트리오다. <code>index.tsx</code>는 라우트를 등록하고 <code>-loader.ts</code>는 모두 no-op(API 없음)이며 view identity는 아래와 같다. <code>frontend-web/additional-pages.json</code>의 <code>showcase</code>는 빈 배열이고 Compiler가 정확히 9개 view를 확인한다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="col-s">SCR · URL</th><th>view identity</th><th class="col-l">화면 라벨 / h1 / 설명</th></tr></thead>
+            <tbody>
+              <tr id="showcase-route-09"><td><a href="../4-screen/scr-06-showcase.html#scr-09">SCR-09</a> <code>/</code></td><td><code>routes/-view.tsx</code></td><td>“{프로젝트명} · 독립 데모” / “{프로젝트명} Showcase” — “업무 화면과 인터랙티브 컴포넌트를 살펴보세요. 이 사이트의 예제 데이터는 실제 계정이나 서버와 연결되지 않습니다.”</td></tr>
+              <tr id="showcase-route-10"><td><a href="../4-screen/scr-06-showcase.html#scr-10">SCR-10</a> <code>/component</code></td><td><code>routes/component/-view.tsx</code></td><td>“구현 카탈로그” / “컴포넌트 카탈로그” — “33가지 UI 구성 요소를 직접 확인하세요. 실제 동작과 v2 구현 코드를 나란히 제공해 화면 구성과 재사용 시 필요한 상태·크기·입력 계약을 비교할 수 있습니다.”</td></tr>
+              <tr id="showcase-route-11"><td><a href="../4-screen/scr-06-showcase.html#scr-11">SCR-11</a> <code>/portfolio</code></td><td><code>routes/portfolio/-view.tsx</code></td><td>“적용 사례” / “Showcase 포트폴리오” — “템플릿을 활용한 세 가지 화면 구성을 소개합니다.”</td></tr>
+              <tr id="showcase-route-12"><td><a href="../4-screen/scr-06-showcase.html#scr-12">SCR-12</a> <code>/sample</code></td><td><code>routes/sample/-view.tsx</code></td><td>“샘플 모음” / “업무 화면 샘플” — “정적 예제 데이터로 완성된 흐름을 직접 테스트할 수 있습니다.”</td></tr>
+              <tr id="showcase-route-13"><td><a href="../4-screen/scr-06-showcase.html#scr-13">SCR-13</a> <code>/sample/crud</code></td><td><code>routes/sample/crud/-view.tsx</code></td><td>“샘플 02 · 레코드” / “업무 CRUD” — “검색·필터와 업무 추가·수정·삭제를 시험해 보세요. 이 페이지를 새로고침하면 예제 업무가 복원됩니다.”</td></tr>
+              <tr id="showcase-route-14"><td><a href="../4-screen/scr-06-showcase.html#scr-14">SCR-14</a> <code>/sample/form</code></td><td><code>routes/sample/form/-view.tsx</code></td><td>“샘플 03 · 입력” / “업무 신청 폼” — “유효성 검증과 다양한 제어 입력을 시험해 보세요. 이 폼은 서버로 전송되지 않습니다.”</td></tr>
+              <tr id="showcase-route-15"><td><a href="../4-screen/scr-06-showcase.html#scr-15">SCR-15</a> <code>/sample/dashboard</code></td><td><code>routes/sample/dashboard/-view.tsx</code></td><td>“샘플 01 · 지표” / “업무 대시보드” — “월별 업무 지표와 현재 팀 현황을 살펴보세요.”</td></tr>
+              <tr id="showcase-route-16"><td><a href="../4-screen/scr-06-showcase.html#scr-16">SCR-16</a> <code>/sample/admin</code></td><td><code>routes/sample/admin/-view.tsx</code></td><td>“샘플 04 · 권한” / “관리자 데모” — “가상의 구성원 권한을 전환하고 상세 정보를 열어 보세요. 실제 권한은 변경되지 않습니다.”</td></tr>
+              <tr id="showcase-route-17"><td><a href="../4-screen/scr-06-showcase.html#scr-17">SCR-17</a> <code>/sample/portfolio</code></td><td><code>routes/sample/portfolio/-view.tsx</code></td><td>“샘플 05 · 문서” / “샘플 포트폴리오” — “업무 리포트의 요약·그래프 두 페이지를 추가 연결 없이 미리 볼 수 있습니다.”</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="showcase-wiring">
+        <h2><span class="sec-num">2</span> 공유·로컬 자산과 화면 wiring <span class="tag shared">shared</span></h2>
+        <ul>
+          <li><strong>API 없음:</strong> Showcase는 Web BFF·공개 API·DB·QueryClient를 호출하지 않는다. 9개 로더 모두 no-op, SSR 요청의 업스트림 호출 0. <code>fetch(</code>·<code>loadData</code>·<code>useGet</code>·<code>usePost</code>·<code>/api/</code>·<code>createServerFn</code> 검색 0건이며 CI가 금지한다. API 상세는 이 페이지에서 다루지 않는다(호출 자체가 없음).</li>
+          <li><strong>공유 UI:</strong> <a href="./shared-ui.html#ui-alert">Alert</a>, <a href="./shared-ui.html#ui-badge">Badge</a>, <a href="./shared-ui.html#ui-button">Button</a>, <a href="./shared-ui.html#ui-card">Card</a>, <a href="./shared-ui.html#ui-checkbox">Checkbox</a>, <a href="./shared-ui.html#ui-confirm">Confirm</a>, <a href="./shared-ui.html#ui-drawer">Drawer</a>, <a href="./shared-ui.html#ui-dropdown">Dropdown</a>, <a href="./shared-ui.html#ui-empty">Empty</a>, <a href="./shared-ui.html#ui-icon">Icon</a>, <a href="./shared-ui.html#ui-input">Input</a>, <a href="./shared-ui.html#ui-loading">Loading</a>, <a href="./shared-ui.html#ui-modal">Modal</a>, <a href="./shared-ui.html#ui-number-input">NumberInput</a>, <a href="./shared-ui.html#ui-pagination">Pagination</a>, <a href="./shared-ui.html#ui-select">Select</a>, <a href="./shared-ui.html#ui-skeleton">Skeleton</a>, <a href="./shared-ui.html#ui-skip-to-content">SkipToContent</a>, <a href="./shared-ui.html#ui-stat">Stat</a>, <a href="./shared-ui.html#ui-switch">Switch</a>, <a href="./shared-ui.html#ui-tab">Tab</a>, <a href="./shared-ui.html#ui-textarea">Textarea</a>, <a href="./shared-ui.html#ui-theme-toggle">ThemeToggle</a>, <a href="./shared-ui.html#ui-toast">Toast</a>, <a href="./shared-ui.html#ui-validation-host">ValidationHost</a>.</li>
+          <li><strong>Showcase 로컬 자산:</strong> <a href="./showcase-assets.html#showcase-comp-check-button">CheckButton</a>, <a href="./showcase-assets.html#showcase-comp-combobox">Combobox</a>, <a href="./showcase-assets.html#showcase-comp-date-input">DateInput</a>, <a href="./showcase-assets.html#showcase-comp-time-input">TimeInput</a>, <a href="./showcase-assets.html#showcase-comp-radiobox">Radiobox</a>, <a href="./showcase-assets.html#showcase-comp-tooltip">Tooltip</a>, <a href="./showcase-assets.html#showcase-comp-demo-links">DemoLinks</a>, <a href="./showcase-assets.html#showcase-comp-demo-page">DemoPage</a>, <a href="./showcase-assets.html#showcase-comp-easy-table">EasyTable</a>, <a href="./showcase-assets.html#showcase-comp-easy-chart">EasyChart</a>, <a href="./showcase-assets.html#showcase-comp-easy-editor">EasyEditor</a>, <a href="./showcase-assets.html#showcase-comp-pdf-viewer">PdfViewer</a>; <a href="./showcase-assets.html#showcase-form-combobox">extendForm 6 어댑터</a>; <a href="./showcase-assets.html#showcase-fixture-overview">정적 픽스처 3종</a>.</li>
+          <li><strong>카탈로그 33:</strong> <a href="./showcase-assets.html#showcase-catalog">컴포넌트 카탈로그 33섹션(정확한 코드 순서)</a>. <code>/component</code>는 평탄한 목록과 <code>#슬러그</code> 앵커, 데스크톱 TOC/모바일 목차 Drawer, 코드 복사 버튼(<code>구현 코드 · TSX</code>)을 제공한다. 섹션 수 33, 카테고리 필드 없음.</li>
+          <li><strong>라우트별 동작:</strong> <code>/sample/crud</code>는 URL 검색 <code>keyword,status,page</code>를 개별 fallback하고 <code>useImmer</code> 메모리 + 새 <code>crypto.randomUUID()</code>를 사용한다. 저장 후 필터/URL을 초기화하고 제목으로 포커스, 페이지 크기 3, 마지막 페이지 보정, 삭제 확인 모달. <code>/sample/form</code>은 <code>useAppForm</code>+6 어댑터로 4개 섹션을 구성하고 첫 오류 AlertDialog 후 첫 실패 필드 포커스, 성공 시 “데모 접수: …” Alert. <code>/sample/admin</code>은 구성원 테이블+상세 Drawer, <code>/sample/dashboard</code>는 Stat 3종·EasyChart·EasyTable, <code>/sample/portfolio</code>는 로컬 2페이지 PDF 뷰어.</li>
+          <li><strong>폼 검증:</strong> Showcase 전용 <code>formValidation.ts</code>(“목록에서 팀을 선택해 주세요.”, “날짜를 입력해 주세요.”, “시간을 입력해 주세요.”, “신청 메모를 입력해 주세요.”, “신청 메모는 2000자 이하여야 합니다.”), <code>taskEditorValidation.ts</code>, <code>taskFilterValidation.ts</code>, crud <code>taskValidation.ts</code>. 모두 로컬이며 서버로 전송하지 않는다.</li>
+          <li><strong>셸·테마·CSP:</strong> shell은 <code>__root.tsx</code>에서 SSR theme(정확히 light/dark), SkipToContent, ValidationHost, brand <code>{프로젝트명} Showcase</code>, nav <code>샘플/포트폴리오/컴포넌트</code>, <code>Core로 돌아가기</code>(plain anchor, <code>no-referrer</code>), ThemeToggle을 제공한다. 별도 <code>mw-theme</code> host-only 쿠키와 3상태. CSP nonce/worker self/frame-ancestors none, server functions 404, origin env 불일치 기동 거부.</li>
+          <li><strong>격리 증명:</strong> 별도 호스트·빌드·인증서. Core 요청에는 SID 쿠키가 실리고 Showcase 요청에는 0이어야 한다. Core 번들/SBOM에 PDF.js·EasyChart/에디터 패키지가 없고, Showcase 소스에 API/fetch가 없다. 상세는 <a href="../2-tech/security-session.html#browser-reset">보안 · 세션 · Hop</a>과 <a href="../1-plan/showcase.html">Showcase 기획</a>.</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

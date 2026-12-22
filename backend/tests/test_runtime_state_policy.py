@@ -25,7 +25,7 @@ SYNTHETIC_PASSWORD = "synthetic-test-password"
 @pytest.mark.parametrize(("secret", "dbType", "reason"), (
     pytest.param(None, "postgresql", "MYWEB_STATE_TAG_SECRET", id="missing-key"),
     pytest.param("한" * 10, "postgresql", "MYWEB_STATE_TAG_SECRET", id="short-utf8-key"),
-    pytest.param("한" * 10 + "ab", "sqlite", "primary database dialect must be postgresql", id="non-postgres"),
+    pytest.param("한" * 10 + "ab", "sqlite", "SQLite requires APP_ENV=test", id="non-postgres"),
 ))
 def test_production_startup_rejects_invalid_runtime_state_before_connection(monkeypatch, secret, dbType, reason):
     import server
@@ -41,7 +41,8 @@ def test_production_startup_rejects_invalid_runtime_state_before_connection(monk
         monkeypatch.setitem(primary, "type", "sqlite")
         monkeypatch.setitem(primary, "database", ":memory:")
     monkeypatch.setattr(server, "DatabaseManager", lambda _url: pytest.fail("invalid runtime policy attempted a connection"))
-    with pytest.raises(RuntimeStateConfigurationError, match=reason) as caught:
+    expected = RuntimeError if dbType == "sqlite" else RuntimeStateConfigurationError
+    with pytest.raises(expected, match=reason) as caught:
         with TestClient(server.app):
             pytest.fail("invalid production runtime state unexpectedly started")
     assert secret is None or secret not in str(caught.value)

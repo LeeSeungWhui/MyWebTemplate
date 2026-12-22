@@ -4,13 +4,14 @@ name: backend
   push:
     paths: &backend_paths
       - "backend/**"
+      - "frontend-web/**"
+      - "frontend-app/**"
       - "docs/contracts/**"
       - "docs/hwi-work-profile.md"
-      - "frontend-web/packages/api-codegen/export-openapi.py"
-      - "scripts/cli/*.py"
+      - "scripts/cli/**"
       - "env.sh"
       - "pyproject.toml"
-      - ".github/workflows/backend.yml"
+      - ".github/workflows/**"
   pull_request:
     paths: *backend_paths
 
@@ -22,6 +23,24 @@ defaults:
     shell: bash
 
 jobs:
+  column-identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26.15.0"
+      - name: Verify the pinned analyzer, mutation corpus and product column identity
+        run: |
+          source ./env.sh >/dev/null
+          python3 -m pip install --no-deps --only-binary=:all: --require-hashes --target scripts/cli/column_identity/sql_parser_vendor -r scripts/cli/column_identity/requirements.txt
+          npm ci --prefix scripts/cli/column_identity --ignore-scripts --no-audit --no-fund
+          python3 -B scripts/cli/check_column_identity.py . --self-test
+          python3 -B scripts/cli/check_column_identity.py . --all
+
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -67,6 +86,10 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 
+      - name: Check manual API boundaries on hosted runners
+        run: |
+          source ./env.sh >/dev/null
+          python3 -B scripts/cli/check_manual_api.py .
       - name: Install locked backend dependencies
         working-directory: backend
         run: |
@@ -120,8 +143,7 @@ jobs:
           config["DATABASE"]["query_watch"] = "false"
           config["AUTH"]["secret_key"] = jwt
           config["SERVER"].update(
-              port="4101", backendHost="http://127.0.0.1:4101",
-              frontendHost="http://127.0.0.1:4100,https://web.localhost:4443",
+              port="4101",
               runtime="TEST", disable_transaction_routes="false",
           )
           path = Path("backend/config.test.ini")
@@ -143,15 +165,15 @@ jobs:
         working-directory: backend
         run: |
           source ../env.sh >/dev/null
-          cli=(../scripts/cli/{seed_demo_user,doc_sync_check_pst,qa_case_sync_pst}.py)
+          cli=(../scripts/cli/{seed_demo_user,check_ui_artifact,render_deploy_qa,local_dev,test_local_dev,test_project}.py)
+          cli+=(../scripts/cli/{check_manual_api,test_check_manual_api}.py)
           uv run --locked ruff check . "${cli[@]}"
           uv run --locked ty check --extra-search-path ../scripts/cli . "${cli[@]}"
 
-      - name: Verify OpenAPI, reset the isolated schema, migrate and seed
+      - name: Reset the isolated schema, migrate and seed
         working-directory: backend
         run: |
           source ../env.sh >/dev/null
-          uv run --locked python ../frontend-web/packages/api-codegen/export-openapi.py --check
           uv run --locked python -m db.reset_test_schema
           uv run --locked alembic upgrade head
           uv run --locked alembic check
@@ -219,6 +241,7 @@ jobs:
           args=(. --profile docs/hwi-work-profile.md --preset fastapi-backend-rule-preset --preset db-naming-rule-preset --all --fail-on-warn)
           if [[ -f "$gate" ]]; then
             python3 "$gate" "${args[@]}"
+            python3 "$gate" "${args[@]}" --column-identity
           elif [[ "${HWI_REQUIRE_HOST_HARNESS:-0}" == 1 ]]; then
             printf '::error::Required HWI rule-gate not found: %s\n' "$gate"
             exit 1

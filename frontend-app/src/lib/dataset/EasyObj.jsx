@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 const scheduleUpdate = (fn) => {
   const g =
@@ -116,19 +116,11 @@ const createObjectProxy = (target, notify) => {
 
 function useEasyObj(initialData = {}) {
   const [, forceRender] = useState({});
-  const rootRef = useRef(isObject(initialData) ? deepCopy(initialData) : {});
-
-  const notify = () => {
-    scheduleUpdate(() => {
-      forceRender({});
-    });
-  };
-
-  if (!rootRef.current.__isProxy) {
-    rootRef.current = createObjectProxy(rootRef.current, notify);
-  }
-
-  return rootRef.current;
+  const [root] = useState(() => createObjectProxy(
+    isObject(initialData) ? deepCopy(initialData) : {},
+    () => scheduleUpdate(() => forceRender({})),
+  ));
+  return root;
 }
 
 function EasyObj(initialData = {}) {

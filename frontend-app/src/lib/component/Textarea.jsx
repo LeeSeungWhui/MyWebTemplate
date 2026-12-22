@@ -1,4 +1,5 @@
-import { forwardRef, useEffect, useRef, useState } from 'react';
+import { forwardRef, useRef, useState } from 'react';
+import { writeBinding } from '../dataset/binding';
 import { TextInput, View } from 'react-native';
 import { cn } from '../../common/util/cn';
 
@@ -35,17 +36,11 @@ const Textarea = forwardRef(({
     return innerValue ?? '';
   };
 
-  useEffect(() => {
-    const external = getExternalValue();
-    if (draftValue !== undefined && draftValue === external) {
-      setDraftValue(undefined);
-    }
-  }, [propValue, dataObj, dataKey, draftValue]);
 
   const commit = (raw) => {
     const next = raw ?? '';
     if (isBound) {
-      dataObj[dataKey] = next;
+      writeBinding(dataObj, dataKey, next);
     }
     if (!isPropControlled && !isBound) {
       setInnerValue(next);
@@ -68,7 +63,7 @@ const Textarea = forwardRef(({
 
   const handleChange = (text) => {
     const composing = composingRef.current;
-    setDraftValue(text);
+    setDraftValue(composing ? text : undefined);
     if (!composing) {
       commit(text);
     }
@@ -90,6 +85,7 @@ const Textarea = forwardRef(({
         }}
         onCompositionEnd={() => {
           composingRef.current = false;
+          setDraftValue(undefined);
           commit(value);
         }}
         className={cn(

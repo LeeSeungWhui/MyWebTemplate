@@ -1,53 +1,39 @@
 /**
  * 파일명: src/router.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
- * 설명: Start 라우터 생성, 중앙 오류 알람 및 안전한 초기 상태 투영
+ * 갱신일: 2026-12-16
+ * 설명: Start 라우터 생성, 중앙 알림 및 성공한 조회의 선택적 재수화
  */
 
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { createRouter, type Router, type RouterHistory } from '@tanstack/react-router';
 import { getGlobalStartContext } from '@tanstack/react-start';
 import type { StoreApi } from 'zustand/vanilla';
-import { landingMembershipOptions } from './features/auth/sessionQuery';
-import type { ProtectedIssue } from './features/dashboard/projectProtectedIssue';
+import { GET_SESSION } from './features/auth/authOperations';
+import { type ProtectedIssue, projectProtectedIssue } from './features/dashboard/projectProtectedIssue';
 import { dashboardIssueKeyList } from './features/dashboard/protectedIssueKey';
-import { createApiClient } from './lib/api/client';
+import { acceptProfile, type Profile } from './features/settings/acceptProfile';
+import { GET_PROFILE } from './features/settings/profileOperations';
+import { acceptStats, type TaskStats } from './features/tasks/acceptStats';
+import { acceptTasks, type TaskList } from './features/tasks/acceptTasks';
+import { readTaskQuery, type TaskQuery } from './features/tasks/readTaskQuery';
+import { GET_STATS, LIST_TASKS } from './features/tasks/taskOperations';
+import { type HttpReply, transport } from './lib/api/client';
 import { extractApiError } from './lib/api/extractApiError';
-import {
-  dataTemplateStatsApiV1DashboardStatsGetQueryKey,
-  getMyProfileApiV1ProfileMeGetQueryKey,
-  listDataTemplatesApiV1DashboardGetQueryKey,
-} from './lib/api/generated/@tanstack/react-query.gen';
-import type {
-  DashboardListResponse,
-  DashboardStatsResponse,
-  ListDataTemplatesApiV1DashboardGetData,
-  ProfileMeResponse,
-} from './lib/api/generated/types.gen';
+import { queryKey } from './lib/api/queryKey';
+import { readObject } from './lib/api/readObject';
 import { createIdentityChanges } from './lib/auth/session';
 import { readLandingMembership } from './lib/landingMembership';
-import { z } from './lib/schema';
 import type { NotificationState } from './lib/ui/notificationStore';
 import { createNotificationStore } from './lib/ui/notificationStore';
 import { routeTree } from './routeTree.gen';
 
-const dashboardListKeySchema = z.object({
-  query: z.object({
-    q: z.string().optional(),
-    status: z.string().optional(),
-    page: z.int().optional(),
-    size: z.int().optional(),
-    sort: z.string().optional(),
-  }),
-});
-
 /** 재수화 목록 스냅샷 */
 interface DashboardListSnapshot {
   /** 저장된 검색 조건 */
-  query: ListDataTemplatesApiV1DashboardGetData['query'];
+  query?: TaskQuery;
   /** 저장된 목록 응답 */
-  payload: DashboardListResponse;
+  payload: TaskList;
 }
 
 /** Core 라우터 계약 */
@@ -60,12 +46,45 @@ interface RouterHydration {
   /** 랜딩 회원 표시 값 */
   landingMembership: boolean | null | undefined;
   /** 대시보드 통계 캐시 */
-  dashboardStats: DashboardStatsResponse | undefined;
+  dashboardStats: TaskStats | undefined;
   /** 대시보드 오류 캐시 */
   dashboardIssue: ProtectedIssue | undefined;
   /** 프로필 캐시 */
-  profile: ProfileMeResponse | undefined;
+  profile: Profile | undefined;
 }
+
+/**
+ * @description 서버와 브라우저 모두에서 작업별 판정을 통과한 값만 승인
+ * @param cachedValue - 검증 전 캐시 값
+ * @param accept - 조회 응답 판정
+ * @returns 허용 속성만 추린 값 또는 캐시 미사용
+ * @throws 없음
+ */
+const readSnapshot = <T,>(cachedValue: unknown, accept: (reply: HttpReply) => T): T | undefined => {
+  if (cachedValue === undefined) return undefined;
+  try {
+    return accept({ status: 200, payload: cachedValue });
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * @description 손상된 목록 한 건을 다른 필터의 캐시와 독립적으로 제외
+ * @param value - 저장된 검색 조건과 응답
+ * @returns 승인된 목록 스냅샷
+ * @throws 없음
+ */
+const readListSnapshot = (value: unknown): DashboardListSnapshot | undefined => {
+  try {
+    const { query: cachedQuery, payload: cachedTasks } = readObject(value);
+    const query = cachedQuery === undefined ? undefined : readTaskQuery(cachedQuery);
+    if (query && Object.keys(readObject(cachedQuery)).length !== Object.keys(query).length) return undefined;
+    return { query, payload: acceptTasks({ status: 200, payload: cachedTasks }, { query }) };
+  } catch {
+    return undefined;
+  }
+};
 
 /**
  * @description 요청 트리 알림 스토어에 공통 오류 알람 추가
@@ -106,52 +125,69 @@ const getRouter = (): MyWebRouter => {
       mutations: { retry: false },
     },
   });
-  const apiClient = createApiClient();
-  const membershipQueryKey = landingMembershipOptions({ client: apiClient }).queryKey;
-  const statsQueryKey = dataTemplateStatsApiV1DashboardStatsGetQueryKey({ client: apiClient });
-  const profileQueryKey = getMyProfileApiV1ProfileMeGetQueryKey({ client: apiClient });
-  const listQueryKey = listDataTemplatesApiV1DashboardGetQueryKey({ client: apiClient });
+  const membershipQueryKey = queryKey(GET_SESSION);
+  const statsQueryKey = queryKey(GET_STATS);
+  const profileQueryKey = queryKey(GET_PROFILE);
+  const listQueryKey = queryKey(LIST_TASKS);
   const nonce = import.meta.env.SSR ? getGlobalStartContext()?.cspNonce : undefined;
 
   return createRouter({
     routeTree,
     context: {
       queryClient,
-      apiClient,
+      apiClient: transport,
       identityChanges: createIdentityChanges(queryClient, notificationStore),
       notificationStore,
     },
     ssr: { nonce },
-    /** @description 승인된 조회 캐시만 직렬화하고 변경 상태와 오류는 제외 */
+    /** @description 성공한 조회만 직렬화하고 상세·변경 상태·원시 오류 제외 */
     dehydrate: () => {
       const routeQueryList: DashboardListSnapshot[] = [];
-      for (const [cachedQueryKey, cachedPayload] of queryClient.getQueriesData<DashboardListResponse>({
+      for (const [cacheKey, cachedTasks] of queryClient.getQueriesData({
         queryKey: listQueryKey,
         predicate: (query) => query.state.status === 'success',
       })) {
-        if (!cachedPayload) continue;
-        const listKeyObj = dashboardListKeySchema.parse(cachedQueryKey[0]);
-        routeQueryList.push({ query: listKeyObj.query, payload: cachedPayload });
+        const listKey = cacheKey[1];
+        if (cacheKey.length > 2) continue;
+        if (
+          listKey !== undefined &&
+          (!listKey || typeof listKey !== 'object' || !('query' in listKey) || Object.keys(listKey).length !== 1)
+        )
+          continue;
+        const snapshot = readListSnapshot({ query: listKey?.query, payload: cachedTasks });
+        if (snapshot) routeQueryList.push(snapshot);
       }
+      const dashboardIssue = queryClient.getQueryData(dashboardIssueKeyList);
       return {
         routeQueryList,
         landingMembership: readLandingMembership(queryClient, membershipQueryKey),
-        dashboardStats: queryClient.getQueryData<DashboardStatsResponse>(statsQueryKey),
-        dashboardIssue: queryClient.getQueryData<ProtectedIssue>(dashboardIssueKeyList),
-        profile: queryClient.getQueryData<ProfileMeResponse>(profileQueryKey),
+        dashboardStats:
+          queryClient.getQueryState(statsQueryKey)?.status === 'success'
+            ? readSnapshot(queryClient.getQueryData(statsQueryKey), acceptStats)
+            : undefined,
+        dashboardIssue: dashboardIssue ? projectProtectedIssue(dashboardIssue) : undefined,
+        profile:
+          queryClient.getQueryState(profileQueryKey)?.status === 'success'
+            ? readSnapshot(queryClient.getQueryData(profileQueryKey), acceptProfile)
+            : undefined,
       };
     },
-    /** @description 동일한 생성 SDK 및 회원 표시 키의 요청별 캐시 복원 */
-    hydrate: ({ routeQueryList, landingMembership, dashboardStats, dashboardIssue, profile }) => {
-      if (landingMembership !== undefined) queryClient.setQueryData(membershipQueryKey, landingMembership);
-      if (dashboardStats) queryClient.setQueryData(statsQueryKey, dashboardStats);
-      if (dashboardIssue) queryClient.setQueryData(dashboardIssueKeyList, dashboardIssue);
-      if (profile) queryClient.setQueryData(profileQueryKey, profile);
-      for (const { query: listQuery, payload: listPayload } of routeQueryList) {
-        queryClient.setQueryData(
-          listDataTemplatesApiV1DashboardGetQueryKey({ client: apiClient, query: listQuery }),
-          listPayload,
-        );
+    /** @description 동일한 조회 키로 승인된 값만 새 요청 캐시에 복원 */
+    hydrate: (snapshot) => {
+      const { routeQueryList, landingMembership, dashboardStats, dashboardIssue, profile } = snapshot;
+      if (typeof landingMembership === 'boolean' || landingMembership === null)
+        queryClient.setQueryData(membershipQueryKey, landingMembership);
+      const validStats = readSnapshot(dashboardStats, acceptStats);
+      const validProfile = readSnapshot(profile, acceptProfile);
+      if (validStats) queryClient.setQueryData(statsQueryKey, validStats);
+      if (validProfile) queryClient.setQueryData(profileQueryKey, validProfile);
+      if (dashboardIssue && typeof dashboardIssue === 'object')
+        queryClient.setQueryData(dashboardIssueKeyList, projectProtectedIssue(dashboardIssue));
+      if (!Array.isArray(routeQueryList)) return;
+      for (const entry of routeQueryList) {
+        const listSnapshot = readListSnapshot(entry);
+        if (listSnapshot)
+          queryClient.setQueryData(queryKey(LIST_TASKS, { query: listSnapshot.query }), listSnapshot.payload);
       }
     },
   });

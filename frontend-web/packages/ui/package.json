@@ -35,6 +35,7 @@
     "./buttonClassName": "./src/components/buttonClassName.ts",
     "./fieldDescription": "./src/components/fieldDescription.ts",
     "./form": "./src/form/useAppForm.ts",
+    "./form/ValidationHost": "./src/form/ValidationHost.tsx",
     "./surfaceClassName": "./src/components/surfaceClassName.ts",
     "./tabClassName": "./src/components/tabClassName.ts",
     "./styles/base.css": "./src/styles/base.css"

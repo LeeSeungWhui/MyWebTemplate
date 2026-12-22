@@ -183,7 +183,7 @@ const toBffResponse = async (upstream: Response, headers: Headers): Promise<Resp
 
 /**
  * @description 원본 경로, 명시적인 세션 동작 및 요청별 Bearer를 통한 호출
- * @param request - 생성 SDK가 만든 요청
+ * @param request - 고정 BFF 요청
  * @param inboundRequest - 실제 수신 요청
  * @returns BFF 응답
  * @throws 없음

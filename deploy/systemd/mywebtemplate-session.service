@@ -1,5 +1,5 @@
 [Unit]
-Description=MyWebTemplate private BFF session store (loopback 4002)
+Description=${PROJECT_NAME} private BFF session store (loopback 4002)
 After=network-online.target postgresql.service
 Wants=network-online.target
 

@@ -28,12 +28,25 @@ const ProtectedPending = (): JSX.Element => {
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <main id="main-content" tabIndex={-1} className="grid w-full min-w-0 max-w-content gap-4 py-12">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="w-full min-w-0 max-w-content space-y-5 py-4 tablet:space-y-6 tablet:py-6 desktop:py-8"
+    >
       <p role="status" className="text-sm text-muted">
         작업 공간을 불러오는 중입니다.
       </p>
-      <Skeleton />
-      <Skeleton />
+      <div className="grid grid-cols-2 gap-3 tablet:grid-cols-4">
+        <Skeleton size="summary" />
+        <Skeleton size="summary" />
+        <Skeleton size="summary" />
+        <Skeleton size="summary" />
+      </div>
+      <div className="grid gap-2">
+        <Skeleton size="row" />
+        <Skeleton size="row" />
+        <Skeleton size="row" />
+      </div>
     </main>
   );
 };

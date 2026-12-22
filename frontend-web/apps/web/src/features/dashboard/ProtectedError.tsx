@@ -44,14 +44,14 @@ const ProtectedError = ({ error, standalone = false }: ProtectedErrorProps): JSX
     <main
       id="main-content"
       tabIndex={-1}
-      className={`w-full min-w-0 space-y-4 py-12 ${
+      className={`grid w-full min-w-0 content-start gap-4 py-8 break-keep [&>*]:max-w-[38rem] ${
         standalone ? 'mx-auto max-w-shell px-5 tablet:px-8' : 'max-w-content'
       }`}
     >
       <h1 className="text-heading font-semibold">작업 공간을 열 수 없습니다.</h1>
       <Alert tone="error">{protectedIssueObj.message ?? '잠시 후 다시 시도해 주세요.'}</Alert>
       {protectedIssueObj.code || protectedIssueObj.requestId ? (
-        <dl className="grid gap-1 text-sm text-muted">
+        <dl className="grid gap-1 text-sm text-muted wrap-anywhere">
           {protectedIssueObj.code ? (
             <div>
               <dt className="inline">오류 코드: </dt>

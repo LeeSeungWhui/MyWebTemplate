@@ -1,0 +1,45 @@
+{
+  "version": "1.0.0",
+  "dialect": "postgresql",
+  "owners": [
+    {
+      "table": "T_DATA",
+      "sources": {
+        "metadata": "backend/db/metadata.py",
+        "migration": "backend/alembic/versions/0001_v2_initial.py",
+        "sql": "backend/query/dashboard.sql",
+        "service": "backend/service/DashboardService.py",
+        "router": "backend/router/DashboardRouter.py",
+        "dto": "backend/dto/Dashboard.py",
+        "web": [
+          "frontend-web/apps/web/src/features/tasks",
+          "frontend-web/apps/web/src/lib/api/index.ts",
+          "frontend-web/apps/web/src/lib/api/queryKey.ts",
+          "frontend-web/apps/web/src/lib/api/client.ts",
+          "frontend-web/apps/web/src/routes/_protected/dashboard/-view.tsx",
+          "frontend-web/apps/web/src/routes/_protected/dashboard/-loader.ts",
+          "frontend-web/apps/web/src/routes/_protected/dashboard/tasks"
+        ],
+        "rn": [
+          "frontend-app/src/api/session.ts",
+          "frontend-app/src/model.ts",
+          "frontend-app/src/Tasks.tsx",
+          "frontend-app/src/Workspace.tsx"
+        ]
+      },
+      "authority": {
+        "metadata": ["authority/metadata.py.source", "700a0e27dc4c5775fcbdcad83c76c30405f30feaeeca342393f05aa727e1cbff"],
+        "migration": ["authority/initial.py.source", "38853476902e6ad771a7472a99bc54115e2e17f189ef65372c44e95e8d8fc740"],
+        "sql": ["authority/dashboard.sql.source", "d69aac73800c8b786cbd7ca6829d6ce345aef89152572c767a0b9aeadf1b859c"]
+      },
+      "operations": [
+        {"route": "listDataTemplates", "service": "listDataTemplates", "method": "GET", "path": "/api/v1/dashboard", "statements": ["dashboard.list", "dashboard.listCount"], "web": "LIST_TASKS", "rn": "list"},
+        {"route": "getDataTemplateDetail", "service": "getDataTemplateDetail", "method": "GET", "path": "/api/v1/dashboard/{}", "statements": ["dashboard.detail"], "web": "GET_TASK", "rn": "detail"},
+        {"route": "createDataTemplate", "service": "createDataTemplate", "method": "POST", "path": "/api/v1/dashboard", "statements": ["dashboard.createReturning", "dashboard.create", "dashboard.detail"], "web": "CREATE_TASK", "rn": "save"},
+        {"route": "updateDataTemplate", "service": "updateDataTemplate", "method": "POST", "path": "/api/v1/dashboard/{}/update", "statements": ["dashboard.update", "dashboard.detail"], "web": "UPDATE_TASK", "rn": "save"},
+        {"route": "deleteDataTemplate", "service": "deleteDataTemplate", "method": "POST", "path": "/api/v1/dashboard/{}/delete", "statements": ["dashboard.deleteReturning", "dashboard.delete", "dashboard.sqliteAffectedRows"], "web": "DELETE_TASK", "rn": "remove"},
+        {"route": "dataTemplateStats", "service": "dataTemplateStats", "method": "GET", "path": "/api/v1/dashboard/stats", "statements": ["dashboard.statusSummary"], "web": "GET_STATS", "rn": "overview"}
+      ]
+    }
+  ]
+}

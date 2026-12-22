@@ -5,10 +5,10 @@
  * 설명: 프로필 이름 저장 검증 계약
  */
 
-import { z } from '../../lib/schema';
+import { zod } from '../../lib/schema';
 
-const profileSchema = z.object({
-  userNm: z.string().trim().min(2, '이름을 2자 이상 입력해 주세요.').max(80, '이름은 80자 이하로 입력해 주세요.'),
+const profileSchema = zod.object({
+  userNm: zod.string().trim().min(2, '이름을 2자 이상 입력해 주세요.').max(80, '이름은 80자 이하로 입력해 주세요.'),
 });
 
 export { profileSchema };

@@ -6,7 +6,8 @@
  */
 
 import { fieldDescription } from '@myweb/ui/fieldDescription';
-import type { JSX, Ref } from 'react';
+import { validationDescriptionContext } from '@myweb/ui/form';
+import { type JSX, type Ref, useContext } from 'react';
 import { RadioButton } from './controls/RadioButton';
 
 /** 라디오 선택지 계약 */
@@ -72,6 +73,7 @@ const Radiobox = ({
   /* 3. UI·폼 ====================================================================================================================== */
 
   /* 4. 커스텀 훅 ================================================================================================================== */
+  const isDescriptionOnly = useContext(validationDescriptionContext);
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -98,7 +100,12 @@ const Radiobox = ({
         />
       ))}
       {error && (
-        <p id={errorId} role="alert" className="text-xs font-medium text-danger wrap-break-word break-keep">
+        <p
+          id={errorId}
+          role={isDescriptionOnly ? undefined : 'alert'}
+          hidden={isDescriptionOnly}
+          className="text-xs font-medium text-danger wrap-break-word break-keep"
+        >
           {error}
         </p>
       )}

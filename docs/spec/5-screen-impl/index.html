@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>프론트 공통 자산 카탈로그·화면 Wiring 허브 — 5. 화면구현설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="5-screen-impl">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>프론트 공통 자산 카탈로그·화면 Wiring 허브</h1>
+          <p class="page-sub">4개 공통 자산 카탈로그와 7개 화면 구현설계로 연결하는 허브. 화면별 로더·API·폼 요약 매트릭스와 16 Web/15 App 작업 커버리지를 제시한다.</p>
+        </div>
+        <span class="status-badge" data-status="draft">Stage 2 검토중</span>
+      </div>
+
+      <section class="spec-section" id="asset-catalogs">
+        <h2><span class="sec-num">1</span> 공통 자산 카탈로그 4개</h2>
+        <div class="grid-2">
+          <div class="info-box">
+            <h3><a href="./shared-ui.html">@myweb/ui 컴포넌트 · 폼</a></h3>
+            <p>컴포넌트 28종, 클래스/설명 헬퍼 4종, 폼 어댑터 6종+<code>SubmitButton</code>·<code>ValidationHost</code>, <code>useAppForm</code> 계열, 라이트/다크 토큰.</p>
+          </div>
+          <div class="info-box">
+            <h3><a href="./web-runtime.html">Web 런타임 · API 퍼사드</a></h3>
+            <p><code>Api.loadData/useGet/usePost</code>, 작동 상수 16개·비공개 <code>OPERATION_POLICIES</code>, <code>queryKey</code>, 오류·알림·테마·신원 변경·<code>sanitizeInternalPath</code>, 서버 10모듈, features 검증/V2-028 파서 3파일.</p>
+          </div>
+          <div class="info-box">
+            <h3><a href="./showcase-assets.html">Showcase 자산 · 카탈로그</a></h3>
+            <p>로컬 컴포넌트·컨트롤, <code>extendForm</code> 어댑터 6종, 정적 픽스처, 컴포넌트 카탈로그 33섹션(코드 순서). 별도 호스트·백엔드 호출 0.</p>
+          </div>
+          <div class="info-box">
+            <h3><a href="./app-assets.html">App 자산 · 토큰</a></h3>
+            <p><strong>Web 규칙 프리셋은 App을 판정하지 않음.</strong> <code>Session</code>/<code>Registration</code>, transport, model, 4개 훅 + 타입 1(ActionFeedback), UI 키트·토큰, SecureStore 키, 카탈로그 20섹션.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="spec-section" id="screen-wiring-links">
+        <h2><span class="sec-num">2</span> 화면 구현설계 7페이지</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="col-s">페이지</th><th>대상</th><th class="col-l">요약</th></tr></thead>
+            <tbody>
+              <tr><td><a href="./scr-01-landing.html">scr-01-landing.html</a></td><td>root + SCR-01 <code>/</code></td><td>테마 초기화, <code>GET_SESSION</code>, <code>LOGOUT</code>, <code>ThemeToggle</code>, <code>identityChanges</code>.</td></tr>
+              <tr><td><a href="./scr-02-auth.html">scr-02-auth.html</a></td><td>SCR-02~05 + 보호 셸 가드</td><td>LOGIN·SIGNUP·REQUEST_RESET·COMPLETE_RESET, <code>returnTo/next</code>, <code>consumeResetLink</code>, 폼 검증/포커스.</td></tr>
+              <tr><td><a href="./scr-03-dashboard.html">scr-03-dashboard.html</a></td><td>SCR-06 <code>/dashboard</code></td><td>GET_STATS + LIST_TASKS 병렬 로드, 요약 <code>&lt;dl&gt;</code>, ProtectedError/Pending, 캐시 무효화.</td></tr>
+              <tr><td><a href="./scr-04-tasks.html">scr-04-tasks.html</a></td><td>SCR-07 <code>/dashboard/tasks</code></td><td>검색/필터/페이지, GET_TASK, CREATE/UPDATE/DELETE, V2-028 파서 3파일, 초안·포커스·무효화.</td></tr>
+              <tr><td><a href="./scr-05-settings.html">scr-05-settings.html</a></td><td>SCR-08 <code>/dashboard/settings</code></td><td>탭 정규화, GET_PROFILE, UPDATE_PROFILE, CHANGE_PASSWORD, 폼 3종, 성공/실패·로그아웃.</td></tr>
+              <tr><td><a href="./scr-06-showcase.html">scr-06-showcase.html</a></td><td>SCR-09~17 Showcase</td><td>9개 라우트, API 0, 로컬 컴포넌트/폼, 카탈로그 33섹션·격리/CSP.</td></tr>
+              <tr><td><a href="./app.html">app.html</a></td><td>SCR-18~28 Expo App</td><td>게이트 overlay, 15개 App 작업, SecureStore, 검증·초점·에러, 홈~카탈로그 wiring.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="screen-matrix">
+        <h2><span class="sec-num">3</span> 화면별 로더 · API · 폼 요약 매트릭스</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">화면</th><th>Loader</th><th>GET</th><th>POST</th><th class="col-l">Form / validator</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>root</td><td>theme</td><td>–</td><td>–</td><td>hosts ValidationHost + NotificationHost</td></tr>
+              <tr><td>SCR-01 <code>/</code></td><td>GET_SESSION</td><td>GET_SESSION</td><td>LOGOUT</td><td>–</td></tr>
+              <tr><td>SCR-02</td><td>–</td><td>–</td><td>LOGIN</td><td><code>loginValidation</code></td></tr>
+              <tr><td>SCR-03</td><td>–</td><td>–</td><td>SIGNUP + key</td><td><code>signupValidation</code></td></tr>
+              <tr><td>SCR-04</td><td>–</td><td>–</td><td>REQUEST_RESET</td><td><code>requestValidation</code></td></tr>
+              <tr><td>SCR-05</td><td>–</td><td>–</td><td>COMPLETE_RESET</td><td><code>resetValidation</code>; <code>consumeResetLink</code></td></tr>
+              <tr><td>protected shell</td><td>GET_SESSION fresh</td><td>–</td><td>LOGOUT</td><td>–</td></tr>
+              <tr><td>SCR-06</td><td>GET_STATS, LIST_TASKS</td><td>GET_STATS, LIST_TASKS</td><td>–</td><td>–</td></tr>
+              <tr><td>SCR-07</td><td>LIST_TASKS</td><td>LIST_TASKS, GET_TASK</td><td>CREATE (+key), UPDATE, DELETE</td><td><code>taskFilterValidation</code>, <code>taskValidation</code></td></tr>
+              <tr><td>SCR-08</td><td>GET_PROFILE (security 제외)</td><td>GET_PROFILE</td><td>UPDATE_PROFILE, CHANGE_PASSWORD</td><td><code>profileSchema</code>, <code>notificationSchema</code>, <code>passwordValidation</code></td></tr>
+              <tr><td>SCR-09~17</td><td>no-op</td><td>none</td><td>none</td><td>Showcase crud/form/<code>/component</code> 로컬만; fixtures + 메모리</td></tr>
+              <tr><td>SCR-18 홈</td><td>–</td><td>–</td><td>App 7 (logout)</td><td>–</td></tr>
+              <tr><td>SCR-19~22</td><td>–</td><td>App 6 after login</td><td>App 4 / 1+key / 2 / 3</td><td><code>check*</code> in <code>model.ts</code></td></tr>
+              <tr><td>SCR-23 요약</td><td>–</td><td>App 8, 9</td><td>–</td><td>–</td></tr>
+              <tr><td>SCR-24, 25</td><td>–</td><td>App 9, 10</td><td>App 11+key, 12, 13</td><td><code>checkFilters</code>, <code>checkTitle</code>, <code>checkAmount</code></td></tr>
+              <tr><td>SCR-26 설정</td><td>–</td><td>App 14</td><td>App 15, 7</td><td><code>checkName</code></td></tr>
+              <tr><td>SCR-27 카탈로그</td><td>–</td><td>–</td><td>–</td><td>none, 20 sections</td></tr>
+              <tr><td>SCR-28 overlay</td><td>–</td><td>App 6</td><td>App 5, 7</td><td>–</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">업무 쓰기 후 Web은 <code>LIST_TASKS</code> 전체, <code>GET_STATS</code> exact, 선택 <code>GET_TASK</code> exact를 무효화한다. 모든 Web/App 작업의 API 블록·화면 앵커는 <a href="./web-runtime.html#web-operations">Web 작업 16개</a>와 <a href="./app-assets.html#app-ops-assets">App 작업 15개</a> 표에 1:1로 연결되어 있다. <code>REVOKE_ALL</code>은 <strong>UI 없음</strong>이다.</p>
+      </section>
+
+      <section class="spec-section" id="operation-coverage">
+        <h2><span class="sec-num">4</span> 16 Web + 15 App 작업 커버리지</h2>
+        <div class="grid-2">
+          <div class="info-box">
+            <h3>Web 16 (모두 <a href="./web-runtime.html#web-operations">web-runtime</a>)</h3>
+            <p><code>GET_SESSION</code>, <code>LOGIN</code>, <code>LOGOUT</code>, <code>REVOKE_ALL</code>(<strong>UI 없음</strong>), <code>SIGNUP</code>, <code>REQUEST_RESET</code>, <code>COMPLETE_RESET</code>, <code>CHANGE_PASSWORD</code>, <code>GET_PROFILE</code>, <code>UPDATE_PROFILE</code>, <code>GET_STATS</code>, <code>LIST_TASKS</code>, <code>GET_TASK</code>, <code>CREATE_TASK</code>, <code>UPDATE_TASK</code>, <code>DELETE_TASK</code>.</p>
+            <p>각 행은 <a href="../3-api-impl/web-bff.html">BFF 퍼사드 블록</a>, 백엔드 엔드포인트 블록, <a href="../4-screen/index.html">4-screen</a> 화면 앵커를 함께 가진다.</p>
+          </div>
+          <div class="info-box">
+            <h3>App 15 (모두 <a href="./app-assets.html#app-ops-assets">app-assets</a> / <a href="../3-api-impl/app-client.html">app-client</a>)</h3>
+            <p>1 signup, 2 reset-request, 3 reset-complete, 4 login, 5 refresh, 6 validate, 7 logout, 8 overview, 9 list, 10 detail, 11 create, 12 update, 13 delete, 14 profile, 15 profile-update.</p>
+            <p>각 행은 공개 API 블록, <a href="../4-screen/app.html">4-screen/app</a>의 SCR-18~28 앵커, App 구현설계 <a href="./app.html">app.html</a>을 연결한다.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

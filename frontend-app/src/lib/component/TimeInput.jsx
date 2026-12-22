@@ -4,9 +4,10 @@
  * 작성자: LSH
  * 갱신일: 2025-02-19
  */
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef, useState } from "react";
+import { writeBinding } from "../dataset/binding";
 import { Platform, Pressable, Text, View } from "react-native";
-import DateTimePicker from "@react-native-community/datetimepicker";
+import DateTimePicker from "./NativePicker";
 import { cn } from "../../common/util/cn";
 import Icon from "./Icon";
 
@@ -61,15 +62,11 @@ const TimeInput = forwardRef((props, ref) => {
       ? (dataObj[dataKey] ?? "")
       : innerValue;
 
-  useEffect(() => {
-    if (isControlled || !hasBinding) return;
-    const next = dataObj[dataKey] ?? "";
-    setInnerValue((prev) => (prev === next ? prev : next));
-  }, [dataObj, dataKey, hasBinding, isControlled]);
+  const [now] = useState(() => new Date());
 
   const commit = (next) => {
     if (hasBinding) {
-      dataObj[dataKey] = next;
+      writeBinding(dataObj, dataKey, next);
     } else if (!isControlled) {
       setInnerValue(next);
     }
@@ -89,7 +86,7 @@ const TimeInput = forwardRef((props, ref) => {
     commit(formatted);
   };
 
-  const parsedCurrent = parseTime(currentValue) || new Date();
+  const parsedCurrent = parseTime(currentValue) || now;
 
   return (
     <View className={cn("w-full", className)}>
@@ -122,7 +119,8 @@ const TimeInput = forwardRef((props, ref) => {
           mode="time"
           is24Hour
           display={Platform.OS === "ios" ? "spinner" : "default"}
-          onChange={handleChange}
+          onDismiss={() => setShowPicker(false)}
+          onValueChange={handleChange}
         />
       ) : null}
     </View>

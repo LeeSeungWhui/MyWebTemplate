@@ -6,40 +6,16 @@
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { focusInvalidField, useAppForm } from '@myweb/ui/form';
+import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { CHANGE_PASSWORD } from '../../features/auth/authOperations';
 import * as Api from '../../lib/api';
 import type { ApiRouteContext } from '../../lib/api/client';
-import { createChangePasswordWebMutation } from '../../lib/api/client';
 import { extractApiError } from '../../lib/api/extractApiError';
-import { z } from '../../lib/schema';
+import { passwordValidation } from './passwordValidation';
 
 const PASSWORD_FORM_ID = 'password-change-form';
-const passwordSchema = z
-  .object({
-    currentPassword: z.string().min(1, '현재 비밀번호를 입력해 주세요.'),
-    newPassword: z
-      .string()
-      .refine((passwordValue) => [...passwordValue].length >= 8, '새 비밀번호를 8자 이상 입력해 주세요.'),
-    confirmation: z.string(),
-  })
-  .superRefine(({ currentPassword, newPassword, confirmation }, refinementContext) => {
-    if (newPassword && newPassword === currentPassword) {
-      refinementContext.addIssue({
-        code: 'custom',
-        path: ['newPassword'],
-        message: '현재 비밀번호와 다른 비밀번호를 입력해 주세요.',
-      });
-    }
-    if (!confirmation || newPassword !== confirmation) {
-      refinementContext.addIssue({
-        code: 'custom',
-        path: ['confirmation'],
-        message: '새 비밀번호가 일치하지 않습니다.',
-      });
-    }
-  });
 
 /** 비밀번호 변경 폼 값 계약 */
 interface PasswordFormValues {
@@ -67,7 +43,7 @@ const PasswordSettings = ({ context }: PasswordSettingsProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const changePassword = Api.usePost(createChangePasswordWebMutation, {
+  const changePassword = Api.usePost(CHANGE_PASSWORD, {
     silentError: true,
     showLoading: false,
   });
@@ -75,13 +51,26 @@ const PasswordSettings = ({ context }: PasswordSettingsProps): JSX.Element => {
   /* 3. UI·폼 ====================================================================================================================== */
   const [submitErrorMessage, setSubmitErrorMessage] = useState('');
   const [currentPasswordError, setCurrentPasswordError] = useState('');
+  const currentPasswordRef = useRef<HTMLInputElement>(null);
+  const newPasswordRef = useRef<HTMLInputElement>(null);
+  const confirmationRef = useRef<HTMLInputElement>(null);
+  const validate = useValidation(PASSWORD_FORM_ID);
   const passwordForm = useAppForm({
+    formId: PASSWORD_FORM_ID,
     defaultValues: { currentPassword: '', newPassword: '', confirmation: '' },
-    validators: { onSubmit: passwordSchema },
-    onSubmitInvalid: () => focusInvalidField(PASSWORD_FORM_ID),
+    validators: { onSubmit: passwordValidation },
+    onSubmitInvalid: ({ formApi }) => {
+      const currentIssue = firstFieldError(formApi.getFieldMeta('currentPassword')?.errors ?? []);
+      if (!validate(currentIssue === undefined, currentIssue, currentPasswordRef)) return;
+      const newPasswordIssue = firstFieldError(formApi.getFieldMeta('newPassword')?.errors ?? []);
+      if (!validate(newPasswordIssue === undefined, newPasswordIssue, newPasswordRef)) return;
+      const confirmationIssue = firstFieldError(formApi.getFieldMeta('confirmation')?.errors ?? []);
+      if (!validate(confirmationIssue === undefined, confirmationIssue, confirmationRef)) return;
+      focusInvalidField(PASSWORD_FORM_ID);
+    },
     /** @description 확인 입력을 제외한 검증 값을 제출 경계로 전달 */
     onSubmit: async ({ value }) => {
-      const parsedPassword = passwordSchema.parse(value);
+      const parsedPassword = passwordValidation.parse(value);
       await submitPasswordChange(parsedPassword);
     },
   });
@@ -97,16 +86,12 @@ const PasswordSettings = ({ context }: PasswordSettingsProps): JSX.Element => {
    */
   const submitPasswordChange = async (passwordValues: PasswordFormValues): Promise<void> => {
     try {
-      const passwordChangeResult = await changePassword.mutateAsync({
+      await changePassword.mutateAsync({
         body: {
           currentPassword: passwordValues.currentPassword,
           newPassword: passwordValues.newPassword,
         },
       });
-      if (!passwordChangeResult.result.changed) {
-        setSubmitErrorMessage('비밀번호를 변경하지 못했습니다. 다시 시도해 주세요.');
-        return;
-      }
       passwordForm.reset();
       context.identityChanges.notify();
       window.location.replace('/login');
@@ -138,7 +123,7 @@ const PasswordSettings = ({ context }: PasswordSettingsProps): JSX.Element => {
           if (passwordForm.state.isSubmitting) return;
           setCurrentPasswordError('');
           setSubmitErrorMessage('');
-          void passwordForm.handleSubmit();
+          void submitAppForm(passwordForm);
         }}
         className="grid gap-4"
       >
@@ -150,6 +135,7 @@ const PasswordSettings = ({ context }: PasswordSettingsProps): JSX.Element => {
             <field.Input
               id="current-password"
               type="password"
+              ref={currentPasswordRef}
               label="현재 비밀번호"
               autoComplete="current-password"
               serverError={currentPasswordError}
@@ -157,11 +143,25 @@ const PasswordSettings = ({ context }: PasswordSettingsProps): JSX.Element => {
           )}
         </passwordForm.AppField>
         <passwordForm.AppField name="newPassword">
-          {(field) => <field.Input id="new-password" type="password" label="새 비밀번호" autoComplete="new-password" />}
+          {(field) => (
+            <field.Input
+              id="new-password"
+              type="password"
+              ref={newPasswordRef}
+              label="새 비밀번호"
+              autoComplete="new-password"
+            />
+          )}
         </passwordForm.AppField>
         <passwordForm.AppField name="confirmation">
           {(field) => (
-            <field.Input id="confirm-password" type="password" label="새 비밀번호 확인" autoComplete="new-password" />
+            <field.Input
+              id="confirm-password"
+              type="password"
+              ref={confirmationRef}
+              label="새 비밀번호 확인"
+              autoComplete="new-password"
+            />
           )}
         </passwordForm.AppField>
         {submitErrorMessage ? <Alert tone="error">{submitErrorMessage}</Alert> : null}

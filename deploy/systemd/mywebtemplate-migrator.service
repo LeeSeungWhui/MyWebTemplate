@@ -1,5 +1,5 @@
 [Unit]
-Description=MyWebTemplate one-shot migration and demo seed (manual only)
+Description=${PROJECT_NAME} one-shot migration and demo seed (manual only)
 After=postgresql.service
 
 [Service]

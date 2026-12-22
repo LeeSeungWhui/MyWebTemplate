@@ -5,7 +5,8 @@
  * 설명: 공통 입력 레이블 및 오류 연결
  */
 
-import type { JSX, ReactNode } from 'react';
+import { type JSX, type ReactNode, useContext } from 'react';
+import { validationDescriptionContext } from './validationDescriptionContext';
 
 /** 입력 레이블·오류 표시 계약 */
 interface FieldFrameProps {
@@ -33,6 +34,7 @@ const FieldFrame = ({ id, label, error, children }: FieldFrameProps): JSX.Elemen
   /* 3. UI·폼 ====================================================================================================================== */
 
   /* 4. 커스텀 훅 ================================================================================================================== */
+  const isDescriptionOnly = useContext(validationDescriptionContext);
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -48,8 +50,13 @@ const FieldFrame = ({ id, label, error, children }: FieldFrameProps): JSX.Elemen
       {error && (
         <p
           id={`${id}-error`}
-          role="alert"
-          className="flex items-center gap-1.5 text-xs font-medium text-danger wrap-break-word break-keep"
+          role={isDescriptionOnly ? undefined : 'alert'}
+          hidden={isDescriptionOnly}
+          className={
+            isDescriptionOnly
+              ? 'hidden'
+              : 'flex items-center gap-1.5 text-xs font-medium text-danger wrap-break-word break-keep'
+          }
         >
           <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
           {error}

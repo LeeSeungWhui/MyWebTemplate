@@ -129,25 +129,11 @@ const Select = forwardRef((props, ref) => {
     return normalizedOptions[0]?.value ?? "";
   };
 
-  const [innerValue, setInnerValue] = useState(() => findInitialValue());
-
-  const currentValue = isControlled ? String(valueProp) : innerValue;
-
-  useEffect(() => {
-    if (isControlled) {
-      return;
-    }
-    const next = findInitialValue();
-    setInnerValue((prev) => (prev === next ? prev : next));
-  }, [
-    dataList,
-    defaultValue,
-    isControlled,
-    placeholder,
-    textKey,
-    valueKey,
-    valueProp,
-  ]);
+  const [selection, setSelection] = useState(null);
+  const currentValue = isControlled ? String(valueProp) :
+    selection?.list === dataList && selection.defaultValue === defaultValue
+      ? selection.value
+      : findInitialValue();
 
   useEffect(() => {
     const normalized = String(currentValue ?? "");
@@ -170,7 +156,7 @@ const Select = forwardRef((props, ref) => {
   const handleSelect = (next) => {
     const valueString = String(next ?? "");
     if (!isControlled) {
-      setInnerValue(valueString);
+      setSelection({ list:dataList, defaultValue, value:valueString });
     }
     if (onValueChange) {
       onValueChange(valueString);
@@ -203,7 +189,7 @@ const Select = forwardRef((props, ref) => {
           ref={ref}
           enabled={!disabled}
           selectedValue={currentValue}
-          onValueChange={(val, idx) => {
+          onValueChange={(val) => {
 
             handleSelect(val);
           }}

@@ -6,16 +6,17 @@
  * 설명: 설정 탭 사전 조회 분기, 두 독립 폼과 비밀번호 변경 상태 회귀 검증
  */
 
+import { ValidationHost } from '@myweb/ui/form/ValidationHost';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest';
+import type { Profile } from '../../src/features/settings/acceptProfile';
 import { PasswordSettings } from '../../src/features/settings/PasswordSettings';
 import { ProfileSettings } from '../../src/features/settings/ProfileSettings';
+import { GET_PROFILE } from '../../src/features/settings/profileOperations';
 import type { ApiRouteContext } from '../../src/lib/api/client';
-import { getMyProfileApiV1ProfileMeGetQueryKey } from '../../src/lib/api/generated/@tanstack/react-query.gen';
-import { createClient } from '../../src/lib/api/generated/client';
-import type { ProfileMeResponse } from '../../src/lib/api/generated/types.gen';
+import { queryKey } from '../../src/lib/api/queryKey';
 import type { IdentityChanges } from '../../src/lib/auth/session';
 import { createNotificationStore } from '../../src/lib/ui/notificationStore';
 import { loadSettings } from '../../src/routes/_protected/dashboard/settings/-loader';
@@ -27,7 +28,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useRouter: () => ({ options: { context: routerState.context } }),
 }));
 
-const profilePayload: ProfileMeResponse = {
+const profilePayload: Profile = {
   status: true,
   message: '',
   result: {
@@ -41,7 +42,7 @@ const profilePayload: ProfileMeResponse = {
     notifyPush: false,
   },
 };
-const changedProfilePayload: ProfileMeResponse = {
+const changedProfilePayload: Profile = {
   ...profilePayload,
   result: { ...profilePayload.result, userNm: '변경된 이름' },
 };
@@ -87,18 +88,10 @@ const createSettingsContext = (): SettingsContextResult => {
   const notify = vi.fn<() => void>();
   const identityChanges: IdentityChanges = {
     notify,
+    getSignal: () => new AbortController().signal,
     subscribe: vi.fn(() => () => {}),
   };
-  const apiClient = createClient({
-    baseUrl: 'http://test.invalid/api/bff',
-    fetch: async (request) => fetchMock(request),
-  });
-  apiClient.interceptors.error.use((error, response) => {
-    if (!response || typeof error !== 'object' || error === null) return error;
-    const retryAfterHeader = response.headers.get('retry-after');
-    const retryAfter = retryAfterHeader && /^\d+$/.test(retryAfterHeader) ? Number(retryAfterHeader) : undefined;
-    return Object.assign({}, error, { httpStatus: response.status, retryAfter });
-  });
+  const apiClient = fetchMock;
   const context: ApiRouteContext = { apiClient, identityChanges, queryClient, notificationStore };
   routerState.context = context;
   return { context, notify };
@@ -144,7 +137,7 @@ const findButton = (matcher: (button: HTMLButtonElement) => boolean): HTMLButton
 
 /**
  * @description 전송 대역이 요청 경로·본문을 기록
- * @param input - 생성 SDK가 전달한 요청
+ * @param input - API 전송 요청
  * @returns 요청 경로와 본문
  * @throws 본문 읽기 실패 시 전송 예외 전파
  */
@@ -161,14 +154,10 @@ test('loads the profile only for profile or notification tabs', async () => {
   fetchMock.mockImplementation(async () => Response.json(profilePayload));
   await loadSettings({ context, deps: { tab: 'security' } });
   expect(fetchMock).not.toHaveBeenCalled();
-  expect(
-    context.queryClient.getQueryData(getMyProfileApiV1ProfileMeGetQueryKey({ client: context.apiClient })),
-  ).toBeUndefined();
+  expect(context.queryClient.getQueryData(queryKey(GET_PROFILE))).toBeUndefined();
   await loadSettings({ context, deps: { tab: 'profile' } });
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  expect(
-    context.queryClient.getQueryData(getMyProfileApiV1ProfileMeGetQueryKey({ client: context.apiClient })),
-  ).toEqual(profilePayload);
+  expect(context.queryClient.getQueryData(queryKey(GET_PROFILE))).toEqual(profilePayload);
 });
 
 test('renders two independent noValidate forms and submits only their own parsed fields', async () => {
@@ -182,11 +171,8 @@ test('renders two independent noValidate forms and submits only their own parsed
     }
     return Response.json(changedProfilePayload);
   });
-  context.queryClient.setQueryData(
-    getMyProfileApiV1ProfileMeGetQueryKey({ client: context.apiClient }),
-    profilePayload,
-  );
-  renderView(<ProfileSettings context={context} isNotifications={false} />, context);
+  context.queryClient.setQueryData(queryKey(GET_PROFILE), profilePayload);
+  renderView(<ProfileSettings isNotifications={false} />, context);
   const profileForm = container.querySelector<HTMLFormElement>('#profile-settings-form');
   if (!profileForm) throw new Error('Missing profile form');
   expect(profileForm.noValidate).toBe(true);
@@ -202,7 +188,7 @@ test('renders two independent noValidate forms and submits only their own parsed
     message: '설정을 저장했습니다.',
     tone: 'success',
   });
-  renderView(<ProfileSettings context={context} isNotifications />, context);
+  renderView(<ProfileSettings isNotifications />, context);
   const notificationForm = container.querySelector<HTMLFormElement>('#notification-settings-form');
   if (!notificationForm) throw new Error('Missing notification form');
   expect(notificationForm.noValidate).toBe(true);
@@ -217,6 +203,45 @@ test('renders two independent noValidate forms and submits only their own parsed
     await vi.waitFor(() => expect(requestBodyList).toHaveLength(2));
   });
   expect(JSON.parse(requestBodyList[1])).toEqual({ notifyEmail: true, notifySms: false, notifyPush: false });
+});
+
+test('prior confirmation errors do not hide a new password failure on resubmit', async () => {
+  const { context } = createSettingsContext();
+  renderView(
+    <ValidationHost>
+      <PasswordSettings context={context} />
+    </ValidationHost>,
+    context,
+  );
+  const current = container.querySelector<HTMLInputElement>('#current-password');
+  const next = container.querySelector<HTMLInputElement>('#new-password');
+  const confirmation = container.querySelector<HTMLInputElement>('#confirm-password');
+  if (!current || !next || !confirmation) throw new Error('Missing password inputs');
+  const submit = findButton((button) => button.textContent === '비밀번호 변경');
+  await act(async () => {
+    submit.click();
+  });
+  const first = container.querySelector('dialog[open]');
+  expect(first?.textContent).toContain('현재 비밀번호를 입력해 주세요.');
+  act(() => first?.querySelector('button')?.click());
+  await vi.waitFor(() => expect(document.activeElement).toBe(current));
+  changeValue(current, 'old-pass1');
+  changeValue(next, 'short');
+  await act(async () => {
+    submit.click();
+  });
+  const second = container.querySelector('dialog[open]');
+  expect(second?.textContent).toContain('새 비밀번호를 8자 이상 입력해 주세요.');
+  expect(second?.textContent).not.toContain('새 비밀번호가 일치하지 않습니다.');
+  expect(current.getAttribute('aria-invalid')).not.toBe('true');
+  expect(next.getAttribute('aria-invalid')).toBe('true');
+  expect(confirmation.getAttribute('aria-invalid')).toBe('true');
+  expect(document.getElementById(next.getAttribute('aria-describedby') ?? '')?.textContent).toContain(
+    '새 비밀번호를 8자 이상 입력해 주세요.',
+  );
+  act(() => second?.querySelector('button')?.click());
+  await vi.waitFor(() => expect(document.activeElement).toBe(next));
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 test('omits confirmation, focuses the current password on 400 and projects Retry-After on 429', async () => {

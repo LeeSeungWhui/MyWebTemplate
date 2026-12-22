@@ -5,7 +5,12 @@
  * 설명: 문자열 편집 필드를 Showcase 리치 편집기에 연결하는 폼 어댑터
  */
 
-import { firstFieldError, useFieldContext } from '@myweb/ui/form';
+import {
+  firstFieldError,
+  useFieldContext,
+  useValidationDescription,
+  validationDescriptionContext,
+} from '@myweb/ui/form';
 import type { JSX, Ref } from 'react';
 import { EasyEditor } from '../../components/EasyEditor';
 
@@ -40,6 +45,7 @@ const FormEasyEditor = ({ ref, ...props }: FormEasyEditorProps): JSX.Element => 
   const field = useFieldContext<string>();
 
   /* 4. 커스텀 훅 ================================================================================================================== */
+  const fieldValidation = useValidationDescription(field);
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -47,18 +53,20 @@ const FormEasyEditor = ({ ref, ...props }: FormEasyEditorProps): JSX.Element => 
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <EasyEditor
-      id={props.id}
-      name={field.name}
-      ref={ref}
-      label={props.label}
-      initial={props.initial}
-      describedBy={props['aria-describedby']}
-      value={field.state.value}
-      error={firstFieldError(field.state.meta.errors) ?? props.serverError}
-      onChange={field.handleChange}
-      onBlur={field.handleBlur}
-    />
+    <validationDescriptionContext.Provider value={fieldValidation.isDescriptionOnly}>
+      <EasyEditor
+        id={props.id}
+        name={field.name}
+        ref={ref}
+        label={props.label}
+        initial={props.initial}
+        describedBy={props['aria-describedby']}
+        value={field.state.value}
+        error={firstFieldError(field.state.meta.errors) ?? props.serverError}
+        onChange={field.handleChange}
+        onBlur={fieldValidation.onBlur}
+      />
+    </validationDescriptionContext.Provider>
   );
 };
 

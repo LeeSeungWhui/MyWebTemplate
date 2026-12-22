@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 const scheduleUpdate = (fn) => {
   const g =
@@ -175,19 +175,11 @@ const createListProxy = (target, notify) => {
 
 function useEasyList(initialData = []) {
   const [, forceRender] = useState({});
-  const rootRef = useRef(Array.isArray(initialData) ? deepCopy(initialData) : []);
-
-  const notify = () => {
-    scheduleUpdate(() => {
-      forceRender({});
-    });
-  };
-
-  if (!rootRef.current.__isProxy) {
-    rootRef.current = createListProxy(rootRef.current, notify);
-  }
-
-  return rootRef.current;
+  const [root] = useState(() => createListProxy(
+    Array.isArray(initialData) ? deepCopy(initialData) : [],
+    () => scheduleUpdate(() => forceRender({})),
+  ));
+  return root;
 }
 
 function EasyList(initialData = []) {

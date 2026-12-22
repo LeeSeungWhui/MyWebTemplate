@@ -37,10 +37,10 @@ import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { TaskDetails } from '../src/features/tasks/TaskDetails';
+import { GET_TASK } from '../src/features/tasks/taskOperations';
 import type { ApiRouteContext } from '../src/lib/api/client';
 import * as ApiClient from '../src/lib/api/client';
-import { getDataTemplateDetailApiV1DashboardDataIdGetQueryKey } from '../src/lib/api/generated/@tanstack/react-query.gen';
-import type { DashboardItemResponse } from '../src/lib/api/generated/types.gen';
+import { queryKey } from '../src/lib/api/queryKey';
 import { createIdentityChanges } from '../src/lib/auth/session';
 import { createNotificationStore } from '../src/lib/ui/notificationStore';
 
@@ -399,31 +399,28 @@ test.each([
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   const notificationStore = createNotificationStore();
   const taskContext: ApiRouteContext = {
-    apiClient: ApiClient.createApiClient(),
+    apiClient: ApiClient.transport,
     identityChanges: createIdentityChanges(queryClient, notificationStore),
     queryClient,
     notificationStore,
   };
   routerState.context = taskContext;
-  queryClient.setQueryData<DashboardItemResponse>(
-    getDataTemplateDetailApiV1DashboardDataIdGetQueryKey({ client: taskContext.apiClient, path: { dataId: 1 } }),
-    {
-      status: true,
-      message: '',
-      result: {
-        id: 1,
-        title: '업무',
-        description: '',
-        status: 'ready',
-        amount,
-        tags: [],
-        createdAt: null,
-      },
+  queryClient.setQueryData(queryKey(GET_TASK, { path: { dataNo: 1 } }), {
+    status: true,
+    message: '',
+    result: {
+      dataNo: 1,
+      dataNm: '업무',
+      dataDesc: '',
+      statCd: 'ready',
+      amt: amount,
+      tagJson: [],
+      regDt: null,
     },
-  );
+  });
   render(
     <QueryClientProvider client={queryClient}>
-      <TaskDetails dataId={1} />
+      <TaskDetails dataNo={1} onMissing={vi.fn()} />
     </QueryClientProvider>,
   );
   expect(container.textContent).toContain(`금액: ${expected}`);
@@ -782,7 +779,7 @@ test('Dropdown keyboard activation, Escape, action and outside focus replace the
   expect(container.querySelector('[role="menu"]')).toBeNull();
 });
 
-function ToastExample({ closeCalls }: { closeCalls: () => void }) {
+function ToastExample({ closeCalls, inline }: { closeCalls: () => void; inline?: boolean }) {
   const [message, setMessage] = useState<string>();
   return (
     <>
@@ -791,6 +788,7 @@ function ToastExample({ closeCalls }: { closeCalls: () => void }) {
       </Button>
       <Toast
         message={message}
+        position={inline ? 'inline' : undefined}
         onClose={() => {
           closeCalls();
           setMessage(undefined);
@@ -822,4 +820,21 @@ test('Toast does not steal focus and cleans its DOM and Escape listener', () => 
   expect(container.querySelector('[role="status"]')).toBeNull();
   expect(document.activeElement).toBe(opener);
   expect(closeCalls).toHaveBeenCalledTimes(2);
+});
+
+test('in-flow feedback stays dismissible by keyboard and returns focus to the initiating action', () => {
+  const closeCalls = vi.fn();
+  render(<ToastExample inline closeCalls={closeCalls} />);
+  const opener = node('button');
+  opener.focus();
+  click(opener);
+  const status = node('[role="status"]');
+  expect(status.textContent).toBe('저장했습니다.');
+  expect(status.parentElement?.classList.contains('fixed')).toBe(false);
+  const dismiss = node('[role="status"] + button');
+  dismiss.focus();
+  press(dismiss, 'Escape');
+  expect(container.querySelector('[role="status"]')).toBeNull();
+  expect(document.activeElement).toBe(opener);
+  expect(closeCalls).toHaveBeenCalledOnce();
 });

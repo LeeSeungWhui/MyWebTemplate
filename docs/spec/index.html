@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyWebTemplate — 기획 · 설계 포털</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./_shared/hwi-spec.css" />
+  <script defer src="./_shared/nav.js"></script>
+  <script defer src="./_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>MyWebTemplate 전체 개요</h1>
+          <p class="page-sub">TanStack Start + FastAPI + PostgreSQL 17 기반 3계층 템플릿(Backend · Core Web/Showcase · Expo App) 정본 기획·설계 포털 (V2-028 현행 · V2-029~031 계획 반영, 최종 확인 대기)</p>
+        </div>
+        <span class="status-badge" data-status="review">검토 완료 · 최종 확인 대기 · 47페이지</span>
+      </div>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">0</span> 3계층 구성 요약</h2>
+        <div class="grid-3">
+          <div class="info-box">
+            <h3>Backend (FastAPI · PostgreSQL 17)</h3>
+            <ul>
+              <li>HTTP 엔드포인트 수(모드별): 테스트 설정 <strong>공개 40</strong> / <code>config.example.ini</code> <strong>38</strong> / PROD 기본 <strong>24</strong> / PROD + <code>MYWEB_ENABLE_SAMPLE_ROUTES=1</code> <strong>공개 26</strong>. 별도로 내부 BFF 세션 리스너 <strong>4</strong>개 작업 + 리스너 헬스 <strong>2</strong>개(<code>/healthz</code>, <code>/readyz</code>).</li>
+              <li>공개 HTTP는 <code>GET</code>/<code>POST</code>만 사용(<code>/{id}/update</code>, 본문 없는 <code>/{id}/delete</code>). 응답 봉투는 <code>{status, message, result, requestId}</code>.</li>
+              <li>테이블 16개 + <code>alembic_version</code>, 마이그레이션 3개(<code>0001</code>~<code>0003</code>), 명명 쿼리 <strong>90</strong>개, <code>backend/lib</code> 모듈 <strong>23</strong>개.</li>
+              <li>저장소는 PostgreSQL 17 단일(레이트리밋·Hop 논스·멱등성·리프레시 유예·BFF 세션 포함). Redis/Valkey 제거.</li>
+            </ul>
+          </div>
+          <div class="info-box">
+            <h3>Frontend Web (Core 8 + Showcase 9)</h3>
+            <ul>
+              <li><strong>Core Web 8화면</strong>: <code>SCR-01~08</code> — <code>/</code>, <code>/login</code>, <code>/signup</code>, <code>/forgot-password</code>, <code>/reset-password</code>, <code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code>.</li>
+              <li><strong>Showcase 9화면</strong>: <code>SCR-09~17</code> — 별도 호스트·별도 빌드·정적 픽스처, 백엔드/세션/DB 자격 없음.</li>
+              <li>TanStack Start + Vite 8 + React 19.3 + React Compiler 1.0 + Tailwind v4 + TypeScript 7(<code>tsgo</code>), Nitro 3.0.261103-rc.</li>
+              <li>브라우저 인증은 BFF <code>__Host-sid</code> 쿠키만 사용. 수기 API 퍼사드 <code>Api.loadData</code>/<code>useGet</code>/<code>usePost</code> 3메서드, 운영 상수 16개.</li>
+            </ul>
+          </div>
+          <div class="info-box">
+            <h3>Frontend App (Expo SDK 58 · 11 화면/상태)</h3>
+            <ul>
+              <li>V2-016에서 <strong>구현 완료</strong>된 CI 차단 대상(린트·타입체크·테스트·3플랫폼 번들). Expo Web 미리보기는 네이티브 증거가 아니다.</li>
+              <li><code>SCR-18~28</code>: 홈, 로그인, 회원가입, 비밀번호 찾기, 비밀번호 재설정, 요약, 내 업무 목록, 업무 등록·상세·수정, 설정, 컴포넌트 카탈로그, 로그인 상태 확인 overlay.</li>
+              <li>Bearer 세션(메모리 access + 네이티브 SecureStore refresh), 15개 API 작업, 15초 타임아웃, 401 시 1회만 리프레시 재시도. 쿠키·BFF·내부 리스너 사용 안 함.</li>
+              <li>Prove: <code>APP-PROVE-01</code> PASS / <code>APP-PROVE-02~09</code> BLOCKED(Android·iOS 실기기 없음).</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">1</span> 5대 영역 바로가기</h2>
+        <div class="grid-5">
+          <a class="portal-card" href="./1-plan/index.html">
+            <div class="card-kicker">TAB 01 · WHY &amp; WHAT</div>
+            <h3>1. 기획설계</h3>
+            <p>서비스 개요, IA, 공통 정책, 인증·대시보드·설정·Showcase·App 기획, V2-029~031, QA·Prove, 로드맵</p>
+          </a>
+          <a class="portal-card" href="./2-tech/index.html">
+            <div class="card-kicker">TAB 02 · ARCHITECTURE</div>
+            <h3>2. 기술설계</h3>
+            <p>v2 아키텍처, 버전·어댑터 결정, PostgreSQL 17 DB/ERD, 백엔드 공통 함수, 보안·세션, 개발 가이드, 배포 토폴로지</p>
+          </a>
+          <a class="portal-card" href="./3-api-impl/index.html">
+            <div class="card-kicker">TAB 03 · BE WIRING</div>
+            <h3>3. API구현설계</h3>
+            <p>모드별 공개 API 40/38/24/26 + 내부 BFF 4 + 리스너 헬스 2, 웹 BFF 허용목록, App API 클라이언트</p>
+          </a>
+          <a class="portal-card" href="./4-screen/index.html">
+            <div class="card-kicker">TAB 04 · UI/UX STORYBOARD</div>
+            <h3>4. 화면설계</h3>
+            <p>Core 8 + Showcase 9 + Expo App 11 = 총 28화면/상태(<code>SCR-01~28</code>)의 현행 동작 명세</p>
+          </a>
+          <a class="portal-card" href="./5-screen-impl/index.html">
+            <div class="card-kicker">TAB 05 · FE WIRING</div>
+            <h3>5. 화면구현설계</h3>
+            <p>@myweb/ui 컴포넌트·폼, Web 런타임·API 퍼사드, Showcase·App 자산 카탈로그와 화면별 연결 지도</p>
+          </a>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">2</span> 도메인별 현황 매트릭스</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>도메인</th>
+                <th>1. 기획설계</th>
+                <th>2. 기술설계</th>
+                <th>3. API구현설계</th>
+                <th>4. 화면설계</th>
+                <th>5. 화면구현설계</th>
+                <th>현행 단계</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>공통·인증·세션</strong></td>
+                <td><a href="./1-plan/auth.html">인증·세션·비밀번호</a></td>
+                <td><a href="./2-tech/decisions.html">버전·어댑터</a> · <a href="./2-tech/security-session.html">보안·세션</a></td>
+                <td><a href="./3-api-impl/auth.html">Auth &amp; BFF API</a> · <a href="./3-api-impl/web-bff.html">웹 BFF</a></td>
+                <td><a href="./4-screen/scr-02-auth.html#scr-02">SCR-02~05</a></td>
+                <td><a href="./5-screen-impl/scr-02-auth.html">인증 구현설계</a></td>
+                <td><span class="status-badge" data-status="approved">구현 완료 · Prove 일부 대기</span></td>
+              </tr>
+              <tr>
+                <td><strong>대시보드·업무</strong></td>
+                <td><a href="./1-plan/dashboard.html">대시보드·업무 기획</a></td>
+                <td><a href="./2-tech/database.html">DB/ERD</a> · <a href="./2-tech/shared-backend.html">공통 함수</a></td>
+                <td><a href="./3-api-impl/dashboard.html">Dashboard API</a></td>
+                <td><a href="./4-screen/scr-03-dashboard.html#scr-06">SCR-06</a> · <a href="./4-screen/scr-04-tasks.html#scr-07">SCR-07</a></td>
+                <td><a href="./5-screen-impl/scr-03-dashboard.html">대시보드</a> · <a href="./5-screen-impl/scr-04-tasks.html">업무</a></td>
+                <td><span class="status-badge" data-status="review">028 완료 / 029~030 대기</span></td>
+              </tr>
+              <tr>
+                <td><strong>설정 (프로필·알림·보안)</strong></td>
+                <td><a href="./1-plan/settings.html">설정 기획</a></td>
+                <td><a href="./2-tech/database.html">DB/ERD</a></td>
+                <td><a href="./3-api-impl/settings.html">Profile API</a></td>
+                <td><a href="./4-screen/scr-05-settings.html#scr-08">SCR-08</a></td>
+                <td><a href="./5-screen-impl/scr-05-settings.html">설정 구현설계</a></td>
+                <td><span class="status-badge" data-status="review">028 완료 / 029 대기</span></td>
+              </tr>
+              <tr>
+                <td><strong>공개 랜딩·Showcase</strong></td>
+                <td><a href="./1-plan/showcase.html">랜딩·Showcase 기획</a></td>
+                <td><a href="./2-tech/security-session.html">호스트 격리·CSP</a></td>
+                <td><a href="./3-api-impl/sample.html">Sample API</a></td>
+                <td><a href="./4-screen/scr-01-landing.html#scr-01">SCR-01</a> · <a href="./4-screen/scr-06-showcase.html#scr-09">SCR-09~17</a></td>
+                <td><a href="./5-screen-impl/scr-01-landing.html">랜딩</a> · <a href="./5-screen-impl/showcase-assets.html">Showcase 자산</a></td>
+                <td><span class="status-badge" data-status="approved">구현 완료</span></td>
+              </tr>
+              <tr>
+                <td><strong>Expo App</strong></td>
+                <td><a href="./1-plan/app.html">Expo 앱 (V2-016)</a></td>
+                <td><a href="./2-tech/decisions.html">SDK/버전</a> · <a href="./2-tech/security-session.html">Bearer 세션</a></td>
+                <td><a href="./3-api-impl/app-client.html">App API 클라이언트</a></td>
+                <td><a href="./4-screen/app.html#scr-18">SCR-18~28</a></td>
+                <td><a href="./5-screen-impl/app-assets.html">App 자산</a> · <a href="./5-screen-impl/app.html">App 구현설계</a></td>
+                <td><span class="status-badge" data-status="review">구현·CI 차단 / 기기 Prove BLOCKED</span></td>
+              </tr>
+              <tr>
+                <td><strong>품질·규칙·운영</strong></td>
+                <td><a href="./1-plan/qa-prove.html">QA·Prove 기준</a> · <a href="./1-plan/roadmap-ops.html">로드맵·운영 전환</a></td>
+                <td><a href="./2-tech/dev-guide.html">개발 가이드</a> · <a href="./2-tech/ops-deploy.html">배포 토폴로지</a></td>
+                <td><a href="./3-api-impl/platform.html">Platform API</a></td>
+                <td>—</td>
+                <td><a href="./5-screen-impl/index.html">공통 자산 카탈로그</a></td>
+                <td><span class="status-badge" data-status="draft">001~028 구현 · Prove 일부 NOT_RUN</span></td>
+              </tr>
+              <tr>
+                <td><strong>V2-029 ~ V2-031</strong></td>
+                <td><a href="./1-plan/v2-029.html">V2-029 첫 오류 안내</a> · <a href="./1-plan/v2-030.html">V2-030 서버 비교</a> · <a href="./1-plan/v2-031.html">V2-031 비품 작성</a></td>
+                <td><a href="./2-tech/shared-backend.html">공통 함수·게이트</a></td>
+                <td><a href="./3-api-impl/dashboard.html">Dashboard 계약 비교</a></td>
+                <td><a href="./4-screen/scr-04-tasks.html#scr-07">SCR-07</a> · <a href="./4-screen/scr-05-settings.html#scr-08">SCR-08</a></td>
+                <td><a href="./5-screen-impl/shared-ui.html">공유 폼 자산</a></td>
+                <td><span class="status-badge" data-status="draft">미착수 · 029 → 030 → 031</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">3</span> 정본 체계 및 운영 원칙</h2>
+        <div class="callout info">
+          <strong>Stage 2 작성 &amp; 상시 동기화:</strong> Stage 1의 1. 기획설계(11페이지)·4. 화면설계(8페이지)에 이어 Stage 2의 2. 기술설계(7)·3. API구현설계(8)·5. 화면구현설계(12) 본문까지 총 47페이지를 작성했다. 모든 페이지는 검토 상태이며, 이후 모든 코드 변경은 영향받는 포털 페이지(<code>docs/spec/</code>)를 같은 작업에서 함께 갱신한다.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">우선순위</th><th class="col-l">정본</th><th>비고</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1</td><td>현재 사용자 지시</td><td>최우선</td></tr>
+              <tr><td>2</td><td><code>AGENTS.md</code>, <code>docs/hwi-work-profile.md</code></td><td>실행 프로필·규칙 게이트 설정</td></tr>
+              <tr><td>3</td><td><code>docs/spec/</code> 포털</td><td>기획·설계 정본 (이 포털)</td></tr>
+              <tr><td>4</td><td>실제 코드·테스트·증거(<code>output/</code>)</td><td>문서와 코드 불일치 시 드리프트 보고</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn">
+          <strong>발행 게이트:</strong> <code>nav.js</code>는 <code>status: "draft"</code>, <code>requireAuth: true</code>다. 승인 전 <code>publish_spec.py --dry-run --allow-draft</code>까지만 허용하며, 실제 배포는 메인 작업과 별도 승인이 필요하다. 템플릿 샘플 파일·템플릿 예시 표식·깨진 내부 링크는 발행 차단 대상이다.
+        </div>
+        <ul>
+          <li>Stage 1 본문: <a href="./1-plan/index.html">1. 기획설계</a> 11페이지 · <a href="./4-screen/index.html">4. 화면설계</a> 8페이지 (총 28화면/상태).</li>
+          <li>Stage 2 본문: <a href="./2-tech/index.html">2. 기술설계</a> 7페이지 · <a href="./3-api-impl/index.html">3. API구현설계</a> 8페이지 · <a href="./5-screen-impl/index.html">5. 화면구현설계</a> 12페이지 (기술·API·화면구현 와이어링, 총 47페이지).</li>
+          <li>Stage 2 신규/확장 페이지: <a href="./2-tech/decisions.html">decisions</a>, <a href="./2-tech/database.html">database</a>, <a href="./2-tech/shared-backend.html">shared-backend</a>, <a href="./2-tech/security-session.html">security-session</a>, <a href="./2-tech/dev-guide.html">dev-guide</a>, <a href="./2-tech/ops-deploy.html">ops-deploy</a>, <a href="./3-api-impl/web-bff.html">web-bff</a>, <a href="./3-api-impl/app-client.html">app-client</a>, <a href="./5-screen-impl/shared-ui.html">shared-ui</a>, <a href="./5-screen-impl/web-runtime.html">web-runtime</a>, <a href="./5-screen-impl/showcase-assets.html">showcase-assets</a>, <a href="./5-screen-impl/app-assets.html">app-assets</a>, <a href="./5-screen-impl/app.html">5-screen-impl/app</a>.</li>
+          <li>규칙 게이트(<code>hwi-rule-gate</code>)와 컬럼명 검사기(<code>scripts/cli/check_column_identity.py</code>), 수기 API 검사기(<code>scripts/cli/check_manual_api.py</code>)를 함께 사용한다.</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

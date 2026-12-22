@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/api/apiTypes.test.ts
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-16
  * 설명: 파사드 호출자가 클라이언트 주입을 재정의하지 못하는 타입 계약 검증
  */
 
@@ -66,17 +66,17 @@ test('rejects caller-supplied client overrides on useGet and usePost while keepi
     writeFileSync(
       join(tempDir, 'probe-use-get-client.tsx'),
       `import * as Api from '@/lib/api';
-import { landingMembershipOptions } from '@/features/auth/sessionQuery';
-const BadUseGet = () => Api.useGet(landingMembershipOptions, undefined, { client: null });
+import { GET_SESSION } from '@/features/auth/authOperations';
+const BadUseGet = () => Api.useGet(GET_SESSION, undefined, { client: null });
 export { BadUseGet };
 `,
     );
     writeFileSync(
       join(tempDir, 'probe-use-post-client.tsx'),
       `import * as Api from '@/lib/api';
-import { createForgotPasswordWebMutation } from '@/lib/api/client';
+import { REQUEST_RESET } from '@/features/auth/authOperations';
 const useDemoPost = () => {
-  const mutation = Api.usePost(createForgotPasswordWebMutation);
+  const mutation = Api.usePost(REQUEST_RESET);
   void mutation.mutateAsync({ body: { email: 'draft@example.invalid' }, client: null });
 };
 export { useDemoPost };
@@ -85,11 +85,26 @@ export { useDemoPost };
     writeFileSync(
       join(tempDir, 'probe-valid.tsx'),
       `import * as Api from '@/lib/api';
-import { createForgotPasswordWebMutation } from '@/lib/api/client';
-import { landingMembershipOptions } from '@/features/auth/sessionQuery';
+import { REQUEST_RESET } from '@/features/auth/authOperations';
+import { GET_SESSION } from '@/features/auth/authOperations';
+import type { TaskEdit } from '@/features/tasks/parseTaskBody';
+import { GET_TASK, LIST_TASKS, CREATE_TASK, UPDATE_TASK, DELETE_TASK } from '@/features/tasks/taskOperations';
 const useValidCalls = () => {
-  const membership = Api.useGet(landingMembershipOptions, undefined, { enabled: false });
-  const mutation = Api.usePost(createForgotPasswordWebMutation, { showLoading: true });
+  const query = { page: 2, statCd: 'ready', sort: 'data_nm_desc' };
+  const path = { dataNo: 1 };
+  const body = { dataNm: 'draft', statCd: 'ready' };
+  const headers = { 'Idempotency-Key': 'key' };
+  Api.useGet(LIST_TASKS, { query });
+  Api.useGet(GET_TASK, { path });
+  void Api.usePost(CREATE_TASK).mutateAsync({ body, headers });
+  void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { amt: 0 } });
+  const partial: TaskEdit = { amt: null, tagJson: [] };
+  void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: partial });
+  void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { tagJson: ['태그'], dataDesc: '' } });
+  void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { tagJson: '태그', dataDesc: null } });
+  void Api.usePost(DELETE_TASK).mutateAsync({ path });
+  const membership = Api.useGet(GET_SESSION, undefined, { enabled: false });
+  const mutation = Api.usePost(REQUEST_RESET, { showLoading: true });
   void membership.data;
   void mutation.mutateAsync({ body: { email: 'draft@example.invalid' } });
   return null;
@@ -104,10 +119,10 @@ export { useValidCalls };
         join(tempDir, `probe-${field}.tsx`),
         `import * as Api from '@/lib/api';
 import type { ApiRouteContext } from '@/lib/api/client';
-import { listDataTemplatesApiV1DashboardGetOptions as list, deleteDataTemplateApiV1DashboardDataIdDeletePostMutation as remove } from '@/lib/api/generated/@tanstack/react-query.gen';
+import { LIST_TASKS as list, DELETE_TASK as remove } from '@/features/tasks/taskOperations';
 declare const context: ApiRouteContext;
 const input = { query: { page: 2 }, ${field}: 'foreign' };
-const mutationInput = { path: { dataId: 1 }, ${field}: 'foreign' };
+const mutationInput = { path: { dataNo: 1 }, ${field}: 'foreign' };
 void Api.loadData(context, list, input);
 Api.useGet(list, input);
 void Api.usePost(remove).mutateAsync(mutationInput);
@@ -117,18 +132,69 @@ void Api.usePost(remove).mutateAsync(mutationInput);
     writeFileSync(
       join(tempDir, 'probe-operation.tsx'),
       `import * as Api from '@/lib/api';
-import { listDataTemplatesApiV1DashboardGetOptions as list, getDataTemplateDetailApiV1DashboardDataIdGetOptions as detail, createDataTemplateApiV1DashboardPostMutation as add, deleteDataTemplateApiV1DashboardDataIdDeletePostMutation as remove } from '@/lib/api/generated/@tanstack/react-query.gen';
-const extra = { path: { dataId: 1 }, body: { title: 'draft' } };
+import { LIST_TASKS as list, GET_TASK as detail, CREATE_TASK as add, DELETE_TASK as remove } from '@/features/tasks/taskOperations';
+const extra = { path: { dataNo: 1 }, body: { dataNm: 'draft' } };
 const headers = { 'Idempotency-Key': 'key', Authorization: 'forbidden' };
 Api.useGet(detail);
-Api.useGet(list, { path: { dataId: 2 } });
+Api.useGet(list, { path: { dataNo: 2 } });
 void Api.usePost(remove).mutateAsync(extra);
-void Api.usePost(remove).mutateAsync({ path: { dataId: 2 }, headers: { 'Idempotency-Key': 'key' } });
-void Api.usePost(add).mutateAsync({ body: { title: '테스트', amount: 1, status: 'ready' }, headers });
+void Api.usePost(remove).mutateAsync({ path: { dataNo: 2 }, headers: { 'Idempotency-Key': 'key' } });
+void Api.usePost(add).mutateAsync({ body: { dataNm: '테스트', amt: 1, statCd: 'ready' }, headers });
+Api.useGet(add);
+Api.usePost(list);
+Api.useGet(list, undefined, { staleTime: 600 });
+Api.usePost(add, { retry: 1 });
+`,
+    );
+    writeFileSync(
+      join(tempDir, 'probe-nested.tsx'),
+      `import * as Api from '@/lib/api';
+import type { ApiRouteContext } from '@/lib/api/client';
+import { GET_TASK, LIST_TASKS, CREATE_TASK, UPDATE_TASK } from '@/features/tasks/taskOperations';
+declare const context: ApiRouteContext;
+const query = { page: 2, other: 0 };
+const path = { dataNo: 1, extra: 9 };
+const body = { dataNm: 'draft', statCd: 'ready', privateValue: true };
+void Api.loadData(context, LIST_TASKS, { query });
+Api.useGet(GET_TASK, { path });
+void Api.usePost(CREATE_TASK).mutateAsync({ body });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path: { dataNo: 1 }, body });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { amt: 0 } });
+void Api.usePost(CREATE_TASK).mutateAsync({ path: { dataNo: 1 }, body: { dataNm: 'draft', statCd: 'ready' } });
+`,
+    );
+    writeFileSync(
+      join(tempDir, 'probe-retired.tsx'),
+      `import * as Api from '@/lib/api';
+import { GET_TASK, LIST_TASKS, CREATE_TASK, UPDATE_TASK, DELETE_TASK } from '@/features/tasks/taskOperations';
+const path = { dataNo: 1 };
+const legacyPath = { dataId: 2 };
+const query = { statCd: 'ready', status: 'ready' };
+const body = { dataNm: 'draft', statCd: 'ready', title: 'draft' };
+const headers = { 'Idempotency-Key': 'key' };
+Api.useGet(GET_TASK, { path: legacyPath });
+Api.useGet(GET_TASK, { path: { ...path, ...legacyPath } });
+Api.useGet(LIST_TASKS, { query: { status: 'ready' } });
+Api.useGet(LIST_TASKS, { query });
+void Api.usePost(CREATE_TASK).mutateAsync({ body });
+void Api.usePost(CREATE_TASK).mutateAsync({ body: { title: 'draft', status: 'ready' } });
+void Api.usePost(CREATE_TASK).mutateAsync({ body: { dataNm: 'draft' } });
+void Api.usePost(CREATE_TASK).mutateAsync({ body: { statCd: 'ready' } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { amount: 0 } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { amt: 0, tags: [] } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { amt: '0' } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { tagJson: [true] } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { dataNo: 2, amt: 0 } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { amt: 0 }, headers });
+void Api.usePost(UPDATE_TASK).mutateAsync({ body: { amt: 0 } });
+void Api.usePost(DELETE_TASK).mutateAsync({ path: legacyPath });
+void Api.usePost(DELETE_TASK).mutateAsync({ path, body: {} });
 `,
     );
     const diagnostics = runApiProbeTypecheck(configPath);
-    for (const line of [5, 6, 7, 8, 9]) expect(diagnostics).toContain(`probe-operation.tsx(${line},`);
+    for (let line = 8; line <= 24; line++) expect(diagnostics).toContain(`probe-retired.tsx(${line},`);
+    for (let line = 8; line <= 13; line++) expect(diagnostics).toContain(`probe-nested.tsx(${line},`);
+    for (const line of [5, 6, 7, 8, 9, 10, 11, 12, 13]) expect(diagnostics).toContain(`probe-operation.tsx(${line},`);
     for (const field of blockedOptions) {
       for (const line of [7, 8, 9]) expect(diagnostics).toContain(`probe-${field}.tsx(${line},`);
     }

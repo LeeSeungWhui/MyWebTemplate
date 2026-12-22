@@ -9,22 +9,16 @@ import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
 import type { JSX } from 'react';
 import { useState } from 'react';
+import { GET_PROFILE, UPDATE_PROFILE } from '../../features/settings/profileOperations';
 import * as Api from '../../lib/api';
-import type { ApiRouteContext } from '../../lib/api/client';
 import { extractApiError } from '../../lib/api/extractApiError';
-import {
-  getMyProfileApiV1ProfileMeGetOptions,
-  getMyProfileApiV1ProfileMeGetQueryKey,
-  updateMyProfileApiV1ProfileMeUpdatePostMutation,
-} from '../../lib/api/generated/@tanstack/react-query.gen';
-import type { ProfileUpdateRequest } from '../../lib/api/generated/types.gen';
+import { queryKey } from '../../lib/api/queryKey';
+
 import { NotificationsForm } from './NotificationsForm';
 import { ProfileForm } from './ProfileForm';
 
 /** 프로필 설정 화면 계약 */
 interface ProfileSettingsProps {
-  /** 라우터 요청 문맥 */
-  context: ApiRouteContext;
   /** 알림 설정 패널 표시 여부 */
   isNotifications: boolean;
 }
@@ -35,13 +29,13 @@ interface ProfileSettingsProps {
  * @returns 프로필 또는 알림 설정 패널
  * @throws 없음
  */
-const ProfileSettings = ({ context, isNotifications }: ProfileSettingsProps): JSX.Element => {
+const ProfileSettings = ({ isNotifications }: ProfileSettingsProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const profileQuery = Api.useGet(getMyProfileApiV1ProfileMeGetOptions);
-  const updateProfile = Api.usePost(updateMyProfileApiV1ProfileMeUpdatePostMutation, {
-    invalidateKeys: [getMyProfileApiV1ProfileMeGetQueryKey({ client: context.apiClient })],
+  const profileQuery = Api.useGet(GET_PROFILE);
+  const updateProfile = Api.usePost(UPDATE_PROFILE, {
+    invalidateKeys: [queryKey(GET_PROFILE)],
     successMessage: '설정을 저장했습니다.',
     silentError: true,
     showLoading: false,
@@ -60,7 +54,7 @@ const ProfileSettings = ({ context, isNotifications }: ProfileSettingsProps): JS
    * @returns 없음
    * @throws 없음
    */
-  const handleSaveProfile = async (body: ProfileUpdateRequest): Promise<void> => {
+  const handleSaveProfile = async (body: Api.ProfileEdit): Promise<void> => {
     setSaveErrorMessage('');
     try {
       await updateProfile.mutateAsync({ body });

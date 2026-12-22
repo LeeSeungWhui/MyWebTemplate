@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCR-01 · / 구현설계 — 5. 화면구현설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="5-screen-impl">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>SCR-01 · <code>/</code> 구현설계</h1>
+          <p class="page-sub">root 문서(<code>__root.tsx</code>)와 공개 랜딩 SCR-01의 로더·API·상태·포커스·테마 wiring. 화면 동작 원본: <a href="../4-screen/scr-01-landing.html#scr-01">4-screen SCR-01</a>.</p>
+        </div>
+        <span class="status-badge" data-status="draft">Stage 2 검토중</span>
+      </div>
+
+      <section class="spec-section" id="route-files">
+        <h2><span class="sec-num">1</span> 라우트 파일 · 로더</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="col-s">파일</th><th class="col-l">역할 · 와이어링</th></tr></thead>
+            <tbody>
+              <tr><td><code>frontend-web/apps/web/src/routes/__root.tsx</code></td><td>로더 <code>readInitialTheme()</code>(API 호출 없음), <code>&lt;html lang="ko" data-theme&gt;</code>, head title <code>VITE_PROJECT_NAME</code>, <code>/favicon.png</code>. 순서: QueryClientProvider → NotificationHost → SkipToContent → header(brand → <code>/</code>, ThemeToggle compact) → ValidationHost(children). <code>identityChanges.subscribe(() =&gt; location.reload())</code>로 다른 탭 신원 변경 수신. notFound/error/pending 컴포넌트 없음.</td></tr>
+              <tr><td><code>routes/index.tsx</code><br/><code>routes/-loader.ts</code><br/><code>routes/-view.tsx</code></td><td>view identity <code>routes/-view.tsx</code>. 로더 <code>loadMembership</code>이 fresh boolean 캐시가 없으면 <code>Api.loadData(GET_SESSION)</code> 실행, 실패(취소 제외) 시 null 저장. 뷰는 <code>useGet(GET_SESSION)</code>과 <code>usePost(LOGOUT, {silentError})</code> 사용.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">SSR: <code>loadData</code>는 GET_SESSION을 <code>staleTime 0</code>으로 재조회한다. <code>loadMembership</code>의 fresh 캐시는 같은 요청/내비게이션 내 중복 호출만 줄인다.</p>
+      </section>
+
+      <section class="spec-section" id="api-wiring">
+        <h2><span class="sec-num">2</span> API·화면 연결</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="col-s">작업</th><th>경계</th><th>API 블록</th><th class="col-l">화면 / 동작</th></tr></thead>
+            <tbody>
+              <tr id="scr-01-get-session"><td><code>GET_SESSION</code><br/><span class="tag shared">shared</span></td><td><code>Api.loadData</code>·<code>Api.useGet</code> → BFF <code>GET /api/bff/auth/session</code> → 내부 <code>authorize</code></td><td><a href="../3-api-impl/web-bff.html#op-web-get-session">op-web-get-session</a> · <a href="../3-api-impl/auth.html#ep-bff-authorize">ep-bff-authorize</a></td><td><a href="../4-screen/scr-01-landing.html#scr-01">SCR-01</a> · <a href="./scr-02-auth.html">보호 셸</a>. 상태 확인 중/게스트/멤버/확인 불가. 대응 App: <a href="../3-api-impl/app-client.html#op-app-validate">6 Session.validate</a> → <a href="../4-screen/app.html#scr-28">SCR-28</a>.</td></tr>
+              <tr id="scr-01-logout"><td><code>LOGOUT</code><br/><span class="tag shared">shared</span></td><td><code>Api.usePost(LOGOUT,{silentError:true})</code> → <code>POST /api/bff/auth/logout</code> → 내부 logout</td><td><a href="../3-api-impl/web-bff.html#op-web-logout">op-web-logout</a> · <a href="../3-api-impl/auth.html#ep-bff-logout">ep-bff-logout</a></td><td><a href="../4-screen/scr-01-landing.html#scr-01">SCR-01</a> · 보호 셸. 성공 시 notify 후 같은 URL 새로고침. 대응 App: <a href="../3-api-impl/app-client.html#op-app-logout">7 Session.close</a> → <a href="../4-screen/app.html#scr-18">SCR-18</a>·<a href="../4-screen/app.html#scr-26">SCR-26</a>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="shared-assets">
+        <h2><span class="sec-num">3</span> 공유 자산 연결 <span class="tag shared">shared</span></h2>
+        <ul>
+          <li>UI: <a href="./shared-ui.html#ui-skip-to-content">SkipToContent</a>, <a href="./shared-ui.html#ui-theme-toggle">ThemeToggle</a>, <a href="./shared-ui.html#ui-badge">Badge</a>, <a href="./shared-ui.html#ui-button">Button</a>, <a href="./shared-ui.html#ui-alert">Alert</a>, <a href="./shared-ui.html#ui-validation-host">ValidationHost</a>, <a href="./shared-ui.html#ui-toast">Toast</a>.</li>
+          <li>런타임: <a href="./web-runtime.html#web-theme"><code>theme.ts</code></a>, <a href="./web-runtime.html#web-load-data"><code>Api.loadData</code></a>, <a href="./web-runtime.html#web-use-get"><code>useGet</code></a>, <a href="./web-runtime.html#web-use-post"><code>usePost</code></a>, <a href="./web-runtime.html#web-notification-store"><code>notificationStore</code></a>, <a href="./web-runtime.html#web-identity-changes"><code>createIdentityChanges</code></a>, <a href="./web-runtime.html#server-theme"><code>theme.server.ts</code></a>.</li>
+        </ul>
+      </section>
+
+      <section class="spec-section" id="state-error-focus">
+        <h2><span class="sec-num">4</span> 상태 · 오류 · 포커스 · 캐시</h2>
+        <ul>
+          <li><strong>멤버십 상태:</strong> 확인 중 “로그인 상태 확인 중…”, 게스트 Badge “게스트”, 멤버 Badge “로그인 상태”, 확인 불가 “현재 로그인 상태를 확인할 수 없습니다.” + “다시 확인” 버튼. 멤버 사용자 정보는 표시하지 않는다(세션 조회는 boolean만 반환).</li>
+          <li><strong>CTA:</strong> 두 CTA(<code>로그인</code> → <code>/login</code>, <code>대시보드</code> → <code>/dashboard</code>)는 항상 표시하고 상태에 따라 primary만 바뀐다. <code>VITE_SHOWCASE_URL</code>가 비어 있지 않을 때만 <code>Showcase 둘러보기</code> 링크 표시.</li>
+          <li><strong>로그아웃 상태:</strong> 버튼 “로그아웃 중…”/“로그아웃”, 실패 시 <code>logoutError</code> Alert. 성공 시 notify 후 <code>/</code>를 리로드한다(보호 셸 로그아웃은 <code>/login</code>). <code>silentError</code>로 비즈니스 오류는 <code>logoutError</code>에 인라인, 전송 오류는 토스트.</li>
+          <li><strong>테마·포커스:</strong> ThemeToggle 3상태(자동/라이트/다크)로 <code>data-theme</code>·<code>mw-theme</code> 쿠키 갱신. SkipToContent가 <code>#main-content</code>로 이동. 검증 다이얼로그/토스트는 루트 호스트가 포커스 복원. API 호출 중에는 로딩 상태 텍스트와 비활성 버튼으로 중복을 막는다.</li>
+          <li><strong>캐시·격리:</strong> 다른 탭 신원 변경 통지(<code>identityChanges.notify</code>) 후 루트가 새로고침된다. 로더 멤버십 캐시는 요청별 상태이며, SSR/브라우저 각각 재검증한다. 로그아웃은 퍼사드가 진행 중 요청을 abort한다.</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

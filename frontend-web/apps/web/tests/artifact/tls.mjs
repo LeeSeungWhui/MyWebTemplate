@@ -12,8 +12,10 @@ import { request as plainRequest } from 'node:http';
 import { createServer, request } from 'node:https';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import project from '../../../../project.json' with { type: 'json' };
 
-const webOrigin = 'https://web.localhost:4443';
+const webOrigin = project.local.core;
+const webUrl = new URL(webOrigin);
 const webListener = 'http://127.0.0.1:4100';
 
 /** @description 루프백 TLS 및 원본 path를 보존하는 도구 전용 HTTP 가교 */
@@ -31,9 +33,9 @@ async function startTls(directory) {
       '-days',
       '1',
       '-subj',
-      '/CN=web.localhost',
+      `/CN=${webUrl.hostname}`,
       '-addext',
-      'subjectAltName=DNS:web.localhost',
+      `subjectAltName=DNS:${webUrl.hostname}`,
       '-keyout',
       keyFile,
       '-out',
@@ -68,10 +70,10 @@ async function startTls(directory) {
           {
             hostname: '127.0.0.1',
             port: 4443,
-            servername: 'web.localhost',
+            servername: webUrl.hostname,
             path,
             method,
-            headers: { host: 'web.localhost:4443', ...headers },
+            headers: { host: webUrl.host, ...headers },
             ca: cert,
             signal: AbortSignal.timeout(10_000),
           },

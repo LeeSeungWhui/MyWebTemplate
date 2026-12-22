@@ -81,7 +81,7 @@ test('renders the full v1 section order and 33 matching links with live v2 examp
   const dataClass = document.querySelector('section#dataclass code')?.textContent;
   expect(dataClass).toContain('useAppForm');
   expect(dataClass).toContain('form.AppField');
-  expect(dataClass).toContain('taskSchema.parse(value)');
+  expect(dataClass).toContain('taskValidation.parse(value)');
   expect(dataClass).not.toContain('useEasyObjRef');
   expect(document.querySelector('#dataclass')?.textContent).toContain('목록에 1개 업무');
   expect(document.querySelector('button[aria-label="맨 위로 이동"]')?.hasAttribute('hidden')).toBe(true);

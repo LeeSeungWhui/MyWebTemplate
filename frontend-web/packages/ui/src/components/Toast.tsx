@@ -5,11 +5,12 @@
  * 설명: 포커스를 빼앗지 않는 알림
  */
 
-import { type JSX, useEffect, useEffectEvent, useRef } from 'react';
+import { type JSX, type RefObject, useEffect, useEffectEvent, useRef } from 'react';
 import { Icon } from './Icon';
 import { OverlayIcon, type OverlayTone } from './OverlayIcon';
 
 const positionClassMap: {
+  inline: string;
   'top-left': string;
   'top-center': string;
   'top-right': string;
@@ -17,6 +18,7 @@ const positionClassMap: {
   'bottom-center': string;
   'bottom-right': string;
 } = {
+  inline: 'w-full min-w-0',
   'top-left': 'top-4 left-4',
   'top-center': 'top-4 left-1/2 -translate-x-1/2',
   'top-right': 'top-4 right-4',
@@ -29,6 +31,8 @@ const positionClassMap: {
 interface ToastProps {
   /** 표시할 메시지 */
   message: string | undefined;
+  /** 원래 포커스가 사라진 경우 복귀할 조작 요소 */
+  returnFocusRef?: RefObject<HTMLElement | null>;
   /** 알림 톤 */
   tone?: OverlayTone['tone'];
   /** 화면 위치 */
@@ -43,7 +47,13 @@ interface ToastProps {
  * @returns 메시지가 있을 때만 표시되는 알림
  * @throws 없음
  */
-const Toast = ({ message, tone = 'info', position = 'bottom-right', onClose }: ToastProps): JSX.Element | null => {
+const Toast = ({
+  message,
+  tone = 'info',
+  position = 'bottom-right',
+  returnFocusRef,
+  onClose,
+}: ToastProps): JSX.Element | null => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
@@ -64,6 +74,19 @@ const Toast = ({ message, tone = 'info', position = 'bottom-right', onClose }: T
     const opener = document.activeElement;
 
     /**
+     * @description 업무 삭제나 대화상자 종료로 실행 요소가 사라진 경우 대체 포커스 사용
+     * @returns 없음
+     * @throws 없음
+     */
+    const restoreFocus = (): void => {
+      if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body && !toast.contains(opener)) {
+        opener.focus({ preventScroll: true });
+      } else {
+        returnFocusRef?.current?.focus({ preventScroll: true });
+      }
+    };
+
+    /**
      * @description 열린 대화상자가 없을 때 Escape로 알림 닫기
      * @param event - 네이티브 키보드 이벤트
      * @returns 없음
@@ -81,33 +104,31 @@ const Toast = ({ message, tone = 'info', position = 'bottom-right', onClose }: T
      * @throws 없음
      */
     const handleFocusOut = (event: FocusEvent): void => {
-      if (event.relatedTarget === null && opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      if (event.relatedTarget === null) restoreFocus();
     };
     document.addEventListener('keydown', handleEscape);
     toast.addEventListener('focusout', handleFocusOut);
     return () => {
       document.removeEventListener('keydown', handleEscape);
       toast.removeEventListener('focusout', handleFocusOut);
-      if (
-        (toast.contains(document.activeElement) || document.activeElement === document.body) &&
-        opener instanceof HTMLElement &&
-        opener.isConnected
-      )
-        opener.focus({ preventScroll: true });
+      if (toast.contains(document.activeElement) || document.activeElement === document.body) restoreFocus();
     };
-  }, [message]);
+  }, [message, returnFocusRef]);
 
   /* 7. 렌더링 ===================================================================================================================== */
   if (!message) return null;
   return (
     <div
       ref={toastRef}
-      className={`fixed z-30 flex w-max max-w-[calc(100%-2rem)] items-center gap-3 rounded-lg border border-line bg-surface p-3.5 text-content shadow-xl ${positionClassMap[position]}`}
+      className={`flex items-center gap-3 rounded-lg border border-line bg-surface p-3.5 text-content ${position === 'inline' ? '' : 'fixed z-30 w-max max-w-[calc(100%-2rem)] shadow-xl'} ${positionClassMap[position]}`}
       data-toast-surface="true"
       data-position={position}
     >
       <OverlayIcon tone={tone} />
-      <p role="status" className="min-w-0 text-sm whitespace-pre-line wrap-break-word break-keep">
+      <p
+        role="status"
+        className={`min-w-0 text-sm whitespace-pre-line break-keep ${position === 'inline' ? 'flex-1 wrap-anywhere' : 'wrap-break-word'}`}
+      >
         {message}
       </p>
       <button

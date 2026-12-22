@@ -6,12 +6,16 @@
  */
 
 import { beforeEach, expect, test, vi } from 'vitest';
-import { resolveShowcaseOrigin } from '../src/lib/showcaseOrigins';
+import { project } from '../../../project';
+import { resolveShowcaseOrigin as resolveOrigin } from '../src/lib/showcaseOrigins';
 import { setSecurityHeaders } from '../src/server/securityHeaders.server';
 import { parseTheme } from '../src/server/theme.server';
 
-const LOCAL_SHOWCASE = 'http://showcase.localhost:4110';
-const LIVE_SHOWCASE = 'https://showcase.hwiserver.duckdns.org';
+const LOCAL_SHOWCASE = project.local.showcase;
+const LIVE_SHOWCASE = project.live.showcase;
+/** @description 프로젝트가 허용하는 주소로 빌드·서버 공통 검증 실행 */
+const resolveShowcaseOrigin = (origin: string | undefined, env: string | undefined) =>
+  resolveOrigin(origin, env, { local: LOCAL_SHOWCASE, live: LIVE_SHOWCASE });
 const observe = vi.hoisted(() => ({ setResponseHeaders: vi.fn() }));
 vi.mock('@tanstack/react-start/server', () => observe);
 vi.mock('../src/server/origin.server', () => ({

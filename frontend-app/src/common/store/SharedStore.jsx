@@ -8,7 +8,7 @@ import { create } from "zustand";
 import Loading from "../../lib/component/Loading";
 import Icon from "../../lib/component/Icon";
 import { View, Text, Pressable, Animated, Platform } from "react-native";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const ALERT_META = {
   info: { color: "#2563EB", icon: "md:info-outline" },
@@ -248,7 +248,7 @@ export const UiOverlay = () => {
     toast,
     hideToast,
   } = useGlobalUi();
-  const toastOpacity = useRef(new Animated.Value(0)).current;
+  const [toastOpacity] = useState(() => new Animated.Value(0));
   const toastTimer = useRef(null);
 
   useEffect(() => {

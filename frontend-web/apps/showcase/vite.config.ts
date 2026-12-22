@@ -13,6 +13,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { nitro } from 'nitro/vite';
 import { defineConfig, type Plugin } from 'vite';
+import { project } from '../../project.ts';
 import { resolveShowcaseOrigin } from './src/lib/showcaseOrigins.ts';
 
 const APP_ROOT = resolve(import.meta.dirname, 'src');
@@ -242,7 +243,7 @@ const recordCompilerEvent = (
     if (event.kind === 'CompileError' || event.kind === 'PipelineError') errors.add(location);
     if (event.kind === 'CompileSkip') bailouts.add(`${location}:${event.reason}`);
   }
-  const file = filename?.split('/src/')[1];
+  const file = filename?.split('/src/').at(-1);
   if (!file) return;
   const location = `${file}:${line}`;
   if (event.kind === 'CompileSuccess' && file.endsWith('/-view.tsx')) {
@@ -348,15 +349,21 @@ const createCompilerGate = (collector: CompilerCollector): Plugin => ({
 
 export default defineConfig(({ command }) => {
   const collector = createCompilerCollector();
-  const origin = resolveShowcaseOrigin(process.env.SHOWCASE_ORIGIN, process.env.APP_ENV);
+  const origin = resolveShowcaseOrigin(process.env.SHOWCASE_ORIGIN, process.env.APP_ENV, {
+    local: project.local.showcase,
+    live: project.live.showcase,
+  });
   return {
     define: {
       __MYWEB_SHOWCASE_ORIGIN__: JSON.stringify(origin),
+      'import.meta.env.VITE_PROJECT_NAME': JSON.stringify(project.name),
+      'import.meta.env.VITE_LOCAL_SHOWCASE_ORIGIN': JSON.stringify(project.local.showcase),
+      'import.meta.env.VITE_LIVE_SHOWCASE_ORIGIN': JSON.stringify(project.live.showcase),
       'import.meta.env.VITE_SHOWCASE_CORE_ORIGIN': JSON.stringify(
-        origin.startsWith('https:') ? 'https://hwiserver.duckdns.org' : 'https://web.localhost:4443',
+        origin === project.live.showcase ? project.live.core : project.local.core,
       ),
     },
-    server: { allowedHosts: ['showcase.localhost'], hmr: false },
+    server: { allowedHosts: [new URL(project.local.showcase).hostname], hmr: false },
     ssr: { noExternal: ['@myweb/ui'] },
     plugins: [
       tailwindcss(),

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "APP_ENV=${APP_ENV:-dev} SHOWCASE_ORIGIN=${SHOWCASE_ORIGIN:-http://showcase.localhost:4110} vite dev --host 127.0.0.1 --port 4110 --strictPort",
+    "dev": "APP_ENV=${APP_ENV:-dev} SHOWCASE_ORIGIN=${SHOWCASE_ORIGIN:-$(node -p \"require('../../project.json').local.showcase\")} vite dev --host 127.0.0.1 --port 4110 --strictPort",
     "build": "pnpm run build:prod",
     "build:prod": "vite build",
     "compiler:check": "node tools/compiler-check.mjs",

@@ -18,6 +18,8 @@ const choiceList: { value?: 'light' | 'dark'; label: string }[] = [
 interface ThemeToggleProps {
   /** 현재 선택된 테마 */
   value?: 'light' | 'dark';
+  /** 좁은 헤더용 간격 */
+  compact?: boolean;
   /** 테마 선택 처리 */
   onSelect: (nextTheme?: 'light' | 'dark') => void;
 }
@@ -28,7 +30,7 @@ interface ThemeToggleProps {
  * @returns 라디오처럼 동작하는 테마 버튼 그룹
  * @throws 없음
  */
-const ThemeToggle = ({ value, onSelect }: ThemeToggleProps): JSX.Element => {
+const ThemeToggle = ({ value, compact = false, onSelect }: ThemeToggleProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
@@ -43,15 +45,17 @@ const ThemeToggle = ({ value, onSelect }: ThemeToggleProps): JSX.Element => {
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <fieldset className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-subtle p-1 whitespace-nowrap [&>button]:px-2.5 tablet:[&>button]:px-3">
+    <fieldset
+      className={`inline-flex items-center rounded-lg border border-line bg-surface-subtle p-1 whitespace-nowrap ${compact ? 'gap-0.5' : 'gap-1'}`}
+    >
       <legend className="sr-only">화면 테마</legend>
       {choiceList.map(({ value: choiceValue, label }) => (
         <Button
           key={label}
           type="button"
           aria-pressed={value === choiceValue}
-          tone="secondary"
-          size="sm"
+          tone={compact ? 'choice' : 'secondary'}
+          size="segment"
           onClick={() => onSelect(choiceValue)}
         >
           {label}

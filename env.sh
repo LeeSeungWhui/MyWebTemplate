@@ -54,9 +54,9 @@ if JAVA_HOME_PICKED="$(pick_tool_home "jdk-17.0.12")"; then
   export PATH="$JAVA_HOME/bin:$PATH"
 fi
 
-# Node
-if NODE_HOME_PICKED="$(pick_tool_home "node-v26.3.0")"; then
-  export NODE_HOME="$NODE_HOME_PICKED"
+# Node: prefer the pinned local distribution; a clean checkout may supply it on PATH.
+if [[ -x "$HOME/.cache/node-v26.15.0-linux-x64/bin/node" ]]; then
+  export NODE_HOME="$HOME/.cache/node-v26.15.0-linux-x64"
   export PATH="$NODE_HOME/bin:$PATH"
 fi
 

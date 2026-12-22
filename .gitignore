@@ -150,6 +150,7 @@ venv.bak/
 *.sql.gz
 /backend/config.ini
 /backend/config.test.ini
+/.myweb-local/
 /backend/.venv/
 /frontend-web/config.ini
 /frontend-web/config_prod.ini
@@ -230,9 +231,17 @@ test-tools/
 /scripts/cli/generate-pst-shadow-docs.py
 /scripts/cli/preflight_pst_unit.sh
 /scripts/cli/lib/
-!/scripts/cli/doc_sync_check_pst.py
-!/scripts/cli/qa_case_sync_pst.py
 !/scripts/cli/seed_demo_user.py
 !/scripts/cli/render_deploy_qa.py
 !/scripts/cli/check_ui_artifact.py
 !/scripts/cli/test_check_ui_artifact.py
+!/scripts/cli/check_manual_api.py
+!/scripts/cli/test_check_manual_api.py
+!/scripts/cli/check_column_identity.py
+!/scripts/cli/column_identity/
+/scripts/cli/column_identity/node_modules/
+/scripts/cli/column_identity/sql_parser_vendor/
+!/scripts/cli/local_dev.py
+!/scripts/cli/local_tls.mjs
+!/scripts/cli/test_local_dev.py
+!/scripts/cli/test_project.py

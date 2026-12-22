@@ -5,11 +5,11 @@
  * 설명: 조회가 필요 없는 로그인과 내부 복귀 검색 계약
  */
 
-import { z } from '../../lib/schema';
+import { zod } from '../../lib/schema';
 
-const loginSearchSchema = z.object({
-  returnTo: z.string().optional().catch(undefined),
-  next: z.string().optional().catch(undefined),
+const loginSearchSchema = zod.object({
+  returnTo: zod.string().optional().catch(undefined),
+  next: zod.string().optional().catch(undefined),
 });
 
 /**

@@ -1,6 +1,7 @@
 import asyncio
 from datetime import date
 
+from lib import Database as DB
 from service import SampleService
 from service.SampleService import (
     PUBLIC_TASK_COPY_OVERRIDES,
@@ -133,7 +134,7 @@ def testSampleDashboardAppliesDateCompatibilityToRecentRows(monkeypatch):
         return None
 
     monkeypatch.setattr(SampleService, "ensureBootstrap", skipBootstrap)
-    monkeypatch.setattr(SampleService, "ensureDbManager", lambda: FakeDb())
+    monkeypatch.setattr(DB, "getManager", lambda: FakeDb())
     monkeypatch.setattr(SampleService, "date", FixedDate)
 
     result = asyncio.run(SampleService.getSampleDashboard())
@@ -214,7 +215,7 @@ def testTaskSearchIncludesLegacyRowsMatchingPublicCopy(monkeypatch):
         return None
 
     monkeypatch.setattr(SampleService, "ensureBootstrap", skipBootstrap)
-    monkeypatch.setattr(SampleService, "ensureDbManager", lambda: FakeDb())
+    monkeypatch.setattr(DB, "getManager", lambda: FakeDb())
     monkeypatch.setattr(SampleService, "getConfig", lambda: {})
 
     result = asyncio.run(SampleService.listSampleTasks(q="서비스 공개", page=1, size=10))

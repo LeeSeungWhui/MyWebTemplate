@@ -294,7 +294,8 @@ async function verifyHeaders(tls, browser) {
       'skip link focuses main',
     );
     await page.getByRole('button', { name: '로그인', exact: true }).click();
-    await page.getByText('올바른 이메일 주소를 입력해 주세요.').waitFor();
+    await page.getByRole('alertdialog').getByText('올바른 이메일 주소를 입력해 주세요.').waitFor();
+    await page.getByRole('alertdialog').getByRole('button', { name: '확인' }).click();
     await page.waitForFunction(() => document.activeElement?.id === 'login-email');
     check(
       await page.locator('html').evaluate((element) => element.scrollWidth <= element.clientWidth),
@@ -337,7 +338,7 @@ async function verifyIsolation(tls, accounts) {
         hydrated.includes(own) &&
         hydrated.includes('routeQueryList') &&
         hydrated.includes('payload') &&
-        hydrated.includes('title') &&
+        hydrated.includes('dataNm') &&
         html.replaceAll(tags, '').includes(accounts[index].otherTitle) &&
         !html.includes(foreign) &&
         !html.includes(accounts[1 - index].otherTitle),
@@ -586,7 +587,8 @@ async function verifyAccountRoutes(tls, browser, account, seedReset) {
     const signupPath = `${bffPrefix}/api/v1/auth/signup`;
     await page.goto(`${webOrigin}/signup`);
     await page.getByRole('button', { name: '가입하기' }).click();
-    await page.getByText('이름을 2자 이상 입력해 주세요.').waitFor();
+    await page.getByRole('alertdialog').getByText('이름을 2자 이상 입력해 주세요.').waitFor();
+    await page.getByRole('alertdialog').getByRole('button', { name: '확인' }).click();
     await page.getByLabel('이름').fill('QA fixture');
     await page.getByLabel('이메일').fill(account.username);
     await page.getByLabel('비밀번호').fill(account.password);

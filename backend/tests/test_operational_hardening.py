@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 from configparser import ConfigParser
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
@@ -115,7 +116,9 @@ def testLifespanRejectsNonTestTargetBeforeAnyConnection(monkeypatch, tmp_path, a
         pytest.fail("startup attempted to initialize a DB before validating all targets")
 
     monkeypatch.setattr(server, "DatabaseManager", unexpectedDb)
-    with pytest.raises(RuntimeError, match="Non-test database target"):
+    unsupported = dbType in {"mysql", "mariadb"} or (dbType == "sqlite" and appEnv != "test")
+    reason = "Unsupported database target type" if unsupported else "Non-test database target"
+    with pytest.raises(RuntimeError, match=reason):
         with TestClient(server.app):
             pytest.fail("the lifespan unexpectedly started")
 
@@ -200,8 +203,15 @@ def testInvalidRefreshGraceSettingFailsStartup(monkeypatch):
     import server
 
     config = ConfigParser()
-    config.read_dict({"AUTH": {"refresh_grace_ms": "invalid"}, "DATABASE": {"query_watch": "false"}})
+    config.read_dict({
+        "AUTH": {"refresh_grace_ms": "invalid"},
+        "DATABASE": {
+            "name": "main_db", "type": "postgresql", "database": "grace_test",
+            "host": "127.0.0.1", "query_watch": "false",
+        },
+    })
     monkeypatch.setattr(server, "getConfig", lambda: config)
+    monkeypatch.setattr(server.DatabaseManager, "connect", AsyncMock(return_value=None))
     with pytest.raises(ValueError, match="AUTH refresh_grace_ms"):
         with TestClient(server.app):
             pytest.fail("startup accepted an invalid refresh grace setting")

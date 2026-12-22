@@ -7,12 +7,25 @@
 
 import type { JSX } from 'react';
 
+/** 자리 표시의 기본·행·요약 높이 */
+interface SkeletonProps {
+  /** 자리 표시 용도 */
+  size?: 'line' | 'row' | 'summary';
+}
+
+const heightClassMap: { line: string; row: string; summary: string } = {
+  line: 'h-6',
+  row: 'h-12',
+  summary: 'h-20',
+};
+
 /**
  * @description 보조 기술에는 숨기고 움직임 선호를 따르는 자리 표시
+ * @param props - 자리 표시 크기
  * @returns 자리 유지용 장식 블록
  * @throws 없음
  */
-const Skeleton = (): JSX.Element => {
+const Skeleton = ({ size = 'line' }: SkeletonProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
@@ -29,9 +42,10 @@ const Skeleton = (): JSX.Element => {
   return (
     <div
       aria-hidden="true"
-      className="h-6 w-full rounded-md border border-line/50 bg-surface-subtle motion-safe:animate-pulse"
+      className={`w-full rounded-md border border-line/50 bg-surface-subtle motion-safe:animate-pulse ${heightClassMap[size]}`}
     />
   );
 };
 
+export type { SkeletonProps };
 export { Skeleton };

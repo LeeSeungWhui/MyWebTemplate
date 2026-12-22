@@ -121,19 +121,6 @@ def readTotalCount(row: dict[str, Any] | None) -> int:
         return 0
 
 
-def ensureDbManager():
-    """
-    설명: 공개 sample API에서 사용할 기본 DB 매니저 확보
-    실패 동작: 매니저가 없으면 ServiceError("DB_NOT_READY") 발생
-    반환값: 초기화된 DB 매니저 인스턴스
-    갱신일: 2026-03-06
-    """
-    db = DB.getManager()
-    if not db:
-        raise ServiceError("DB_NOT_READY")
-    return db
-
-
 def normalizeText(rawValue: Any, *, required: bool = False, maxLength: int = 255) -> str:
     """
     설명: 일반 문자열 입력을 trim/maxLength 기준으로 정규화
@@ -712,7 +699,7 @@ async def saveConfigJson(configKey: str, value: Any) -> Any:
     반환값: 저장한 원본 value
     갱신일: 2026-03-06
     """
-    db = ensureDbManager()
+    db = DB.requireManager()
     configJson = json.dumps(value, ensure_ascii=False)
     existingRow = await db.fetchOneQuery("sample.configByKey", {"configKey": configKey})
     if existingRow:
@@ -730,7 +717,7 @@ async def seedSampleFixtures() -> None:
     부작용: 기본 데이터/설정 레코드가 생성될 수 있다.
     갱신일: 2026-03-06
     """
-    db = ensureDbManager()
+    db = DB.requireManager()
     versionRow = await db.fetchOneQuery(
         "sample.configByKey",
         {"configKey": SAMPLE_CONFIG_KEY["BOOTSTRAP_VERSION"]},
@@ -809,7 +796,7 @@ async def getSampleOverview() -> dict[str, Any]:
     갱신일: 2026-03-06
     """
     await ensureBootstrap()
-    db = ensureDbManager()
+    db = DB.requireManager()
     row = await db.fetchOneQuery("sample.overview")
     result = convertKeysToCamelCase(row or {})
     result.setdefault("taskCount", 0)
@@ -825,7 +812,7 @@ async def getSampleDashboard() -> dict[str, Any]:
     갱신일: 2026-03-06
     """
     await ensureBootstrap()
-    db = ensureDbManager()
+    db = DB.requireManager()
     summaryRows = await db.fetchAllQuery("sample.dashboardStatusSummary")
     trendRows = await db.fetchAllQuery("sample.dashboardMonthlyTrend")
     recentRows = await db.fetchAllQuery("sample.dashboardRecent")
@@ -884,7 +871,7 @@ async def listSampleTasks(
     갱신일: 2026-03-06
     """
     await ensureBootstrap()
-    db = ensureDbManager()
+    db = DB.requireManager()
     config = getConfig()
     globalPolicy = config["API_POLICY"] if "API_POLICY" in config else None
     taskListPolicy = config["API_POLICY.sample.taskList"] if "API_POLICY.sample.taskList" in config else None
@@ -957,7 +944,7 @@ async def getSampleTaskDetail(taskId: Any) -> dict[str, Any]:
     갱신일: 2026-03-06
     """
     await ensureBootstrap()
-    db = ensureDbManager()
+    db = DB.requireManager()
     row = await db.fetchOneQuery("sample.taskDetail", {"id": normalizeId(taskId)})
     if not row:
         raise ServiceError("SAMPLE_404_NOT_FOUND")
@@ -972,7 +959,7 @@ async def createSampleTaskInTransaction(createPayload: dict[str, Any]) -> dict[s
     반환값: 생성된 공개 sample 업무 dict
     갱신일: 2026-03-06
     """
-    db = ensureDbManager()
+    db = DB.requireManager()
     createdRow = await db.fetchOneQuery("sample.taskCreate", createPayload)
     if not createdRow:
         raise ServiceError("SAMPLE_500_CREATE_FAILED")
@@ -1002,7 +989,7 @@ async def updateSampleTask(taskId: Any, payload: dict[str, Any]) -> dict[str, An
     갱신일: 2026-03-06
     """
     await ensureBootstrap()
-    db = ensureDbManager()
+    db = DB.requireManager()
     idValue = normalizeId(taskId)
     currentRow = await db.fetchOneQuery("sample.taskDetail", {"id": idValue})
     if not currentRow:
@@ -1025,7 +1012,7 @@ async def deleteSampleTask(taskId: Any) -> dict[str, Any]:
     갱신일: 2026-03-06
     """
     await ensureBootstrap()
-    db = ensureDbManager()
+    db = DB.requireManager()
     idValue = normalizeId(taskId)
     currentRow = await db.fetchOneQuery("sample.taskDetail", {"id": idValue})
     if not currentRow:
@@ -1041,7 +1028,7 @@ async def getSampleFormMeta() -> dict[str, Any]:
     갱신일: 2026-03-06
     """
     await ensureBootstrap()
-    db = ensureDbManager()
+    db = DB.requireManager()
     categoryRow = await db.fetchOneQuery("sample.configByKey", {"configKey": SAMPLE_CONFIG_KEY["FORM_CATEGORY_CODE_LIST"]})
     featureRow = await db.fetchOneQuery("sample.configByKey", {"configKey": SAMPLE_CONFIG_KEY["FORM_FEATURE_CODE_LIST"]})
     countRow = await db.fetchOneQuery("sample.formSubmitCount")
@@ -1063,7 +1050,7 @@ async def submitSampleFormInTransaction(createPayload: dict[str, Any]) -> dict[s
     반환값: 저장된 최신 제출 행을 camelCase 모델로 반환
     갱신일: 2026-03-06
     """
-    db = ensureDbManager()
+    db = DB.requireManager()
     createdRow = await db.fetchOneQuery("sample.formSubmitCreate", createPayload)
     if createdRow is None:
         raise ServiceError("SAMPLE_500_CREATE_FAILED")
@@ -1094,7 +1081,7 @@ async def listSampleAdminUsers(
     갱신일: 2026-03-06
     """
     await ensureBootstrap()
-    db = ensureDbManager()
+    db = DB.requireManager()
     config = getConfig()
     globalPolicy = config["API_POLICY"] if "API_POLICY" in config else None
     adminUserListPolicy = config["API_POLICY.sample.adminUserList"] if "API_POLICY.sample.adminUserList" in config else None
@@ -1132,7 +1119,7 @@ async def createSampleAdminUserInTransaction(createPayload: dict[str, Any]) -> d
     반환값: 생성된 사용자 모델 dict
     갱신일: 2026-03-06
     """
-    db = ensureDbManager()
+    db = DB.requireManager()
     for emailCandidate in readStoredAdminEmailCandidates(createPayload["email"]):
         duplicateRow = await db.fetchOneQuery("sample.adminUserExistsByEmail", {"email": emailCandidate})
         if duplicateRow:
@@ -1167,7 +1154,7 @@ async def updateSampleAdminUser(userId: Any, payload: dict[str, Any]) -> dict[st
     갱신일: 2026-03-06
     """
     await ensureBootstrap()
-    db = ensureDbManager()
+    db = DB.requireManager()
     idValue = normalizeId(userId)
     currentRow = await db.fetchOneQuery("sample.adminUserDetail", {"id": idValue})
     if not currentRow:
@@ -1207,7 +1194,7 @@ async def getSampleAdminSettings() -> dict[str, Any]:
     갱신일: 2026-03-06
     """
     await ensureBootstrap()
-    db = ensureDbManager()
+    db = DB.requireManager()
     systemRow = await db.fetchOneQuery("sample.configByKey", {"configKey": SAMPLE_CONFIG_KEY["ADMIN_SETTING"]})
     permissionRow = await db.fetchOneQuery("sample.configByKey", {"configKey": SAMPLE_CONFIG_KEY["ROLE_PERMISSION_MAP"]})
     return {

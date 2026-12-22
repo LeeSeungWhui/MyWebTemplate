@@ -5,12 +5,12 @@
  * 설명: CRUD 검색 조건 스키마와 무조회 로더
  */
 
-import { z } from '../../../lib/schema';
+import { zod } from '../../../lib/schema';
 
-const crudSearch = z.object({
-  keyword: z.catch(z.optional(z.string().check(z.maxLength(100))), undefined),
-  status: z.catch(z.optional(z.enum(['', '대기', '진행', '완료'])), undefined),
-  page: z.catch(z.optional(z.int().check(z.positive())), undefined),
+const crudSearch = zod.object({
+  keyword: zod.catch(zod.optional(zod.string().check(zod.maxLength(100))), undefined),
+  status: zod.catch(zod.optional(zod.enum(['', '대기', '진행', '완료'])), undefined),
+  page: zod.catch(zod.optional(zod.int().check(zod.positive())), undefined),
 });
 
 /**

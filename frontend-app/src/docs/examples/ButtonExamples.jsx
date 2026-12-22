@@ -1,4 +1,4 @@
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
 import * as Lib from '../../lib';
 
 export const ButtonExamples = () => {

@@ -23,8 +23,11 @@ interface LandingMembershipValue {
 const readLandingMembership = (
   queryClient: QueryClient,
   membershipQueryKey: QueryKey,
-): LandingMembershipValue['membership'] | undefined =>
-  queryClient.getQueryData<LandingMembershipValue['membership']>(membershipQueryKey);
+): LandingMembershipValue['membership'] | undefined => {
+  if (queryClient.getQueryState(membershipQueryKey)?.status !== 'success') return undefined;
+  const membership = queryClient.getQueryData(membershipQueryKey);
+  return typeof membership === 'boolean' || membership === null ? membership : undefined;
+};
 
 export type { LandingMembershipValue };
 export { readLandingMembership };

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>전체 아키텍처 &amp; 공통 규약 — 2. 기술설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="2-tech">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>전체 아키텍처 &amp; 공통 규약</h1>
+          <p class="page-sub">3계층(Expo App · Core Web BFF · FastAPI 공개 API · 내부 BFF 세션 저장소 · Showcase)의 실행 흐름과 공통 요청·응답 규약. 기준: 라이브 코드·BackendInventory·WebInventory·ShowcaseAppInventory.</p>
+        </div>
+        <span class="status-badge" data-status="draft">Stage 2 검토중</span>
+      </div>
+
+      <section class="spec-section" id="topology">
+        <h2><span class="sec-num">1</span> 3계층과 포트 토폴로지</h2>
+        <div class="grid-3">
+          <div class="info-box">
+            <h3>Core Web + BFF</h3>
+            <ul>
+              <li>TanStack Start / Nitro: 운영 <code>127.0.0.1:4000</code>, dev <code>127.0.0.1:4100</code>. 공개 TLS 종단은 nginx, 로컬 검증은 <code>https://web.localhost:4443</code>.</li>
+              <li>BFF 경로 <code>/api/bff/**</code>는 단일 catch-all 라우트 <code>frontend-web/apps/web/src/routes/api/bff.$.ts</code> → <code>forwardBff</code>. 브라우저에는 Bearer를 넘기지 않고 <code>__Host-sid</code> 쿠키만 사용한다.</li>
+              <li>SSR 로더는 <code>Api.loadData</code> → <code>client.ts</code> in-process 전송 → 같은 <code>forwardBff</code> 경로만 사용한다.</li>
+            </ul>
+          </div>
+          <div class="info-box">
+            <h3>Backend API + 내부 세션 저장소</h3>
+            <ul>
+              <li>공개 API: 운영 <code>127.0.0.1:4001</code>, dev <code>127.0.0.1:4101</code>. FastAPI + SQLAlchemy 2.1 async + <code>asyncpg</code> + PostgreSQL 17.</li>
+              <li>내부 BFF 세션 저장소: 운영 <code>127.0.0.1:4002</code>, dev <code>127.0.0.1:4102</code>. 상위 <code>/internal/bff-session/*</code> 4개와 리스너 헬스 2개만 열고 OpenAPI를 끈다.</li>
+              <li>두 리스너 모두 <code>APP_ENV=prod</code>·역할 분리(<code>myweb_app</code> DML / <code>myweb_migrator</code> DDL) 전제. 시작 시 DDL 없음.</li>
+            </ul>
+          </div>
+          <div class="info-box">
+            <h3>Showcase · Expo App</h3>
+            <ul>
+              <li>Showcase: 운영 <code>127.0.0.1:4010</code>, dev <code>127.0.0.1:4110</code>, 별도 호스트(<code>http://showcase.localhost:4110</code> / <code>https://showcase.hwiserver.duckdns.org</code>). 정적 픽스처만 사용하고 상위 호출 0.</li>
+              <li>App: Expo SDK 58 / RN 0.88. 네이티브 앱은 공개 API <code>4001</code>의 <code>/api/v1/**</code>에 Bearer로 직접 호출한다. 쿠키·BFF·4002를 쓰지 않는다.</li>
+              <li>개발 프리뷰는 <code>http://127.0.0.1:4100</code>이며 Core dev 4100과 충돌하므로 동시에 띄우지 않는다. 웹 미리보기는 네이티브 증거가 아니다.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="muted">상세 결정은 <a href="./decisions.html">버전 · 어댑터 결정</a>, DB는 <a href="./database.html">DB / ERD</a>, 백엔드 공통 모듈은 <a href="./shared-backend.html">공통 함수 카탈로그</a>, 세션·보안은 <a href="./security-session.html">보안 · 세션 · Hop</a>, 배포는 <a href="./ops-deploy.html">운영 · 배포 토폴로지</a>.</p>
+      </section>
+
+      <section class="spec-section" id="flows">
+        <h2><span class="sec-num">2</span> 4개 실행 흐름</h2>
+        <h3>2.1 SSR 읽기 (Core Web)</h3>
+        <ol class="flow-steps">
+          <li><strong>nginx</strong> → <code>127.0.0.1:4000</code> Nitro <code>server/index.mjs</code>. Core TLS/HTTP 경로, 본문 상한 20m, <code>X-MyWeb-*</code> 제거.</li>
+          <li><strong>Nitro SSR loader</strong> → <code>await Api.loadData(context, operation, params)</code>. 라우터는 요청별 <code>QueryClient</code>를 만들고 SSR 완료 뒤 승인된 성공 데이터만 dehydrate한다.</li>
+          <li><strong>client.ts in-process</strong> → <code>forwardBff</code>. SSR에서는 GET만 허용(비-GET 405), 브라우저 쿠키는 전달하지 않고 서버가 든 SID로 내부 호출한다.</li>
+          <li><strong>내부 authorize</strong> → <code>127.0.0.1:4002</code> <code>POST /internal/bff-session/authorize</code> (Hop Signature v1, <code>aud=bff-session</code>). 응답의 단기 access token을 메모리에서만 사용한다.</li>
+          <li><strong>공개 API</strong> → <code>127.0.0.1:4001</code> 대상 GET (Hop Signature v1, <code>aud=public-api</code>) + <code>Authorization: Bearer ...</code>. 업무 데이터는 <code>t_data</code>를 소유자 조건(<code>USER_ID</code>)으로 조회한다.</li>
+          <li><strong>safe projection</strong> → BFF 검증(JSON, <code>status:false</code>, 안전 코드/메시지/requestId)을 통과한 응답만 사용. 화면 캐시 키는 <a href="../5-screen-impl/web-runtime.html#web-query-keys">queryKey</a> 규칙을 따른다.</li>
+          <li><strong>hydration</strong> → 승인된 성공 목록/요약/프로필/멤버십만 브라우저로 전달. 상세(<code>GET_TASK</code>), mutation, 원시 오류는 SSR hydrate에서 제외한다.</li>
+        </ol>
+
+        <h3>2.2 브라우저 쓰기 (Core Web)</h3>
+        <ol class="flow-steps">
+          <li>브라우저 <code>Api.usePost</code> → <code>/api/bff/**</code> (POST). 상태 변경 요청은 <code>Origin</code>이 <code>PUBLIC_ORIGIN</code>과 정확히 일치해야 한다. GET은 Origin 생략 허용, 경로·메서드·허용 쿼리 키 위반은 업스트림 호출 전 400/404/405.</li>
+          <li>BFF가 허용목록(<code>originPolicy.server.ts</code>)을 통과한 요청만 <code>authorize</code>(4002)로 SID를 검증하고 단기 Bearer를 얻는다.</li>
+          <li>공개 API(4001)로 전달. <code>Idempotency-Key</code>는 <code>POST /api/v1/auth/signup</code>과 <code>POST /api/v1/dashboard</code>에만 전달한다. 삭제 경로는 본문 없는 POST만 허용한다.</li>
+          <li>응답은 안전 봉투만 브라우저로 반환하고, 안전하지 않은 업스트림 오류는 <code>BFF_&lt;status&gt;</code>·<code>BFF_AUTH_REQUIRED</code> 등으로 투영한다. <code>sessionAuth.server.ts</code>가 성공/만료 조건에 따라 <code>__Host-sid</code>를 설정/삭제한다.</li>
+        </ol>
+
+        <h3>2.3 App 직접 Bearer</h3>
+        <ol class="flow-steps">
+          <li>공개 API vhost(nginx)가 <code>127.0.0.1:4001</code>로 전달하고 Expo 앱이 <code>{API}/api/v1/**</code>로 직접 요청한다. <code>credentials: omit</code>, <code>cache: no-store</code>, <code>redirect: error</code>, 15초 타임아웃.</li>
+          <li>access token은 메모리, refresh token은 네이티브에서만 <code>Expo SecureStore</code>(<code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>)에 저장한다. 쿠키·<code>/api/bff</code>·4002를 사용하지 않는다.</li>
+          <li>확정 401에서만 single-flight refresh 1회 후 1회 재시도한다. 그 밖의 자동 재시도는 없다. 429는 <code>method+path+guest email</code> 키로 대기한다.</li>
+          <li>비밀번호 변경은 App에서 직접 하지 않고 Core Web의 <code>/dashboard/settings?tab=security</code>를 연다. 자격증명·쿠키 인계 없음.</li>
+        </ol>
+
+        <h3>2.4 Showcase</h3>
+        <ol class="flow-steps">
+          <li>별도 호스트·별도 빌드의 Nitro(<code>4010</code>/dev <code>4110</code>)가 SSR을 수행한다.</li>
+          <li><code>frontend-web/apps/showcase/src</code>에는 <code>fetch</code>·API 클라이언트·QueryClient·백엔드 자격증명이 없다. 9개 라우트 모두 정적 픽스처와 메모리 편집만 사용한다.</li>
+          <li>셸은 <code>mw-theme</code> 호스트 전용 쿠키(원본 1년, <code>자동</code> 시 삭제)만 읽고, 같은 출처의 정적 자산·PDF worker를 사용한다. Core와 쿠키를 공유하지 않는다(RFC 6265 §8.5).</li>
+        </ol>
+      </section>
+
+      <section class="spec-section" id="envelopes">
+        <h2><span class="sec-num">3</span> 공통 봉투 · 오류 · 상태 코드</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">종류</th><th class="col-l">형식</th><th>규칙</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>성공</td>
+                <td><code>{status:true, message, result, requestId, count?}</code></td>
+                <td><code>count</code>는 목록 응답에만 선택적으로 포함. <code>result</code>는 항상 존재. 목록은 <code>result.listMetaObj.totalCount</code>와 최상위 <code>count</code>를 함께 쓴다.</td>
+              </tr>
+              <tr>
+                <td>오류</td>
+                <td><code>{status:false, message, code, requestId, result?}</code></td>
+                <td><code>code</code>는 <code>[A-Z][A-Z0-9_]{2,63}</code>. <code>message</code>는 200자 이하, 제어문자·<code>&lt;</code>·<code>&gt;</code>·<code>traceback</code>/<code>exception</code> 금지. 입력 에코 없음.</td>
+              </tr>
+              <tr>
+                <td>입력 검증 422</td>
+                <td><code>result:{path, detail:[{loc, msg, type}]}</code></td>
+                <td>요청 경로·필드 위치만 노출하고 민감한 입력값은 노출하지 않는다. 본문 JSON 도메인 오류는 <code>J(code)</code>로 422를 내며 원문을 에코하지 않는다.</td>
+              </tr>
+              <tr>
+                <td>HTTP 기본 문구</td>
+                <td><code>400</code> 요청이 올바르지 않습니다, <code>401</code> 인증이 필요합니다, <code>403</code> 접근 권한이 없습니다, <code>404</code> 요청한 리소스를 찾을 수 없습니다, <code>405</code> 허용되지 않은 요청 방식입니다, <code>409</code> 요청이 현재 상태와 충돌합니다, <code>410</code> 지원하지 않는 기능입니다, <code>413</code> 요청 본문이 너무 큽니다, <code>415</code> 지원하지 않는 요청 형식입니다, <code>422</code> 요청 형식이 올바르지 않습니다, <code>429</code> 요청이 너무 많습니다, <code>500</code> 서버 오류가 발생했습니다, <code>503</code> 서비스를 일시적으로 사용할 수 없습니다</td>
+                <td>FastAPI 예외 핸들러와 <code>Response.py</code>가 같은 봉투를 사용한다. <code>X-Request-Id</code>는 모든 응답(500 포함)에 에코된다.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout info">
+          <strong>오류 집합은 <a href="../3-api-impl/index.html#error-sets">전체 API 목록의 공통 오류 범례</a>에 한 번만 정의</strong>한다. 각 엔드포인트 블록은 <code>G/A/V/D/J/O/R/I</code> 코드를 참조한다. 공개 40개(테스트 설정)는 <code>config.example.ini</code> 38, PROD 기본 24, PROD+<code>MYWEB_ENABLE_SAMPLE_ROUTES=1</code> 26으로 달라진다.
+        </div>
+      </section>
+
+      <section class="spec-section" id="middleware">
+        <h2><span class="sec-num">4</span> 미들웨어 · 요청 경계</h2>
+        <p><strong>바깥 → 안쪽 순서:</strong> Starlette <code>ServerErrorMiddleware</code>(Exception handler) → <code>SecurityHeadersMiddleware</code> → <code>RequestLogMiddleware</code> → <code>CORSMiddleware</code> → 예외 핸들러 → 라우터. 요청 ID·hop 검사는 <code>RequestLogMiddleware</code>에서 라우터보다 먼저 수행하므로 hop 거부 응답에는 CORS 헤더가 붙지 않는다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">항목</th><th class="col-l">현행 규칙</th><th>코드 기준</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>TrustedHost / 본문 크기</td>
+                <td><strong>FastAPI 앱에는 <code>TrustedHostMiddleware</code>도 본문 크기 제한도 없다.</strong> nginx가 SNI 불일치를 421(API/Core) 또는 444(Showcase/dev)로 거부하고 <code>client_max_body_size 20m</code>를 적용한다.</td>
+                <td><code>backend/server.py:259-270</code>, nginx 설정</td>
+              </tr>
+              <tr>
+                <td>CORS</td>
+                <td>정확한 origin 목록 + 선택적 regex. <code>*</code>·<code>null</code> origin·과도한 regex 거부. GET/POST만 허용, 모든 헤더 허용, 기본 credentials true. <code>Server.frontendHost</code>는 추가 허용 origin에만 쓰인다.</td>
+                <td><code>server.py:234-266</code></td>
+              </tr>
+              <tr>
+                <td>프록시 헤더</td>
+                <td>Uvicorn <code>--no-proxy-headers</code>. <code>X-Real-IP</code>/<code>X-Forwarded-For</code>는 루프백 peer이면서 <code>MYWEB_TRUST_LOOPBACK_PROXY=1</code>일 때만 신뢰한다. 클라이언트 IP 정규화 후 HMAC 태그로만 레이트리밋에 사용한다.</td>
+                <td><code>RequestTrust.py:51-70</code></td>
+              </tr>
+              <tr>
+                <td>요청 ID</td>
+                <td>소문자 UUIDv4만 유지, 그 외는 새로 발급. <code>X-Request-Id</code> 응답 헤더와 로그·오류 봉투에 같은 값.</td>
+                <td><code>Middleware.py:53-60,288-301</code></td>
+              </tr>
+              <tr>
+                <td>보안 헤더 (API)</td>
+                <td><code>X-Content-Type-Options: nosniff</code>, <code>Referrer-Policy: same-origin</code>, <code>Permissions-Policy</code>, <code>X-Frame-Options: DENY</code>. CSP/HSTS는 API 응답에서 강제하지 않는다.</td>
+                <td><code>Middleware.py:31-36,243-253</code></td>
+              </tr>
+              <tr>
+                <td>문서 잠금</td>
+                <td>PROD에서는 <code>/docs</code>, <code>/redoc</code>, <code>/openapi.json</code> 비활성. 런타임 값이 미지정·미상이면 PROD로 간주한다.</td>
+                <td><code>server.py:220-230</code>, <code>Config.py:204-216</code></td>
+              </tr>
+              <tr>
+                <td>Hop 헤더</td>
+                <td>nginx는 외부에서 들어온 모든 <code>X-MyWeb-*</code>를 지우고 내부 경로 <code>/internal/bff-session</code>을 404로 막는다. 공개 API는 <code>X-MyWeb-*</code>가 하나라도 있으면 서명 검증한다.</td>
+                <td>nginx 설정, <code>RequestTrust.py:169-191</code></td>
+              </tr>
+              <tr>
+                <td>Lifespan</td>
+                <td>기동 시 DB 타깃·정책 검증 → 상태 키·IP geo → 풀/쿼리 로드·워처·인증·메일 설정. 종료 시 access log drain → IP lookup 종료 → 풀/워처 종료. DB 연결 실패는 로그 후 기동 지속(준비도는 503).</td>
+                <td><code>server.py:133-211</code></td>
+              </tr>
+              <tr>
+                <td>CORS 문서/샘플</td>
+                <td>PROD는 샘플 라우터를 기본 비활성화하고 <code>MYWEB_ENABLE_SAMPLE_ROUTES=1</code>일 때 읽기 전용 2개만 연다. 트랜잭션 테스트 라우트는 <code>disable_transaction_routes</code>가 false면 PROD에서도 마운트될 수 있으므로 위험 항목으로 기록한다.</td>
+                <td><code>server.py:277-304</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="rules">
+        <h2><span class="sec-num">5</span> 공통 구현 규약과 규칙 프리셋</h2>
+        <ul>
+          <li><strong>공개 업무 HTTP:</strong> <code>GET</code>/<code>POST</code>만 사용한다. 수정은 <code>POST /api/v1/{resource}/{id}/update</code>, 삭제는 본문 없는 <code>POST /api/v1/{resource}/{id}/delete</code>. 예외적으로 폐기된 공개 <code>PUT</code>/<code>DELETE</code>는 없다.</li>
+          <li><strong>Web API 퍼사드:</strong> <code>Api.loadData</code>·<code>useGet</code>·<code>usePost</code> 3메서드만 공개한다. 화면은 <code>client</code>·<code>fetch</code>·<code>queryKey</code>·<code>method/url</code>을 직접 받지 않는다. 운영 상수는 <code>Object.freeze</code>, 정책 표 <code>OPERATION_POLICIES</code>는 비공개 상수다.</li>
+          <li><strong>SSR:</strong> 로더는 <code>await Api.loadData</code> 후 <code>void</code> 반환. <code>QueryClient</code>는 라우터/요청별 생성한다. SSR에서는 상세·mutation·원시 오류를 직렬화하지 않고 승인된 성공 목록/요약/프로필/멤버십만 hydrate한다.</li>
+          <li><strong>Zod:</strong> 사용자 입력(폼·검색 스키마·BFF 로그인 DTO)에만 사용한다. HTTP 응답·SSR 스냅샷·BFF authorize 결과에는 사용하지 않는다. 웹은 <code>zod</code> + <code>jitless</code>(CSP), Showcase는 <code>zod/mini</code>.</li>
+          <li><strong>문자열:</strong> 컬럼명은 물리명을 1회 camelCase로 변환한다(<code>DATA_NM → dataNm</code>, <code>AMT → amt</code>). 화면 라벨은 한국어를 유지하고 자동 번역하지 않는다.</li>
+          <li><strong>상태:</strong> 스칼라 <code>useState</code>, 중첩 편집 <code>useImmer</code>, SSR 격리 상태는 Zustand <code>createStore</code> + Provider. Valtio는 제거됐다.</li>
+          <li><strong>규칙 프리셋(평문 경로):</strong> <code>/home/hwi/.omp/agent/skills/hwi-rule-gate/references/tanstack-start-rule-preset.md</code>, <code>/home/hwi/.omp/agent/skills/hwi-rule-gate/references/fastapi-backend-rule-preset.md</code>, <code>/home/hwi/.omp/agent/skills/hwi-rule-gate/references/db-naming-rule-preset.md</code>. Web·Backend만 대상이며 Expo App에 Web 프리셋을 적용하지 않는다.</li>
+          <li><strong>수동 OpenAPI:</strong> 공개 40개 작업을 네이티브 FastAPI 스펙으로 고정하고, SDK·OpenAPI 생성기·다중 API 래퍼·커스텀 레지스트리는 사용하지 않는다.</li>
+        </ul>
+        <div class="callout warn">
+          <strong>경계:</strong> <code>include_in_schema=False</code>는 접근 제어가 아니다. 새 내부/실험 라우트는 인증·권한·Origin·BFF 허용목록과 함께 설계해야 한다. 상세한 확장 절차는 <a href="./dev-guide.html">개발 가이드 · 게이트</a>.
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

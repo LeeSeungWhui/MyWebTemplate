@@ -10,17 +10,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest';
+import type { TaskList } from '../../src/features/tasks/acceptTasks';
 import { TaskEditor } from '../../src/features/tasks/TaskEditor';
 import { TaskUpdateEditor } from '../../src/features/tasks/TaskUpdateEditor';
+import { GET_STATS, GET_TASK, LIST_TASKS } from '../../src/features/tasks/taskOperations';
 import type { ApiRouteContext } from '../../src/lib/api/client';
-import {
-  getDataTemplateDetailApiV1DashboardDataIdGetQueryKey,
-  listDataTemplatesApiV1DashboardGetQueryKey,
-} from '../../src/lib/api/generated/@tanstack/react-query.gen';
-import { createClient } from '../../src/lib/api/generated/client';
-import type { DashboardListResponse } from '../../src/lib/api/generated/types.gen';
+import { queryKey } from '../../src/lib/api/queryKey';
 import { createIdentityChanges } from '../../src/lib/auth/session';
 import { createNotificationStore } from '../../src/lib/ui/notificationStore';
+import { getRouter } from '../../src/router';
+import { loadTasks, taskSearchSchema } from '../../src/routes/_protected/dashboard/tasks/-loader';
 import { TasksView } from '../../src/routes/_protected/dashboard/tasks/-view';
 
 const routerState = vi.hoisted(() => ({ context: undefined as unknown }));
@@ -31,41 +30,41 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 }));
 
 const taskTitle = '한글 업무';
-const firstPagePayload: DashboardListResponse = {
+const firstPagePayload: TaskList = {
   status: true,
   message: '',
   count: 1,
   result: {
     dataTemplateList: [
-      { id: 1, title: taskTitle, description: '', status: 'ready', amount: 0, tags: [], createdAt: null },
+      { dataNo: 1, dataNm: taskTitle, dataDesc: '', statCd: 'ready', amt: 0, tagJson: [], regDt: null },
     ],
-    listMetaObj: { page: 1, size: 5, sort: 'reg_dt_desc', q: '', status: '', totalCount: 6 },
+    listMetaObj: { page: 1, size: 5, sort: 'reg_dt_desc', q: '', statCd: '', totalCount: 6 },
   },
 };
-const lastPagePayload: DashboardListResponse = {
+const lastPagePayload: TaskList = {
   ...firstPagePayload,
   result: { ...firstPagePayload.result, listMetaObj: { ...firstPagePayload.result.listMetaObj, page: 2 } },
 };
-const emptyPayload: DashboardListResponse = {
+const emptyPayload: TaskList = {
   status: true,
   message: '',
   count: 0,
   result: {
     dataTemplateList: [],
-    listMetaObj: { page: 1, size: 5, sort: 'reg_dt_desc', q: '', status: '', totalCount: 5 },
+    listMetaObj: { page: 2, size: 5, sort: 'reg_dt_desc', q: '', statCd: '', totalCount: 5 },
   },
 };
 const detailPayload = {
   status: true as const,
   message: '',
   result: {
-    id: 1,
-    title: taskTitle,
-    description: '',
-    status: 'ready' as const,
-    amount: 0,
-    tags: [],
-    createdAt: null,
+    dataNo: 1,
+    dataNm: taskTitle,
+    dataDesc: '',
+    statCd: 'ready' as const,
+    amt: 0,
+    tagJson: [],
+    regDt: null,
   },
 };
 
@@ -133,10 +132,7 @@ const createTaskContext = (): ApiRouteContext => {
   });
   const notificationStore = createNotificationStore();
   const context: ApiRouteContext = {
-    apiClient: createClient({
-      baseUrl: 'http://test.invalid/api/bff',
-      fetch: async (request) => fetchMock(request),
-    }),
+    apiClient: fetchMock,
     identityChanges: createIdentityChanges(queryClient, notificationStore),
     queryClient,
     notificationStore,
@@ -185,7 +181,7 @@ const findButton = (matcher: (button: HTMLButtonElement) => boolean): HTMLButton
 
 /**
  * @description 전송 대역이 요청 경로·본문·멱등성 키를 기록
- * @param input - 생성 SDK가 전달한 요청
+ * @param input - API 파사드가 전달한 요청
  * @returns 기록된 요청 값
  * @throws 본문 읽기 실패 시 전송 예외 전파
  */
@@ -201,19 +197,156 @@ const captureRequest = async (input: RequestInfo | URL): Promise<CapturedRequest
   return captured;
 };
 
+test.each([
+  { status: 'ready' },
+  { status: '' },
+  { status: 'done', statCd: 'ready' },
+  { sort: 'title_asc' },
+  { sort: 'title_desc', statCd: 'done' },
+  { sort: ' TITLE_DESC ' },
+  { sort: '\u001fTITLE_ASC\u0085' },
+  { sort: ['title_asc', 'amt_asc'] },
+])('blocks obsolete links before preload and render, then allows a clean user search: %j', async (raw) => {
+  const context = createTaskContext();
+  const search = taskSearchSchema.parse(raw);
+  const onSearch = vi.fn(async () => {});
+  await loadTasks({ context, deps: search });
+  expect(fetchMock).not.toHaveBeenCalled();
+  renderView(<TasksView context={context} search={search} onSearch={onSearch} />, context);
+  expect(container.textContent).toContain('조건을 다시 선택해');
+  expect(container.textContent).not.toContain('불러오는 중');
+  expect(fetchMock).not.toHaveBeenCalled();
+  const keyword = container.querySelector<HTMLInputElement>('#task-filter');
+  if (!keyword) throw new Error('Missing search');
+  changeValue(keyword, '  한글  ');
+  await act(async () => findButton((button) => button.textContent === '필터 적용').click());
+  expect(onSearch).toHaveBeenCalledExactlyOnceWith({
+    q: '한글',
+    statCd: search.statCd,
+    page: 1,
+    pageSize: 20,
+  });
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test.each(['data_nm_asc', 'data_nm_desc', 'reg_dt_asc', 'reg_dt_desc', 'amt_asc', 'amt_desc', 'unsupported_asc'])(
+  'ignores URL sort=%s on preload, first render, paging and filter submission',
+  async (sort) => {
+    const context = createTaskContext();
+    const search = taskSearchSchema.parse({ q: ' 한 글 + & ', statCd: 'ready', page: 1, pageSize: 5, sort });
+    const onSearch = vi.fn(async () => {});
+    const payload = {
+      ...firstPagePayload,
+      result: {
+        ...firstPagePayload.result,
+        listMetaObj: { ...firstPagePayload.result.listMetaObj, q: '한 글 + &', statCd: 'ready' },
+      },
+    };
+    fetchMock.mockResolvedValueOnce(Response.json(payload));
+    await loadTasks({ context, deps: search });
+    renderView(<TasksView context={context} search={search} onSearch={onSearch} />, context);
+    expect(container.textContent).toContain(taskTitle);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const request = fetchMock.mock.calls[0][0];
+    if (!(request instanceof Request)) throw new Error('Missing API request');
+    expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({
+      q: '한 글 + &',
+      statCd: 'ready',
+      page: '1',
+      size: '5',
+    });
+    expect(
+      context.queryClient.getQueryData(
+        queryKey(LIST_TASKS, { query: { q: '한 글 + &', statCd: 'ready', page: 1, size: 5 } }),
+      ),
+    ).toEqual(payload);
+    act(() => findButton((button) => button.textContent === '다음').click());
+    await act(async () => findButton((button) => button.textContent === '필터 적용').click());
+    expect(onSearch.mock.calls).toStrictEqual([
+      [{ q: '한 글 + &', statCd: 'ready', page: 2, pageSize: 5 }],
+      [{ q: '한 글 + &', statCd: 'ready', page: 1, pageSize: 5 }],
+    ]);
+  },
+);
+
+test.each([
+  [1, 1, '1', '1'],
+  [100_000, 50, '100000', '50'],
+  [100_001, 51, null, null],
+  [0, -1, null, null],
+  [1.5, 2.5, null, null],
+  [' 1 ', ' 5 ', null, null],
+  ['1.0', '5.0', null, null],
+] as const)(
+  'keeps Web pagination rules for page=%j pageSize=%j',
+  async (page, pageSize, expectedPage, expectedSize) => {
+    const context = createTaskContext();
+    fetchMock.mockResolvedValueOnce(Response.json(firstPagePayload));
+    await loadTasks({ context, deps: taskSearchSchema.parse({ page, pageSize }) });
+    const request = fetchMock.mock.calls[0][0];
+    if (!(request instanceof Request)) throw new Error('Missing API request');
+    const params = new URL(request.url).searchParams;
+    expect(params.get('page')).toBe(expectedPage);
+    expect(params.get('size')).toBe(expectedSize);
+    expect(params.has('pageSize')).toBe(false);
+  },
+);
+
+test('late results from the first search cannot replace the new list or a Korean input draft', async () => {
+  const context = createTaskContext();
+  const previous = createResponseDeferred();
+  const latest = createResponseDeferred();
+  fetchMock.mockReturnValueOnce(previous.promise).mockReturnValueOnce(latest.promise);
+  const onSearch = vi.fn(async () => {});
+  renderView(<TasksView context={context} search={{ q: '이전' }} onSearch={onSearch} />, context);
+  const keyword = container.querySelector<HTMLInputElement>('#task-filter');
+  if (!keyword) throw new Error('Missing search');
+  changeValue(keyword, '편집 중');
+  const enter = new KeyboardEvent('keydown', {
+    key: 'Enter',
+    code: 'Enter',
+    keyCode: 229,
+    isComposing: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  act(() => keyword.dispatchEvent(enter));
+  expect(enter.defaultPrevented).toBe(true);
+  expect(onSearch).not.toHaveBeenCalled();
+  renderView(<TasksView context={context} search={{ q: '한글' }} onSearch={onSearch} />, context);
+  await act(async () => {
+    latest.resolve(
+      Response.json({
+        ...firstPagePayload,
+        result: { ...firstPagePayload.result, listMetaObj: { ...firstPagePayload.result.listMetaObj, q: '한글' } },
+      }),
+    );
+    await vi.waitFor(() => expect(context.queryClient.isFetching()).toBe(0));
+  });
+  expect(container.textContent).toContain(taskTitle);
+  await act(async () => {
+    previous.resolve(
+      Response.json({
+        ...emptyPayload,
+        result: { ...emptyPayload.result, listMetaObj: { ...emptyPayload.result.listMetaObj, q: '이전' } },
+      }),
+    );
+    await previous.promise;
+  });
+  expect(container.textContent).toContain(taskTitle);
+  expect(keyword.value).toBe('편집 중');
+  expect(context.queryClient.getQueryData(queryKey(LIST_TASKS, { query: { q: '이전' } }))).toBeUndefined();
+  expect(context.notificationStore.getState().notificationList).toHaveLength(0);
+  expect(onSearch).not.toHaveBeenCalled();
+});
+
 test('keeps the submitted filter draft across page-only navigation', () => {
   const context = createTaskContext();
   const onSearch = vi.fn<
-    (nextSearch: { q?: string; status?: string; page?: number; pageSize?: number }) => Promise<void>
+    (nextSearch: { q?: string; statCd?: string; page?: number; pageSize?: number }) => Promise<void>
   >(async () => {});
-  context.queryClient.setQueryData(
-    listDataTemplatesApiV1DashboardGetQueryKey({ client: context.apiClient, query: { page: 1, size: 5 } }),
-    firstPagePayload,
-  );
-  context.queryClient.setQueryData(
-    listDataTemplatesApiV1DashboardGetQueryKey({ client: context.apiClient, query: { page: 2, size: 5 } }),
-    lastPagePayload,
-  );
+  context.queryClient.setQueryData(queryKey(LIST_TASKS, { query: { page: 1, size: 5 } }), firstPagePayload);
+  context.queryClient.setQueryData(queryKey(LIST_TASKS, { query: { page: 2, size: 5 } }), lastPagePayload);
   renderView(<TasksView context={context} search={{ page: 1, pageSize: 5 }} onSearch={onSearch} />, context);
   const filterInput = container.querySelector<HTMLInputElement>('#task-filter');
   if (!filterInput) throw new Error('Missing task filter input');
@@ -224,16 +357,91 @@ test('keeps the submitted filter draft across page-only navigation', () => {
   expect(filterInput.value).toBe('한글');
 });
 
+test.each(['abc%1F', '%1Cabc%1C', '%1Dabc%1D', '%1Eabc%1E', '%1Fabc%1F', '%C2%85abc%C2%85'])(
+  'normalizes q=%s on direct overrun before fetching and replacing the URL',
+  async (keyword) => {
+    const params = new URLSearchParams(`q=${keyword}&page=99`);
+    const search = taskSearchSchema.parse({ q: params.get('q'), page: Number(params.get('page')) });
+    const context = createTaskContext();
+    const onSearch = vi.fn(async () => {});
+    fetchMock.mockImplementationOnce(async (input) => {
+      if (!(input instanceof Request)) throw new Error('Expected API request');
+      const query = new URL(input.url).searchParams;
+      expect(query.get('q')).toBe('abc');
+      expect(query.get('page')).toBe('99');
+      return Response.json({
+        ...emptyPayload,
+        result: {
+          dataTemplateList: [],
+          listMetaObj: { ...emptyPayload.result.listMetaObj, page: 99, q: 'abc', totalCount: 0 },
+        },
+      });
+    });
+    renderView(<TasksView context={context} search={search} onSearch={onSearch} />, context);
+    await act(async () => {
+      await vi.waitFor(() => expect(context.queryClient.isFetching()).toBe(0));
+    });
+    expect(onSearch).toHaveBeenCalledExactlyOnceWith({ q: 'abc', page: 1 }, true);
+    expect(container.textContent).not.toContain('필터 초기화');
+  },
+);
+
+test('clears applied empty filters and the draft only on request, retaining the applied page size', () => {
+  const context = createTaskContext();
+  const onSearch = vi.fn(async () => {});
+  const search = { q: '없음', statCd: 'ready' as const, page: 1, pageSize: 5 };
+  for (const filters of [
+    { q: search.q, statCd: search.statCd },
+    { q: '', statCd: '' },
+  ]) {
+    context.queryClient.setQueryData(
+      queryKey(LIST_TASKS, {
+        query: { q: filters.q || undefined, statCd: filters.statCd || undefined, page: 1, size: 5 },
+      }),
+      {
+        ...emptyPayload,
+        result: {
+          dataTemplateList: [],
+          listMetaObj: { ...emptyPayload.result.listMetaObj, ...filters, page: 1, totalCount: 0 },
+        },
+      },
+    );
+  }
+  renderView(<TasksView context={context} search={search} onSearch={onSearch} />, context);
+  const keyword = container.querySelector<HTMLInputElement>('#task-filter');
+  const status = container.querySelector<HTMLSelectElement>('#task-filter-status');
+  const size = container.querySelector<HTMLSelectElement>('#task-filter-size');
+  if (!keyword || !status || !size) throw new Error('Missing filter');
+  changeValue(keyword, '입력 중');
+  expect(keyword.value).toBe('입력 중');
+  expect(container.textContent).toContain('조건에 맞는 업무가 없습니다.');
+  expect(container.textContent).toContain('검색어: 없음');
+  expect(container.textContent).toContain('상태: 준비');
+  expect(status.value).toBe('ready');
+  expect(onSearch).not.toHaveBeenCalled();
+  act(() => findButton((button) => button.textContent === '필터 초기화').click());
+  expect(onSearch).toHaveBeenCalledExactlyOnceWith({ page: 1, pageSize: 5 });
+  renderView(<TasksView context={context} search={{ page: 1, pageSize: 5 }} onSearch={onSearch} />, context);
+  expect(keyword.value).toBe('');
+  expect(document.activeElement).toBe(keyword);
+  expect(container.textContent).toContain('등록된 업무가 없습니다.');
+  expect(container.textContent).not.toContain('검색어: 없음');
+  expect(status.value).toBe('');
+  expect(size.value).toBe('5');
+  expect(container.textContent).not.toContain('필터 초기화');
+  expect(onSearch).toHaveBeenCalledTimes(1);
+});
+
 test('creates once while pending and reuses the idempotency key for the same retried body', async () => {
   const context = createTaskContext();
-  const onSaved = vi.fn<(dataId: number, isNew: boolean) => void>();
+  const onSaved = vi.fn<(dataNo: number, isNew: boolean) => void>();
   const onClose = vi.fn<() => void>();
   const firstAttempt = createResponseDeferred();
   fetchMock.mockImplementation(async (input) => {
     await captureRequest(input);
     if (capturedRequestList.length === 1) return firstAttempt.promise;
     return Response.json(
-      { ...detailPayload, result: { ...detailPayload.result, id: 7, title: '새 업무' } },
+      { ...detailPayload, result: { ...detailPayload.result, dataNo: 7, dataNm: '새 업무' } },
       { status: 201 },
     );
   });
@@ -250,7 +458,10 @@ test('creates once while pending and reuses the idempotency key for the same ret
   if (closeButton) act(() => closeButton.click());
   expect(onClose).not.toHaveBeenCalled();
   firstAttempt.resolve(
-    Response.json({ ...detailPayload, result: { ...detailPayload.result, id: 7, title: '새 업무' } }, { status: 201 }),
+    Response.json(
+      { ...detailPayload, result: { ...detailPayload.result, dataNo: 7, dataNm: '새 업무' } },
+      { status: 201 },
+    ),
   );
   await act(async () => {
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalledExactlyOnceWith(7, true));
@@ -269,39 +480,373 @@ test('creates once while pending and reuses the idempotency key for the same ret
   expect(capturedRequestList[2].idempotencyKey).not.toBe(capturedRequestList[0].idempotencyKey);
 });
 
-test('updates the selected task through the split editor contract', async () => {
-  const context = createTaskContext();
-  const onSaved = vi.fn<(dataId: number, isNew: boolean) => void>();
-  const onClose = vi.fn<() => void>();
-  context.queryClient.setQueryData(
-    getDataTemplateDetailApiV1DashboardDataIdGetQueryKey({ client: context.apiClient, path: { dataId: 1 } }),
-    detailPayload,
-  );
+test.each([429, 503])('keeps the draft and retry key and shows only one failure notice on %i', async (status) => {
+  const context = getRouter().options.context;
+  context.apiClient = fetchMock;
+  const onSaved = vi.fn();
+  const message = '잠시 후 다시 시도해 주세요.';
   fetchMock.mockImplementation(async (input) => {
     await captureRequest(input);
-    return Response.json({ ...detailPayload, result: { ...detailPayload.result, title: '수정된 업무' } });
+    if (capturedRequestList.length === 1)
+      return Response.json(
+        { status: false, code: status === 429 ? 'DASH_429' : 'BFF_503', message },
+        { status, headers: { 'Retry-After': '5' } },
+      );
+    return Response.json(detailPayload, { status: 201 });
   });
-  renderView(<TaskUpdateEditor dataId={1} onClose={onClose} onSaved={onSaved} />, context);
+  renderView(<TaskEditor onClose={vi.fn()} onSaved={onSaved} />, context);
+  const title = container.querySelector<HTMLInputElement>('#task-title');
+  if (!title) throw new Error('Missing task title');
+  changeValue(title, taskTitle);
+  const submit = findButton((button) => button.textContent === '업무 저장');
+  await act(async () => {
+    submit.click();
+    await vi.waitFor(() => expect(capturedRequestList).toHaveLength(1));
+  });
+  expect(onSaved).not.toHaveBeenCalled();
+  expect(title.value).toBe(taskTitle);
+  const alarms = context.notificationStore.getState().notificationList;
+  expect(alarms).toHaveLength(status === 503 ? 1 : 0);
+  expect(container.textContent?.includes(message)).toBe(status === 429);
+  await act(async () => {
+    submit.click();
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledExactlyOnceWith(1, true));
+  });
+  expect(capturedRequestList[0].idempotencyKey).toMatch(/^[\da-f-]{36}$/);
+  expect(capturedRequestList[1]).toEqual(capturedRequestList[0]);
+});
+
+test('updates the selected task through the split editor contract', async () => {
+  const context = createTaskContext();
+  const onSaved = vi.fn<(dataNo: number, isNew: boolean) => void>();
+  const onClose = vi.fn<() => void>();
+  context.queryClient.setQueryData(queryKey(GET_TASK, { path: { dataNo: 1 } }), detailPayload);
+  fetchMock.mockImplementation(async (input) => {
+    await captureRequest(input);
+    return Response.json({ ...detailPayload, result: { ...detailPayload.result, dataNm: '수정된 업무' } });
+  });
+  renderView(<TaskUpdateEditor dataNo={1} onClose={onClose} onMissing={vi.fn()} onSaved={onSaved} />, context);
   changeValue(container.querySelector<HTMLInputElement>('#task-title') ?? new HTMLInputElement(), '수정된 업무');
   act(() => findButton((button) => button.textContent === '업무 저장').click());
   await act(async () => {
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalledExactlyOnceWith(1, false));
   });
-  expect(JSON.parse(capturedRequestList[0].body)).toMatchObject({ title: '수정된 업무', status: 'ready' });
+  expect(JSON.parse(capturedRequestList[0].body)).toEqual({
+    dataNm: '수정된 업무',
+    statCd: 'ready',
+    dataDesc: '',
+    amt: 0,
+  });
+  expect(capturedRequestList[0].idempotencyKey).toBeNull();
+});
+
+test.each([
+  [99, 0, 1],
+  [99, 6, 2],
+  [4, 5, 1],
+])('replaces overrun page %i after a fresh count of %i, then refetches page %i', async (page, totalCount, last) => {
+  const context = createTaskContext();
+  const search = { page, pageSize: 10, q: '한글', statCd: 'ready' as const, sort: 'amt_asc' };
+  const onSearch = vi.fn(async () => {});
+  const result = {
+    ...emptyPayload.result,
+    listMetaObj: { ...emptyPayload.result.listMetaObj, page, totalCount, q: search.q, statCd: search.statCd },
+  };
+  const destination = { q: search.q, statCd: search.statCd, page: last, pageSize: search.pageSize };
+  const key = queryKey(LIST_TASKS, {
+    query: { q: search.q, statCd: search.statCd, size: search.pageSize, page: last },
+  });
+  context.queryClient.setQueryData(key, firstPagePayload);
+  const response = createResponseDeferred();
+  fetchMock.mockReturnValueOnce(response.promise).mockResolvedValueOnce(
+    Response.json({
+      ...emptyPayload,
+      result: {
+        dataTemplateList: totalCount ? firstPagePayload.result.dataTemplateList : [],
+        listMetaObj: { ...result.listMetaObj, page: last },
+      },
+    }),
+  );
+  renderView(<TasksView context={context} search={search} onSearch={onSearch} />, context);
+  const filter = container.querySelector<HTMLInputElement>('#task-filter');
+  if (!filter) throw new Error('Missing filter');
+  changeValue(filter, '아직 적용하지 않은 초안');
+  expect(onSearch).not.toHaveBeenCalled();
+  await act(async () => {
+    response.resolve(Response.json({ ...emptyPayload, result }));
+    await vi.waitFor(() => expect(context.queryClient.isFetching()).toBe(0));
+  });
+  expect(onSearch).toHaveBeenCalledExactlyOnceWith(destination, true);
+  expect(container.textContent).not.toContain('조건에 맞는 업무가 없습니다.');
+  expect(container.textContent).not.toContain(`${page} / ${last}`);
+  renderView(<TasksView context={context} search={{ ...search }} onSearch={onSearch} />, context);
+  expect(onSearch).toHaveBeenCalledTimes(1);
+  renderView(<TasksView context={context} search={destination} onSearch={onSearch} />, context);
+  await act(async () => {
+    await vi.waitFor(() => expect(context.queryClient.isFetching()).toBe(0));
+  });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  const request = fetchMock.mock.calls[1][0];
+  if (!(request instanceof Request)) throw new Error('Expected API request');
+  expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({
+    page: String(last),
+    q: search.q,
+    statCd: search.statCd,
+    size: '10',
+  });
+  expect(filter.value).toBe('아직 적용하지 않은 초안');
+  expect(container.textContent).toContain(totalCount ? taskTitle : '조건에 맞는 업무가 없습니다.');
+  expect(onSearch).toHaveBeenCalledTimes(1);
+});
+
+test('stale overrun metadata cannot navigate during a refetch or after failure', async () => {
+  const context = createTaskContext();
+  const onSearch = vi.fn(async () => {});
+  const key = queryKey(LIST_TASKS, { query: { page: 2, size: 5 } });
+  context.queryClient.setQueryData(key, emptyPayload);
+  await context.queryClient.invalidateQueries({ queryKey: key, exact: true });
+  const response = createResponseDeferred();
+  fetchMock.mockReturnValueOnce(response.promise);
+  renderView(<TasksView context={context} search={{ page: 2, pageSize: 5 }} onSearch={onSearch} />, context);
+  expect(onSearch).not.toHaveBeenCalled();
+  await act(async () => {
+    response.resolve(Response.json({ code: 'DB_NOT_READY', message: '오류' }, { status: 503 }));
+    await vi.waitFor(() => expect(context.queryClient.getQueryState(key)?.status).toBe('error'));
+  });
+  expect(container.textContent).toContain('다시 시도');
+  expect(container.textContent).not.toContain('조건에 맞는 업무가 없습니다.');
+  expect(onSearch).not.toHaveBeenCalled();
+});
+
+test('changing the final ready task to done recovers the applied search, not the draft', async () => {
+  const context = createTaskContext();
+  const search = { page: 2, pageSize: 5, statCd: 'ready' as const, q: '한글' };
+  const onSearch = vi.fn(async () => {});
+  const meta = { ...lastPagePayload.result.listMetaObj, q: search.q, statCd: search.statCd };
+  const otherList = queryKey(LIST_TASKS, { query: { statCd: 'done' } });
+  const otherDetail = queryKey(GET_TASK, { path: { dataNo: 2 } });
+  const selectedDetail = queryKey(GET_TASK, { path: { dataNo: 1 } });
+  const summary = queryKey(GET_STATS);
+  context.queryClient.setQueryData(otherList, emptyPayload);
+  context.queryClient.setQueryData(otherDetail, { ...detailPayload, result: { ...detailPayload.result, dataNo: 2 } });
+  context.queryClient.setQueryData(summary, {
+    status: true,
+    message: '',
+    result: { totalCount: 6, totalAmount: 0, statusSummaryList: [] },
+  });
+  const invalidate = vi.spyOn(context.queryClient, 'invalidateQueries');
+  const key = queryKey(LIST_TASKS, { query: { page: 2, size: 5, statCd: search.statCd, q: search.q } });
+  context.queryClient.setQueryData(key, {
+    ...lastPagePayload,
+    result: { ...lastPagePayload.result, listMetaObj: meta },
+  });
+  context.queryClient.setQueryData(queryKey(GET_TASK, { path: { dataNo: 1 } }), detailPayload);
+  fetchMock.mockImplementation(async (input) => {
+    const request = await captureRequest(input);
+    if (request.path.endsWith('/update'))
+      return Response.json({ ...detailPayload, result: { ...detailPayload.result, statCd: 'done' } });
+    if (request.path.endsWith('/1')) return Response.json(detailPayload);
+    return Response.json({
+      ...emptyPayload,
+      result: { dataTemplateList: [], listMetaObj: { ...meta, totalCount: 5 } },
+    });
+  });
+  renderView(<TasksView context={context} search={search} onSearch={onSearch} />, context);
+  const filter = container.querySelector<HTMLInputElement>('#task-filter');
+  if (!filter) throw new Error('Missing filter');
+  changeValue(filter, '수정 중');
+  act(() => findButton((button) => button.textContent === '수정').click());
+  const status = container.querySelector<HTMLSelectElement>('#task-status');
+  if (!status) throw new Error('Missing status');
+  act(() => {
+    status.value = 'done';
+    status.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  act(() => findButton((button) => button.textContent === '업무 저장').click());
+  await act(async () => {
+    await vi.waitFor(() => expect(context.queryClient.getQueryData(key)).toMatchObject({ count: 0 }));
+  });
+  expect(JSON.parse(capturedRequestList[0].body)).toMatchObject({ statCd: 'done' });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: selectedDetail, exact: true });
+  expect(context.queryClient.getQueryState(otherList)?.isInvalidated).toBe(true);
+  expect(context.queryClient.getQueryState(summary)?.isInvalidated).toBe(true);
+  expect(context.queryClient.getQueryState(otherDetail)?.isInvalidated).toBe(false);
+  expect(onSearch).toHaveBeenCalledExactlyOnceWith({ ...search, page: 1 }, true);
+  expect(filter.value).toBe('수정 중');
+});
+
+test.each(['inline', 'detail', 'detail refetch', 'update', 'delete'])(
+  'retires a missing task after a %s 404 and refetches the list',
+  async (operation) => {
+    const context = createTaskContext();
+    const onSearch = vi.fn(async () => {});
+    const key = queryKey(LIST_TASKS, { query: { page: 1, size: 5 } });
+    const detailKey = queryKey(GET_TASK, { path: { dataNo: 1 } });
+    context.queryClient.setQueryData(key, firstPagePayload);
+    if (operation !== 'inline' && operation !== 'detail') context.queryClient.setQueryData(detailKey, detailPayload);
+    const refresh = createResponseDeferred();
+    fetchMock.mockImplementation(async (request) => {
+      const { path } = await captureRequest(request);
+      if (path.endsWith('/dashboard')) return refresh.promise;
+      return Response.json({ status: false, code: 'DASH_404_NOT_FOUND', message: '업무가 없습니다.' }, { status: 404 });
+    });
+    renderView(<TasksView context={context} search={{ page: 1, pageSize: 5 }} onSearch={onSearch} />, context);
+    const filter = container.querySelector<HTMLInputElement>('#task-filter');
+    if (!filter) throw new Error('Missing task filter');
+    changeValue(filter, '입력 중');
+    const action = operation === 'delete' ? '삭제' : '수정';
+    const trigger = findButton((button) => button.textContent === (operation === 'inline' ? taskTitle : action));
+    trigger.focus();
+    act(() => trigger.click());
+    if (operation === 'detail refetch') {
+      const title = container.querySelector<HTMLInputElement>('dialog[open] #task-title');
+      if (!title) throw new Error('Missing edited task title');
+      title.focus();
+      changeValue(title, '수정 중인 업무');
+      expect(document.activeElement).toBe(title);
+      await act(async () => {
+        await context.queryClient.invalidateQueries({ queryKey: detailKey, exact: true });
+      });
+    }
+    if (operation === 'update') act(() => findButton((button) => button.textContent === '업무 저장').click());
+    if (operation === 'delete') act(() => findButton((button) => button.textContent === '업무 삭제 확인').click());
+    await act(async () => {
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    });
+    expect(container.querySelector('dialog[open]')).toBeNull();
+    expect(document.activeElement).toBe(findButton((button) => button.id === 'new-task'));
+    expect(container.querySelector('[data-position="inline"] [role="status"]')?.textContent).toBe('업무가 없습니다.');
+    expect(container.textContent).not.toContain(taskTitle);
+    expect(container.textContent).not.toContain('등록된 업무가 없습니다.');
+    expect(context.queryClient.getQueryData(detailKey)).toBeUndefined();
+    expect(filter.value).toBe('입력 중');
+    await act(async () => {
+      refresh.resolve(
+        Response.json({
+          ...emptyPayload,
+          result: { dataTemplateList: [], listMetaObj: { ...emptyPayload.result.listMetaObj, page: 1, totalCount: 0 } },
+        }),
+      );
+      await vi.waitFor(() => expect(context.queryClient.isFetching()).toBe(0));
+    });
+    expect(container.textContent).toContain('등록된 업무가 없습니다.');
+    expect(onSearch).not.toHaveBeenCalled();
+  },
+);
+
+test.each(['edit', 'filter', 'removed row', 'create during delete'])(
+  'preserves the current interaction on delayed task removal: %s',
+  async (interaction) => {
+    const context = createTaskContext();
+    const otherTask = { ...detailPayload.result, dataNo: 2, dataNm: '다른 업무' };
+    const key = queryKey(LIST_TASKS, { query: { page: 1, size: 5 } });
+    const remaining = {
+      ...firstPagePayload,
+      result: {
+        dataTemplateList: [otherTask],
+        listMetaObj: { ...firstPagePayload.result.listMetaObj, totalCount: 1 },
+      },
+    };
+    context.queryClient.setQueryData(key, {
+      ...firstPagePayload,
+      count: 2,
+      result: {
+        dataTemplateList: [detailPayload.result, otherTask],
+        listMetaObj: { ...firstPagePayload.result.listMetaObj, totalCount: 2 },
+      },
+    });
+    context.queryClient.setQueryData(queryKey(GET_TASK, { path: { dataNo: 2 } }), {
+      ...detailPayload,
+      result: otherTask,
+    });
+    const delayed = createResponseDeferred();
+    fetchMock.mockReturnValueOnce(delayed.promise).mockResolvedValueOnce(Response.json(remaining));
+    renderView(<TasksView context={context} search={{ page: 1, pageSize: 5 }} onSearch={vi.fn()} />, context);
+    const add = findButton((button) => button.id === 'new-task');
+    const isDelete = interaction === 'create during delete';
+    if (isDelete) {
+      act(() => findButton((button) => button.getAttribute('aria-label') === `${taskTitle} 삭제`).click());
+      act(() => findButton((button) => button.textContent === '업무 삭제 확인').click());
+    } else {
+      const toggle = findButton((button) => button.textContent === taskTitle);
+      toggle.focus();
+      act(() => toggle.click());
+    }
+    await act(async () => {
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    });
+    if (interaction === 'edit')
+      act(() => findButton((button) => button.getAttribute('aria-label') === '다른 업무 수정').click());
+    if (isDelete) act(() => add.click());
+    const selector = interaction === 'filter' ? '#task-filter' : 'dialog[open] #task-title';
+    if (interaction !== 'removed row') {
+      const input = container.querySelector<HTMLInputElement>(selector);
+      if (!input) throw new Error(`Missing draft field: ${selector}`);
+      input.focus();
+      changeValue(input, '작성 중인 초안');
+    }
+
+    await act(async () => {
+      delayed.resolve(
+        isDelete
+          ? Response.json({ status: true, message: '', result: { dataNo: 1 } })
+          : Response.json(
+              { status: false, code: 'DASH_404_NOT_FOUND', message: '원본 업무가 없습니다.' },
+              { status: 404 },
+            ),
+      );
+      await vi.waitFor(() => expect(context.queryClient.getQueryData(key)).toEqual(remaining));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(container.textContent).not.toContain(taskTitle);
+    expect(container.textContent).toContain(otherTask.dataNm);
+    expect(container.querySelector('[data-position="inline"] [role="status"]')?.textContent).toBe(
+      isDelete ? '업무를 삭제했습니다.' : '원본 업무가 없습니다.',
+    );
+    if (interaction === 'removed row') {
+      expect(document.activeElement).toBe(add);
+    } else {
+      const draft = container.querySelector<HTMLInputElement>(selector);
+      expect(draft?.value).toBe('작성 중인 초안');
+      expect(document.activeElement).toBe(draft);
+    }
+  },
+);
+
+test('keeps an edited draft on ordinary failure and cancels without another write', async () => {
+  const context = createTaskContext();
+  const onMissing = vi.fn();
+  const onClose = vi.fn();
+  context.queryClient.setQueryData(queryKey(GET_TASK, { path: { dataNo: 1 } }), detailPayload);
+  fetchMock.mockResolvedValueOnce(
+    Response.json({ status: false, code: 'VALIDATION_ERROR', message: '제목을 확인하세요.' }, { status: 400 }),
+  );
+  renderView(<TaskUpdateEditor dataNo={1} onClose={onClose} onMissing={onMissing} onSaved={vi.fn()} />, context);
+  const title = container.querySelector<HTMLInputElement>('#task-title');
+  if (!title) throw new Error('Missing task title');
+  changeValue(title, '저장하지 못한 초안');
+  act(() => findButton((button) => button.textContent === '업무 저장').click());
+  await act(async () => {
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+  });
+  expect(container.textContent).toContain('제목을 확인하세요.');
+  expect(onMissing).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(title.value).toBe('저장하지 못한 초안');
+  act(() => findButton((button) => button.textContent === '취소').click());
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(fetchMock).toHaveBeenCalledOnce();
 });
 
 test('deletes from the last page, invalidation recovers to the previous page and restores focus', async () => {
   const context = createTaskContext();
   const onSearch = vi.fn<
-    (nextSearch: { q?: string; status?: string; page?: number; pageSize?: number }) => Promise<void>
+    (nextSearch: { q?: string; statCd?: string; page?: number; pageSize?: number }) => Promise<void>
   >(async () => {});
-  context.queryClient.setQueryData(
-    listDataTemplatesApiV1DashboardGetQueryKey({ client: context.apiClient, query: { page: 2, size: 5 } }),
-    lastPagePayload,
-  );
+  context.queryClient.setQueryData(queryKey(LIST_TASKS, { query: { page: 2, size: 5 } }), lastPagePayload);
   fetchMock.mockImplementation(async (input) => {
     const captured = await captureRequest(input);
-    if (captured.path.endsWith('/delete')) return Response.json({ status: true, message: '', result: { id: 1 } });
+    if (captured.path.endsWith('/delete')) return Response.json({ status: true, message: '', result: { dataNo: 1 } });
     return Response.json(emptyPayload);
   });
   renderView(<TasksView context={context} search={{ page: 2, pageSize: 5 }} onSearch={onSearch} />, context);
@@ -312,7 +857,17 @@ test('deletes from the last page, invalidation recovers to the previous page and
   const confirmButton = findButton((button) => button.textContent === '업무 삭제 확인');
   act(() => confirmButton.click());
   await act(async () => {
-    await vi.waitFor(() => expect(onSearch).toHaveBeenCalledExactlyOnceWith({ page: 1, pageSize: 5 }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
+  expect(onSearch).toHaveBeenCalledExactlyOnceWith({ page: 1, pageSize: 5 }, true);
+  expect(container.textContent).not.toContain('조건에 맞는 업무가 없습니다.');
+  expect(document.activeElement).toBe(newTaskButton);
+  const notice = container.querySelector('[data-position="inline"]');
+  expect(notice?.textContent).toContain('업무를 삭제했습니다.');
+  const dismiss = notice?.querySelector('button');
+  if (!dismiss) throw new Error('Missing feedback control');
+  dismiss.focus();
+  act(() => dismiss.click());
+  expect(container.textContent).not.toContain('업무를 삭제했습니다.');
   expect(document.activeElement).toBe(newTaskButton);
 });

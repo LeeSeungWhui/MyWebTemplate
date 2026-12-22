@@ -1,5 +1,5 @@
 [Unit]
-Description=MyWebTemplate standalone Showcase (Nitro, loopback 4010)
+Description=${PROJECT_NAME} standalone Showcase (Nitro, loopback 4010)
 After=network-online.target
 Wants=network-online.target
 

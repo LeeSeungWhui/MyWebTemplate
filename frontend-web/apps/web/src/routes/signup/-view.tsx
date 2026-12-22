@@ -6,22 +6,15 @@
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { focusInvalidField, useAppForm } from '@myweb/ui/form';
+import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Link } from '@tanstack/react-router';
-import { type JSX, useState } from 'react';
+import { type JSX, useRef, useState } from 'react';
 import { AuthScreen } from '../../features/auth/AuthScreen';
-import { emailField } from '../../features/auth/emailField';
-import { passwordField } from '../../features/auth/passwordField';
+import { SIGNUP } from '../../features/auth/authOperations';
+import { signupValidation } from '../../features/auth/signupValidation';
 import * as Api from '../../lib/api';
-import { createSignupWebMutation } from '../../lib/api/client';
 import { extractApiError } from '../../lib/api/extractApiError';
-import { z } from '../../lib/schema';
 
-const signupSchema = z.object({
-  name: z.string().trim().min(2, '이름을 2자 이상 입력해 주세요.').max(80, '이름은 80자 이하로 입력해 주세요.'),
-  email: emailField,
-  password: passwordField,
-});
 const SIGNUP_FORM_ID = 'signup-form';
 
 /**
@@ -33,17 +26,30 @@ const SignupView = (): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const signupMutation = Api.usePost(createSignupWebMutation, { silentError: true });
+  const signupMutation = Api.usePost(SIGNUP, { silentError: true });
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [submitError, setSubmitError] = useState('');
   const [isCompleted, setIsCompleted] = useState(false);
   const [submissionKey, setSubmissionKey] = useState('');
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const validate = useValidation(SIGNUP_FORM_ID);
   const signupForm = useAppForm({
+    formId: SIGNUP_FORM_ID,
     defaultValues: { name: '', email: '', password: '' },
-    validators: { onSubmit: signupSchema },
-    /** @description 제출 오류를 안내하고 첫 잘못된 필드로 포커스 */
-    onSubmitInvalid: () => focusInvalidField(SIGNUP_FORM_ID),
+    validators: { onSubmit: signupValidation },
+    /** @description 첫 오류를 안내하고 확인 후 해당 필드로 이동 */
+    onSubmitInvalid: ({ formApi }) => {
+      const nameIssue = firstFieldError(formApi.getFieldMeta('name')?.errors ?? []);
+      if (!validate(nameIssue === undefined, nameIssue, nameRef)) return;
+      const emailIssue = firstFieldError(formApi.getFieldMeta('email')?.errors ?? []);
+      if (!validate(emailIssue === undefined, emailIssue, emailRef)) return;
+      const passwordIssue = firstFieldError(formApi.getFieldMeta('password')?.errors ?? []);
+      if (!validate(passwordIssue === undefined, passwordIssue, passwordRef)) return;
+      focusInvalidField(SIGNUP_FORM_ID);
+    },
     /** @description 초안이 바뀌면 이전 멱등 키를 폐기 */
     listeners: {
       onChange: () => {
@@ -52,7 +58,7 @@ const SignupView = (): JSX.Element => {
     },
     /** @description 같은 초안으로 재시도할 때 기존 멱등 키를 사용 */
     onSubmit: async ({ value }) => {
-      const signupBody = signupSchema.parse(value);
+      const signupBody = signupValidation.parse(value);
       const activeKey = submissionKey || crypto.randomUUID();
       if (!submissionKey) setSubmissionKey(activeKey);
       setSubmitError('');
@@ -94,19 +100,27 @@ const SignupView = (): JSX.Element => {
             onSubmit={(submitEvent) => {
               submitEvent.preventDefault();
               if (signupForm.state.isSubmitting) return;
-              void signupForm.handleSubmit();
+              void submitAppForm(signupForm);
             }}
             className="grid gap-4"
           >
             <signupForm.AppField name="name">
-              {(field) => <field.Input id="signup-name" label="이름" autoComplete="name" />}
+              {(field) => <field.Input id="signup-name" ref={nameRef} label="이름" autoComplete="name" />}
             </signupForm.AppField>
             <signupForm.AppField name="email">
-              {(field) => <field.Input id="signup-email" type="email" label="이메일" autoComplete="email" />}
+              {(field) => (
+                <field.Input id="signup-email" type="email" ref={emailRef} label="이메일" autoComplete="email" />
+              )}
             </signupForm.AppField>
             <signupForm.AppField name="password">
               {(field) => (
-                <field.Input id="signup-password" type="password" label="비밀번호" autoComplete="new-password" />
+                <field.Input
+                  id="signup-password"
+                  type="password"
+                  ref={passwordRef}
+                  label="비밀번호"
+                  autoComplete="new-password"
+                />
               )}
             </signupForm.AppField>
             {submitError && <Alert tone="error">{submitError}</Alert>}

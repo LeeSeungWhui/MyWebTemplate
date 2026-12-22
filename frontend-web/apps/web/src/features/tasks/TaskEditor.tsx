@@ -6,44 +6,38 @@
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { focusInvalidField, useAppForm } from '@myweb/ui/form';
+import { Button } from '@myweb/ui/Button';
+import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Modal } from '@myweb/ui/Modal';
 import type { JSX } from 'react';
 import { useRef, useState } from 'react';
+import { CREATE_TASK, UPDATE_TASK } from '../../features/tasks/taskOperations';
 import * as Api from '../../lib/api';
 import { extractApiError } from '../../lib/api/extractApiError';
-import {
-  createDataTemplateApiV1DashboardPostMutation,
-  updateDataTemplateApiV1DashboardDataIdUpdatePostMutation,
-} from '../../lib/api/generated/@tanstack/react-query.gen';
-import type { DashboardItem, DashboardWriteRequest } from '../../lib/api/generated/types.gen';
-import { z } from '../../lib/schema';
+import type { Task } from './readTask';
 import { taskStatusOptionList } from './taskStatusOptionList';
-import { taskStatusSchema } from './taskStatusSchema';
+import type { TaskInput } from './taskValidation';
+import { taskValidation } from './taskValidation';
 
 const TASK_EDITOR_FORM_ID = 'task-editor-form';
-const taskSchema = z.object({
-  title: z.string().trim().min(1, '제목을 입력해 주세요.').max(200, '제목은 200자까지 입력할 수 있습니다.'),
-  description: z.string().trim(),
-  status: z.string().pipe(taskStatusSchema),
-  amount: z.string().trim().transform(Number).pipe(z.number('유효한 금액을 입력해 주세요.')),
-});
 
 /** 업무 편집 대화상자 계약 */
 interface TaskEditorProps {
   /** 수정 대상이며 없으면 신규 생성 */
-  initial?: DashboardItem;
+  initial?: Task;
   /** 대화상자 닫기 요청 */
   onClose: () => void;
+  /** 접근할 수 없는 대상이 삭제된 경우 목록 갱신 */
+  onMissing?: (dataNo: number, message: string) => void;
   /** 저장 성공 뒤 상위 목록 동기화 */
-  onSaved: (dataId: number, isNew: boolean) => void;
+  onSaved: (dataNo: number, isNew: boolean) => void;
 }
 
 /** 동일 입력 재시도에 재사용할 멱등성 시도 값 */
 interface IdempotencyAttempt {
   /** 직렬화한 제출 본문 */
   body: string;
-  /** 생성 SDK 멱등성 키 */
+  /** 업무 요청 멱등성 키 */
   key: string;
 }
 
@@ -53,15 +47,15 @@ interface IdempotencyAttempt {
  * @returns 입력·오류·처리 중 상태를 포함한 업무 편집 대화상자
  * @throws 없음
  */
-const TaskEditor = ({ initial, onClose, onSaved }: TaskEditorProps): JSX.Element => {
+const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const createTaskMutation = Api.usePost(createDataTemplateApiV1DashboardPostMutation, {
+  const createTaskMutation = Api.usePost(CREATE_TASK, {
     silentError: true,
     showLoading: false,
   });
-  const updateTaskMutation = Api.usePost(updateDataTemplateApiV1DashboardDataIdUpdatePostMutation, {
+  const updateTaskMutation = Api.usePost(UPDATE_TASK, {
     silentError: true,
     showLoading: false,
   });
@@ -69,24 +63,41 @@ const TaskEditor = ({ initial, onClose, onSaved }: TaskEditorProps): JSX.Element
   /* 3. UI·폼 ====================================================================================================================== */
   const [saveErrorMessage, setSaveErrorMessage] = useState('');
   const idempotencyAttemptRef = useRef<IdempotencyAttempt | null>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const statusRef = useRef<HTMLSelectElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const validate = useValidation(TASK_EDITOR_FORM_ID);
   const taskForm = useAppForm({
+    formId: TASK_EDITOR_FORM_ID,
     defaultValues: {
-      title: initial?.title ?? '',
-      description: initial?.description ?? '',
-      status: String(initial?.status ?? 'ready'),
-      amount: initial ? String(initial.amount) : '',
+      dataNm: initial?.dataNm ?? '',
+      dataDesc: initial?.dataDesc ?? '',
+      statCd: String(initial?.statCd ?? 'ready'),
+      amt: initial ? String(initial.amt) : '',
     },
-    validators: { onSubmit: taskSchema },
-    onSubmitInvalid: () => focusInvalidField(TASK_EDITOR_FORM_ID),
+    validators: { onSubmit: taskValidation },
+    onSubmitInvalid: ({ formApi }) => {
+      const titleIssue = firstFieldError(formApi.getFieldMeta('dataNm')?.errors ?? []);
+      if (!validate(titleIssue === undefined, titleIssue, titleRef)) return;
+      const statusIssue = firstFieldError(formApi.getFieldMeta('statCd')?.errors ?? []);
+      if (!validate(statusIssue === undefined, statusIssue, statusRef)) return;
+      const amountIssue = firstFieldError(formApi.getFieldMeta('amt')?.errors ?? []);
+      if (!validate(amountIssue === undefined, amountIssue, amountRef)) return;
+      focusInvalidField(TASK_EDITOR_FORM_ID);
+    },
     /** @description 검증된 본문을 현재 편집 ID 또는 신규 업무로 저장 */
     onSubmit: async ({ value }) => {
       setSaveErrorMessage('');
-      const taskBody = taskSchema.parse(value);
+      const taskBody = taskValidation.parse(value);
       try {
-        const savedId = await persistTask(taskBody);
-        onSaved(savedId, !initial);
+        const dataNo = await persistTask(taskBody);
+        onSaved(dataNo, !initial);
       } catch (saveError) {
         const saveIssue = extractApiError(saveError);
+        if (initial && onMissing && saveIssue.code === 'DASH_404_NOT_FOUND') {
+          onMissing(initial.dataNo, saveIssue.message);
+          return;
+        }
         if (!saveIssue.isTransportError && !saveIssue.isCanceled) setSaveErrorMessage(saveIssue.message);
       }
     },
@@ -109,23 +120,22 @@ const TaskEditor = ({ initial, onClose, onSaved }: TaskEditorProps): JSX.Element
    * @description 안정 ID로 수정하거나 같은 신규 입력의 멱등성 키 사용
    * @param body - 검증된 업무 저장 본문
    * @returns 저장 또는 생성된 업무 식별자
-   * @throws 저장 실패 시 생성 SDK 오류 전파
+   * @throws 저장 실패 시 업무 요청 오류 전파
    */
-  const persistTask = async (body: DashboardWriteRequest): Promise<number> => {
+  const persistTask = async (body: TaskInput): Promise<number> => {
     if (initial) {
-      await updateTaskMutation.mutateAsync({ body, path: { dataId: initial.id } });
-      return initial.id;
+      await updateTaskMutation.mutateAsync({ body, path: { dataNo: initial.dataNo } });
+      return initial.dataNo;
     }
     const serializedBody = JSON.stringify(body);
     const previousAttempt = idempotencyAttemptRef.current;
     const idempotencyAttempt =
       previousAttempt?.body === serializedBody ? previousAttempt : { body: serializedBody, key: crypto.randomUUID() };
     idempotencyAttemptRef.current = idempotencyAttempt;
-    const createdResponse = await createTaskMutation.mutateAsync({
+    return createTaskMutation.mutateAsync({
       body,
       headers: { 'Idempotency-Key': idempotencyAttempt.key },
     });
-    return createdResponse.result.id;
   };
 
   /* 6. useEffect ================================================================================================================== */
@@ -140,24 +150,40 @@ const TaskEditor = ({ initial, onClose, onSaved }: TaskEditorProps): JSX.Element
           onSubmit={(submitEvent) => {
             submitEvent.preventDefault();
             if (taskForm.state.isSubmitting) return;
-            void taskForm.handleSubmit();
+            void submitAppForm(taskForm);
           }}
-          className="grid gap-4"
+          className="flex max-h-[max(11rem,calc(90dvh-7.5rem))] min-w-0 flex-col gap-3"
         >
-          <taskForm.AppField name="title">
-            {(field) => <field.Input id="task-title" label="제목" maxLength={200} />}
-          </taskForm.AppField>
-          <taskForm.AppField name="description">
-            {(field) => <field.Textarea id="task-description" label="설명" rows={5} />}
-          </taskForm.AppField>
-          <taskForm.AppField name="status">
-            {(field) => <field.Select id="task-status" label="업무 상태" options={taskStatusOptionList} />}
-          </taskForm.AppField>
-          <taskForm.AppField name="amount">
-            {(field) => <field.NumberInput id="task-amount" label="금액" step="any" />}
-          </taskForm.AppField>
+          <div className="-mx-1.5 grid min-h-0 gap-3 overflow-y-auto px-1.5 py-1.5">
+            <taskForm.AppField name="dataNm">
+              {(field) => <field.Input id="task-title" ref={titleRef} label="제목" maxLength={200} />}
+            </taskForm.AppField>
+            <taskForm.AppField name="dataDesc">
+              {(field) => <field.Textarea id="task-description" label="설명" rows={2} compact />}
+            </taskForm.AppField>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] items-start gap-3">
+              <taskForm.AppField name="statCd">
+                {(field) => (
+                  <field.Select id="task-status" ref={statusRef} label="업무 상태" options={taskStatusOptionList} />
+                )}
+              </taskForm.AppField>
+              <taskForm.AppField name="amt">
+                {(field) => <field.NumberInput id="task-amount" ref={amountRef} label="금액" step="any" />}
+              </taskForm.AppField>
+            </div>
+          </div>
           {saveErrorMessage ? <Alert tone="error">{saveErrorMessage}</Alert> : null}
-          <taskForm.SubmitButton label="업무 저장" pendingLabel="저장 중…" />
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line pt-3">
+            <Button
+              type="button"
+              tone="secondary"
+              disabled={createTaskMutation.isPending || updateTaskMutation.isPending}
+              onClick={handleCloseEditor}
+            >
+              취소
+            </Button>
+            <taskForm.SubmitButton label="업무 저장" pendingLabel="저장 중…" />
+          </div>
         </form>
       </taskForm.AppForm>
     </Modal>

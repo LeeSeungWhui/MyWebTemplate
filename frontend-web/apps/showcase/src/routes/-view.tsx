@@ -32,8 +32,8 @@ const HomeView = (): JSX.Element => {
   /* 7. 렌더링 ===================================================================================================================== */
   return (
     <DemoPage
-      label="MyWebTemplate · 독립 데모"
-      title="MyWebTemplate Showcase"
+      label={`${import.meta.env.VITE_PROJECT_NAME} · 독립 데모`}
+      title={`${import.meta.env.VITE_PROJECT_NAME} Showcase`}
       description="업무 화면과 인터랙티브 컴포넌트를 살펴보세요. 이 사이트의 예제 데이터는 실제 계정이나 서버와 연결되지 않습니다."
     >
       <section aria-labelledby="demo-pages" className="space-y-4">

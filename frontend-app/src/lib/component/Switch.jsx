@@ -5,6 +5,7 @@
  * 갱신일: 2025-02-19
  */
 import { useEffect, useState } from "react";
+import { writeBinding } from "../dataset/binding";
 import { Pressable, View, Text } from "react-native";
 import { cn } from "../../common/util/cn";
 
@@ -41,9 +42,8 @@ const Switch = ({
   useEffect(() => {
     if (isControlled || !hasBinding) return;
     const next = truthy(dataObj[dataKey]);
-    setInnerChecked((prev) => (prev === next ? prev : next));
     if (typeof dataObj === "object" && dataObj !== null) {
-      dataObj.checked = next;
+      writeBinding(dataObj, "checked", next);
     }
   }, [dataObj, dataKey, hasBinding, isControlled]);
 
@@ -52,9 +52,9 @@ const Switch = ({
     const next = !currentChecked;
     if (!isControlled) {
       if (hasBinding) {
-        dataObj[dataKey] = next;
+        writeBinding(dataObj, dataKey, next);
         if (typeof dataObj === "object" && dataObj !== null) {
-          dataObj.checked = next;
+          writeBinding(dataObj, "checked", next);
         }
       } else {
         setInnerChecked(next);

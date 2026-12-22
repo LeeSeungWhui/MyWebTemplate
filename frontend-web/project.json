@@ -1,0 +1,15 @@
+{
+  "name": "MyWebTemplate",
+  "local": {
+    "core": "https://web.localhost:4443",
+    "api": "http://127.0.0.1:4101",
+    "showcase": "http://showcase.localhost:4110",
+    "dev": "https://dev.localhost"
+  },
+  "live": {
+    "core": "https://hwiserver.duckdns.org",
+    "api": "https://hwiserver-api.duckdns.org",
+    "showcase": "https://showcase.hwiserver.duckdns.org",
+    "dev": "https://hwiserver-dev.duckdns.org"
+  }
+}

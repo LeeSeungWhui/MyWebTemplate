@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expo 앱 기획 (V2-016) — 1. 기획설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="1-plan">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>Expo 앱 기획 (V2-016)</h1>
+          <p class="page-sub">
+            연결 문서:
+            <a href="../4-screen/app.html#scr-18">4. App 화면설계 (SCR-18~28)</a> ·
+            <a href="../3-api-impl/app-client.html">3. App API 클라이언트</a> ·
+            <a href="../5-screen-impl/app-assets.html">5. App 자산</a> ·
+            <a href="../5-screen-impl/app.html">5. App 구현설계</a> ·
+            <a href="./qa-prove.html">QA·Prove 기준</a> ·
+            <a href="./roadmap-ops.html">로드맵·운영</a>
+          </p>
+        </div>
+        <span class="status-badge" data-status="review">V2-016 구현 · 기기 Prove BLOCKED</span>
+      </div>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">1</span> 개요 · 상태 · 실행 경계</h2>
+        <div class="grid-2">
+          <div class="info-box">
+            <h3>구현 상태 (V2-016)</h3>
+            <ul>
+              <li>Expo SDK 58(58.1.3), React Native 0.88.2, React 19.3.0, Node 26.15.0, pnpm 11.5.1, TypeScript 6.0.3. 이전 기준(Expo 54/RN 0.81)에서 상향됐다.</li>
+              <li><strong>구현 완료·CI 차단 대상</strong>: 린트(<code>oxlint --deny-warnings</code>), 타입체크(<code>tsc --noEmit</code>), 테스트(<code>jest --runInBand</code>), 3플랫폼 번들 내보내기가 GitHub Actions <code>app</code> 작업에서 실행된다.</li>
+              <li>Go 9/9 PASS. Prove는 <code>APP-PROVE-01</code>(설치·번들)만 PASS, <code>APP-PROVE-02~09</code>는 Android/iOS 실기기·에뮬레이터 부재로 <strong>BLOCKED</strong>.</li>
+              <li>네이티브 스택은 커스텀 React Navigation native-stack이며 <code>expo-router</code>가 아니다. 딥링크(<code>linking</code>) 설정이 없다.</li>
+              <li>제품 화면은 React Native <code>StyleSheet</code>, 컴포넌트 카탈로그만 NativeWind를 사용한다. 컴포넌트 카탈로그(SCR-27)는 고정 라이트 배경(<code>bg-gray-100</code>)이라 다크 모드를 따르지 않는다. WebView가 아니다.</li>
+            </ul>
+          </div>
+          <div class="info-box">
+            <h3>실행·네트워크 경계</h3>
+            <ul>
+              <li>환경변수는 <code>MYWEB_APP_TARGET=local|live</code>(기본 <code>local</code>)뿐이며 이름·API·Core URL은 <code>frontend-web/project.json</code>에서 빌드 시 주입한다. <code>EXPO_PUBLIC_*</code> 변수는 없다.</li>
+              <li>Expo Web 미리보기는 정확히 <code>http://127.0.0.1:4100</code>에서만 열어야 한다. <code>localhost</code>나 다른 포트는 비승인 Origin이다. Core 개발 서버도 4100을 쓰므로 동시에 띄우지 않는다.</li>
+              <li>API 서버(/readyz)는 외부에서 이미 실행 중이어야 하며 App은 서버·DB를 시작하지 않는다. 기기에서 <code>127.0.0.1</code>은 기기 자신이므로 Android USB는 <code>adb reverse tcp:4101 tcp:4101</code>, 그 외는 신뢰 HTTPS 쌍으로 빌드한다.</li>
+              <li>로컬 HTTP는 <code>127.0.0.1</code>만 허용하며 Android cleartext·iOS 네트워크 정책·로컬 TLS 신뢰는 별도 확인이 필요하다. <code>live</code> 빌드는 별도 승인과 HTTPS가 필요하다.</li>
+              <li>App과 Web은 설치·배포 단위를 공유하지 않으며 API 서버가 데이터·사용자·상태·합계의 소유자다.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">2</span> 세션 · API 계약 (Bearer · 쿠키/BFF 없음)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">구분</th><th class="col-l">정책 / 규칙</th><th>예외 · 실패 시 동작</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>토큰 저장 경계</td>
+                <td>Access 토큰은 메모리에만 둔다. Refresh 토큰은 <strong>네이티브 + ‘로그인 유지’ 선택 시에만</strong> SecureStore(<code>app.refresh.{target}.{api}</code>, <code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>)에 저장한다. 테마는 네이티브 SecureStore(<code>app.theme</code>) / 웹 localStorage. SecureStore 쓰기 실패 시 세션은 메모리 전용으로 계속하고 “기기에 저장하지 못했습니다. 이번 실행 중에만 로그인합니다.”를 안내한다.</td>
+                <td>웹에서는 refresh 토큰을 저장하지 않는다. 로그아웃 시 서버 refresh 폐기, SecureStore 삭제, 진행 중 요청 중단을 수행한다. 서버 종료 확인 실패 시 “기기에서 로그아웃했지만 서버 종료는 확인하지 못했습니다.”를 표시한다.</td>
+              </tr>
+              <tr>
+                <td>전송 계층</td>
+                <td>기본 경로 <code>{api}/api/v1/</code>. <code>credentials: omit</code>, <code>redirect: error</code>, <code>cache: no-store</code>, 헤더 <code>Accept</code>, <code>Accept-Language: ko</code>, <code>Authorization: Bearer …</code>, 생성 작업만 <code>Idempotency-Key</code>. <strong>타임아웃 15초</strong>. 쿠키·BFF(<code>/api/bff</code>)·내부 세션 리스너를 절대 사용하지 않는다.</td>
+                <td>네트워크 실패 문구 “네트워크 연결을 확인한 후 다시 시도해 주세요.”, 타임아웃 “응답 시간이 초과되었습니다. 다시 시도해 주세요.”, 5xx “서비스가 일시적으로 불안정합니다. 잠시 후 다시 시도해 주세요.”, 그 밖의 4xx “요청을 처리하지 못했습니다. 입력 내용을 확인해 주세요.”, 401 “인증 정보를 확인해 주세요.”, 404 “해당 항목을 찾을 수 없습니다.”. 서버 메시지는 코드가 <code>AUTH|DASH|PROFILE|PROF|IDEMPOTENCY</code>이고 한국어·180자 이하·안전 문자일 때만 표시한다.</td>
+              </tr>
+              <tr>
+                <td>401 단일 재인증 · 자동 재시도 금지</td>
+                <td>보호 요청이 확정 401을 받으면 단일 비행(single-flight) 리프레시로 Access를 갱신하고 <strong>1회만</strong> 재시도한다. 두 번째 401은 세션 만료 처리(‘로그인이 만료되었습니다. 다시 로그인해 주세요.’). 다른 자동 쓰기 재시도는 없다. 오래된 토큰에서 늦게 온 401은 새 토큰을 회전하지 않으며, 오프라인·5xx는 토큰을 유지해 재시도 여지를 남긴다.</td>
+                <td>Refresh 401이면 로그인 상태 만료. Refresh 회전은 단일 <code>jti</code> 1회 클레임, 10초 재생 유예(최대 30초, 5,000행). 유예 후 재사용은 401만 반환. 신원 변경(다른 사용자 <code>username</code>) 감지 시 세션 만료.</td>
+              </tr>
+              <tr>
+                <td>429 대기</td>
+                <td>응답의 <code>Retry-After</code>(초 또는 날짜)를 따르고, 없으면 60초 기본. 대기 키는 <code>method + path(쿼리 제외) + 게스트 이메일(trim·소문자)</code>이며 대기 중인 호출은 전송하지 않는다. 로그아웃 등 <code>account: null</code> 요청은 대기 키를 저장하지 않는다.</td>
+                <td>로컬 대기 문구 “잠시 기다린 뒤 다시 시도해 주세요.”, 서버 429 문구 “요청이 많습니다. 잠시 기다려 주세요.”. 비밀번호 재설정 완료는 계정 대기 키를 저장하지 않는다.</td>
+              </tr>
+              <tr>
+                <td>15개 API 작업</td>
+                <td>모두 <code>frontend-app/src/api/session.ts</code>에 있다: 회원가입(1), 재설정 요청(2), 재설정 완료(3), 앱 로그인(4), 앱 리프레시(5), <code>auth/me</code>(6), 앱 로그아웃(7), 통계(8), 목록(9), 상세(10), 등록(11), 수정(12), 삭제(13), 프로필(14), 프로필 수정(15). 응답은 수기 체크(accept)하며 구 키(<code>id</code>, <code>title</code>, <code>status</code>, <code>amount</code>, <code>tags</code>, <code>createdAt</code>)를 거부한다.</td>
+                <td>등록·수정·삭제는 <code>{dataNo}</code>·<code>dataNm</code>·<code>dataDesc</code>·<code>statCd</code>·<code>amt</code>·<code>tagJson</code>·<code>regDt</code>를 사용한다. 목록 메타가 요청 크기와 다르거나 행이 size를 초과하면 거부. 삭제는 본문 없는 POST, 응답의 <code>dataNo</code> 일치 확인.</td>
+              </tr>
+              <tr>
+                <td>비밀번호 변경 · 재설정 링크</td>
+                <td>비밀번호 변경은 App에서 하지 않는다. 설정 탭의 ‘웹 보안 설정 열기’가 Core 웹 <code>{core}/dashboard/settings?tab=security</code>를 브라우저로 연다. App 로그인 정보를 웹에 전달하지 않으며 별도 웹 로그인이 필요하다. 복귀 시 재검증한다.</td>
+                <td>브라우저 열기 실패 시 “브라우저를 열지 못했습니다. 연결 상태를 확인해 주세요.”. 재설정 링크는 Core Origin + <code>/reset-password</code> + 정확히 하나의 토큰(쿼리보다 조각 우선)을 검증하며 일시적 입력으로만 사용하고 저장·라우팅·로그하지 않는다. 400 시 “링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.”.</td>
+              </tr>
+              <tr>
+                <td>입력 검증 규칙</td>
+                <td><code>checkEmail</code>: trim, ≤254, 형식. <code>checkName</code>: trim 2~80. <code>checkPassword</code>: 8~256. <code>checkLoginPassword</code>: 8~4096(UTF-16 단위). 업무 제목 1~200, 금액은 비어 있지 않은 숫자, 검색어 ≤100, 크기 1~50. 필터 적용 시 page를 1로 리셋하고, 페이지가 범위를 넘으면 마지막 유효 페이지로 보정한다(<code>Tasks.tsx</code>). 상태 5종(<code>ready/pending/running/done/failed</code> → 준비/대기/진행 중/완료/실패), 정렬 6종.</td>
+                <td>검증 실패 시 네이티브 <code>Alert.alert</code>(웹은 <code>window.alert</code>)로 첫 오류 하나만 안내 후 해당 필드에 포커스한다. 기본 “입력 내용을 확인해 주세요.”.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">3</span> 11개 화면/상태 (SCR-18~28)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>화면 ID</th><th>이름</th><th>라우트</th><th>주요 API 작업</th><th>화면설계</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>SCR-18</code></td><td>홈</td><td><code>main</code></td><td>로그아웃(7) · 테마</td><td><a href="../4-screen/app.html#scr-18">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-19</code></td><td>로그인</td><td><code>login</code></td><td>4 → 6</td><td><a href="../4-screen/app.html#scr-19">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-20</code></td><td>회원가입</td><td><code>signup</code></td><td>1</td><td><a href="../4-screen/app.html#scr-20">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-21</code></td><td>비밀번호 찾기</td><td><code>forgot</code></td><td>2</td><td><a href="../4-screen/app.html#scr-21">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-22</code></td><td>비밀번호 재설정</td><td><code>reset</code></td><td>3</td><td><a href="../4-screen/app.html#scr-22">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-23</code></td><td>요약 (대시보드 탭)</td><td><code>workspace</code> 요약</td><td>8, 9</td><td><a href="../4-screen/app.html#scr-23">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-24</code></td><td>내 업무 목록</td><td><code>workspace</code> 내 업무</td><td>9</td><td><a href="../4-screen/app.html#scr-24">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-25</code></td><td>업무 등록·상세·수정</td><td><code>workspace</code> 편집기</td><td>10, 11, 12, 13</td><td><a href="../4-screen/app.html#scr-25">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-26</code></td><td>설정</td><td><code>workspace</code> 설정</td><td>14, 15, 7</td><td><a href="../4-screen/app.html#scr-26">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-27</code></td><td>컴포넌트 카탈로그 (20섹션)</td><td><code>component</code></td><td>없음(정적·클립보드)</td><td><a href="../4-screen/app.html#scr-27">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-28</code></td><td>로그인 상태 확인 overlay</td><td>게이트 Modal</td><td>5, 6, 7</td><td><a href="../4-screen/app.html#scr-28">앱 화면설계</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">4</span> 비목표 (Non-goals)</h2>
+        <div class="callout warn">
+          <ul>
+            <li><strong>OTA·강제 업데이트·원격 배포</strong>: 계약·승인·구현 없음. 별도 백로그.</li>
+            <li><strong>스토어 심사·서명·기기 등록·배포</strong>: 미구현이며 <code>eas.json</code>, URL scheme, iOS bundle ID, Android package가 없다.</li>
+            <li><strong>디바이스 팜·실기기 자동화</strong>: 호스트에 adb·Android SDK·KVM·Apple 도구가 없다.</li>
+            <li><strong>Showcase 전체 이식</strong>: 33섹션 카탈로그·데모 전체를 App으로 옮기는 것은 범위 밖.</li>
+            <li><strong>Web/Backend 제품·계약 변경</strong>: App을 위한 API·세션 확장, App 전용 생산 로그, 전역 싱크 엔진, 전역 토스트 큐 금지.</li>
+            <li><strong>V2-022</strong>: 재계획 없이 실행하지 않는다. <code>frontend-app/**</code> 확장은 사용자 명시 승인이 필요하다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">5</span> 기기 QA · Prove 상태</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>행</th><th>범위</th><th>상태</th><th>비고</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>APP-GO-01~09</code></td><td>Go 검증</td><td>PASS 9/9</td><td>정적·단위·번들 검증</td></tr>
+              <tr><td><code>APP-PROVE-01</code></td><td>설치·번들</td><td>PASS</td><td>의존성 재설치·3플랫폼 export 번들 (네이티브 실기기 실행 증거 아님)</td></tr>
+              <tr><td><code>APP-PROVE-02</code></td><td>홈·내비게이션</td><td>BLOCKED</td><td>Android/iOS 장치 없음</td></tr>
+              <tr><td><code>APP-PROVE-03</code></td><td>가입·로그인·복원</td><td>BLOCKED</td><td>Android/iOS 장치 없음</td></tr>
+              <tr><td><code>APP-PROVE-04</code></td><td>계정 복구</td><td>BLOCKED</td><td>장치 + 테스트 메일 전송 승인 필요</td></tr>
+              <tr><td><code>APP-PROVE-05</code></td><td>대시보드</td><td>BLOCKED</td><td>Android/iOS 장치 없음</td></tr>
+              <tr><td><code>APP-PROVE-06</code></td><td>목록·검색</td><td>BLOCKED</td><td>Android/iOS 장치 없음</td></tr>
+              <tr><td><code>APP-PROVE-07</code></td><td>업무 편집</td><td>BLOCKED</td><td>Android/iOS 장치 없음</td></tr>
+              <tr><td><code>APP-PROVE-08</code></td><td>프로필·알림</td><td>BLOCKED</td><td>Android/iOS 장치 없음</td></tr>
+              <tr><td><code>APP-PROVE-09</code></td><td>사용성</td><td>BLOCKED</td><td>좁은 폭·태블릿·3테마·뒤로가기·재시작·실제 키보드·큰 글씨·회전·네트워크 복구·보조기술</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout info">
+          <strong>증거 규칙:</strong> Android와 iOS는 각각 별도로 검증하며 에뮬레이터·시뮬레이터 또는 실기기가 필요하다. 번들 검사·Expo Web 실행은 네이티브 동작의 증거가 아니다. 격리 PG17 <code>mywebtemplate_test</code>와 테스트 계정 A/B를 쓰고 라이브 계정·외부 API·비밀값을 캡처에 남기지 않는다.
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">6</span> 완료 기준 (Acceptance Criteria)</h2>
+        <ul class="checklist">
+          <li><input id="app-ac1" type="checkbox" checked disabled /><label for="app-ac1">App은 Expo SDK 58·RN 0.88·React 19.3 기반으로 빌드되고 CI <code>app</code> 작업(린트·타입체크·테스트·3플랫폼 번들)이 차단한다.</label></li>
+          <li><input id="app-ac2" type="checkbox" checked disabled /><label for="app-ac2">15개 API 작업이 Bearer로 동작하고 쿠키·BFF·내부 리스너를 사용하지 않으며 15초 타임아웃·401 1회 재인증·자동 쓰기 재시도 0건을 지킨다.</label></li>
+          <li><input id="app-ac3" type="checkbox" checked disabled /><label for="app-ac3">Refresh 토큰은 네이티브 + ‘로그인 유지’일 때만 SecureStore에 저장되고 웹·미선택 로그인에서는 저장되지 않는다.</label></li>
+          <li><input id="app-ac4" type="checkbox" checked disabled /><label for="app-ac4">비밀번호 변경은 Core 웹 보안 설정으로만 열리고 App이 자격증명을 전달하지 않으며 재설정 토큰을 저장·로그하지 않는다.</label></li>
+          <li><input id="app-ac5" type="checkbox" disabled /><label for="app-ac5">APP-PROVE-02~09가 Android와 iOS 각각에서 PASS하고, 계정 복구는 테스트 메일 승인 후 검증된다 (BLOCKED).</label></li>
+        </ul>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

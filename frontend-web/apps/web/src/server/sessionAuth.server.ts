@@ -7,7 +7,8 @@
 
 import '@tanstack/react-start/server-only';
 
-import { z } from '../lib/schema';
+import { readObject } from '../lib/api/readObject';
+import { zod } from '../lib/schema';
 import { createHopHeaders } from './hopSignature.server';
 import { logBffFailure } from './logger.server';
 import { BFF_SESSION_STORE_ORIGIN } from './originPolicy.server';
@@ -80,16 +81,10 @@ interface PrivateErrorEnvelope {
   requestId?: unknown;
 }
 
-const loginCredentials = z.object({
-  username: z.string(),
-  password: z.string(),
-  rememberMe: z.boolean().optional(),
-});
-const loginResultSchema = z.object({
-  result: z.object({ sid: z.string().regex(sidPattern), expiresIn: z.int().positive() }),
-});
-const authorizeResultSchema = z.object({
-  result: z.object({ accessToken: z.string().regex(/^[\w-]+\.[\w-]+\.[\w-]+$/) }),
+const loginCredentials = zod.object({
+  username: zod.string(),
+  password: zod.string(),
+  rememberMe: zod.boolean().optional(),
 });
 
 /**
@@ -241,7 +236,7 @@ const sessionFailure = async (privateResponse: PrivateResponse): Promise<Session
 const loginSession = async (request: Request, hop: SessionHop, headers: Headers): Promise<SessionResult> => {
   const contentType = request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
   if (contentType !== 'application/json' || !request.body) return { status: 415 };
-  let loginBody: z.infer<typeof loginCredentials>;
+  let loginBody: zod.infer<typeof loginCredentials>;
   try {
     loginBody = loginCredentials.parse(await request.json());
   } catch {
@@ -251,7 +246,16 @@ const loginSession = async (request: Request, hop: SessionHop, headers: Headers)
   if (storage.requestId) headers.set('x-request-id', storage.requestId);
   if (storage.response.status !== 200) return sessionFailure(storage);
   try {
-    const { result: loginPayload } = loginResultSchema.parse(await storage.response.json());
+    const storageBody: unknown = await storage.response.json();
+    const loginPayload = readObject(readObject(storageBody).result);
+    if (
+      typeof loginPayload.sid !== 'string' ||
+      !sidPattern.test(loginPayload.sid) ||
+      typeof loginPayload.expiresIn !== 'number' ||
+      !Number.isSafeInteger(loginPayload.expiresIn) ||
+      loginPayload.expiresIn <= 0
+    )
+      throw new Error('Invalid session');
     const maxAge = loginBody.rememberMe ? `; Max-Age=${loginPayload.expiresIn}` : '';
     headers.append('set-cookie', `${SID_NAME}=${loginPayload.sid}; ${SID_ATTRIBUTES}${maxAge}`);
     return { status: 204 };
@@ -281,7 +285,13 @@ const authorizeSession = async (
     return sessionFailure(storage);
   }
   try {
-    const { result: authorizePayload } = authorizeResultSchema.parse(await storage.response.json());
+    const storageBody: unknown = await storage.response.json();
+    const authorizePayload = readObject(readObject(storageBody).result);
+    if (
+      typeof authorizePayload.accessToken !== 'string' ||
+      !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(authorizePayload.accessToken)
+    )
+      throw new Error('Invalid authorization');
     return { status: 200, bearer: authorizePayload.accessToken };
   } catch {
     logBffFailure('invalid-upstream-response');

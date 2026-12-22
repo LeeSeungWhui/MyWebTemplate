@@ -5,8 +5,8 @@
  * 설명: CSP와 호환되는 Core 스키마 검증 설정
  */
 
-import { z } from 'zod';
+import { z as zod } from 'zod';
 
-z.config({ jitless: true });
+zod.config({ jitless: true });
 
-export { z };
+export { zod };

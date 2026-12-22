@@ -13,18 +13,6 @@ from lib.ServiceError import ServiceError
 from lib.Transaction import transaction
 
 
-def ensureDbManager():
-    """
-    설명: 기본 DB 매니저를 조회하고 준비 상태 확인
-    실패 동작: 매니저가 없으면 ServiceError("DB_NOT_READY")를 발생시킨
-    갱신일: 2026-02-22
-    """
-    db = DB.getManager()
-    if not db:
-        raise ServiceError("DB_NOT_READY")
-    return db
-
-
 def normalizeUserNm(rawValue: Any) -> str:
     """
     설명: userNm 입력값을 검증/정규화. 호출 맥락의 제약을 기준으로 동작 기준 확정
@@ -117,7 +105,7 @@ async def getMyProfile(user: Any) -> dict[str, Any]:
     갱신일: 2026-02-22
     """
     userId = ensureUserId(user)
-    db = ensureDbManager()
+    db = DB.requireManager()
     row = await db.fetchOneQuery("profile.me", {"userId": userId})
     if not row:
         raise ServiceError("AUTH_404_USER_NOT_FOUND")
@@ -136,7 +124,7 @@ async def updateMyProfile(user: Any, payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ServiceError("AUTH_422_INVALID_INPUT")
     userId = ensureUserId(user)
-    db = ensureDbManager()
+    db = DB.requireManager()
     hasUserNm = "userNm" in payload
     hasNotify = any(key in payload for key in ("notifyEmail", "notifySms", "notifyPush"))
     if not hasUserNm and not hasNotify:

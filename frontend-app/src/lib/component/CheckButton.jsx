@@ -5,6 +5,7 @@
  * 갱신일: 2025-02-19
  */
 import { forwardRef, useEffect, useState } from "react";
+import { writeBinding } from "../dataset/binding";
 import { Pressable, Text } from "react-native";
 import { cn } from "../../common/util/cn";
 
@@ -42,15 +43,14 @@ const CheckButton = forwardRef((props, ref) => {
     if (dataObj && boundKey) return !!dataObj[boundKey];
     return false;
   });
-  const currentChecked = isControlled ? !!checked : innerChecked;
+  const currentChecked = isControlled ? checked : dataObj && boundKey ? !!dataObj[boundKey] : innerChecked;
 
   useEffect(() => {
     if (isControlled) return;
     if (dataObj && boundKey) {
       const next = !!dataObj[boundKey];
-      setInnerChecked((prev) => (prev === next ? prev : next));
       if (typeof dataObj === "object" && dataObj !== null) {
-        dataObj.checked = next;
+        writeBinding(dataObj, "checked", next);
       }
     }
   }, [boundKey, dataObj, isControlled]);
@@ -61,9 +61,9 @@ const CheckButton = forwardRef((props, ref) => {
     if (!isControlled) {
       setInnerChecked(next);
       if (dataObj && boundKey) {
-        dataObj[boundKey] = next;
+        writeBinding(dataObj, boundKey, next);
         if (typeof dataObj === "object" && dataObj !== null) {
-          dataObj.checked = next;
+          writeBinding(dataObj, "checked", next);
         }
       }
     }

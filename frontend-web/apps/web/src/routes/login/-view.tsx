@@ -6,21 +6,16 @@
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { focusInvalidField, useAppForm } from '@myweb/ui/form';
+import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Link } from '@tanstack/react-router';
-import { type JSX, useState } from 'react';
+import { type JSX, useRef, useState } from 'react';
 import { AuthScreen } from '../../features/auth/AuthScreen';
-import { emailField } from '../../features/auth/emailField';
+import { LOGIN } from '../../features/auth/authOperations';
+import { loginValidation } from '../../features/auth/loginValidation';
 import * as Api from '../../lib/api';
-import { type ApiRouteContext, createLoginWebMutation } from '../../lib/api/client';
+import type { ApiRouteContext } from '../../lib/api/client';
 import { extractApiError } from '../../lib/api/extractApiError';
-import { z } from '../../lib/schema';
 
-const loginSchema = z.object({
-  username: emailField,
-  password: z.string().min(8, '비밀번호를 8자 이상 입력해 주세요.').max(4096),
-  rememberMe: z.boolean(),
-});
 const LOGIN_FORM_ID = 'login-form';
 
 /** 로그인 화면 계약 */
@@ -41,19 +36,29 @@ const LoginView = ({ context, nextPath }: LoginViewProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const loginMutation = Api.usePost(createLoginWebMutation, { silentError: true });
+  const loginMutation = Api.usePost(LOGIN, { silentError: true });
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [submitError, setSubmitError] = useState('');
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const validate = useValidation(LOGIN_FORM_ID);
   const loginForm = useAppForm({
+    formId: LOGIN_FORM_ID,
     defaultValues: { username: '', password: '', rememberMe: false },
-    validators: { onSubmit: loginSchema },
-    /** @description 제출 오류를 안내하고 첫 잘못된 필드로 포커스 */
-    onSubmitInvalid: () => focusInvalidField(LOGIN_FORM_ID),
+    validators: { onSubmit: loginValidation },
+    /** @description 첫 오류를 안내하고 확인 후 해당 필드로 이동 */
+    onSubmitInvalid: ({ formApi }) => {
+      const emailIssue = firstFieldError(formApi.getFieldMeta('username')?.errors ?? []);
+      if (!validate(emailIssue === undefined, emailIssue, emailRef)) return;
+      const passwordIssue = firstFieldError(formApi.getFieldMeta('password')?.errors ?? []);
+      if (!validate(passwordIssue === undefined, passwordIssue, passwordRef)) return;
+      focusInvalidField(LOGIN_FORM_ID);
+    },
     /** @description 204 성공만 세션 변경으로 인정하고 허용 경로로 이동 */
     onSubmit: async ({ value }) => {
       setSubmitError('');
-      const credentials = loginSchema.parse(value);
+      const credentials = loginValidation.parse(value);
       try {
         await loginMutation.mutateAsync({ body: credentials });
         loginForm.reset();
@@ -91,16 +96,24 @@ const LoginView = ({ context, nextPath }: LoginViewProps): JSX.Element => {
           onSubmit={(submitEvent) => {
             submitEvent.preventDefault();
             if (loginForm.state.isSubmitting) return;
-            void loginForm.handleSubmit();
+            void submitAppForm(loginForm);
           }}
           className="grid gap-4"
         >
           <loginForm.AppField name="username">
-            {(field) => <field.Input id="login-email" type="email" label="이메일" autoComplete="username" />}
+            {(field) => (
+              <field.Input id="login-email" type="email" ref={emailRef} label="이메일" autoComplete="username" />
+            )}
           </loginForm.AppField>
           <loginForm.AppField name="password">
             {(field) => (
-              <field.Input id="login-password" type="password" label="비밀번호" autoComplete="current-password" />
+              <field.Input
+                id="login-password"
+                type="password"
+                ref={passwordRef}
+                label="비밀번호"
+                autoComplete="current-password"
+              />
             )}
           </loginForm.AppField>
           <loginForm.AppField name="rememberMe">

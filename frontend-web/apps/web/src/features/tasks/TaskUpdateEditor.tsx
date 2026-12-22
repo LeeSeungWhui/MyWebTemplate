@@ -9,19 +9,22 @@ import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
 import { Modal } from '@myweb/ui/Modal';
 import { Skeleton } from '@myweb/ui/Skeleton';
-import type { JSX } from 'react';
+import { type JSX, useEffect } from 'react';
+import { GET_TASK } from '../../features/tasks/taskOperations';
 import * as Api from '../../lib/api';
-import { getDataTemplateDetailApiV1DashboardDataIdGetOptions } from '../../lib/api/generated/@tanstack/react-query.gen';
+import { extractApiError } from '../../lib/api/extractApiError';
 import { TaskEditor } from './TaskEditor';
 
 /** 업무 수정 대화상자 계약 */
 interface TaskUpdateEditorProps {
   /** 수정할 업무 식별자 */
-  dataId: number;
+  dataNo: number;
   /** 대화상자 닫기 요청 */
   onClose: () => void;
+  /** 접근할 수 없는 대상이 삭제된 경우 목록 갱신 */
+  onMissing: (dataNo: number, message: string) => void;
   /** 저장 성공 뒤 상위 목록 동기화 */
-  onSaved: (dataId: number, isNew: boolean) => void;
+  onSaved: (dataNo: number, isNew: boolean) => void;
 }
 
 /**
@@ -30,11 +33,11 @@ interface TaskUpdateEditorProps {
  * @returns 대상 업무 편집 또는 복구 대화상자
  * @throws 없음
  */
-const TaskUpdateEditor = ({ dataId, onClose, onSaved }: TaskUpdateEditorProps): JSX.Element => {
+const TaskUpdateEditor = ({ dataNo, onClose, onMissing, onSaved }: TaskUpdateEditorProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const detailQuery = Api.useGet(getDataTemplateDetailApiV1DashboardDataIdGetOptions, { path: { dataId } });
+  const detailQuery = Api.useGet(GET_TASK, { path: { dataNo } });
   const detailItem = detailQuery.data?.result;
 
   /* 3. UI·폼 ====================================================================================================================== */
@@ -52,15 +55,26 @@ const TaskUpdateEditor = ({ dataId, onClose, onSaved }: TaskUpdateEditorProps): 
   };
 
   /* 6. useEffect ================================================================================================================== */
+  /** @description 편집 전에 삭제된 대상은 재시도하는 대신 목록으로 복귀 */
+  useEffect(() => {
+    if (!detailQuery.isError) return;
+    const issue = extractApiError(detailQuery.error);
+    if (issue.code === 'DASH_404_NOT_FOUND') onMissing(dataNo, issue.message);
+  }, [dataNo, detailQuery.error, detailQuery.isError, onMissing]);
 
   /* 7. 렌더링 ===================================================================================================================== */
-  if (detailItem) return <TaskEditor initial={detailItem} onClose={onClose} onSaved={onSaved} />;
+  if (detailItem) return <TaskEditor initial={detailItem} onClose={onClose} onMissing={onMissing} onSaved={onSaved} />;
   return (
     <Modal open title="업무 수정" closeOnBackdrop={false} onClose={onClose}>
-      {detailQuery.isPending ? <Skeleton /> : null}
+      {detailQuery.isPending ? (
+        <div role="status" className="grid gap-3 text-sm text-muted">
+          편집할 업무를 불러오는 중입니다.
+          <Skeleton />
+        </div>
+      ) : null}
       {detailQuery.isError ? (
         <div className="space-y-3">
-          <Alert tone="error">편집할 업무를 불러오지 못했습니다.</Alert>
+          <Alert tone="error">{extractApiError(detailQuery.error).message}</Alert>
           <Button type="button" tone="secondary" onClick={handleRetry}>
             다시 불러오기
           </Button>

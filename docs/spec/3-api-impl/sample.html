@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>공개 샘플 API — 3. API구현설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="3-api-impl">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>공개 샘플 API</h1>
+          <p class="page-sub"><code>SampleRouter</code> 14개(비-PROD sample 활성) + <code>SampleReadOnlyRouter</code> 2개(PROD + <code>MYWEB_ENABLE_SAMPLE_ROUTES=1</code>). 공통 규칙·bootstrap·PII/write 차단·idempotency.</p>
+        </div>
+        <span class="status-badge" data-status="draft">Stage 2 검토중</span>
+      </div>
+
+      <section class="spec-section" id="sample-overview">
+        <h2><span class="sec-num">1</span> 샘플 API 경계</h2>
+        <ul>
+          <li><strong>마운트:</strong> <code>SampleRouter</code> 14개는 PROD가 아니고 <code>disable_sample_routes</code>가 false일 때만 마운트된다. <code>SampleReadOnlyRouter</code> 2개는 PROD에서 <code>MYWEB_ENABLE_SAMPLE_ROUTES=1</code>일 때만 마운트된다. 두 Router는 공개이며 <strong>역할 검사(관리자 인증)가 없다</strong>(<code>role_cd</code>는 저장·반환만 하고 권한 판정에 쓰지 않는다).</li>
+          <li><strong>부트스트랩:</strong> S1~S14는 <code>SampleService.ensureBootstrap</code>(:766)를 호출한다. 첫 호출은 <code>t_sample_task</code>, <code>t_sample_admin_user</code>, <code>t_sample_config</code>를 한 트랜잭션(:712-713)으로 시드하며, 이후 호출은 <code>t_sample_config</code>를 읽는다. <strong>S14 첫 호출 위험:</strong> 시드 전에 <code>sample.admin.setting</code>을 삽입하면 bootstrap의 같은 key insert가 PK 충돌로 롤백되어 이후 호출도 500이 날 수 있다(정적 관찰, 실행 미검증).</li>
+          <li><strong>DTO 분리:</strong> 샘플 대시보드는 <code>DashboardStatsItem {status,count,amountSum}</code>을 쓰고, 대시보드 API는 별도로 <code>DashboardStatusSummaryItem {statCd,count,amountSum}</code>를 쓴다. 같은 의미의 중복이지만 계약이 다르며 V2-027에서 대시보드 쪽만 <code>statCd</code>로 바꿨다.</li>
+          <li><strong>PII/쓰기 차단:</strong> PROD에서 공개되는 것은 읽기 전용 2개뿐이다. <code>SampleReadOnlyRouter</code>는 DB·쿼리 접근이 없고 관리자 이메일 등 PII를 포함하지 않는다. <code>SampleRouter</code>의 쓰기·관리자 목록은 PROD에서 마운트되지 않는다.</li>
+          <li><strong>Idempotency:</strong> sample task create(S5), form submit(S9), admin user create(S11)가 <code>Idempotency-Key</code>를 받는다. scope는 각각 <code>sample.taskCreate</code>, <code>sample.formSubmit</code>, <code>sample.adminUserCreate</code>. 그 밖의 sample 작업은 멱등 키를 받지 않는다.</li>
+        </ul>
+      </section>
+
+      <section class="spec-section" id="sample-api">
+        <h2><span class="sec-num">2</span> SampleRouter 14개 + PROD read-only 2개</h2>
+        <p>오류 기호는 <a href="./index.html#error-sets">공통 오류 범례</a>. 기본 request DTO/응답 DTO는 <a href="../2-tech/shared-backend.html#shared-dtos">공유 DTO</a> 참조.</p>
+
+        <article class="info-box endpoint-block" id="ep-sample-overview" data-kind="public" data-method="GET" data-path="/api/v1/sample/overview">
+          <h3><span class="method-badge get">GET</span> <code>/api/v1/sample/overview</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개(없음). rate/idem/input: 없음. success: <code>200 SampleOverviewResult {taskCount, adminUserCount, formSubmissionCount}</code>. errors: <code>D</code>, <code>G</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:66</code> → <code>SampleService.py:792</code> → <code>ensureBootstrap</code>(:766) → <code>sample.overview</code> (auto) → <code>t_sample_task</code>, <code>t_sample_admin_user</code>, <code>t_sample_form_submit</code> r. bootstrap는 <code>t_sample_config</code> r.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-casing">Casing</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>, <a href="../2-tech/shared-backend.html#mod-service-error">ServiceError</a>.</td></tr>
+            <tr><th>consumer</th><td>없음 (Web/App/Showcase 미호출). 샘플 화면은 Showcase 정적 데모이며 API를 쓰지 않는다.</td></tr>
+            <tr><th>edge</th><td>첫 호출이 시드를 수행하므로 DB 쓰기가 발생할 수 있다. PROD의 동일 경로는 아래 <code>ep-sample-ro-overview</code>가 대신한다. 공개 카운트는 전체 행 수.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-dashboard" data-kind="public" data-method="GET" data-path="/api/v1/sample/dashboard">
+          <h3><span class="method-badge get">GET</span> <code>/api/v1/sample/dashboard</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. rate/idem/input: 없음. success: <code>200 SampleDashboardResult</code> (<code>statusSummaryList[{status,count,amountSum}]</code>, <code>trendList[{label,count,amount}]</code>, <code>recentList[]</code>). errors: <code>D</code>, <code>G</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:82</code> → <code>SampleService.py:808</code> → <code>ensureBootstrap</code> → 자동 3 reads: <code>sample.dashboardStatusSummary</code>, <code>sample.dashboardMonthlyTrend</code>, <code>sample.dashboardRecent</code> → <code>t_sample_task</code> r.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-casing">Casing</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>.</td></tr>
+            <tr><th>consumer</th><td>없음. Showcase <code>/sample/dashboard</code>는 정적 픽스처를 사용한다.</td></tr>
+            <tr><th>edge</th><td>상태 키는 <code>status</code>(<code>DashboardStatsItem</code>)이며 대시보드 API의 <code>statCd</code>와 다르다. trend/recent는 <code>t_sample_task</code>를 각각 월별·최근 5건으로 집계/조회한다.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-tasks-list" data-kind="public" data-method="GET" data-path="/api/v1/sample/tasks">
+          <h3><span class="method-badge get">GET</span> <code>/api/v1/sample/tasks</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. input: <code>SampleTaskListQuery</code>: <code>page</code> 1~500(기본 1), <code>size</code> 기본 10(상한 정책), <code>q</code> ≤120, <code>status</code> 5값, <code>fromDate</code>·<code>toDate</code> <code>YYYY-MM-DD</code>이며 from ≤ to. success: <code>200 SampleTaskListResult</code> (<code>sampleTaskList[]</code>, <code>listMetaObj</code>, 최상위 <code>count</code>). errors: <code>V</code>, <code>D</code>, <code>422 SAMPLE_422_INVALID_INPUT</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:98</code> → <code>SampleService.py:860</code> → <code>ensureBootstrap</code> → <code>sample.taskList</code>, <code>sample.taskListCount</code> (auto) → <code>t_sample_task</code> r.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-config">Config</a>(<code>effectiveListSize</code>, list cap), <a href="../2-tech/shared-backend.html#mod-casing">Casing</a>, <a href="../2-tech/shared-backend.html#mod-service-error">ServiceError</a>.</td></tr>
+            <tr><th>consumer</th><td>없음 (Showcase CRUD는 로컬 메모리 픽스처).</td></tr>
+            <tr><th>edge</th><td><code>q</code>는 최대 120자, 날짜 범위 역전은 422. <code>page</code> 1~500, 목록 응답 count/meta 일관성. DB 오류 503.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-task-detail" data-kind="public" data-method="GET" data-path="/api/v1/sample/tasks/{taskId}">
+          <h3><span class="method-badge get">GET</span> <code>/api/v1/sample/tasks/{taskId}</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. input: path <code>taskId</code> 정수 ≥1. success: <code>200 SampleTaskItem</code>. errors: <code>V</code>, <code>D</code>, <code>422 SAMPLE_422_INVALID_INPUT</code>, <code>404 SAMPLE_404_NOT_FOUND</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:138</code> → <code>SampleService.py:939</code> → <code>sample.taskDetail</code> (auto) → <code>t_sample_task</code> r.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-casing">Casing</a>, <a href="../2-tech/shared-backend.html#mod-service-error">ServiceError</a>.</td></tr>
+            <tr><th>consumer</th><td>없음.</td></tr>
+            <tr><th>edge</th><td>존재하지 않는 ID는 404. <code>taskId</code>가 1 미만이거나 잘못된 형식이면 검증 오류.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-task-create" data-kind="public" data-method="POST" data-path="/api/v1/sample/tasks">
+          <h3><span class="method-badge post">POST</span> <code>/api/v1/sample/tasks</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. idem: 선택 <code>Idempotency-Key</code> (<code>I</code>, scope <code>sample.taskCreate</code>). input: <code>SampleTaskWriteRequest</code> — <code>title</code>(1..200), <code>status</code>(5값), <code>description?</code> ≤1000, <code>owner?</code> ≤80, <code>amount?</code>, <code>attachmentName?</code> ≤255. success: <code>201 SampleTaskItem</code>, message <code>created</code>. errors: <code>D</code>, <code>I</code>, <code>J(SAMPLE_422_INVALID_INPUT)</code>, <code>500 SAMPLE_500_CREATE_FAILED</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:154</code> → <code>SampleService.py:969 → :955</code> → <code>ensureBootstrap</code> → journal txn(<code>Idempotency</code>) 또는 <code>@transaction</code> → <code>sample.taskCreate</code>, <code>idempotency.*</code> → <code>t_sample_task</code>, <code>t_request_idempotency</code> r/w.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-idempotency">Idempotency</a>, <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>, <a href="../2-tech/shared-backend.html#mod-database">Database</a>.</td></tr>
+            <tr><th>consumer</th><td>없음 (Showcase <code>/sample/crud</code>는 메모리 상태만 사용).</td></tr>
+            <tr><th>edge</th><td>키가 있으면 24시간 원장에 저장하고 같은 키·같은 payload 재생은 최초 결과를 반환한다. 키가 없으면 공통 <code>@transaction</code>. idempotency digest는 스코프·정규화 payload·서버 secret 기반.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-task-update" data-kind="public" data-method="POST" data-path="/api/v1/sample/tasks/{taskId}/update">
+          <h3><span class="method-badge post">POST</span> <code>/api/v1/sample/tasks/{taskId}/update</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. idem: 없음. input: path <code>taskId</code>; <code>SampleTaskPatchRequest</code>(모든 필드 선택, title/status/description/owner/amount/attachmentName). success: <code>200 SampleTaskItem</code>, message <code>updated</code>. errors: <code>V</code>, <code>D</code>, <code>J(SAMPLE_422_INVALID_INPUT)</code>, <code>404 SAMPLE_404_NOT_FOUND</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:171</code> → <code>SampleService.py:984</code> → <code>ensureBootstrap</code> → <code>sample.taskDetail</code>×2, <code>sample.taskUpdate</code> (<strong>auto</strong>) → <code>t_sample_task</code> r/w.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>, <a href="../2-tech/shared-backend.html#mod-casing">Casing</a>.</td></tr>
+            <tr><th>consumer</th><td>없음.</td></tr>
+            <tr><th>edge</th><td><strong>자동 트랜잭션 없음:</strong> 읽기-수정-쓰기 사이에 다른 요청이 끼어들면 lost update 가능(관찰 위험). 읽기-쓰기는 각각 auto commit이다. 존재하지 않는 행 404.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-task-delete" data-kind="public" data-method="POST" data-path="/api/v1/sample/tasks/{taskId}/delete">
+          <h3><span class="method-badge post">POST</span> <code>/api/v1/sample/tasks/{taskId}/delete</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. Origin: 선택(<code>O</code>). input: path <code>taskId</code>; 본문은 비어야 한다. success: <code>200 SampleTaskDeleteResult {id}</code>, message <code>deleted</code>. errors: <code>V</code>, <code>D</code>, <code>O</code>, <code>404 SAMPLE_404_NOT_FOUND</code>, <code>415 HTTP_415</code>, <code>422 SAMPLE_422_INVALID_INPUT</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:188</code> → <code>SampleService.py:1007</code> → <code>ensureBootstrap</code> → <code>sample.taskDetail</code>, <code>sample.taskDelete</code> (<strong>auto</strong>) → <code>t_sample_task</code> r/w.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>(<code>requireEmptyRequest</code>), <a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-service-error">ServiceError</a>.</td></tr>
+            <tr><th>consumer</th><td>없음.</td></tr>
+            <tr><th>edge</th><td>본문이 있으면 서비스 호출 전 415. 샘플 삭제만 Origin 옵션 검사(<code>O</code>)가 있다. 자동 트랜잭션 없음.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-form-meta" data-kind="public" data-method="GET" data-path="/api/v1/sample/forms/meta">
+          <h3><span class="method-badge get">GET</span> <code>/api/v1/sample/forms/meta</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. input: 없음. success: <code>200 SampleFormMetaResult</code> (<code>categoryCodeList, featureCodeList, submissionCount, latestSubmission</code> or null). errors: <code>D</code>, <code>G</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:209</code> → <code>SampleService.py:1024</code> → <code>ensureBootstrap</code> → <code>sample.configByKey</code>×2, <code>sample.formSubmitCount</code>, <code>sample.formSubmitLatest</code> (auto) → <code>t_sample_config</code>, <code>t_sample_form_submit</code> r.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-casing">Casing</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>.</td></tr>
+            <tr><th>consumer</th><td>없음.</td></tr>
+            <tr><th>edge</th><td><code>categoryCodeList</code>/<code>featureCodeList</code>는 <code>t_sample_config</code>에서 읽는다. 제출 전 <code>latestSubmission</code>은 null, <code>submissionCount</code>는 0.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-form-submit" data-kind="public" data-method="POST" data-path="/api/v1/sample/forms">
+          <h3><span class="method-badge post">POST</span> <code>/api/v1/sample/forms</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. idem: 선택 <code>Idempotency-Key</code> (<code>I</code>, scope <code>sample.formSubmit</code>). input: <code>SampleFormSubmitRequest</code> — name ≤80, email, phone ≤40, category ≤40, <code>startDate</code>/<code>endDate</code> (<code>YYYY-MM-DD</code>, start ≤ end), budgetRange ≤80, requirement? ≤2000, selectedFeatures? ⊆ {login,board,payment,chart,admin}, referenceUrl? ≤500, attachmentName? ≤255. success: <code>201 SampleFormSubmissionItem</code>, message <code>created</code>. errors: <code>D</code>, <code>I</code>, <code>J(SAMPLE_422_INVALID_INPUT)</code>, <code>500 SAMPLE_500_CREATE_FAILED</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:225</code> → <code>SampleService.py:1060 → :1047</code> → <code>ensureBootstrap</code> → journal txn 또는 <code>@transaction</code> → <code>sample.formSubmitCreate</code>, <code>idempotency.*</code> → <code>t_sample_form_submit</code>, <code>t_request_idempotency</code> r/w.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-idempotency">Idempotency</a>, <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>, <a href="../2-tech/shared-backend.html#mod-database">Database</a>.</td></tr>
+            <tr><th>consumer</th><td>없음 (Showcase <code>/sample/form</code>는 로컬 메모리/검증만 사용).</td></tr>
+            <tr><th>edge</th><td><code>category</code>는 길이만 검사하며 카테고리 코드 목록과 일치 여부를 검증하지 않는다(관찰 사항). selectedFeatures는 지정 5값만 허용. idempotency 원장 TTL 24h.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-admin-users-list" data-kind="public" data-method="GET" data-path="/api/v1/sample/admin/users">
+          <h3><span class="method-badge get">GET</span> <code>/api/v1/sample/admin/users</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개(관리자 역할 검사 없음). input: <code>PageQuery</code> (<code>page</code>, <code>size</code>; size 상한 <code>API_POLICY.sample.adminUserList.list_size_max=50</code>, 절대 상한 200). success: <code>200 SampleAdminUserListResult</code> (<code>sampleAdminUserList[]</code>, <code>listMetaObj{page,size,totalCount}</code>, count). errors: <code>V</code>, <code>D</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:245</code> → <code>SampleService.py:1074</code> → <code>ensureBootstrap</code> → <code>sample.adminUserList</code>, <code>sample.adminUserListCount</code> (auto) → <code>t_sample_admin_user</code> r.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-config">Config</a>, <a href="../2-tech/shared-backend.html#mod-casing">Casing</a>.</td></tr>
+            <tr><th>consumer</th><td>없음.</td></tr>
+            <tr><th>edge</th><td>PROD에서는 마운트되지 않는다. 응답에 이메일 등 샘플 사용자 정보가 포함되므로 PROD PII 차단 대상이다. 페이지 크기는 상한으로 clamp/effective cap.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-admin-users-create" data-kind="public" data-method="POST" data-path="/api/v1/sample/admin/users">
+          <h3><span class="method-badge post">POST</span> <code>/api/v1/sample/admin/users</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. idem: 선택 <code>Idempotency-Key</code> (<code>I</code>, scope <code>sample.adminUserCreate</code>). input: <code>SampleAdminUserWriteRequest</code> — name ≤80, email, role ∈ {admin,editor,user}, status ∈ {active,inactive}, notifyEmail/Sms/Push?, profileImageUrl? ≤255. success: <code>201 SampleAdminUserItem</code>, message <code>created</code>. errors: <code>D</code>, <code>I</code>, <code>J(SAMPLE_422_INVALID_INPUT)</code>, <code>409 SAMPLE_409_ALREADY_EXISTS</code>, <code>500 SAMPLE_500_CREATE_FAILED</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:274</code> → <code>SampleService.py:1134 → :1115</code> → <code>ensureBootstrap</code> → journal txn 또는 <code>@transaction</code> → <code>sample.adminUserExistsByEmail</code>, <code>sample.adminUserCreate</code>, <code>sample.adminUserFindCreatedCandidate</code>, <code>idempotency.*</code> → <code>t_sample_admin_user</code>, <code>t_request_idempotency</code> r/w.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-idempotency">Idempotency</a>, <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>, <a href="../2-tech/shared-backend.html#mod-database">Database</a>.</td></tr>
+            <tr><th>consumer</th><td>없음.</td></tr>
+            <tr><th>edge</th><td>이메일 중복 409. 멱등 create 후 이메일로 생성 행을 재조회한다. 관리자 role이어도 실제 권한 검사는 없다.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-admin-user-update" data-kind="public" data-method="POST" data-path="/api/v1/sample/admin/users/{userId}/update">
+          <h3><span class="method-badge post">POST</span> <code>/api/v1/sample/admin/users/{userId}/update</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. idem: 없음. input: path <code>userId</code>; <code>SampleAdminUserPatchRequest</code> — name/role/status/notify*/profileImageUrl 선택이며 <strong>email 필드 없음</strong>. success: <code>200 SampleAdminUserItem</code>, message <code>updated</code>. errors: <code>V</code>, <code>D</code>, <code>J(SAMPLE_422_INVALID_INPUT)</code>, <code>404</code>, <code>409 SAMPLE_409_ALREADY_EXISTS</code>(코드가 발생하지만 OpenAPI에 미선언).</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:293</code> → <code>SampleService.py:1149</code> → <code>ensureBootstrap</code> → <code>sample.adminUserDetail</code>×2, <code>sample.adminUserExistsByEmailExcludingId</code>, <code>sample.adminUserUpdate</code> (<strong>auto</strong>) → <code>t_sample_admin_user</code> r/w.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>, <a href="../2-tech/shared-backend.html#mod-casing">Casing</a>.</td></tr>
+            <tr><th>consumer</th><td>없음.</td></tr>
+            <tr><th>edge</th><td>자동 트랜잭션 없음. 이메일 변경 불가. 중복 이메일 ExcludingId 검사는 있으나 email을 바꿀 수 없어 실질적으로 경합 시 활용된다. SAMPLE_409 코드는 발생 가능하지만 OpenAPI 응답에 선언되지 않았다.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-admin-settings" data-kind="public" data-method="GET" data-path="/api/v1/sample/admin/settings">
+          <h3><span class="method-badge get">GET</span> <code>/api/v1/sample/admin/settings</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. input: 없음. success: <code>200 SampleSettingsResult {systemSetting, rolePermissionMap}</code> (<code>siteName, maintenanceMode, sessionTimeout, maxUploadMb, adminEmail</code> 포함). errors: <code>D</code>, <code>G</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:310</code> → <code>SampleService.py:1190</code> → <code>ensureBootstrap</code> → <code>sample.configByKey</code>×2 (auto) → <code>t_sample_config</code> r.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-casing">Casing</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>.</td></tr>
+            <tr><th>consumer</th><td>없음.</td></tr>
+            <tr><th>edge</th><td><code>adminEmail</code>과 <code>rolePermissionMap</code>을 포함하는 관리자용 응답. PROD에서는 read-only 공개 설정 블록으로 대체된다.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-admin-settings-update" data-kind="public" data-method="POST" data-path="/api/v1/sample/admin/settings/update">
+          <h3><span class="method-badge post">POST</span> <code>/api/v1/sample/admin/settings/update</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. idem: 없음. input: <code>SampleAdminSettingsUpdateRequest</code> — siteName ≤80, adminEmail, sessionTimeout int clamped 1..1440, maxUploadMb int clamped 1..1000, maintenanceMode?. success: <code>200 SampleSettingsResult</code>, message <code>updated</code>. errors: <code>D</code>, <code>J(SAMPLE_422_INVALID_INPUT)</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleRouter.py:326</code> → <code>SampleService.py:1206</code> → <code>ensureBootstrap</code> → <code>saveConfigJson:695</code>: <code>sample.configByKey</code>, <code>sample.configUpdate</code> 또는 <code>sample.configInsert</code> (<code>@transaction</code>) → S13 <code>sample.configByKey</code>×2 재읽기(별도 auto) → <code>t_sample_config</code> r/w.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>, <a href="../2-tech/shared-backend.html#mod-casing">Casing</a>.</td></tr>
+            <tr><th>consumer</th><td>없음.</td></tr>
+            <tr><th>edge</th><td><strong>bootstrap 순서 위험:</strong> ensureBootstrap 전 첫 호출에서 이 경로가 <code>sample.admin.setting</code>을 먼저 insert하면, bootstrap이 같은 키를 insert하면서 PK 충돌로 롤백되어 이후 샘플 요청이 500을 낼 수 있다(정적 관찰). 설정 저장은 한 트랜잭션이지만 재읽기는 별도다.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-ro-overview" data-kind="prod-readonly" data-method="GET" data-path="/api/v1/sample/overview">
+          <h3><span class="method-badge get">GET</span> <code>/api/v1/sample/overview</code> <span class="fidelity-badge">PROD opt-in read-only</span></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. 조건: PROD + <code>MYWEB_ENABLE_SAMPLE_ROUTES=1</code>에서만 마운트. input: 없음. success: <code>200</code> 모든 count 0인 <code>SampleOverviewResult {taskCount:0, adminUserCount:0, formSubmissionCount:0}</code>. errors: <code>G</code>, <code>405</code>, <code>500</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleReadOnlyRouter.py:15</code> → <code>SampleService.readOnlySampleOverview:776</code> (정적 zero-count dict). DB 없음·쿼리 없음.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-response">Response</a>, <a href="../2-tech/shared-backend.html#mod-config">Config</a>(PROD 모드/flag).</td></tr>
+            <tr><th>consumer</th><td>없음 (Showcase/Web/App 미호출).</td></tr>
+            <tr><th>edge</th><td><code>SampleRouter</code>의 14개와 달리 DB를 읽지도 쓰지도 않는다. 작성/부트스트랩 없음. PROD에서 sample flag가 없으면 404.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-sample-ro-admin-settings" data-kind="prod-readonly" data-method="GET" data-path="/api/v1/sample/admin/settings">
+          <h3><span class="method-badge get">GET</span> <code>/api/v1/sample/admin/settings</code> <span class="fidelity-badge">PROD opt-in read-only</span></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>auth: 공개. 조건: PROD + <code>MYWEB_ENABLE_SAMPLE_ROUTES=1</code>. input: 없음. success: <code>200 SamplePublicSettingsResult</code> — <code>systemSetting {siteName, maintenanceMode, sessionTimeout, maxUploadMb}</code>와 <code>rolePermissionMap</code>(DTO 필수 필드) 포함. <code>adminEmail</code> 없음. errors: <code>G</code>, <code>405</code>, <code>500</code>.</td></tr>
+            <tr><th>wire</th><td><code>SampleReadOnlyRouter.py:23</code> → <code>SampleService.readOnlySampleSettings:781</code> (정적 공개 설정·rolePermissionMap). DB 없음·쿼리 없음.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-response">Response</a>, <a href="../2-tech/shared-backend.html#mod-config">Config</a>.</td></tr>
+            <tr><th>consumer</th><td>없음.</td></tr>
+            <tr><th>edge</th><td>PROD에서 관리자 이메일 등 PII를 내보내지 않는 read-only 대체 응답. DB 쓰기·부트스트랩 없음. flag 미설정 시 404.</td></tr>
+          </tbody></table>
+        </article>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -5,6 +5,7 @@
  * 설명: Showcase 문서, 테마 UI 및 공통 탐색
  */
 
+import { ValidationHost } from '@myweb/ui/form/ValidationHost';
 import { SkipToContent } from '@myweb/ui/SkipToContent';
 import { ThemeToggle } from '@myweb/ui/ThemeToggle';
 import { createRootRoute, HeadContent, Link, Scripts } from '@tanstack/react-router';
@@ -63,7 +64,7 @@ const RootDocument = ({ children }: RootDocumentProps): JSX.Element => {
           <div className="mx-auto flex w-full max-w-shell flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-2 tablet:px-8 desktop:flex-nowrap">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Link to="/" activeOptions={{ exact: true }} className="py-2 font-semibold text-accent hover:underline">
-                MyWebTemplate Showcase
+                {`${import.meta.env.VITE_PROJECT_NAME} Showcase`}
               </Link>
               <nav aria-label="주 메뉴" className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm">
                 <Link to="/sample" className={menuLinkClassName}>
@@ -89,7 +90,7 @@ const RootDocument = ({ children }: RootDocumentProps): JSX.Element => {
             </div>
           </div>
         </header>
-        {children}
+        <ValidationHost>{children}</ValidationHost>
         <Scripts />
       </body>
     </html>
@@ -103,7 +104,7 @@ export const Route = createRootRoute({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'MyWebTemplate Showcase' },
+      { title: `${import.meta.env.VITE_PROJECT_NAME} Showcase` },
     ],
     links: [
       { rel: 'stylesheet', href: appStylesUrl },

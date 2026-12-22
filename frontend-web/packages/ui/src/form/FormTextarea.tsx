@@ -7,8 +7,10 @@
 
 import type { JSX, Ref } from 'react';
 import { Textarea } from '../components/Textarea';
+import { validationDescriptionContext } from '../components/validationDescriptionContext';
 import { firstFieldError } from './firstFieldError';
 import { useFieldContext } from './useAppForm';
+import { useValidationDescription } from './useValidationDescription';
 
 /** 여러 줄 입력 어댑터 계약 */
 interface FormTextareaProps {
@@ -16,6 +18,8 @@ interface FormTextareaProps {
   ref?: Ref<HTMLTextAreaElement>;
   /** 연결 레이블 식별자 */
   id: string;
+  /** 작은 편집 대화상자의 두 줄 높이 허용 */
+  compact?: boolean;
   /** 화면 레이블 */
   label: string;
   /** 표시 줄 수 */
@@ -47,6 +51,7 @@ const FormTextarea = ({ ref, ...props }: FormTextareaProps): JSX.Element => {
   const field = useFieldContext<string>();
 
   /* 4. 커스텀 훅 ================================================================================================================== */
+  const fieldValidation = useValidationDescription(field);
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -54,21 +59,24 @@ const FormTextarea = ({ ref, ...props }: FormTextareaProps): JSX.Element => {
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <Textarea
-      id={props.id}
-      name={field.name}
-      aria-describedby={props['aria-describedby']}
-      ref={ref}
-      label={props.label}
-      rows={props.rows}
-      maxLength={props.maxLength}
-      placeholder={props.placeholder}
-      disabled={props.disabled}
-      value={field.state.value}
-      error={firstFieldError(field.state.meta.errors) ?? props.serverError}
-      onValueChange={field.handleChange}
-      onBlur={field.handleBlur}
-    />
+    <validationDescriptionContext.Provider value={fieldValidation.isDescriptionOnly}>
+      <Textarea
+        id={props.id}
+        name={field.name}
+        aria-describedby={props['aria-describedby']}
+        ref={ref}
+        label={props.label}
+        rows={props.rows}
+        compact={props.compact}
+        maxLength={props.maxLength}
+        placeholder={props.placeholder}
+        disabled={props.disabled}
+        value={field.state.value}
+        error={firstFieldError(field.state.meta.errors) ?? props.serverError}
+        onValueChange={field.handleChange}
+        onBlur={fieldValidation.onBlur}
+      />
+    </validationDescriptionContext.Provider>
   );
 };
 

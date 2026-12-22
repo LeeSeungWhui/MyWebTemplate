@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Showcase 자산 · 카탈로그 — 5. 화면구현설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="5-screen-impl">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>Showcase 자산 · 카탈로그</h1>
+          <p class="page-sub">별도 호스트·별도 빌드 Showcase의 로컬 컴포넌트·컨트롤·<code>extendForm</code> 어댑터 6종·정적 픽스처·컴포넌트 카탈로그 33섹션(코드 순서). 백엔드 호출 0.</p>
+        </div>
+        <span class="status-badge" data-status="draft">Stage 2 검토중</span>
+      </div>
+
+      <section class="spec-section" id="showcase-isolation">
+        <h2><span class="sec-num">1</span> 격리 전제</h2>
+        <ul>
+          <li><strong>호스트·빌드:</strong> 로컬 <code>http://showcase.localhost:4110</code>, 라이브 <code>https://showcase.hwiserver.duckdns.org</code>. 리스너 <code>127.0.0.1:4110</code>(dev)/<code>4010</code>(prod), OS 사용자 <code>myweb-showcase</code>. Core와 다른 호스트·빌드·인증서 계보.</li>
+          <li><strong>정적 데이터:</strong> 9개 라우트, 33개 카탈로그 섹션, 6개 폼 어댑터 모두 로컬. <code>S/src</code>에서 <code>fetch(</code>, axios, XMLHttpRequest, WebSocket, EventSource, sendBeacon, <code>loadData</code>, <code>useGet</code>, <code>usePost</code>, <code>/api/</code>, <code>createServerFn</code>, QueryClient, localStorage/sessionStorage/IndexedDB 검색 결과 0. 유일한 영속 상태는 <code>mw-theme</code> 쿠키.</li>
+          <li><strong>Origin 환경:</strong> <code>APP_ENV</code>은 정확히 <code>dev</code>/<code>test</code>/<code>prod</code>만, <code>SHOWCASE_ORIGIN</code>은 빌드 내장 origin과 부팅 값이 정확히 일치해야 한다. local/live 외의 origin·미지 env·불일치 시 서버가 기동 거부. <code>VITE_SHOWCASE_URL</code>은 정확한 origin만 허용(경로/쿼리/해시/끝 slash 불가).</li>
+          <li><strong>테마:</strong> 별도 host-only <code>mw-theme</code> 쿠키. SSR은 정확히 <code>light</code>/<code>dark</code>만 수용. Core 쿠키와 공유하지 않는다. 라이트/다크 변형을 모두 제공하는 공유 테마 토큰을 사용한다(웹 프리셋/토큰 상속).</li>
+          <li><strong>CSP·헤더:</strong> <code>default-src 'self'</code>, <code>script-src 'self' 'nonce-…'</code>, <code>style-src 'self'</code>, <code>style-src-attr 'none'</code>, <code>worker-src 'self'</code>, <code>object-src 'none'</code>, <code>base-uri 'none'</code>, <code>frame-ancestors 'none'</code>, <code>form-action 'self'</code>; nosniff, Referrer-Policy no-referrer, Cache-Control private no-store, HTTPS에서만 HSTS. 서버 함수는 두 번 404 처리.</li>
+        </ul>
+      </section>
+
+      <section class="spec-section" id="showcase-local-components">
+        <h2><span class="sec-num">2</span> 로컬 컴포넌트·컨트롤·헬퍼 <span class="tag shared">shared</span></h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="col-s">ID · 파일</th><th class="col-l">계약</th></tr></thead>
+            <tbody>
+              <tr id="showcase-comp-check-button"><td><code>CheckButton.tsx</code><br/><span class="tag shared">shared</span></td><td>사각 표시 + <code>aria-pressed</code> 토글. 다시 누르면 해제.</td></tr>
+              <tr id="showcase-comp-combobox"><td><code>Combobox.tsx</code><br/><span class="tag shared">shared</span></td><td>검색 입력·한글 IME·키보드 옵션 선택. 빈 결과 “일치하는 항목이 없습니다.”, 기본 “검색”.</td></tr>
+              <tr id="showcase-comp-date-input"><td><code>DateInput.tsx</code><br/><span class="tag shared">shared</span></td><td>네이티브 date/date-time 제어. 기본 안내 “날짜를 선택하세요”.</td></tr>
+              <tr id="showcase-comp-time-input"><td><code>TimeInput.tsx</code><br/><span class="tag shared">shared</span></td><td>시간 입력 제어. “시간을 선택하세요”.</td></tr>
+              <tr id="showcase-comp-radiobox"><td><code>Radiobox.tsx</code><br/><span class="tag shared">shared</span></td><td>연결된 라디오 그룹. 키보드 방향키로 하나 선택.</td></tr>
+              <tr id="showcase-comp-tooltip"><td><code>Tooltip.tsx</code><br/><span class="tag shared">shared</span></td><td>호버·포커스에서 보조 설명. Escape 닫힘 유지.</td></tr>
+              <tr id="showcase-comp-demo-links"><td><code>DemoLinks.tsx</code><br/><span class="tag shared">shared</span></td><td>샘플/참고 링크 카드 목록. 홈·샘플에서 사용.</td></tr>
+              <tr id="showcase-comp-demo-page"><td><code>DemoPage.tsx</code><br/><span class="tag shared">shared</span></td><td>샘플 페이지 공통 레이아웃 래퍼.</td></tr>
+              <tr id="showcase-comp-easy-table"><td><code>EasyTable.tsx</code><br/><span class="tag shared">shared</span></td><td>행/열 렌더러. 기본 빈 문구 “표시할 항목이 없습니다.”.</td></tr>
+              <tr id="showcase-comp-easy-chart"><td><code>EasyChart.tsx</code><br/><span class="tag shared">shared</span></td><td>Canvas 막대 차트, DPR 1/2 대응, 키보드/포인터 탐색, <code>차트 계열</code>/<code>차트 값</code>, idle 힌트 “막대 위에 마우스를 올리거나 기간 버튼을 선택해 주세요.”, 빈 데이터 “데이터 없음”.</td></tr>
+              <tr id="showcase-comp-easy-editor"><td><code>EasyEditor.tsx</code><br/><span class="tag shared">shared</span></td><td>리치 텍스트 편집기. 도구 <code>굵게/기울임/제목/목록/코드</code>, <code>실행취소</code>/<code>초기화</code>, 미리보기, 최대 2000자, undo 50, HTML 주입 금지.</td></tr>
+              <tr id="showcase-comp-pdf-viewer"><td><code>PdfViewer.tsx</code><br/><span class="tag shared">shared</span></td><td>로컬 PDF 2페이지 뷰어. <code>이전 페이지/다음 페이지/축소/확대</code>(75~175%), 로딩 “PDF 페이지를 표시하는 중입니다.”, 누락 “PDF 샘플이 없습니다.”, 오류 “PDF 문서를 열 수 없습니다.”.</td></tr>
+              <tr id="showcase-comp-chart-scale"><td><code>chartScale.ts</code><br/><span class="tag shared">shared</span></td><td>차트 정수 간격 스케일·빈 데이터 처리.</td></tr>
+              <tr id="showcase-comp-preview-lines"><td><code>previewLines.ts</code> :24<br/><span class="tag shared">shared</span></td><td>에디터 미리보기 줄 분해. 닫히지 않은 서식 보존.</td></tr>
+              <tr id="showcase-comp-radio-button"><td><code>controls/RadioButton.tsx</code><br/><span class="tag shared">shared</span></td><td>같은 name의 개별 라디오 버튼 제어.</td></tr>
+              <tr id="showcase-comp-editor-textarea"><td><code>controls/EditorTextarea.tsx</code><br/><span class="tag shared">shared</span></td><td>EasyEditor용 텍스트 영역 제어.</td></tr>
+              <tr id="showcase-lib"><td><code>lib/*</code><br/><span class="tag shared">shared</span></td><td><code>schema.ts</code>(<code>zod/mini</code>, jitless), <code>showcaseOrigins.ts</code>, <code>reservedRoutes.ts</code>, <code>theme.ts</code>, <code>inlineFormat.tsx</code>(굵게/기울임/코드 → React 노드), <code>form/*</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="showcase-form-adapters">
+        <h2><span class="sec-num">3</span> Showcase <code>extendForm</code> 어댑터 6종 <span class="tag shared">shared</span></h2>
+        <p><code>S/src/lib/form/useAppForm.ts:16-26</code>가 기본 <code>useAppForm</code>에 6개를 추가한다. 모두 typed ref·오류 연결·첫 실패 포커스 규칙을 따른다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID · 필드</th><th>어댑터</th><th>계약</th></tr></thead>
+            <tbody>
+              <tr id="showcase-form-check-button"><td><span class="tag shared">shared</span> <code>CheckButton</code></td><td><code>FormCheckButton.tsx</code> :35</td><td>CheckButton 제어를 폼 필드로 연결.</td></tr>
+              <tr id="showcase-form-combobox"><td><span class="tag shared">shared</span> <code>Combobox</code></td><td><code>FormCombobox.tsx</code> :43</td><td>검색형 Combobox; 한글 IME/키보드/오류 포커스.</td></tr>
+              <tr id="showcase-form-date-input"><td><span class="tag shared">shared</span> <code>DateInput</code></td><td><code>FormDateInput.tsx</code> :39</td><td>날짜 입력 필드, 오류 연결.</td></tr>
+              <tr id="showcase-form-easy-editor"><td><span class="tag shared">shared</span> <code>EasyEditor</code></td><td><code>FormEasyEditor.tsx</code> :39</td><td>에디터 본문 필드, 검증 오류 연결.</td></tr>
+              <tr id="showcase-form-radiobox"><td><span class="tag shared">shared</span> <code>Radiobox</code></td><td><code>FormRadiobox.tsx</code> :49</td><td>라디오 그룹 필드.</td></tr>
+              <tr id="showcase-form-time-input"><td><span class="tag shared">shared</span> <code>TimeInput</code></td><td><code>FormTimeInput.tsx</code> :39</td><td>시간 입력 필드.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="showcase-fixtures">
+        <h2><span class="sec-num">4</span> 정적 픽스처 <span class="tag shared">shared</span></h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID · 파일</th><th class="col-l">내용</th></tr></thead>
+            <tbody>
+              <tr id="showcase-fixture-overview"><td><code>fixtures/overview.ts</code><br/><span class="tag shared">shared</span></td><td>샘플 링크 5개(대시보드/CRUD/폼/관리자/샘플 포트폴리오), 참고 링크 2개, 팀 <code>기획/개발/디자인/운영</code>, 우선순위 <code>일반/긴급</code>, 에디터 시드, 월 <code>9월~12월</code>, 완료 업무 [24,38,29,42]·진행 업무 [18,22,21,16], 팀별 행(기획 13/5, 개발 18/8, 운영 11/3), 사례 <code>Weekly Pulse</code>→dashboard, <code>Team Desk</code>→crud, <code>Access Review</code>→admin.</td></tr>
+              <tr id="showcase-fixture-work-items"><td><code>fixtures/workItems.ts</code><br/><span class="tag shared">shared</span></td><td>업무 6건, 구성원 3명(윤바다 admin/정한울/최가을), 상태 <code>대기/진행/완료</code>.</td></tr>
+              <tr id="showcase-fixture-sample-pdf"><td><code>fixtures/samplePdf.ts</code><br/><span class="tag shared">shared</span></td><td><code>samplePdfBytes</code>: 로컬 생성 2페이지 PDF 바이트. 네트워크 없음, same-origin worker.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="showcase-catalog">
+        <h2><span class="sec-num">5</span> 컴포넌트 카탈로그 33섹션 (코드 순서) <span class="tag shared">shared</span></h2>
+        <p><code>frontend-web/apps/showcase/src/features/catalog/catalogEntries.ts</code>의 평탄한 순서. 각 섹션은 <code>/component#{id}</code> 앵커와 <code>DocSection</code>(제목, <code>Props 및 사용 계약</code>, <code>동작 예시</code>, 코드블록)으로 구성된다. 코드블록은 Docs 파일의 <code>?raw</code> 소스를 표시하며 <code>구현 코드 · TSX</code>, <code>복사</code>, “코드를 복사했습니다.”/“복사할 수 없습니다. 코드를 선택해 복사해 주세요.”를 제공한다. 33개를 모두 나열하며 카테고리 필드는 없다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="col-s"># · id / label</th><th class="col-l">설명 · Docs 파일</th></tr></thead>
+            <tbody>
+              <tr class="catalog-entry" id="showcase-catalog-dataclass"><td><span class="tag shared">shared</span> 1 · <code>dataclass</code> — 데이터 클래스 (Data Class)</td><td>제출 폼과 안정 ID 목록을 useAppForm·useImmer로 구성하는 예제. AppFormDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-buttons"><td><span class="tag shared">shared</span> 2 · <code>buttons</code> — 버튼 (Button)</td><td>기본·보조·위험 동작의 크기와 처리 중 비활성 상태 비교. ButtonDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-icons"><td><span class="tag shared">shared</span> 3 · <code>icons</code> — 아이콘 (Icon)</td><td>기호 선택에 따라 텍스트 아이콘과 접근 가능 이름을 미리 보는 예제. IconDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-inputs"><td><span class="tag shared">shared</span> 4 · <code>inputs</code> — 입력 (Input)</td><td>한 줄 제어 입력에서 문구 길이와 검증 오류를 즉시 확인하는 예제. InputDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-textareas"><td><span class="tag shared">shared</span> 5 · <code>textareas</code> — 멀티라인 입력 (Textarea)</td><td>줄바꿈을 보존하는 여러 줄 입력과 실시간 문구 미리보기. TextareaDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-selects"><td><span class="tag shared">shared</span> 6 · <code>selects</code> — 선택 (Select)</td><td>제어형 네이티브 선택과 사용할 수 없는 옵션의 예제. SelectDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-checkboxes"><td><span class="tag shared">shared</span> 7 · <code>checkboxes</code> — 체크박스 (Checkbox)</td><td>개별 동의와 비활성 체크박스의 네이티브 상태 비교. CheckboxDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-checkbuttons"><td><span class="tag shared">shared</span> 8 · <code>checkbuttons</code> — 체크버튼 (CheckButton)</td><td>사각 표시와 aria-pressed로 상태를 전달하며 다시 누르면 해제되는 토글 예제. CheckButtonDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-radioboxes"><td><span class="tag shared">shared</span> 9 · <code>radioboxes</code> — 라디오박스 (Radiobox)</td><td>연결된 라디오 그룹에서 키보드로 우선순위 하나를 선택하는 예제. RadioboxDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-radiobuttons"><td><span class="tag shared">shared</span> 10 · <code>radiobuttons</code> — 라디오버튼 (RadioButton)</td><td>같은 이름을 가진 개별 라디오로 알림 채널 하나를 선택하는 예제. RadioButtonDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-switches"><td><span class="tag shared">shared</span> 11 · <code>switches</code> — 스위치 (Switch)</td><td>설정의 켜짐·꺼짐을 키보드와 포인터로 전환하는 예제. SwitchDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-number-inputs"><td><span class="tag shared">shared</span> 12 · <code>number-inputs</code> — 숫자 입력 (NumberInput)</td><td>빈 값과 소수를 원문 문자열로 유지하는 범위 입력의 예제. NumberInputDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-datetime-inputs"><td><span class="tag shared">shared</span> 13 · <code>datetime-inputs</code> — 날짜/시간 (Date/Time)</td><td>네이티브 날짜·시간 필드를 함께 편집하는 일정 예제. DateTimeDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-comboboxes"><td><span class="tag shared">shared</span> 14 · <code>comboboxes</code> — 콤보박스 (Combobox)</td><td>팀 이름 검색과 한글 입력 및 키보드 옵션 선택 예제. ComboboxDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-dropdowns"><td><span class="tag shared">shared</span> 15 · <code>dropdowns</code> — 드롭다운 (Dropdown)</td><td>메뉴 항목 선택과 Escape 이후 트리거 복귀를 확인하는 예제. DropdownDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-loading"><td><span class="tag shared">shared</span> 16 · <code>loading</code> — 로딩 (Loading)</td><td>로딩 표시의 노출과 해제를 직접 전환하는 예제. LoadingDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-alerts"><td><span class="tag shared">shared</span> 17 · <code>alerts</code> — 알림 (Alert)</td><td>유형별 모달형 알림의 명시적 확인과 본문 인라인 배너 비교. AlertDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-confirms"><td><span class="tag shared">shared</span> 18 · <code>confirms</code> — 확인 (Confirm)</td><td>취소 또는 명시적 확인으로 끝나는 안내·경고·위험 확인창의 예제. ConfirmDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-toasts"><td><span class="tag shared">shared</span> 19 · <code>toasts</code> — 토스트 (Toast)</td><td>여섯 위치에 단일 알림을 띄우고 닫는 네 가지 상태의 예제. ToastDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-tooltips"><td><span class="tag shared">shared</span> 20 · <code>tooltips</code> — 툴팁 (Tooltip)</td><td>호버와 키보드 포커스에서 보조 설명을 표시하는 예제. TooltipDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-badges"><td><span class="tag shared">shared</span> 21 · <code>badges</code> — 배지 (Badge)</td><td>상태 선택에 따른 중립·정보·성공·경고·오류 배지의 비교. BadgeDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-stats"><td><span class="tag shared">shared</span> 22 · <code>stats</code> — 통계 (Stat)</td><td>요약 기간에 따라 숫자와 보조 설명을 바꾸는 통계 예제. StatDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-skeletons"><td><span class="tag shared">shared</span> 23 · <code>skeletons</code> — 스켈레톤 (Skeleton)</td><td>콘텐츠가 도착하기 전과 후의 자리 표시 전환 예제. SkeletonDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-empties"><td><span class="tag shared">shared</span> 24 · <code>empties</code> — 빈 상태 (Empty)</td><td>데이터가 없을 때 안내와 복구 동작을 제공하는 예제. EmptyDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-cards"><td><span class="tag shared">shared</span> 25 · <code>cards</code> — 카드 (Card)</td><td>제목과 헤더 액션을 갖춘 카드에서 세부 정보를 펼치는 예제. CardDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-tables"><td><span class="tag shared">shared</span> 26 · <code>tables</code> — 테이블 (Table)</td><td>열 렌더러와 외부 제어로 채운 업무 표 및 빈 상태 비교. TableDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-pagination"><td><span class="tag shared">shared</span> 27 · <code>pagination</code> — 페이지네이션 (Pagination)</td><td>페이지 번호로 표시 행이 달라지고 양 끝에서 이동이 제한되는 예제. PaginationDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-tabs"><td><span class="tag shared">shared</span> 28 · <code>tabs</code> — 탭 (Tab)</td><td>방향키로 전환하는 관련 콘텐츠 패널 예제. TabDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-drawers"><td><span class="tag shared">shared</span> 29 · <code>drawers</code> — 드로어 (Drawer)</td><td>기본 패널과 네 방향의 슬라이드 진입·퇴장 및 접기 버튼 예제. DrawerDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-modals"><td><span class="tag shared">shared</span> 30 · <code>modals</code> — 모달 (Modal)</td><td>기본 모달과 세 크기 및 우상단 닫기 동작 비교. ModalDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-editors"><td><span class="tag shared">shared</span> 31 · <code>editors</code> — 리치 에디터 (EasyEditor)</td><td>제어 입력과 서식 미리보기·실행취소·초기화를 검사하는 예제. EasyEditorDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-easychart"><td><span class="tag shared">shared</span> 32 · <code>easychart</code> — 차트 (EasyChart)</td><td>기간과 계열의 값을 키보드·포인터로 탐색하는 Canvas 막대 차트 예제. EasyChartDocs.</td></tr>
+              <tr class="catalog-entry" id="showcase-catalog-pdfviewer"><td><span class="tag shared">shared</span> 33 · <code>pdfviewer</code> — PDF 뷰어 (PdfViewer)</td><td>로컬 PDF 페이지·확대·샘플 누락과 워커 해제를 살펴보는 예제. PdfViewerDocs.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">카탈로그 셸: 데스크톱 TOC “목차”, 모바일 <code>MobileTableOfContents</code> 바 “UI 컴포넌트”·버튼·Drawer “목차”. <code>TopButton</code> “맨 위로 이동”은 300px 이상 스크롤 시 표시. Toast 기본 문구 “데모 알림을 표시했습니다.”.</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

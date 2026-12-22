@@ -6,39 +6,39 @@ from dto.Common import CountedResponse, JsonPayload, PageQuery, SuccessResponse
 
 
 WorkStatus = Literal["ready", "pending", "running", "done", "failed"]
-DashboardSort = Literal["reg_dt_desc", "reg_dt_asc", "amt_desc", "amt_asc", "title_desc", "title_asc"]
+DashboardSort = Literal["reg_dt_desc", "reg_dt_asc", "amt_desc", "amt_asc", "data_nm_desc", "data_nm_asc"]
 
 
 class DashboardListQuery(PageQuery):
     q: str | None = None
-    status: str | None = None
+    statCd: str | None = None
     sort: str | None = None
 
 
 class DashboardWriteFields(JsonPayload):
-    description: str | None = None
-    amount: int | float | None = None
-    tags: str | list[str] | None = None
+    dataDesc: str | None = None
+    amt: int | float | None = None
+    tagJson: str | list[str] | None = None
 
 
 class DashboardPatchRequest(DashboardWriteFields):
-    title: str | None = None
-    status: str | None = None
+    dataNm: str | None = None
+    statCd: str | None = None
 
 
 class DashboardWriteRequest(DashboardWriteFields):
-    title: str
-    status: str
+    dataNm: str
+    statCd: str
 
 
 class DashboardItem(JsonPayload):
-    id: int
-    title: str
-    description: str
-    status: WorkStatus
-    amount: int | float
-    tags: str | list[str]
-    createdAt: str | None
+    dataNo: int
+    dataNm: str
+    dataDesc: str
+    statCd: WorkStatus
+    amt: int | float
+    tagJson: str | list[str]
+    regDt: str | None
 
 
 class DashboardListMeta(JsonPayload):
@@ -46,7 +46,7 @@ class DashboardListMeta(JsonPayload):
     size: int
     sort: DashboardSort
     q: str
-    status: str
+    statCd: str
     totalCount: int
 
 
@@ -65,14 +65,20 @@ class DashboardStatsItem(JsonPayload):
     amountSum: int | float
 
 
+class DashboardStatusSummaryItem(JsonPayload):
+    statCd: WorkStatus
+    count: int
+    amountSum: int | float
+
+
 class DashboardStatsResult(JsonPayload):
     totalCount: int
     totalAmount: int | float
-    statusSummaryList: list[DashboardStatsItem]
+    statusSummaryList: list[DashboardStatusSummaryItem]
 
 
 class DashboardDeleteResult(JsonPayload):
-    id: int
+    dataNo: int
 
 
 class DashboardItemResponse(SuccessResponse[DashboardItem]):

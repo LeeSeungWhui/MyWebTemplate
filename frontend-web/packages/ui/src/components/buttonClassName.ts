@@ -8,24 +8,35 @@
 /** 버튼 강조와 크기 옵션 */
 interface ButtonStyleOptions {
   /** 강조 색상 */
-  tone?: 'primary' | 'secondary' | 'danger';
+  tone?: 'primary' | 'secondary' | 'danger' | 'link' | 'choice';
   /** 높이와 글자 크기 */
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'segment';
   /** 호출자가 덧붙이는 클래스 */
   className?: string;
 }
 
-const toneClassMap: { primary: string; secondary: string; danger: string } = {
+const toneClassMap: { primary: string; secondary: string; danger: string; link: string; choice: string } = {
   primary: 'border-transparent bg-accent text-on-accent shadow-xs hover:bg-accent-hover',
   secondary:
     'border-control bg-surface text-content shadow-xs hover:border-accent/60 hover:bg-surface-subtle hover:text-accent aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-accent',
+  link: 'justify-start bg-transparent text-sm font-semibold text-accent underline-offset-[0.25rem] hover:underline',
+  choice:
+    'justify-center rounded-md border border-transparent bg-transparent px-1.5 text-xs font-medium hover:text-accent aria-pressed:border-accent-border aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-accent tablet:px-3 tablet:text-sm',
   danger: 'border-transparent bg-danger text-on-accent shadow-xs hover:bg-danger/90',
 };
 
-const sizeClassMap: { sm: string; md: string; lg: string } = {
-  sm: 'min-h-9 px-3 py-1.5 text-sm',
-  md: 'min-h-10 px-4 py-2 text-sm',
-  lg: 'min-h-12 px-6 py-2.5 text-base',
+const sizeClassMap: { sm: string; md: string; lg: string; segment: string } = {
+  segment: 'min-h-9 py-1.5',
+  sm: 'min-h-9 py-1.5',
+  md: 'min-h-10 py-2',
+  lg: 'min-h-12 py-2.5',
+};
+
+const spacingClassMap: { sm: string; md: string; lg: string; segment: string } = {
+  segment: 'px-2.5 text-sm tablet:px-3',
+  sm: 'px-3 text-sm',
+  md: 'px-4 text-sm',
+  lg: 'px-6 text-base',
 };
 
 /**
@@ -35,6 +46,6 @@ const sizeClassMap: { sm: string; md: string; lg: string } = {
  * @throws 없음
  */
 const buttonClassName = ({ tone = 'primary', size = 'md', className }: ButtonStyleOptions = {}): string =>
-  `inline-flex items-center justify-center gap-2 rounded-md border font-medium transition-colors duration-150 disabled:opacity-55 ${toneClassMap[tone]} ${sizeClassMap[size]} ${className ?? ''}`;
+  `inline-flex items-center gap-2 rounded-md transition-colors duration-150 disabled:opacity-55 ${toneClassMap[tone]} ${sizeClassMap[size]} ${tone !== 'choice' && tone !== 'link' ? `justify-center border font-medium ${spacingClassMap[size]}` : ''} ${className ?? ''}`;
 
 export { buttonClassName };

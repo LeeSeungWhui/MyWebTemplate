@@ -1,10 +1,11 @@
-"""The FastAPI-generated SDK contract and the public HTTP boundary stay in sync."""
+"""Pin the public HTTP surface independently of FastAPI's development docs."""
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import ANY, AsyncMock
 
 import pytest
+from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 
 from lib.Auth import AuthConfig, getCurrentUser
@@ -12,7 +13,66 @@ from service.DashboardService import ALLOWED_SORT_ORDER, DASHBOARD_STATUS_ORDER
 from service.SampleService import SAMPLE_ADMIN_ROLE_ORDER, SAMPLE_ADMIN_STATUS_ORDER
 
 
-CONTRACT_PATH = Path(__file__).resolve().parents[2] / "docs/contracts/api-v1.openapi.json"
+# Includes legacy aliases, samples and transaction routes in the test app only.
+PUBLIC_OPERATIONS = {
+    ("GET", "/healthz"): ("healthz_healthz_get", {200}),
+    ("GET", "/readyz"): ("readyz_readyz_get", {200, 503}),
+    ("POST", "/api/v1/auth/login"): ("login_api_v1_auth_login_post", {410}),
+    ("POST", "/api/v1/auth/refresh"): ("refresh_api_v1_auth_refresh_post", {410}),
+    ("POST", "/api/v1/auth/logout"): ("logout_api_v1_auth_logout_post", {410}),
+    ("POST", "/api/v1/auth/signup"): ("signup_api_v1_auth_signup_post", {201, 400, 403, 409, 422, 429, 500, 503}),
+    ("POST", "/api/v1/auth/passwordResetRequest"): (
+        "requestPasswordReset_api_v1_auth_passwordResetRequest_post", {200, 400, 403, 422, 429, 500, 503}),
+    ("POST", "/api/v1/auth/passwordReset/request"): (
+        "requestPasswordReset_api_v1_auth_passwordReset_request_post", {200, 400, 403, 422, 429, 500, 503}),
+    ("POST", "/api/v1/auth/password-reset/request"): (
+        "requestPasswordReset_api_v1_auth_password_reset_request_post", {200, 400, 403, 422, 429, 500, 503}),
+    ("POST", "/api/v1/auth/passwordResetComplete"): (
+        "completePasswordReset_api_v1_auth_passwordResetComplete_post", {200, 400, 403, 422, 500, 503}),
+    ("POST", "/api/v1/auth/password-reset/complete"): (
+        "completePasswordReset_api_v1_auth_password_reset_complete_post", {200, 400, 403, 422, 500, 503}),
+    ("POST", "/api/v1/auth/password-change"): (
+        "changePassword_api_v1_auth_password_change_post", {200, 400, 401, 403, 422, 429, 500, 503}),
+    ("GET", "/api/v1/auth/me"): ("me_api_v1_auth_me_get", {200, 401, 503}),
+    ("POST", "/api/v1/auth/app/login"): ("appLogin_api_v1_auth_app_login_post", {200, 400, 401, 422, 429, 503}),
+    ("POST", "/api/v1/auth/app/refresh"): ("appRefresh_api_v1_auth_app_refresh_post", {200, 400, 401, 422, 503}),
+    ("POST", "/api/v1/auth/app/logout"): ("appLogout_api_v1_auth_app_logout_post", {204, 400, 422, 503}),
+    ("GET", "/api/v1/dashboard"): ("listDataTemplates_api_v1_dashboard_get", {200, 401, 422, 503}),
+    ("POST", "/api/v1/dashboard"): ("createDataTemplate_api_v1_dashboard_post", {201, 400, 401, 409, 422, 500, 503}),
+    ("GET", "/api/v1/dashboard/stats"): ("dataTemplateStats_api_v1_dashboard_stats_get", {200, 401, 503}),
+    ("GET", "/api/v1/dashboard/{dataNo}"): (
+        "getDataTemplateDetail_api_v1_dashboard__dataNo__get", {200, 401, 404, 422, 503}),
+    ("POST", "/api/v1/dashboard/{dataNo}/update"): (
+        "updateDataTemplate_api_v1_dashboard__dataNo__update_post", {200, 400, 401, 404, 422, 503}),
+    ("POST", "/api/v1/dashboard/{dataNo}/delete"): (
+        "deleteDataTemplate_api_v1_dashboard__dataNo__delete_post", {200, 401, 404, 415, 422, 503}),
+    ("GET", "/api/v1/profile/me"): ("getMyProfile_api_v1_profile_me_get", {200, 401, 404, 503}),
+    ("POST", "/api/v1/profile/me/update"): (
+        "updateMyProfile_api_v1_profile_me_update_post", {200, 400, 401, 404, 422, 503}),
+    ("GET", "/api/v1/sample/overview"): ("getSampleOverview_api_v1_sample_overview_get", {200, 503}),
+    ("GET", "/api/v1/sample/dashboard"): ("getSampleDashboard_api_v1_sample_dashboard_get", {200, 503}),
+    ("GET", "/api/v1/sample/tasks"): ("listSampleTasks_api_v1_sample_tasks_get", {200, 422, 503}),
+    ("POST", "/api/v1/sample/tasks"): ("createSampleTask_api_v1_sample_tasks_post", {201, 400, 409, 422, 500, 503}),
+    ("GET", "/api/v1/sample/tasks/{taskId}"): ("getSampleTaskDetail_api_v1_sample_tasks__taskId__get", {200, 404, 422, 503}),
+    ("POST", "/api/v1/sample/tasks/{taskId}/update"): (
+        "updateSampleTask_api_v1_sample_tasks__taskId__update_post", {200, 400, 404, 422, 503}),
+    ("POST", "/api/v1/sample/tasks/{taskId}/delete"): (
+        "deleteSampleTask_api_v1_sample_tasks__taskId__delete_post", {200, 403, 404, 415, 422, 503}),
+    ("GET", "/api/v1/sample/forms/meta"): ("getSampleFormMeta_api_v1_sample_forms_meta_get", {200, 503}),
+    ("POST", "/api/v1/sample/forms"): ("submitSampleForm_api_v1_sample_forms_post", {201, 400, 409, 422, 500, 503}),
+    ("GET", "/api/v1/sample/admin/users"): ("listSampleAdminUsers_api_v1_sample_admin_users_get", {200, 422, 503}),
+    ("POST", "/api/v1/sample/admin/users"): (
+        "createSampleAdminUser_api_v1_sample_admin_users_post", {201, 400, 409, 422, 500, 503}),
+    ("POST", "/api/v1/sample/admin/users/{userId}/update"): (
+        "updateSampleAdminUser_api_v1_sample_admin_users__userId__update_post", {200, 400, 404, 422, 503}),
+    ("GET", "/api/v1/sample/admin/settings"): ("getSampleAdminSettings_api_v1_sample_admin_settings_get", {200, 503}),
+    ("POST", "/api/v1/sample/admin/settings/update"): (
+        "updateSampleAdminSettings_api_v1_sample_admin_settings_update_post", {200, 400, 422, 503}),
+    ("POST", "/api/v1/transaction/test/single"): (
+        "testSingle_api_v1_transaction_test_single_post", {200, 401, 500, 503}),
+    ("POST", "/api/v1/transaction/test/unique-violation"): (
+        "testUniqueViolation_api_v1_transaction_test_unique_violation_post", {200, 401, 409, 500}),
+}
 
 
 def resolveSchema(document, schema):
@@ -21,19 +81,31 @@ def resolveSchema(document, schema):
     return schema
 
 
-def testOpenapiContractMatchesNativeAppAndHttpEndpoint():
+def testOpenapiContractMatchesNativeAppAndHttpEndpoint(publicApiClient):
     from server import app
 
     schema = app.openapi()
-    assert schema == json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
+    operations = {
+        (method.upper(), path): (operation["operationId"], set(map(int, operation["responses"])))
+        for path, methods in schema["paths"].items()
+        for method, operation in methods.items()
+    }
+    assert operations == PUBLIC_OPERATIONS
+    # Check mounted routes too: a cached schema can miss changes or hide duplicates.
+    registered = {}
+    for route in iter_route_contexts(app.routes):
+        if not isinstance(route.original_route, APIRoute) or (route.path or "").startswith("/__test__/"):
+            continue
+        for method in route.methods or ():
+            key = (method, route.path)
+            assert key not in registered, key
+            registered[key] = (route.unique_id, {route.status_code or 200, *map(int, route.responses)})
+    assert registered == PUBLIC_OPERATIONS
     assert {"url": "http://127.0.0.1:4101"} in schema["servers"]
-    client = TestClient(app)
-    try:
-        response = client.get("/openapi.json")
-    finally:
-        client.close()
+    response = publicApiClient.get("/openapi.json")
     assert response.status_code == 200
     assert response.json() == schema
+    assert publicApiClient.get("/healthz").status_code == 200
 
 
 def testOpenapiProtectedRoutesAndWireModels():
@@ -43,7 +115,33 @@ def testOpenapiProtectedRoutesAndWireModels():
     paths = document["paths"]
     components = document["components"]["schemas"]
     assert not {"HTTPValidationError", "ValidationError"} & components.keys()
-    assert components["DashboardItem"]["properties"]["status"]["enum"] == list(DASHBOARD_STATUS_ORDER)
+    assert components["DashboardItem"]["properties"]["statCd"]["enum"] == list(DASHBOARD_STATUS_ORDER)
+    assert set(components["DashboardItem"]["required"]) == {
+        "dataNo", "dataNm", "dataDesc", "statCd", "amt", "tagJson", "regDt",
+    }
+    assert set(components["DashboardDeleteResult"]["properties"]) == {"dataNo"}
+    assert set(components["DashboardWriteRequest"]["required"]) == {"dataNm", "statCd"}
+    for name in ("DashboardWriteRequest", "DashboardPatchRequest"):
+        assert set(components[name]["properties"]) == {"dataNm", "statCd", "dataDesc", "amt", "tagJson"}
+    for owner, row, key in (
+        ("SampleDashboardResult", "DashboardStatsItem", "status"),
+        ("DashboardStatsResult", "DashboardStatusSummaryItem", "statCd"),
+    ):
+        ref = components[owner]["properties"]["statusSummaryList"]["items"]["$ref"]
+        assert ref == f"#/components/schemas/{row}"
+        assert set(components[row]["properties"]) == {key, "count", "amountSum"}
+    dashboard = paths["/api/v1/dashboard"]
+    assert {p["name"] for p in dashboard["get"]["parameters"] if p["in"] == "query"} == {
+        "q", "statCd", "size", "page", "sort",
+    }
+    for suffix, method in (("", "get"), ("/update", "post"), ("/delete", "post")):
+        operation = paths["/api/v1/dashboard/{dataNo}" + suffix][method]
+        assert [p["name"] for p in operation["parameters"] if p["in"] == "path"] == ["dataNo"]
+    delete = paths["/api/v1/dashboard/{dataNo}/delete"]["post"]
+    assert "requestBody" not in delete
+    unsupported = delete["responses"]["415"]
+    assert unsupported["headers"]["Cache-Control"]["schema"]["example"] == "no-store"
+    assert unsupported["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
     assert components["DashboardListMeta"]["properties"]["sort"]["enum"] == list(ALLOWED_SORT_ORDER)
     assert components["SampleAdminUserItem"]["properties"]["role"]["enum"] == list(SAMPLE_ADMIN_ROLE_ORDER)
     assert components["SampleAdminUserItem"]["properties"]["status"]["enum"] == list(SAMPLE_ADMIN_STATUS_ORDER)
@@ -51,7 +149,7 @@ def testOpenapiProtectedRoutesAndWireModels():
     requestRoutes = {
         ("/api/v1/profile/me/update", "post"): ("ProfileUpdateRequest", 200),
         ("/api/v1/dashboard", "post"): ("DashboardWriteRequest", 201),
-        ("/api/v1/dashboard/{dataId}/update", "post"): ("DashboardPatchRequest", 200),
+        ("/api/v1/dashboard/{dataNo}/update", "post"): ("DashboardPatchRequest", 200),
         ("/api/v1/auth/app/login", "post"): ("AuthAppLoginRequest", 200),
         ("/api/v1/auth/signup", "post"): ("AuthSignupRequest", 201),
         ("/api/v1/auth/password-change", "post"): ("PasswordChangeRequest", 200),
@@ -122,7 +220,7 @@ def testInvalidBodiesStayMaskedAndKeepLegacyCodes(monkeypatch):
         ("POST", "/api/v1/auth/app/login", {"username": "fixture", "password": marker, "rememberMe": 1}, "AUTH_422_INVALID_INPUT"),
         ("POST", "/api/v1/auth/password-reset/complete", {"token": marker, "newPassword": []}, "AUTH_422_INVALID_INPUT"),
         ("POST", "/api/v1/profile/me/update", {"notifyEmail": 1, marker: True}, "AUTH_422_INVALID_INPUT"),
-        ("POST", "/api/v1/dashboard", {"title": marker, "status": "ready", "amount": True}, "DASH_422_INVALID_INPUT"),
+        ("POST", "/api/v1/dashboard", {"dataNm": marker, "statCd": "ready", "amt": True}, "DASH_422_INVALID_INPUT"),
         ("POST", "/api/v1/sample/tasks", {"title": marker, "status": "ready", "amount": "1"}, "SAMPLE_422_INVALID_INPUT"),
     )
     try:
@@ -153,6 +251,79 @@ def publicApiClient():
         yield client
     finally:
         client.close()
+
+
+def assertSuccess(response, status, expected):
+    assert response.status_code == status
+    body = response.json()
+    assert body["status"] is True
+    assert isinstance(body["message"], str) and body["message"]
+    assert body["requestId"] == response.headers["X-Request-Id"]
+    assert response.headers["Cache-Control"] == "no-store"
+    assert body["result"] == expected
+
+
+def testDashboardWireResults(publicApiClient, monkeypatch):
+    from server import app
+    from service import DashboardService
+
+    monkeypatch.setitem(app.dependency_overrides, getCurrentUser, lambda: SimpleNamespace(username="fixture"))
+    item = {"dataNo": 1, "dataNm": "업무", "dataDesc": "", "statCd": "ready",
+            "amt": 3, "tagJson": ["test"], "regDt": None}
+    query = {"q": "한글 & ?", "statCd": "ready", "page": 2, "size": 1, "sort": "data_nm_asc"}
+    listing = AsyncMock(return_value={**query, "total": 2, "dataTemplateList": [item]})
+    detail = AsyncMock(return_value=item)
+    create = AsyncMock(return_value=item)
+    monkeypatch.setattr(DashboardService, "listDataTemplates", listing)
+    monkeypatch.setattr(DashboardService, "getDataTemplateDetail", detail)
+    monkeypatch.setattr(DashboardService, "createDataTemplate", create)
+    path = "/api/v1/dashboard"
+    response = publicApiClient.get(path, params=query)
+    assertSuccess(response, 200, {"dataTemplateList": [item], "listMetaObj": {**query, "totalCount": 2}})
+    assert response.json()["count"] == 2
+    listing.assert_awaited_once_with(userId="fixture", **query)
+    assertSuccess(publicApiClient.get(path + "/1"), 200, item)
+    detail.assert_awaited_once_with(1, userId="fixture")
+    payload = {"dataNm": "업무", "statCd": "ready", "amt": 3, "tagJson": ["test"]}
+    assertSuccess(publicApiClient.post(path, json=payload, headers={"Idempotency-Key": "task-001"}), 201, item)
+    create.assert_awaited_once_with({**payload, "dataDesc": None}, userId="fixture", idempotencyKey="task-001", scope=ANY)
+
+
+def testProfileWireResultsPreservePartialUpdates(publicApiClient, monkeypatch):
+    from server import app
+    from service import ProfileService
+
+    user = SimpleNamespace(username="fixture")
+    monkeypatch.setitem(app.dependency_overrides, getCurrentUser, lambda: user)
+    profile = {"userNo": 1, "userId": "fixture", "userNm": None, "userEml": None, "roleCd": None,
+               "notifyEmail": True, "notifySms": True, "notifyPush": False}
+    updated = {**profile, "notifySms": False}
+    update = AsyncMock(return_value=updated)
+    monkeypatch.setattr(ProfileService, "getMyProfile", AsyncMock(return_value=profile))
+    monkeypatch.setattr(ProfileService, "updateMyProfile", update)
+    path = "/api/v1/profile/me"
+    assertSuccess(publicApiClient.get(path), 200, profile)
+    assertSuccess(publicApiClient.post(path + "/update", json={"notifySms": False}), 200, updated)
+    update.assert_awaited_once_with(user, {"notifySms": False})
+
+
+def testAppAuthWireResultsAndEmptyLogout(publicApiClient, monkeypatch):
+    from router import AuthRouter
+    from service import AuthService
+
+    result = {"accessToken": "fixture-access", "refreshToken": "fixture-refresh",
+              "tokenType": "bearer", "expiresIn": 60, "refreshExpiresIn": 120}
+    revoke = AsyncMock()
+    monkeypatch.setattr(AuthRouter, "reserveRateLimit", AsyncMock(return_value=(None, None)))
+    monkeypatch.setattr(AuthService, "login", AsyncMock(return_value={"token": {**result, "private": True}}))
+    monkeypatch.setattr(AuthService, "revokeRefreshToken", revoke)
+    path = "/api/v1/auth/app"
+    response = publicApiClient.post(path + "/login", json={"username": "fixture", "password": "synthetic-pass"})
+    assertSuccess(response, 200, result)
+    assert "Set-Cookie" not in response.headers
+    logout = publicApiClient.post(path + "/logout", json={"refreshToken": "fixture-refresh"})
+    assert logout.status_code == 204 and logout.content == b""
+    revoke.assert_awaited_once_with("fixture-refresh")
 
 
 def assertErrorEnvelope(response, status, code):

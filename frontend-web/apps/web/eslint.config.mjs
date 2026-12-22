@@ -7,8 +7,13 @@
 
 import { typedRules } from '@myweb/eslint-runner';
 
+const restrictedZod = {
+  group: ['zod', 'zod/**'],
+  message: 'Import zod from src/lib/schema.ts in input modules only (strict CSP).',
+};
+
 export default [
-  { ignores: ['src/routeTree.gen.ts', 'src/router.d.ts', 'src/lib/api/generated/**'] },
+  { ignores: ['src/routeTree.gen.ts', 'src/router.d.ts'] },
   typedRules(import.meta.dirname),
   {
     files: ['src/**/*.{ts,tsx}', 'tests/**/*.{ts,tsx,mjs}'],
@@ -17,7 +22,24 @@ export default [
       'no-restricted-imports': [
         'error',
         {
-          patterns: [{ group: ['zod', 'zod/**'], message: 'Import z from src/lib/schema.ts (strict CSP).' }],
+          patterns: [restrictedZod],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/**/*.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            restrictedZod,
+            {
+              regex: '(?:^|/)lib/schema(?:\\.[jt]s)?$',
+              message: 'Import a named input validator from a non-TSX input module, not the Zod entrypoint.',
+            },
+          ],
         },
       ],
     },

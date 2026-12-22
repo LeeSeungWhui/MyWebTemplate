@@ -44,15 +44,15 @@ const AuthScreen = ({ title, description, links, children }: AuthScreenProps): J
     <main
       id="main-content"
       tabIndex={-1}
-      className="mx-auto grid w-full max-w-shell content-center justify-items-center px-5 py-10 tablet:min-h-[calc(100dvh-var(--spacing-header))] tablet:px-8"
+      className="mx-auto grid w-full max-w-shell content-center justify-items-center px-4 py-5 tablet:min-h-[calc(100dvh-var(--spacing-header))] tablet:px-8"
     >
-      <div className={`grid w-full max-w-[27.5rem] gap-5 p-5 tablet:p-7 ${surfaceClassName}`}>
-        <div className="grid gap-2 wrap-break-word break-keep">
-          <h1 className="text-heading font-semibold">{title}</h1>
-          <p className="text-muted">{description}</p>
+      <div className={`grid w-full min-w-0 max-w-[27.5rem] gap-4 p-5 tablet:p-6 ${surfaceClassName}`}>
+        <div className="grid gap-1.5 wrap-anywhere break-keep">
+          <h1 className="text-heading font-bold">{title}</h1>
+          <p className="text-sm leading-relaxed text-muted">{description}</p>
         </div>
         {children}
-        <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-3 text-sm font-medium text-accent [&_a]:py-1 [&_a]:underline [&_a]:decoration-accent/40 [&_a]:underline-offset-[0.25rem]">
+        <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-line pt-3 text-sm font-medium text-accent [&_a]:py-2 [&_a]:underline [&_a]:decoration-accent/40 [&_a]:underline-offset-[0.25rem] hover:[&_a]:decoration-accent">
           {links}
         </div>
       </div>

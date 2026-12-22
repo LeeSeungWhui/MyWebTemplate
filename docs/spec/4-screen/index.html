@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>전체 화면 목록 (28화면) — 4. 화면설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="4-screen">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>전체 화면 목록 (28화면/상태)</h1>
+          <p class="page-sub">Core Web 8화면(<code>SCR-01~08</code>) · 별도 호스트 Showcase 9화면(<code>SCR-09~17</code>) · Expo App 11화면/상태(<code>SCR-18~28</code>)의 현행 동작 명세</p>
+        </div>
+        <span class="status-badge" data-status="review">Stage 1 검토중</span>
+      </div>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">1</span> Core Web 화면 (8 URL)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>화면 ID</th><th>화면명</th><th>URL</th><th>Fidelity</th><th>접근 권한</th><th>구현설계 연결</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>SCR-01</code></td>
+                <td><a href="./scr-01-landing.html#scr-01"><strong>공개 랜딩</strong></a></td>
+                <td><code>/</code></td>
+                <td>현행 기준 (<code>as-is</code>)</td>
+                <td>전체 (HTTP 200, 자동 리다이렉트 없음)</td>
+                <td><a href="../5-screen-impl/scr-01-landing.html">5. 구현설계</a></td>
+              </tr>
+              <tr>
+                <td><code>SCR-02</code></td>
+                <td><a href="./scr-02-auth.html#scr-02"><strong>로그인</strong></a></td>
+                <td><code>/login</code></td>
+                <td>현행 기준 (<code>as-is</code>)</td>
+                <td>게스트 (회원 가드 없음)</td>
+                <td><a href="../5-screen-impl/scr-02-auth.html">5. 구현설계</a></td>
+              </tr>
+              <tr>
+                <td><code>SCR-03</code></td>
+                <td><a href="./scr-02-auth.html#scr-03"><strong>회원가입</strong></a></td>
+                <td><code>/signup</code></td>
+                <td>현행 기준 (<code>as-is</code>)</td>
+                <td>게스트</td>
+                <td><a href="../5-screen-impl/scr-02-auth.html">5. 구현설계</a></td>
+              </tr>
+              <tr>
+                <td><code>SCR-04</code></td>
+                <td><a href="./scr-02-auth.html#scr-04"><strong>비밀번호 재설정 요청</strong></a></td>
+                <td><code>/forgot-password</code></td>
+                <td>현행 기준 (<code>as-is</code>)</td>
+                <td>게스트</td>
+                <td><a href="../5-screen-impl/scr-02-auth.html">5. 구현설계</a></td>
+              </tr>
+              <tr>
+                <td><code>SCR-05</code></td>
+                <td><a href="./scr-02-auth.html#scr-05"><strong>비밀번호 재설정 완료</strong></a></td>
+                <td><code>/reset-password</code></td>
+                <td>현행 기준 (<code>as-is</code>)</td>
+                <td>유효 재설정 토큰 보유자</td>
+                <td><a href="../5-screen-impl/scr-02-auth.html">5. 구현설계</a></td>
+              </tr>
+              <tr>
+                <td><code>SCR-06</code></td>
+                <td><a href="./scr-03-dashboard.html#scr-06"><strong>대시보드 요약</strong></a></td>
+                <td><code>/dashboard</code></td>
+                <td>현행 기준 (<code>as-is</code>)</td>
+                <td>로그인 사용자 (<code>/_protected</code>)</td>
+                <td><a href="../5-screen-impl/scr-03-dashboard.html">5. 구현설계</a></td>
+              </tr>
+              <tr>
+                <td><code>SCR-07</code></td>
+                <td><a href="./scr-04-tasks.html#scr-07"><strong>업무 목록 · CRUD</strong></a></td>
+                <td><code>/dashboard/tasks</code></td>
+                <td>현행 기준 (<code>as-is</code>)</td>
+                <td>로그인 사용자 (<code>/_protected</code>)</td>
+                <td><a href="../5-screen-impl/scr-04-tasks.html">5. 구현설계</a></td>
+              </tr>
+              <tr>
+                <td><code>SCR-08</code></td>
+                <td><a href="./scr-05-settings.html#scr-08"><strong>설정 (프로필 · 알림 · 비밀번호)</strong></a></td>
+                <td><code>/dashboard/settings</code></td>
+                <td>현행 기준 (<code>as-is</code>)</td>
+                <td>로그인 사용자 (<code>/_protected</code>)</td>
+                <td><a href="../5-screen-impl/scr-05-settings.html">5. 구현설계</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">2</span> Showcase 앱 화면 (별도 호스트 · 9 URL)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>화면 ID</th><th>화면명</th><th>URL (Showcase Origin)</th><th>Fidelity</th><th>데이터 원천</th><th>구현설계 연결</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>SCR-09</code></td><td><a href="./scr-06-showcase.html#scr-09"><strong>Showcase 홈</strong></a></td><td><code>/</code></td><td>현행 기준 (<code>as-is</code>)</td><td>정적 픽스처</td><td><a href="../5-screen-impl/scr-06-showcase.html">5. 구현설계</a></td></tr>
+              <tr><td><code>SCR-10</code></td><td><a href="./scr-06-showcase.html#scr-10"><strong>UI 컴포넌트 카탈로그</strong></a></td><td><code>/component</code></td><td>현행 기준 (<code>as-is</code>)</td><td>정적 픽스처·로컬 코드</td><td><a href="../5-screen-impl/scr-06-showcase.html">5. 구현설계</a></td></tr>
+              <tr><td><code>SCR-11</code></td><td><a href="./scr-06-showcase.html#scr-11"><strong>적용 사례 (포트폴리오)</strong></a></td><td><code>/portfolio</code></td><td>현행 기준 (<code>as-is</code>)</td><td>정적 픽스처</td><td><a href="../5-screen-impl/scr-06-showcase.html">5. 구현설계</a></td></tr>
+              <tr><td><code>SCR-12</code></td><td><a href="./scr-06-showcase.html#scr-12"><strong>샘플 허브</strong></a></td><td><code>/sample</code></td><td>현행 기준 (<code>as-is</code>)</td><td>정적 픽스처</td><td><a href="../5-screen-impl/scr-06-showcase.html">5. 구현설계</a></td></tr>
+              <tr><td><code>SCR-13</code></td><td><a href="./scr-06-showcase.html#scr-13"><strong>샘플 CRUD</strong></a></td><td><code>/sample/crud</code></td><td>현행 기준 (<code>as-is</code>)</td><td>메모리 정적 픽스처</td><td><a href="../5-screen-impl/scr-06-showcase.html">5. 구현설계</a></td></tr>
+              <tr><td><code>SCR-14</code></td><td><a href="./scr-06-showcase.html#scr-14"><strong>샘플 폼</strong></a></td><td><code>/sample/form</code></td><td>현행 기준 (<code>as-is</code>)</td><td>메모리 정적 픽스처</td><td><a href="../5-screen-impl/scr-06-showcase.html">5. 구현설계</a></td></tr>
+              <tr><td><code>SCR-15</code></td><td><a href="./scr-06-showcase.html#scr-15"><strong>샘플 대시보드</strong></a></td><td><code>/sample/dashboard</code></td><td>현행 기준 (<code>as-is</code>)</td><td>메모리 정적 픽스처</td><td><a href="../5-screen-impl/scr-06-showcase.html">5. 구현설계</a></td></tr>
+              <tr><td><code>SCR-16</code></td><td><a href="./scr-06-showcase.html#scr-16"><strong>샘플 관리자</strong></a></td><td><code>/sample/admin</code></td><td>현행 기준 (<code>as-is</code>)</td><td>메모리 정적 픽스처</td><td><a href="../5-screen-impl/scr-06-showcase.html">5. 구현설계</a></td></tr>
+              <tr><td><code>SCR-17</code></td><td><a href="./scr-06-showcase.html#scr-17"><strong>샘플 포트폴리오</strong></a></td><td><code>/sample/portfolio</code></td><td>현행 기준 (<code>as-is</code>)</td><td>정적 픽스처</td><td><a href="../5-screen-impl/scr-06-showcase.html">5. 구현설계</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">3</span> Expo App 화면/상태 (별도 코드베이스 · 11 화면/상태)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>화면 ID</th><th>화면/상태</th><th>라우트</th><th>Fidelity</th><th>주요 API</th><th>구현설계 연결</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>SCR-18</code></td><td><a href="./app.html#scr-18"><strong>홈</strong></a></td><td><code>main</code></td><td>현행 기준 (<code>as-is</code>)</td><td>로그아웃(7)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+              <tr><td><code>SCR-19</code></td><td><a href="./app.html#scr-19"><strong>로그인</strong></a></td><td><code>login</code></td><td>현행 기준 (<code>as-is</code>)</td><td>앱 로그인(4) → me(6)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+              <tr><td><code>SCR-20</code></td><td><a href="./app.html#scr-20"><strong>회원가입</strong></a></td><td><code>signup</code></td><td>현행 기준 (<code>as-is</code>)</td><td>회원가입(1)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+              <tr><td><code>SCR-21</code></td><td><a href="./app.html#scr-21"><strong>비밀번호 찾기</strong></a></td><td><code>forgot</code></td><td>현행 기준 (<code>as-is</code>)</td><td>재설정 요청(2)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+              <tr><td><code>SCR-22</code></td><td><a href="./app.html#scr-22"><strong>비밀번호 재설정</strong></a></td><td><code>reset</code></td><td>현행 기준 (<code>as-is</code>)</td><td>재설정 완료(3)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+              <tr><td><code>SCR-23</code></td><td><a href="./app.html#scr-23"><strong>요약 (대시보드 탭)</strong></a></td><td><code>workspace</code> 요약</td><td>현행 기준 (<code>as-is</code>)</td><td>통계(8), 목록(9)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+              <tr><td><code>SCR-24</code></td><td><a href="./app.html#scr-24"><strong>내 업무 목록</strong></a></td><td><code>workspace</code> 내 업무</td><td>현행 기준 (<code>as-is</code>)</td><td>목록(9)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+              <tr><td><code>SCR-25</code></td><td><a href="./app.html#scr-25"><strong>업무 등록·상세·수정</strong></a></td><td><code>workspace</code> 편집기</td><td>현행 기준 (<code>as-is</code>)</td><td>상세(10), 등록(11), 수정(12), 삭제(13)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+              <tr><td><code>SCR-26</code></td><td><a href="./app.html#scr-26"><strong>설정</strong></a></td><td><code>workspace</code> 설정</td><td>현행 기준 (<code>as-is</code>)</td><td>프로필(14), 수정(15)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+              <tr><td><code>SCR-27</code></td><td><a href="./app.html#scr-27"><strong>컴포넌트 카탈로그</strong></a></td><td><code>component</code></td><td>현행 기준 (<code>as-is</code>)</td><td>없음(정적)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+              <tr><td><code>SCR-28</code></td><td><a href="./app.html#scr-28"><strong>로그인 상태 확인 overlay</strong></a></td><td>게이트 Modal</td><td>현행 기준 (<code>as-is</code>)</td><td>리프레시(5), me(6), 로그아웃(7)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">4</span> 공통 설계 기준</h2>
+        <div class="callout info">
+          <strong>Fidelity:</strong> 모든 화면은 현행 기준(<code>as-is</code>)이며 제공된 Figma가 없어 기존 화면과 디자인이 기준이다. PNG 파일명은 엄격히 <code>&lt;scr-id&gt;-&lt;state&gt;.png</code>(예: <code>scr-02-default.png</code>)를 사용한다. 현재 <code>4-screen/img/</code>는 비어 있어 모든 캡처 자리에 <code>.screen-image-placeholder</code>를 렌더하며 번호 콜아웃 표식은 사용하지 않는다.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">기준</th><th class="col-l">세부</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>뷰포트·테마</td><td>320 / 768 / 1280 / 1468px, 라이트·다크(자동·라이트·다크 3상태), 키보드 및 한글 IME. 헤더 최소 4rem, 인증 카드 최대 27.5rem 중앙 정렬.</td></tr>
+              <tr><td>상태 구분</td><td>“데이터 없음”과 “검색 결과 없음”을 구분하고 실패 시에도 입력 초안을 유지한다. WCAG AA를 양 테마에서 만족한다.</td></tr>
+              <tr><td>App 증거 한계</td><td>Expo Web 미리보기(<code>127.0.0.1:4100</code>)는 웹 미리보기이며 네이티브 증거가 아니다. App 캡처는 이 제한을 라벨로 표기한다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

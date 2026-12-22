@@ -2,6 +2,7 @@ import asyncio
 import math
 import os
 import sys
+from contextlib import AsyncExitStack
 from pathlib import Path
 
 import pytest
@@ -15,39 +16,38 @@ if baseDir not in sys.path:
 def testDashboardPartialUpdatePayloadUsesPresenceFlags():
     from service import DashboardService
 
-    statusPatch = DashboardService.buildUpdatePayload({"status": "done"})
-    titlePatch = DashboardService.buildUpdatePayload({"title": "새 제목"})
+    statusPatch = DashboardService.buildUpdatePayload({"statCd": "done"})
+    titlePatch = DashboardService.buildUpdatePayload({"dataNm": "새 제목"})
 
     assert statusPatch == {
-        "setTitle": False,
-        "title": None,
-        "setDescription": False,
-        "description": None,
-        "setStatus": True,
-        "status": "done",
-        "setAmount": False,
-        "amount": None,
-        "setTags": False,
-        "tags": None,
+        "setDataNm": False,
+        "dataNm": None,
+        "setDataDesc": False,
+        "dataDesc": None,
+        "setStatCd": True,
+        "statCd": "done",
+        "setAmt": False,
+        "amt": None,
+        "setTagJson": False,
+        "tagJson": None,
     }
-    assert titlePatch["setTitle"] is True
-    assert titlePatch["title"] == "새 제목"
-    assert titlePatch["setStatus"] is False
-    assert titlePatch["status"] is None
+    assert titlePatch["setDataNm"] is True
+    assert titlePatch["dataNm"] == "새 제목"
+    assert titlePatch["setStatCd"] is False
+    assert titlePatch["statCd"] is None
 
 
 def testDashboardUpdateSqlKeepsOmittedColumnsAndOwnerScope():
     queryText = (Path(baseDir) / "query" / "dashboard.sql").read_text(encoding="utf-8")
 
-    assert "CASE WHEN :setTitle THEN :title ELSE DATA_NM END" in queryText
-    assert "CASE WHEN :setStatus THEN :status ELSE STAT_CD END" in queryText
-    assert "CASE WHEN :setTags THEN :tags ELSE TAG_JSON END" in queryText
+    assert "CASE WHEN :setDataNm THEN :dataNm ELSE DATA_NM END" in queryText
+    assert "CASE WHEN :setStatCd THEN :statCd ELSE STAT_CD END" in queryText
+    assert "CASE WHEN :setTagJson THEN :tagJson ELSE TAG_JSON END" in queryText
     assert "AND USER_ID = :userId" in queryText
     assert "dashboard.findCreatedCandidate" not in queryText
     assert 'RETURNING DATA_NO AS "dataNo"' in queryText
     assert 'dashboard.deleteReturning' in queryText
     assert 'SELECT CHANGES() AS "affectedRows"' in queryText
-    assert 'SELECT ROW_COUNT() AS "affectedRows"' in queryText
 
 
 def testProfileNotificationPayloadUsesIndependentPresenceFlags():
@@ -96,9 +96,9 @@ def testDashboardRowNormalizesNullableContractFields():
         }
     )
 
-    assert result["description"] == ""
-    assert result["amount"] == 0
-    assert result["tags"] == "[]"
+    assert result["dataDesc"] == ""
+    assert result["amt"] == 0
+    assert result["tagJson"] == "[]"
 
 
 @pytest.mark.parametrize("rawAmount", [float("nan"), float("inf"), float("-inf")])
@@ -125,13 +125,13 @@ def testDashboardDeleteRejectsZeroAffectedRows(monkeypatch):
             return False
 
     class FakeDb:
-        databaseUrl = "sqlite:///:memory:"
+        dialectName = "sqlite"
         def transaction(self, **kwargs):
             return FakeTransaction()
 
         async def executeQuery(self, queryName, binds):
             assert queryName == "dashboard.delete"
-            assert binds == {"id": 77, "userId": "demo@demo.demo"}
+            assert binds == {"dataNo": 77, "userId": "demo@demo.demo"}
             return None
 
         async def fetchOneQuery(self, queryName, binds=None):
@@ -143,17 +143,18 @@ def testDashboardDeleteRejectsZeroAffectedRows(monkeypatch):
     monkeypatch.setattr(DB, "getManager", lambda _name=None: fakeDb)
     monkeypatch.setitem(DB.dbManagers, "main_db", fakeDb)
 
+    async def delete():
+        async with AsyncExitStack() as scope:
+            await DashboardService.deleteDataTemplate(77, userId="demo@demo.demo", scope=scope)
+
     with pytest.raises(ServiceError) as deleteError:
-        asyncio.run(DashboardService.deleteDataTemplate(77, userId="demo@demo.demo"))
+        asyncio.run(delete())
     assert deleteError.value.code == "DASH_404_NOT_FOUND"
 
 
-def testDashboardDatabaseFamilyAcceptsDriverQualifiedSqliteUrl():
-    from service import DashboardService
+def testDriverQualifiedSqliteManagerUsesTheSqliteDialect():
+    from lib.Database import DatabaseManager
 
-    class DriverQualifiedSqliteDb:
-        databaseUrl = "sqlite+aiosqlite:///:memory:"
-
-    assert DashboardService.getDashboardDatabaseFamily(DriverQualifiedSqliteDb()) == "sqlite"
+    assert DatabaseManager("sqlite+aiosqlite:///:memory:").dialectName == "sqlite"
 
 

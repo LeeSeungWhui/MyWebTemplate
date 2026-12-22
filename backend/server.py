@@ -50,6 +50,7 @@ from lib.Middleware import (
     resolveRequestId,
 )
 from lib.PasswordResetMail import configurePasswordResetMail
+from lib.Project import runtimeProject
 from lib.Response import DEFAULT_ERROR_MESSAGE, errorResponse
 from lib.RuntimeState import requireRuntimeStateConfiguration
 from lib.ServiceError import SERVICE_ERROR_SPECS, ServiceError, buildMappedErrorResponse
@@ -219,7 +220,7 @@ config = getConfig()
 docsEnabled = isApiDocsEnabled(config)
 runtimeMode = resolveRuntimeMode(config)
 app = FastAPI(
-    title="MyWebTemplate API",
+    title=f"{runtimeProject()['name']} API",
     version=os.getenv("APP_VERSION", "dev"),
     description="API for Web/App backend.",
     servers=getOpenApiServers(config),

@@ -7,7 +7,7 @@
 
 import { createFileRoute } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { loadHome } from './-loader';
+import { loadMembership } from './-loader';
 import { HomeView } from './-view';
 
 /**
@@ -35,5 +35,5 @@ const HomePage = (): JSX.Element => {
 
 export const Route = createFileRoute('/')({
   component: HomePage,
-  loader: loadHome,
+  loader: loadMembership,
 });

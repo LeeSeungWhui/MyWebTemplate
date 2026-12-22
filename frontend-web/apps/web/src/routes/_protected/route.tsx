@@ -7,21 +7,93 @@
 
 import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
-import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router';
-import type { JSX } from 'react';
-import { useState } from 'react';
-import { landingMembershipOptions } from '../../features/auth/sessionQuery';
+import { Drawer } from '@myweb/ui/Drawer';
+import { createFileRoute, Link, Outlet, redirect, useRouter } from '@tanstack/react-router';
+import { type JSX, useEffect, useRef, useState } from 'react';
+import { GET_SESSION, LOGOUT } from '../../features/auth/authOperations';
 import { ProtectedError } from '../../features/dashboard/ProtectedError';
 import * as Api from '../../lib/api';
-import { createLogoutWebMutation } from '../../lib/api/client';
 import { extractApiError } from '../../lib/api/extractApiError';
+import { queryKey } from '../../lib/api/queryKey';
 import { sanitizeInternalPath } from '../../lib/reservedRoutes';
+import { loadMembership } from '../-loader';
 
 const NAV_ITEM_LIST = [
   { to: '/dashboard', label: '대시보드' },
   { to: '/dashboard/tasks', label: '업무' },
   { to: '/dashboard/settings', label: '설정' },
 ] as const;
+
+const navigationIconClassMap = new Map<string, string>([
+  ['/dashboard', 'before:rounded-none before:border-solid before:border-x-[0.375rem] before:border-y-[0.15rem]'],
+  ['/dashboard/tasks', 'before:rounded-none before:border-x-0 before:border-y-[0.3125rem] before:border-double'],
+  ['/dashboard/settings', 'before:rounded-full before:border-[0.375rem] before:border-double'],
+]);
+
+/** 보호 경로 전체가 공유하는 탐색과 세션 제어 */
+interface WorkspaceNavigationProps {
+  /** 로그아웃 요청 처리 중 */
+  isLoggingOut: boolean;
+  /** 로그아웃 오류 문구 */
+  logoutError: string;
+  /** 메뉴 선택 */
+  onNavigate: () => void;
+  /** 로그아웃 요청 */
+  onLogout: () => Promise<void>;
+}
+
+/**
+ * @description 화면 크기에 따라 사이드바 또는 드로어 한 곳에만 표시하는 공통 메뉴
+ * @param props - 세션 처리 상태와 탐색·로그아웃 요청
+ * @returns 현재 위치가 표시된 작업 공간 탐색
+ * @throws 없음
+ */
+const WorkspaceNavigation = ({
+  isLoggingOut,
+  logoutError,
+  onNavigate,
+  onLogout,
+}: WorkspaceNavigationProps): JSX.Element => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
+  return (
+    <div className="space-y-5">
+      <nav aria-label="작업 공간">
+        <ul className="grid gap-1.5 text-sm font-medium">
+          {NAV_ITEM_LIST.map(({ to, label }) => (
+            <li key={to}>
+              <Link
+                to={to}
+                activeOptions={{ exact: true, includeSearch: false }}
+                onClick={onNavigate}
+                className={`flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-muted wrap-anywhere before:size-4 before:shrink-0 before:border-2 hover:bg-surface-subtle hover:text-content aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent ${navigationIconClassMap.get(to) ?? 'before:-skew-x-12'}`}
+              >
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="border-t border-line pt-5">
+        <Button type="button" tone="secondary" size="sm" disabled={isLoggingOut} onClick={onLogout}>
+          {isLoggingOut ? '로그아웃 중…' : '로그아웃'}
+        </Button>
+      </div>
+      {logoutError && <Alert tone="error">{logoutError}</Alert>}
+    </div>
+  );
+};
 
 /**
  * @description 보호 화면 공용 탐색 및 로그아웃 셸
@@ -33,10 +105,13 @@ const ProtectedLayout = (): JSX.Element => {
 
   /* 2. 서버 데이터 ================================================================================================================ */
   const routeContext = Route.useRouteContext();
-  const logoutMutation = Api.usePost(createLogoutWebMutation, { silentError: true });
+  const router = useRouter();
+  const logoutMutation = Api.usePost(LOGOUT, { silentError: true });
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [logoutError, setLogoutError] = useState('');
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
 
   /* 4. 커스텀 훅 ================================================================================================================== */
 
@@ -58,34 +133,76 @@ const ProtectedLayout = (): JSX.Element => {
     }
   };
 
+  /**
+   * @description 드로어를 닫고 이전 메뉴 실행 버튼으로 복귀
+   * @returns 없음
+   * @throws 없음
+   */
+  const handleCloseMenu = (): void => setIsMenuOpen(false);
+
   /* 6. useEffect ================================================================================================================== */
+  /** @description 뒤로 가기와 넓은 화면 전환 시 열린 메뉴 및 포커스 정리 */
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const tabletMedia = window.matchMedia('(min-width: 48rem)');
+
+    /**
+     * @description 모바일 실행 버튼이 숨겨지면 현재 데스크톱 메뉴로 포커스 복귀
+     * @returns 없음
+     * @throws 없음
+     */
+    const handleResize = (): void => {
+      if (!tabletMedia.matches) return;
+      setIsMenuOpen(false);
+      requestAnimationFrame(() => sidebarRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus());
+    };
+    tabletMedia.addEventListener('change', handleResize);
+    const unsubscribe = router.subscribe('onResolved', () => setIsMenuOpen(false));
+    return () => {
+      unsubscribe();
+      tabletMedia.removeEventListener('change', handleResize);
+    };
+  }, [isMenuOpen, router]);
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <div className="mx-auto grid w-full max-w-shell gap-x-6 px-5 tablet:grid-cols-[12rem_minmax(0,1fr)] tablet:px-8 desktop:grid-cols-[14rem_minmax(0,1fr)] desktop:gap-x-8">
-      <div className="space-y-4 border-line py-4 tablet:min-h-[calc(100dvh-var(--spacing-header))] tablet:border-r tablet:py-8 tablet:pr-4">
-        <nav aria-label="작업 공간">
-          <ul className="flex flex-wrap gap-1 text-sm font-medium tablet:grid">
-            {NAV_ITEM_LIST.map(({ to, label }) => (
-              <li key={to}>
-                <Link
-                  to={to}
-                  activeOptions={{ exact: true, includeSearch: false }}
-                  className="relative block rounded-md px-3 py-2 text-muted before:absolute before:inset-y-2 before:left-0 before:w-[0.1875rem] before:rounded-full hover:bg-surface hover:text-content aria-[current=page]:font-semibold aria-[current=page]:text-accent aria-[current=page]:before:bg-accent"
-                >
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="border-t border-line pt-4">
-          <Button type="button" tone="secondary" size="sm" disabled={logoutMutation.isPending} onClick={handleLogout}>
-            {logoutMutation.isPending ? '로그아웃 중…' : '로그아웃'}
-          </Button>
-        </div>
-        {logoutError && <Alert tone="error">{logoutError}</Alert>}
+    <div className="mx-auto grid w-full max-w-shell grid-cols-[minmax(0,1fr)] gap-x-6 px-4 tablet:grid-cols-[10rem_minmax(0,1fr)] tablet:px-6 desktop:grid-cols-[13rem_minmax(0,1fr)] desktop:gap-x-8 desktop:px-8">
+      <aside
+        ref={sidebarRef}
+        className="hidden min-h-[calc(100dvh-var(--spacing-header))] border-r border-line py-6 pr-4 tablet:block desktop:py-8 desktop:pr-6"
+      >
+        {isMenuOpen ? null : (
+          <WorkspaceNavigation
+            isLoggingOut={logoutMutation.isPending}
+            logoutError={logoutError}
+            onNavigate={handleCloseMenu}
+            onLogout={handleLogout}
+          />
+        )}
+      </aside>
+      <div className="pt-3 tablet:hidden">
+        <Button
+          type="button"
+          aria-expanded={isMenuOpen}
+          aria-haspopup="dialog"
+          tone="secondary"
+          size="sm"
+          onClick={() => setIsMenuOpen(true)}
+        >
+          <span aria-hidden="true" className="grid h-3 w-4 items-center border-y-2 before:h-0.5 before:bg-current" />
+          메뉴
+        </Button>
       </div>
+      {isMenuOpen ? (
+        <Drawer open title="작업 공간" side="left" size="sm" onClose={handleCloseMenu}>
+          <WorkspaceNavigation
+            isLoggingOut={logoutMutation.isPending}
+            logoutError={logoutError}
+            onNavigate={handleCloseMenu}
+            onLogout={handleLogout}
+          />
+        </Drawer>
+      ) : null}
       <Outlet />
     </div>
   );
@@ -117,12 +234,10 @@ const ProtectedErrorRoute = ({ error }: { error: unknown }): JSX.Element => {
 export const Route = createFileRoute('/_protected')({
   /** @description 업무 API와 분리된 요청 단위 세션 검사와 안전한 내부 복귀 */
   beforeLoad: async ({ context, location }) => {
-    const membershipValue = await context.queryClient.fetchQuery({
-      ...landingMembershipOptions({ client: context.apiClient }),
-      staleTime: 0,
-    });
+    await loadMembership({ context, requireFresh: true });
+    const membershipValue = context.queryClient.getQueryData(queryKey(GET_SESSION));
     if (membershipValue === true) return;
-    if (membershipValue === null) throw new Error('Session unavailable');
+    if (membershipValue !== false) throw new Error('Session unavailable');
     context.queryClient.clear();
     context.notificationStore.getState().clearNotifications();
     throw redirect({

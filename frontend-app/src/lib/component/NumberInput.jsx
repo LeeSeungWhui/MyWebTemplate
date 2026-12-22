@@ -4,7 +4,8 @@
  * 작성자: LSH
  * 갱신일: 2025-02-19
  */
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef, useState } from "react";
+import { writeBinding } from "../dataset/binding";
 import { Pressable, TextInput, View } from "react-native";
 import { cn } from "../../common/util/cn";
 import Icon from "./Icon";
@@ -58,16 +59,10 @@ const NumberInput = forwardRef((props, ref) => {
       ? String(dataObj[dataKey] ?? "")
       : innerValue;
 
-  useEffect(() => {
-    if (isControlled) return;
-    if (!hasBinding) return;
-    const next = String(dataObj[dataKey] ?? "");
-    setInnerValue((prev) => (prev === next ? prev : next));
-  }, [dataObj, dataKey, hasBinding, isControlled]);
 
   const emitChange = (nextValue) => {
     if (hasBinding) {
-      dataObj[dataKey] = nextValue;
+      writeBinding(dataObj, dataKey, nextValue);
     } else if (!isControlled) {
       setInnerValue(String(nextValue));
     }
@@ -94,7 +89,7 @@ const NumberInput = forwardRef((props, ref) => {
     const numericLike = /^-?\d*(?:\.\d*)?$/.test(text);
     if (!numericLike) return;
     if (hasBinding) {
-      dataObj[dataKey] = text;
+      writeBinding(dataObj, dataKey, text);
     }
     if (!isControlled) {
       setInnerValue(text);

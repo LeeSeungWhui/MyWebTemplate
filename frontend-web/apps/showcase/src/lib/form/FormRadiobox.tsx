@@ -5,7 +5,12 @@
  * 설명: 문자열 단일 선택 필드를 Showcase 라디오 그룹에 연결하는 폼 어댑터
  */
 
-import { firstFieldError, useFieldContext } from '@myweb/ui/form';
+import {
+  firstFieldError,
+  useFieldContext,
+  useValidationDescription,
+  validationDescriptionContext,
+} from '@myweb/ui/form';
 import type { JSX, Ref } from 'react';
 import { Radiobox } from '../../components/Radiobox';
 
@@ -50,6 +55,7 @@ const FormRadiobox = ({ ref, ...props }: FormRadioboxProps): JSX.Element => {
   const field = useFieldContext<string>();
 
   /* 4. 커스텀 훅 ================================================================================================================== */
+  const fieldValidation = useValidationDescription(field);
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -57,18 +63,20 @@ const FormRadiobox = ({ ref, ...props }: FormRadioboxProps): JSX.Element => {
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <Radiobox
-      id={props.id}
-      name={field.name}
-      ref={ref}
-      label={props.label}
-      options={props.options}
-      value={field.state.value}
-      error={firstFieldError(field.state.meta.errors) ?? props.serverError}
-      describedBy={props['aria-describedby']}
-      onChange={field.handleChange}
-      onBlur={field.handleBlur}
-    />
+    <validationDescriptionContext.Provider value={fieldValidation.isDescriptionOnly}>
+      <Radiobox
+        id={props.id}
+        name={field.name}
+        ref={ref}
+        label={props.label}
+        options={props.options}
+        value={field.state.value}
+        error={firstFieldError(field.state.meta.errors) ?? props.serverError}
+        describedBy={props['aria-describedby']}
+        onChange={field.handleChange}
+        onBlur={fieldValidation.onBlur}
+      />
+    </validationDescriptionContext.Provider>
   );
 };
 

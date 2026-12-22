@@ -24,7 +24,7 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import DBAPIError, TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
-from lib.Config import DatabasePoolSettings
+from lib.Config import DatabasePoolSettings, asyncDatabaseDriver
 from lib.Logger import logger
 from lib.ServiceError import ServiceError
 from lib.SqlLoader import parseSqlFile, scanSqlQueries
@@ -60,15 +60,12 @@ def isUniqueViolationError(error: BaseException | None) -> bool:
         sqlstate = getattr(current, "sqlstate", None)
         pgcode = getattr(current, "pgcode", None)
         sqliteCode = getattr(current, "sqlite_errorcode", None)
-        firstArg = current.args[0] if current.args else None
-        hasMysqlCode = type(firstArg) is int
         if (
             "23505" in (sqlstate, pgcode)
-            or (hasMysqlCode and firstArg == 1062)
             or sqliteCode in (sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY, sqlite3.SQLITE_CONSTRAINT_UNIQUE)
         ):
             return True
-        if any(code is not None for code in (sqlstate, pgcode, sqliteCode)) or hasMysqlCode:
+        if any(code is not None for code in (sqlstate, pgcode, sqliteCode)):
             return False
         if type(current).__name__ == "UniqueViolationError":
             return True
@@ -79,10 +76,12 @@ def isUniqueViolationError(error: BaseException | None) -> bool:
                 pending.append(linked)
 
     duplicateTokens = (
-        "duplicate key", "duplicate entry", "unique constraint failed", "violates unique constraint",
+        "duplicate key", "unique constraint failed", "violates unique constraint",
     )
     for current in visited.values():
-        message = str(current).lower()
+        if len(current.args) != 1 or not isinstance(current.args[0], str):
+            continue
+        message = current.args[0].lower()
         if any(token in message for token in duplicateTokens):
             return True
     return False
@@ -250,6 +249,14 @@ def getManager(name: str | None = None) -> "DatabaseManager" | None:
     return dbManagers.get(key)
 
 
+def requireManager() -> DatabaseManager:
+    """설명: 기본 저장소 미준비 시 공통 503 오류 반환. 갱신일: 2026-12-13"""
+    manager = getManager()
+    if manager is None:
+        raise ServiceError("DB_NOT_READY")
+    return manager
+
+
 def incSqlCount(n: int = 1) -> None:
     """설명: 현재 컨텍스트 SQL 카운터 증 부작용: sqlCountVar 값 n만큼 증가. 갱신일: 2025-11-12"""
     counter = sqlCountVar.get()
@@ -303,13 +310,7 @@ class DatabaseManager:
     def __init__(self, databaseUrl: str | URL, *, poolSettings: DatabasePoolSettings | None = None):
         """Resolve a supported async dialect without opening a connection."""
         url = make_url(databaseUrl)
-        driver = {
-            "postgresql": "postgresql+asyncpg",
-            "postgres": "postgresql+asyncpg",
-            "sqlite": "sqlite+aiosqlite",
-            "mysql": "mysql+aiomysql",
-            "mariadb": "mysql+aiomysql",
-        }[url.get_backend_name()]
+        driver = asyncDatabaseDriver(url.get_backend_name())
         self._url = url.set(drivername=driver)
         self.databaseUrl = self._url.render_as_string(hide_password=True)
         self._poolSettings = poolSettings
@@ -848,7 +849,7 @@ class DatabaseManager:
             async with self.statementConnection() as connection:
                 result = await connection.execute(text(sql), values)
                 if operation == "execute":
-                    if self._url.get_backend_name() in {"sqlite", "mysql"} and query.lstrip().upper().startswith("INSERT"):
+                    if self._url.get_backend_name() == "sqlite" and query.lstrip().upper().startswith("INSERT"):
                         return result.lastrowid
                     return result.rowcount
                 if operation == "fetchOne":

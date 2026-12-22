@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>버전 · 어댑터 결정 — 2. 기술설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="2-tech">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>버전 · 어댑터 결정</h1>
+          <p class="page-sub">고정 버전, Nitro vs srvx 어댑터 ADR(G1~G7), 폐기·대체 목록, 레거시 PST 문서 이관·폐기 예외 결정.</p>
+        </div>
+        <span class="status-badge" data-status="draft">Stage 2 검토중</span>
+      </div>
+
+      <section class="spec-section" id="pins">
+        <h2><span class="sec-num">1</span> 기술 스택 · 버전 핀</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">영역</th><th class="col-l">고정 버전 · 런타임</th><th>비고</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>공통 도구</td>
+                <td>Node <strong>26.15.0</strong>, pnpm <strong>11.5.1</strong></td>
+                <td>dev·CI·배포 모두 동일. <code>engines</code>와 CI setup-node/pnpm 고정.</td>
+              </tr>
+              <tr>
+                <td>Web 프레임워크</td>
+                <td>TanStack Start <code>1.170.1</code>, TanStack Router <code>1.171.0</code>, TanStack Form <code>1.33.6</code>, Vite <code>8.4.1</code>, React <code>19.3.1</code>, React Compiler <code>1.0.0</code></td>
+                <td>Babel 플러그인에서 <code>reactCompilerPreset()</code>를 <code>@vitejs/plugin-react</code> 앞에 둔다. <code>panicThreshold: 'all_errors'</code>. 라우트당 <code>index.tsx</code>/<code>-loader.ts</code>/<code>-view.tsx</code> 트리오.</td>
+              </tr>
+              <tr>
+                <td>스타일 · UI</td>
+                <td>Tailwind CSS <code>4.3.5</code>, <code>@myweb/ui</code> 공유 패키지, Zod <code>4.4.3</code>(Web) / <code>^4.2.0</code>(App)</td>
+                <td><code>@theme</code> 브레이크포인트 768/1280/1468px. rem 전용(1~2px hairline·DPR canvas·그림자 예외). 테마 토큰은 <code>U/styles/base.css</code>. Zod는 사용자 입력 전용이며 <code>zod/mini</code>는 Showcase.</td>
+              </tr>
+              <tr>
+                <td>타입 · 검사</td>
+                <td>TypeScript <strong>7.0.2</strong>(<code>tsgo</code>) 제품 코드 / TypeScript <strong>6.0.3</strong> ESLint 실행기·App 도구</td>
+                <td>제품은 tsgo <code>--noEmit</code>, App·ESLint runner는 TS6 유지. Vitest <code>4.1.8</code>(Web), Jest <code>^30.5.2</code> + jest-expo <code>~58.0.16</code>(App), oxlint <code>^1.50.0</code>(App).</td>
+              </tr>
+              <tr>
+                <td>프로덕션 어댑터</td>
+                <td>Nitro <code>3.0.261103-rc</code> (srvx <code>1.0.8</code> 대비 선택)</td>
+                <td>아래 ADR 참조. 어댑터는 매 빌드 단일 프로덕션 산출물을 내며 dev server 폴백 없음.</td>
+              </tr>
+              <tr>
+                <td>공유 UI / Showcase</td>
+                <td>React <code>19.3.1</code> 기반 <code>@myweb/ui</code> 28컴포넌트, PDF.js <code>6.5.438</code>, Showcase 별도 TanStack Start 앱</td>
+                <td>Showcase 패키지 주요 핀: Form <code>1.33.6</code>, Vite <code>8.4.1</code>, Vitest <code>4.1.8</code>, TS <code>7.0.2</code>, Tailwind <code>4.3.5</code>, Compiler <code>1.0.0</code>, Nitro <code>3.0.261103-rc</code>.</td>
+              </tr>
+              <tr>
+                <td>Backend 런타임</td>
+                <td>uv, Python <strong>3.15</strong> 기본(CI 매트릭스 <strong>3.14</strong>/3.15), FastAPI/Starlette 최신 보안 패치, Pydantic v2, SQLAlchemy <strong>2.1</strong> async + <code>asyncpg</code> + Alembic</td>
+                <td><code>uv sync --locked</code>. lifespan 기반 기동·종료. DTO는 <code>extra=forbid</code>, strict, NaN/Inf 금지, 입력 에코 금지.</td>
+              </tr>
+              <tr>
+                <td>데이터베이스</td>
+                <td>PostgreSQL <strong>17</strong> 단일 스토어</td>
+                <td>레이트리밋·Hop 논스·멱등성·리프레시 유예·BFF 세션까지 모두 PG. Redis/Valkey 없음. 역할 분리: <code>myweb_migrator</code>(DDL) / <code>myweb_app</code>(DML only).</td>
+              </tr>
+              <tr>
+                <td>인증·암호</td>
+                <td><code>pwdlib</code> Argon2id, PyJWT(HS256), AES-256-GCM(BFF 세션), HMAC-SHA256(Hop Signature v1)</td>
+                <td>Argon2id 기본 파라미터(m=65536, t=3, p=4), <code>$argon2id$</code>만 수용. JWT access 기본 3600초/refresh 604800초. 자세한 세션은 <a href="./security-session.html">보안 · 세션 · Hop</a>.</td>
+              </tr>
+              <tr>
+                <td>Expo App</td>
+                <td>Expo SDK <strong>58.1.3</strong>, React Native <strong>0.88.2</strong>, React <strong>19.3.0</strong></td>
+                <td>React Navigation native-stack <code>^7.8.0</code>/native <code>^7.5.3</code>, react-native-web <code>~0.21.4</code>, screens <code>~4.31.0</code>, safe-area-context <code>~5.11.1</code>, secure-store <code>~58.0.4</code>, crypto <code>~58.0.9</code>, clipboard <code>~58.0.4</code>, datetimepicker <code>9.2.1</code>, picker <code>2.11.4</code>, reanimated <code>4.7.1</code>, worklets <code>0.13.0</code>, nativewind <code>^4.2.7</code> + css-interop <code>0.2.7</code> + tailwindcss <code>3.4.19</code>, zustand <code>^5.0.9</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="nitro-adr">
+        <h2><span class="sec-num">2</span> 프로덕션 어댑터 ADR: Nitro vs srvx</h2>
+        <div class="callout info">
+          <strong>결정:</strong> 프로덕션 어댑터는 <strong>Nitro <code>node-server</code></strong>로 고정한다. 비교 근거는 Vite 8.4.1, Node 26.3.0, Chrome 158, <code>127.0.0.1:4100</code> 실측이며, <strong>동률 규칙(tie rule)</strong>으로 Nitro를 선택했다. 지연 수치 자체를 절대 벤치마크로 삼지 않는다.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">항목</th><th class="col-l">실측 · 결정 기준</th><th>규칙</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>후보</td>
+                <td>Nitro <code>3.0.261103-rc</code> vs srvx <code>1.0.8</code>. 빌드 경고 모두 0.</td>
+                <td>둘 다 동일 조건의 프로덕션 빌드·실제 Node 엔트리로만 판정.</td>
+              </tr>
+              <tr>
+                <td>산출물</td>
+                <td>CSS/JS/PNG 12,381 / 441,282 / 1,053 B, SSR 2 chunks 3,671 B.</td>
+                <td>동일한 앱 산출물·환경·빌드 모드에서 비교.</td>
+              </tr>
+              <tr>
+                <td>첫 청크 지연(샘플 2회)</td>
+                <td>Nitro 17/4 ms, srvx 28/4 ms, 채택 16/4 ms.</td>
+                <td>지연이 아니라 동률 규칙으로 채택. 수치를 회귀 성능 예산으로 오용하지 않는다.</td>
+              </tr>
+              <tr>
+                <td>보안·경계</td>
+                <td>16개 거부 대상, 업스트림 호출 0, 두 개의 별도 <code>Set-Cookie</code> 헤더 보존.</td>
+                <td>호스트/메서드/Origin/서버함수 거부와 쿠키 분리를 통과해야 한다.</td>
+              </tr>
+              <tr>
+                <td>종료 드레인</td>
+                <td>SIGTERM 로그인 중 응답 200, 종료 코드 0, 1,011/1,013/1,011 ms. <code>SERVER_SHUTDOWN_TIMEOUT=5</code> 검증.</td>
+                <td>Stop timeout은 드레인보다 커야 한다. Nitro/dev server 폴백 금지.</td>
+              </tr>
+              <tr>
+                <td>배포 산출물</td>
+                <td><code>dist/prod/nitro/</code> 전체를 배치하고 엔트리 <code>server/index.mjs</code>를 실행한다. <code>NITRO_HOST</code>·<code>NITRO_PORT</code>를 항상 명시한다.</td>
+                <td>Vite <code>outDir</code>로 Nitro 부모 디렉터리를 넘기지 않는다(서버 파일 배포 사고 방지).</td>
+              </tr>
+              <tr>
+                <td>환경</td>
+                <td><code>APP_ENV=prod</code>·<code>PUBLIC_ORIGIN</code>·<code>BACKEND_ORIGIN</code>·<code>BFF_SESSION_STORE_ORIGIN</code>·hop 키를 런타임에 명시한다. <code>MYWEB_TRUST_LOOPBACK_PROXY</code> 기본 0, nginx가 유일한 인그레스일 때만 1.</td>
+                <td>CI/TEST를 프로덕션에 누출하지 않는다.</td>
+              </tr>
+              <tr>
+                <td>재검토 트리거</td>
+                <td>Nitro는 RC이므로 Vite·Nitro·TanStack Start 중 하나라도 업그레이드하면 <strong>두 후보 모두</strong> 재빌드하고 아래 G1~G7을 다시 수행한다.</td>
+                <td>ADR은 프로덕션 TLS·배포 승인 자체를 대신하지 않는다.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>G1~G7 하드 게이트</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">게이트</th><th class="col-l">판정 기준</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>G1</td><td>요청마다 CSP nonce가 달라지고 모든 스크립트와 일치하며 <code>unsafe-inline</code>이 없다.</td></tr>
+              <tr><td>G2</td><td>두 사용자를 동시에 SSR해도 교차 사용자 마커 0, 로그아웃 후 잔존 0.</td></tr>
+              <tr><td>G3</td><td>잘못된 경로·메서드·Origin·서버함수에서 업스트림 호출 0, Hop 벡터 100% 일치.</td></tr>
+              <tr><td>G4</td><td><code>CompileSuccess &gt; 0</code>, CompileError 0, 예상치 못한 bailout 0, 런타임이 번들에 포함.</td></tr>
+              <tr><td>G5</td><td>Biome·ESLint 0 warnings, tsgo, Vitest, 한글 IME, rule-gate 통과.</td></tr>
+              <tr><td>G6</td><td>과거 SDK 재생성 비교는 V2-024에서 <strong>폐기</strong>됐다. 생성기·SDK를 다시 도입하지 않는다.</td></tr>
+              <tr><td>G7</td><td>어댑터 비교와 <code>build:prod</code> 고정 결과가 일치하고 판정 파일에 <code>all_passed: true</code>가 기록된다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">현재 컴파일 기준선: Core 8개 뷰 + Showcase 9개 뷰 + 도달한 <code>@myweb/ui</code>/form 어댑터. 전체 배포 절차는 <a href="./ops-deploy.html">운영 · 배포 토폴로지</a>.</p>
+      </section>
+
+      <section class="spec-section" id="superseded">
+        <h2><span class="sec-num">3</span> 대체 · 폐기 목록</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">폐기/대체 대상</th><th class="col-l">현행 대체</th><th>결정 · 유효 시점</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Redis / Valkey</td><td>PostgreSQL 17 단일 스토어(레이트리밋·Hop 논스·멱등성·리프레시 유예·BFF 세션)</td><td>2026-12-08 제거. 별도 캐시 서비스 없음.</td></tr>
+              <tr><td>Valtio (<code>useEasyObjRef</code>/<code>useEasyListRef</code>/<code>bind</code>)</td><td><code>useState</code>·<code>useImmer</code>·SSR 격리 Zustand <code>createStore</code>+Provider</td><td>2026-12-12 제거. EasyObj/EasyList는 App 카탈로그 데모의 로컬 라이브러리로만 남고 제품 상태 관리에는 쓰지 않는다.</td></tr>
+              <tr><td>px 전용 스타일링</td><td>rem 전용(1~2px hairline, shadow, DPR canvas 예외)</td><td>CSS·Tailwind 공통 규칙. <code>@theme</code> 브레이크포인트 768/1280/1468px.</td></tr>
+              <tr><td>PUT / DELETE 공개 비즈니스 HTTP</td><td><code>POST /{id}/update</code>, 본문 없는 <code>POST /{id}/delete</code></td><td>공개 계약은 GET/POST만. 삭제 본문은 415.</td></tr>
+              <tr><td>SDK·OpenAPI 자동 생성기·코드 생성 파이프라인</td><td>네이티브 FastAPI OpenAPI + 수기 프론트 API 퍼사드/상수</td><td>사용자가 모든 생성기(선택적 포함)를 거부. <code>packages/api-codegen</code> 없음. 라우트 트리/Compiler/Nitro/Expo 빌드는 생성기가 아니다.</td></tr>
+              <tr><td>레거시 Next.js v1 앱</td><td>보존 태그 <code>archive/v1-next</code> (<code>fcbccb0</code>)</td><td>v2 앱과 공존·호환·카나리 없음. 필요 시에만 태그로 참고.</td></tr>
+              <tr><td>구 React 공통 규칙 프리셋(<code>TSTART-FE-001~050</code>, 부분 마커 허용)</td><td><code>tanstack-start-rule-preset</code>(React Common Base v1.1 <code>RC-00</code>~<code>RC-29</code> + TanStack Start Extension v1.0 <code>TS-01</code>~<code>TS-10</code>)</td><td>모든 페이지에 7개 섹션 마커 필수. <code>tanstack-start-frontend-rule-preset</code>은 Legacy.</td></tr>
+              <tr><td>구 <code>{dataId}</code>/<code>status</code>/<code>title</code>/<code>amount</code>/<code>tags</code> 키</td><td>V2-027 <code>dataNo</code>/<code>dataNm</code>/<code>dataDesc</code>/<code>statCd</code>/<code>amt</code>/<code>tagJson</code>/<code>regDt</code></td><td>구 키 alias·양방향 mapper 없음. 구 정렬 <code>title_asc/desc</code>와 <code>status</code>는 422/폐기 링크 처리.</td></tr>
+              <tr><td>별도 <code>docs/contracts/api-v1.openapi.json</code></td><td>백엔드 런타임/테스트가 FastAPI OpenAPI를 직접 검증</td><td>파일은 없으며 <code>docs/contracts/</code>에는 Hop 벡터 파일만 남긴다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="legacy-doc-override">
+        <h2><span class="sec-num">4</span> 레거시 PST 문서 이관 · 폐기 예외 기록</h2>
+        <div class="callout warn">
+          <strong>명시적 사용자 결정:</strong> <code>READY-20261216_column-identity-inventory.md:29</code>의 “파일·Unit 삭제와 QA 행 통합을 허용하지 않는다” 규칙보다 현재 사용자 지시가 우선한다. 이번 작업은 레거시 <code>docs/</code>의 PST 문서 내용을 <code>docs/spec/</code> 5탭 포털로 <strong>지식 손실 없이 이관</strong>한 뒤, 독립 검토·검증을 마치면 레거시 문서를 폐기하도록 명시적으로 허가한다. 레거시 <code>docs_old*/</code>와 <code>docs/hwi-work-profile.md</code> 및 <code>docs/contracts/hop-signature-v1-vectors.json</code>은 별도 결정 전까지 보존한다.
+        </div>
+        <ul>
+          <li>이 예외는 V2-024 이전의 생성기/구현 문서 삭제나 무관한 리포지터리 변경을 자동 승인하지 않는다.</li>
+          <li>PST 문서 삭제 전 <code>docs/spec/</code>의 112개 QA 수용 ID, V2-029~031 전체 계약, 운영·배포·QA 지식이 모두 이관되고 검증됐는지 확인한다.</li>
+          <li>삭제는 별도 단계에서 수반되는 adapter/CI/profile 변경과 같은 변경 단위로 수행하며, 백업·해시 확인 없이 진행하지 않는다.</li>
+        </ul>
+      </section>
+
+      <section class="spec-section" id="other-decisions">
+        <h2><span class="sec-num">5</span> 함께 고정된 설계 결정</h2>
+        <ul>
+          <li><strong>Showcase 분리 호스트:</strong> 쿠키는 포트로 격리되지 않으므로 RFC 6265 §8.5에 따라 별도 호스트·별도 빌드·별도 인증서 계보를 사용한다. Showcase는 정적 픽스처만 쓰고 API 호출 0건이다.</li>
+          <li><strong>수기 API 경계:</strong> 공개 40개 작업은 FastAPI 네이티브 계약으로 고정, 프론트는 수기 API 퍼사드/상수, 백엔드는 Router→Service→named SQL. 새 비즈니스 코드에 새 DTO/응답 Zod를 만들지 않는 것을 기본으로 하고 기존 Pydantic DTO는 유지한다.</li>
+          <li><strong>DB 컬럼 식별:</strong> 물리 컬럼명은 1회 camelCase로 변환하며 자동 별칭·예외 레지스트리·번역을 두지 않는다. 컬럼 소유권/검사 결과는 진단이 아니라 차단 게이트다(<code>check_column_identity.py</code>).</li>
+          <li><strong>App 경계:</strong> Expo 앱은 Web 프리셋으로 판정하지 않는다. Web과 App은 설치·배포 단위·인증 채널·세션 저장소가 분리되어 있다. 자세한 내용은 <a href="../1-plan/app.html">Expo 앱</a>.</li>
+          <li><strong>복구 원칙:</strong> 운영 데이터 백업 복원 + <code>archive/v1-next</code> 태그 외의 자동 in-place 다운그레이드·혼합 배포는 허용하지 않는다. 배포 순서는 <a href="./ops-deploy.html">운영 · 배포 토폴로지</a>.</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

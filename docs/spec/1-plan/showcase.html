@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>공개 랜딩 · Showcase 앱 기획 — 1. 기획설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="1-plan">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>공개 랜딩 · Showcase 앱 기획</h1>
+          <p class="page-sub">
+            연결 문서:
+            <a href="../3-api-impl/sample.html">3. Sample API구현설계</a> ·
+            <a href="../2-tech/security-session.html">2. 보안·세션</a> ·
+            <a href="../4-screen/scr-01-landing.html#scr-01">4. 랜딩 화면설계</a> ·
+            <a href="../4-screen/scr-06-showcase.html#scr-09">4. Showcase 화면설계</a> ·
+            <a href="../5-screen-impl/showcase-assets.html">5. Showcase 자산</a>
+          </p>
+        </div>
+        <span class="status-badge" data-status="approved">현행 반영</span>
+      </div>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">1</span> 분리 배경 &amp; 사용자 흐름</h2>
+        <ol class="flow-steps">
+          <li><strong>STEP 1 · Core 공개 랜딩 (<code>/</code>)</strong>게스트·로그인 사용자 모두 HTTP 200으로 템플릿 소개 랜딩에 진입한다. 로그인/대시보드 CTA는 상태와 무관하게 둘 다 표시되고 활성 사용자에 맞춰 강조만 바뀐다. 세션 상태를 알 수 없으면 두 CTA 모두 보조 스타일과 ‘다시 확인’을 보여준다. <code>VITE_SHOWCASE_URL</code>이 승인된 Showcase Origin으로 설정된 경우에만 ‘Showcase 둘러보기’ 링크를 노출한다.</li>
+          <li><strong>STEP 2 · 별도 호스트 Showcase 진입</strong>컴포넌트 카탈로그(33섹션)·적용 사례·샘플 데모 6화면은 Core 번들에서 분리된 독립 TanStack Start 앱(<code>frontend-web/apps/showcase</code>)과 별도 호스트로 제공한다.</li>
+          <li><strong>STEP 3 · 정적 픽스처 데모 체험</strong>CRUD·폼·대시보드·관리자 데모는 브라우저 메모리 내 정적 픽스처로 동작하며 새로고침 시 초기 상태로 복원된다. Showcase 소스에는 <code>fetch(</code>, axios, XHR, WebSocket, react-query, <code>localStorage</code> 등 네트워크·저장 호출이 0건이다.</li>
+        </ol>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">2</span> 9개 라우트 · 컴포넌트 카탈로그</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>화면 ID</th><th>라우트</th><th>라벨 / h1</th><th>핵심 동작</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>SCR-09</code></td><td><code>/</code></td><td>Showcase 홈</td><td>“데모 둘러보기”, 샘플 화면·참고 자료 링크</td></tr>
+              <tr><td><code>SCR-10</code></td><td><code>/component</code></td><td>컴포넌트 카탈로그</td><td>33개 DocSection, 좌측 목차(모바일 Drawer), Props·동작 예시·구현 코드, 복사·Toast</td></tr>
+              <tr><td><code>SCR-11</code></td><td><code>/portfolio</code></td><td>적용 사례</td><td>3개 사례 카드, 제안서 미리보기 링크</td></tr>
+              <tr><td><code>SCR-12</code></td><td><code>/sample</code></td><td>샘플 허브</td><td>5개 샘플 시나리오 카드</td></tr>
+              <tr><td><code>SCR-13</code></td><td><code>/sample/crud</code></td><td>업무 CRUD</td><td>메모리 CRUD, URL 검색 조건, 페이지당 3건, 삭제 확인</td></tr>
+              <tr><td><code>SCR-14</code></td><td><code>/sample/form</code></td><td>업무 신청 폼</td><td><code>extendForm</code> 6종 어댑터 데모, 첫 오류 알림·포커스, 성공 요약</td></tr>
+              <tr><td><code>SCR-15</code></td><td><code>/sample/dashboard</code></td><td>업무 대시보드</td><td>Stat 3종, Canvas EasyChart, EasyTable</td></tr>
+              <tr><td><code>SCR-16</code></td><td><code>/sample/admin</code></td><td>관리자 데모</td><td>구성원 권한 전환, 상세 Drawer, 실제 권한 미변경 고지</td></tr>
+              <tr><td><code>SCR-17</code></td><td><code>/sample/portfolio</code></td><td>샘플 포트폴리오</td><td>로컬 생성 2페이지 PDF 뷰어</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>컴포넌트 카탈로그는 평면 33섹션(<code>dataclass</code>부터 <code>pdfviewer</code>까지)이며 앵커는 <code>/component#{id}</code>다. 섹션별 구성은 ‘Props 및 사용 계약’, ‘동작 예시’, <code>구현 코드 · TSX</code> 코드 블록과 ‘복사’ 버튼이다. Showcase 확장 폼 어댑터는 <code>FormCheckButton</code>, <code>FormCombobox</code>, <code>FormDateInput</code>, <code>FormEasyEditor</code>, <code>FormRadiobox</code>, <code>FormTimeInput</code> 6종이다.</p>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">3</span> 호스트·쿠키·번들 격리 정책</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">구분</th><th class="col-l">정책 / 규칙</th><th>예외 · 실패 시 동작</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>별도 호스트명 강제 (RFC 6265 §8.5)</td>
+                <td>쿠키는 포트로 격리되지 않으므로 Showcase는 반드시 Core와 다른 호스트명을 사용한다. 양쪽 쿠키(<code>__Host-sid</code>, <code>mw-theme</code>) 모두 공유 <code>Domain</code>을 설정하지 않는다.</td>
+                <td>로컬: Core <code>https://web.localhost:4443</code> / Showcase <code>http://showcase.localhost:4110</code>(127.0.0.1:4110). 운영: Core <code>https://hwiserver.duckdns.org</code> / Showcase <code>https://showcase.hwiserver.duckdns.org</code>(127.0.0.1:4010). Showcase는 별도 인증서 계보를 쓰며 Core 인증서를 확장하지 않는다.</td>
+              </tr>
+              <tr>
+                <td>Origin 고정 &amp; 런타임 차단</td>
+                <td>Showcase는 <code>SHOWCASE_ORIGIN</code>을 빌드·기동 시 모두 명시하며, <code>APP_ENV</code>는 <code>dev/test/prod</code>만 허용한다. 운영 Origin은 <code>prod</code>에서만 허용된다. Core의 <code>VITE_SHOWCASE_URL</code>은 경로·쿼리·해시·말미 슬래시 없는 정확한 승인 Origin이어야 한다.</td>
+                <td>Origin 누락·오타·빌드/런타임 불일치 시 리스너 기동 전 즉시 실패. 빈 <code>VITE_SHOWCASE_URL</code>(“OFF” 빌드)은 Core 단독 회귀 검증용이며 로컬·운영은 Showcase ON이 필수다.</td>
+              </tr>
+              <tr>
+                <td>백엔드·세션·PII 완전 차단</td>
+                <td>Showcase 런타임에는 Backend Origin, 세션 키, DB 자격을 넣지 않는다. <code>src/lib/api</code>, <code>routes/api</code>, <code>createServerFn</code>, <code>fetch(</code> 호출이 0건이며, 공개 샘플 API(<code>/api/v1/sample/*</code>)는 운영(PROD) 쓰기와 PII 노출을 차단한다.</td>
+                <td>Core 단독 OFF 빌드(<code>VITE_SHOWCASE_URL=''</code>)에서 Showcase 전용 자산·퇴출 패키지(<code>valtio</code>)가 Core 번들·SBOM에 섞이면 아티팩트 검사 실패. Showcase 증명은 Core 요청에 SID가 실린 양성 대조 후 Showcase 요청에 쿠키 0건을 확인한다.</td>
+              </tr>
+              <tr>
+                <td>CSP · 보안 헤더</td>
+                <td>Showcase CSP: <code>default-src 'self'</code>, <code>script-src 'self' 'nonce-…'</code>, <code>style-src 'self'</code>, <code>style-src-attr 'none'</code>, <code>worker-src 'self'</code>, <code>object-src 'none'</code>, <code>base-uri 'none'</code>, <code>frame-ancestors 'none'</code>, <code>form-action 'self'</code>. <code>X-Content-Type-Options: nosniff</code>, <code>Referrer-Policy: no-referrer</code>, <code>Cache-Control: private, no-store</code>, HTTPS Origin에서만 HSTS.</td>
+                <td>스타일 인라인·외부 스크립트·다른 출처 차트/PDF 워커 금지. PDF.js 워커는 동일 출처.</td>
+              </tr>
+              <tr>
+                <td>색인·테마 분리</td>
+                <td>Showcase는 Core와 별도 호스트 쿠키/테마(<code>mw-theme</code>)를 가지며 라이트/다크/자동 3상태를 따른다. 테마 토큰과 다크 변형을 사용한다.</td>
+                <td>SSR 테마는 정확히 <code>light</code> 또는 <code>dark</code> 쿠키만 수용한다. Core와 Showcase의 테마는 서로 영향을 주지 않는다.</td>
+              </tr>
+              <tr>
+                <td>샘플 통계 키 유지</td>
+                <td>공개 샘플 API의 <code>DashboardStatsItem.status</code>는 대시보드 본체(<code>statCd</code>)와 분리된 샘플 계약으로 보존한다.</td>
+                <td>대시보드 컬럼 전환 작업이 샘플 통계 계약을 훼손하지 않도록 OpenAPI 계약 테스트에서 독립 검증.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">4</span> 완료 기준 (Acceptance Criteria)</h2>
+        <ul class="checklist">
+          <li><input id="sc-ac1" type="checkbox" checked disabled /><label for="sc-ac1">Core(8화면)와 Showcase(9화면)가 별도 호스트·빌드·품질/Vitest/React Compiler 검증을 각각 통과한다.</label></li>
+          <li><input id="sc-ac2" type="checkbox" checked disabled /><label for="sc-ac2">Core OFF 산출물·SBOM에서 Showcase 자산과 <code>valtio</code>가 0건으로 검증된다.</label></li>
+          <li><input id="sc-ac3" type="checkbox" checked disabled /><label for="sc-ac3">Showcase 모든 샘플 데모가 백엔드 자격 없이 정적 픽스처로 동작하며 새로고침 시 초기화된다.</label></li>
+          <li><input id="sc-ac4" type="checkbox" checked disabled /><label for="sc-ac4">Showcase 33개 카탈로그 섹션과 6개 확장 폼 어댑터가 정확한 순서로 등록되고, 양성 SID 대조로 쿠키 격리가 증명된다.</label></li>
+        </ul>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

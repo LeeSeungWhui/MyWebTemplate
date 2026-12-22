@@ -4,7 +4,8 @@
  * 작성자: LSH
  * 갱신일: 2026-04-08
  */
-import { forwardRef, useEffect, useMemo, useState } from "react";
+import { forwardRef, useMemo, useState } from "react";
+import { writeBinding } from "../dataset/binding";
 import {
   Modal,
   Pressable,
@@ -119,19 +120,6 @@ const Combobox = forwardRef((props, ref) => {
         ? String(dataObj[dataKey] ?? innerValue ?? "")
         : String(innerValue ?? "");
 
-  useEffect(() => {
-    if (isControlled || !hasBinding) return;
-    const next = deriveInitial();
-    setInnerValue(next);
-  }, [
-    dataList,
-    dataKey,
-    dataObj,
-    hasBinding,
-    isControlled,
-    value,
-    defaultValue,
-  ]);
 
   const syncDataListSelected = (nextVal) => {
     const list = Array.from(dataList ?? []);
@@ -156,7 +144,7 @@ const Combobox = forwardRef((props, ref) => {
 
   const emitChange = (next) => {
     if (hasBinding) {
-      dataObj[dataKey] = next;
+      writeBinding(dataObj, dataKey, next);
     } else if (!isControlled) {
       setInnerValue(next);
     }

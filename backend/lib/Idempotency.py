@@ -6,6 +6,7 @@ import json
 import re
 import time
 from collections.abc import Awaitable, Callable
+from contextlib import AsyncExitStack, nullcontext
 from typing import Any
 
 from lib import Database as DB
@@ -44,10 +45,16 @@ async def runIdempotentWrite(
     write: Callable[[], Awaitable[dict[str, Any]]],
     *,
     sensitive: bool = False,
+    dashboardScope: AsyncExitStack | None = None,
 ) -> dict[str, Any]:
-    """Commit the business write and completed journal row together, or replay the winner."""
+    """Commit the business write and completed journal row together, or replay the winner.
+
+    대시보드는 응답 직렬화 뒤에 서비스가 커밋한다. 만료 정리는 기존처럼 선점 트랜잭션 밖에서 끝낸다.
+    """
     key = normalizeIdempotencyKey(idempotencyKey)
     if key is None:
+        if dashboardScope is not None:
+            await dashboardScope.enter_async_context(DB.requireManager().transaction())
         return await write()
     manager = DB.getManager()
     try:
@@ -60,7 +67,12 @@ async def runIdempotentWrite(
     nowMs = time.time_ns() // 1_000_000
     keyParams = {"scopeType": scopeType, "idempotencyKey": key}
     await manager.executeQuery("idempotency.deleteExpired", {"nowMs": nowMs})
-    async with manager.transaction():
+    if dashboardScope is None:
+        transaction = manager.transaction()
+    else:
+        await dashboardScope.enter_async_context(manager.transaction())
+        transaction = nullcontext()
+    async with transaction:
         claimed = await manager.fetchOneQuery("idempotency.claimEntry", {
             **keyParams, "payloadDigest": digest, "expiresAtMs": nowMs + IDEMPOTENCY_TTL_MS,
         })

@@ -1,25 +1,37 @@
 /**
  * 파일명: src/form/focusInvalidField.ts
  * 작성자: LSH
- * 갱신일: 2026-12-13
- * 설명: 제출 실패 뒤 폼 안의 첫 오류 필드로 포커스를 옮기는 도우미
+ * 갱신일: 2026-12-16
+ * 설명: 제출한 폼의 지정 오류 필드 또는 첫 초점 가능 오류로 이동
  */
 
+import type { RefObject } from 'react';
+import { canFocusField } from './canFocusField';
+
 /**
- * @description 렌더링 뒤 폼 범위의 첫 aria-invalid 필드로 포커스를 이동하는 함수
- * @param formId - 대상 폼 요소 식별자
+ * @description 렌더링과 모달 닫기 뒤 동일한 폼의 오류 필드로 초점 이동
+ * @param formId - 제출한 폼 식별자
+ * @param targetRef - 선택적으로 지정한 필드
  * @returns 없음
  * @throws 없음
  */
-const focusInvalidField = (formId: string): void => {
+const focusInvalidField = (formId: string, targetRef?: RefObject<HTMLElement | null>): void => {
+  const formElement = document.getElementById(formId);
+  const focusTarget = targetRef?.current;
   requestAnimationFrame(() => {
-    const formElement = document.getElementById(formId);
-    if (!formElement) return;
+    if (!formElement?.isConnected || document.getElementById(formId) !== formElement) return;
+    if (targetRef) {
+      if (
+        focusTarget &&
+        focusTarget === targetRef.current &&
+        focusTarget.closest('form')?.id === formId &&
+        canFocusField(focusTarget)
+      )
+        focusTarget.focus();
+      return;
+    }
     for (const invalidField of formElement.querySelectorAll<HTMLElement>('[aria-invalid="true"]')) {
-      if (invalidField.matches(':disabled, input[type="hidden"]')) continue;
-      if (invalidField.closest('[inert], [hidden], [aria-hidden="true"], [aria-disabled="true"]')) continue;
-      const style = getComputedStyle(invalidField);
-      if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') continue;
+      if (!canFocusField(invalidField)) continue;
       invalidField.focus();
       if (document.activeElement === invalidField) return;
     }

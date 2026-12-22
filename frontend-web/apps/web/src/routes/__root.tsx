@@ -5,6 +5,7 @@
  * 설명: Core HTML 문서 셸과 전역 스타일·알림 로딩 경계
  */
 
+import { ValidationHost } from '@myweb/ui/form/ValidationHost';
 import { SkipToContent } from '@myweb/ui/SkipToContent';
 import { ThemeToggle } from '@myweb/ui/ThemeToggle';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -69,14 +70,23 @@ const RootDocument = ({ children }: RootDocumentProps): JSX.Element => {
           <NotificationHost notificationStore={routeContext.notificationStore} />
           <SkipToContent />
           <header className="flex min-h-header items-center border-b border-line bg-surface">
-            <div className="mx-auto flex w-full max-w-shell flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-2 tablet:flex-nowrap tablet:px-8">
-              <Link to="/" className="py-2 font-semibold text-accent hover:underline">
-                MyWebTemplate
+            <div className="mx-auto flex w-full max-w-shell items-center justify-between gap-2 px-3 py-2 tablet:gap-5 tablet:px-6 desktop:px-8">
+              <Link
+                to="/"
+                className="flex min-w-0 items-center gap-2 rounded-sm py-2 text-[0.8125rem] font-bold hover:text-accent tablet:gap-3 tablet:text-lg"
+              >
+                <span aria-hidden="true" className="relative block size-6 shrink-0 -skew-x-12 tablet:size-7">
+                  <span className="absolute inset-x-1 top-0 h-[46%] rounded-sm bg-accent" />
+                  <span className="absolute inset-x-1 bottom-0 h-[46%] rounded-sm border-2 border-accent" />
+                </span>
+                <span className="min-w-0 wrap-anywhere">{import.meta.env.VITE_PROJECT_NAME}</span>
               </Link>
-              <ThemeToggle value={theme} onSelect={handleTheme} />
+              <div className="shrink-0">
+                <ThemeToggle value={theme} compact onSelect={handleTheme} />
+              </div>
             </div>
           </header>
-          {children}
+          <ValidationHost>{children}</ValidationHost>
         </QueryClientProvider>
         <Scripts />
       </body>
@@ -91,7 +101,7 @@ export const Route = createRootRouteWithContext<ApiRouteContext>()({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'MyWebTemplate' },
+      { title: import.meta.env.VITE_PROJECT_NAME },
     ],
     links: [
       { rel: 'stylesheet', href: appStylesUrl },

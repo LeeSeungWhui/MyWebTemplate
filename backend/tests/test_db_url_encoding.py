@@ -8,13 +8,13 @@ if baseDir not in sys.path:
     sys.path.insert(0, baseDir)
 
 
-def testBuildMysqlUrlEncodesUserInfo():
+def testPostgresUrlRoundTripsReservedUserInfo():
     from lib.Config import buildNetworkDbUrl
 
     dbUrl = buildNetworkDbUrl(
-        scheme="mysql+aiomysql",
+        scheme="postgresql",
         host="localhost",
-        port="3306",
+        port="5432",
         database="sample_db",
         user="demo@user",
         password="p@ss:wo/rd+space ok",

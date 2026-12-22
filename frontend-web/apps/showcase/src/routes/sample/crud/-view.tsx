@@ -8,7 +8,7 @@
 import { Badge } from '@myweb/ui/Badge';
 import { Button } from '@myweb/ui/Button';
 import { Confirm } from '@myweb/ui/Confirm';
-import { focusInvalidField } from '@myweb/ui/form';
+import { firstFieldError, focusInvalidField, submitAppForm, useValidation } from '@myweb/ui/form';
 import { Pagination } from '@myweb/ui/Pagination';
 import type { SelectOption } from '@myweb/ui/Select';
 import { surfaceClassName } from '@myweb/ui/surfaceClassName';
@@ -19,9 +19,10 @@ import { useRef, useState } from 'react';
 import { useImmer } from 'use-immer';
 import { DemoPage } from '../../../components/DemoPage';
 import { EasyTable, type TableColumn } from '../../../components/EasyTable';
+import { taskEditorValidation } from '../../../features/sample/taskEditorValidation';
+import { taskFilterValidation } from '../../../features/sample/taskFilterValidation';
 import { type WorkItem, workItemFixtureObj } from '../../../fixtures/workItems';
 import { useAppForm } from '../../../lib/form/useAppForm';
-import { z } from '../../../lib/schema';
 
 const PAGE_SIZE = 3;
 const TASK_EDITOR_FORM_ID = 'task-editor-form';
@@ -30,21 +31,6 @@ const FILTER_OPTION_LIST: readonly SelectOption[] = [
   { label: '전체', value: '' },
   ...workItemFixtureObj.workStatusList,
 ];
-const taskEditorSchema = z.object({
-  id: z.string(),
-  title: z
-    .string()
-    .check(
-      z.trim(),
-      z.minLength(1, '업무 제목을 입력해 주세요.'),
-      z.maxLength(100, '업무 제목은 100자 이하여야 합니다.'),
-    ),
-  status: z.enum(['대기', '진행', '완료']),
-});
-const taskFilterSchema = z.object({
-  keyword: z.catch(z.string().check(z.maxLength(100)), ''),
-  status: z.catch(z.enum(['', '대기', '진행', '완료']), ''),
-});
 
 /** 업무 편집 폼 값 계약 */
 interface TaskEditorValues {
@@ -88,14 +74,22 @@ const CrudView = (): JSX.Element => {
   /* 4. 커스텀 훅 ================================================================================================================== */
   const search = routeApi.useSearch();
   const navigate = routeApi.useNavigate();
+  const validateFilter = useValidation(TASK_FILTER_FORM_ID);
   const filterForm = useAppForm({
+    formId: TASK_FILTER_FORM_ID,
     defaultValues: { keyword: search.keyword ?? '', status: search.status ?? '' } satisfies TaskFilterValues,
-    validators: { onSubmit: taskFilterSchema },
+    validators: { onSubmit: taskFilterValidation },
     /** @description 첫 오류 필드로 포커스 이동 */
-    onSubmitInvalid: () => focusInvalidField(TASK_FILTER_FORM_ID),
+    onSubmitInvalid: ({ formApi }) => {
+      const keywordIssue = firstFieldError(formApi.getFieldMeta('keyword')?.errors ?? []);
+      if (!validateFilter(keywordIssue === undefined, keywordIssue)) return;
+      const statusIssue = firstFieldError(formApi.getFieldMeta('status')?.errors ?? []);
+      if (!validateFilter(statusIssue === undefined, statusIssue)) return;
+      focusInvalidField(TASK_FILTER_FORM_ID);
+    },
     /** @description 검증한 검색 조건으로 URL 상태 갱신 */
     onSubmit: ({ value }) => {
-      const parsedValue = taskFilterSchema.parse(value);
+      const parsedValue = taskFilterValidation.parse(value);
       void navigate({
         search: {
           keyword: parsedValue.keyword || undefined,
@@ -106,14 +100,23 @@ const CrudView = (): JSX.Element => {
       });
     },
   });
+  const statusRef = useRef<HTMLSelectElement>(null);
+  const validateEditor = useValidation(TASK_EDITOR_FORM_ID);
   const editorForm = useAppForm({
+    formId: TASK_EDITOR_FORM_ID,
     defaultValues: INITIAL_EDITOR_VALUES,
-    validators: { onSubmit: taskEditorSchema },
+    validators: { onSubmit: taskEditorValidation },
     /** @description 첫 오류 필드로 포커스 이동 */
-    onSubmitInvalid: () => focusInvalidField(TASK_EDITOR_FORM_ID),
+    onSubmitInvalid: ({ formApi }) => {
+      const titleIssue = firstFieldError(formApi.getFieldMeta('title')?.errors ?? []);
+      if (!validateEditor(titleIssue === undefined, titleIssue, titleRef)) return;
+      const statusIssue = firstFieldError(formApi.getFieldMeta('status')?.errors ?? []);
+      if (!validateEditor(statusIssue === undefined, statusIssue, statusRef)) return;
+      focusInvalidField(TASK_EDITOR_FORM_ID);
+    },
     /** @description 검증값을 안정 ID 행에 반영하고 입력·검색 조건 초기화 */
     onSubmit: ({ value, formApi }) => {
-      const parsedValue = taskEditorSchema.parse(value);
+      const parsedValue = taskEditorValidation.parse(value);
       if (parsedValue.id) {
         updateWorkItemList((draft) => {
           const row = draft.find((entry) => entry.id === parsedValue.id);
@@ -245,7 +248,7 @@ const CrudView = (): JSX.Element => {
               onSubmit={(event) => {
                 event.preventDefault();
                 if (editorForm.state.isSubmitting) return;
-                void editorForm.handleSubmit();
+                void submitAppForm(editorForm);
               }}
               className="grid gap-3"
             >
@@ -254,7 +257,12 @@ const CrudView = (): JSX.Element => {
               </editorForm.AppField>
               <editorForm.AppField name="status">
                 {(field) => (
-                  <field.Select id="task-status" label="업무 상태" options={workItemFixtureObj.workStatusList} />
+                  <field.Select
+                    id="task-status"
+                    ref={statusRef}
+                    label="업무 상태"
+                    options={workItemFixtureObj.workStatusList}
+                  />
                 )}
               </editorForm.AppField>
               <div className="flex flex-wrap gap-2">
@@ -276,7 +284,7 @@ const CrudView = (): JSX.Element => {
               onSubmit={(event) => {
                 event.preventDefault();
                 if (filterForm.state.isSubmitting) return;
-                void filterForm.handleSubmit();
+                void submitAppForm(filterForm);
               }}
               className="grid gap-3 tablet:grid-cols-2"
             >

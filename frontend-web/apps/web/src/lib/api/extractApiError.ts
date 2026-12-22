@@ -5,6 +5,8 @@
  * 설명: 백엔드 오류 봉투와 통신 실패를 공통 표시 계약으로 투영
  */
 
+import { CancelledError } from '@tanstack/react-query';
+
 const TRANSPORT_MESSAGE = '서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.';
 const REQUEST_FAILURE_MESSAGE = '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';
 const CANCELED_CODE = 'API_CANCELED';
@@ -12,7 +14,7 @@ const TRANSPORT_CODE = 'API_TRANSPORT';
 
 /** 오류 봉투의 선택 필드 */
 interface ApiErrorEnvelope {
-  /** 생성 SDK가 부착한 HTTP 상태 */
+  /** BFF 전송 경계가 부착한 HTTP 상태 */
   httpStatus?: unknown;
   /** 백엔드 봉투 상태 */
   status?: unknown;
@@ -57,6 +59,7 @@ interface ApiErrorInfo {
  * @throws 없음
  */
 const isCanceledError = (error: unknown): boolean => {
+  if (error instanceof CancelledError) return true;
   if (typeof error !== 'object' || error === null) return false;
   const namedError = error as NamedError;
   return (
@@ -83,7 +86,7 @@ const buildTransportError = (httpStatus: number | undefined, requestId: string |
 
 /**
  * @description 백엔드 오류 봉투의 코드·문구와 통신 실패를 구분해 투영
- * @param error - 생성 SDK 또는 네트워크가 던진 원인 불명 예외
+ * @param error - BFF 전송 경계 또는 네트워크가 던진 원인 불명 예외
  * @returns 공통 API 오류 표시 계약
  * @throws 없음
  */

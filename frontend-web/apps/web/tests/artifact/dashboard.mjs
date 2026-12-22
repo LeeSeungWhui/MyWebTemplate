@@ -155,10 +155,13 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   );
   const { result: created } = await add.json();
   check(
-    Number.isInteger(created.id) && created.title === title && created.description === description,
+    Number.isSafeInteger(created.dataNo) &&
+      created.dataNo > 0 &&
+      created.dataNm === title &&
+      created.dataDesc === description,
     'added live task round-trip',
   );
-  const detailApi = `${taskApi}/${created.id}`;
+  const detailApi = `${taskApi}/${created.dataNo}`;
   const createdToast = page.getByRole('status').filter({ hasText: '업무를 등록했습니다.' });
   await createdToast.waitFor();
   const toastClose = createdToast.locator('..').getByRole('button', { name: '닫기', exact: true });
@@ -185,7 +188,7 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   const statuses = [];
   for (const [method, path, body] of [
     ['GET', detailApi, undefined],
-    ['POST', updateApi, { title: '타 사용자 수정 시도' }],
+    ['POST', updateApi, { dataNm: '타 사용자 수정 시도' }],
     ['POST', deleteApi, undefined],
   ]) {
     const denied = await api(tls, path, cookieB, method, body);
@@ -197,7 +200,7 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   check(unchanged.status === 200, 'A can still read same live ID');
   const { result: ownerRead } = await unchanged.json();
   check(
-    ownerRead.title === editedTitle && ownerRead.status === 'done' && ownerRead.description === description,
+    ownerRead.dataNm === editedTitle && ownerRead.statCd === 'done' && ownerRead.dataDesc === description,
     'A task unchanged after B requests',
   );
   await deleteButton.click();
@@ -229,7 +232,7 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   await verifyComposition(context, page, page.getByLabel('업무 검색'));
   await page.getByLabel('상태 필터').selectOption('ready');
   await page.getByRole('button', { name: '필터 적용' }).click();
-  await page.waitForURL((url) => url.searchParams.get('q') === '한글' && url.searchParams.get('status') === 'ready');
+  await page.waitForURL((url) => url.searchParams.get('q') === '한글' && url.searchParams.get('statCd') === 'ready');
   await restored.goto(page.url());
   await page.reload();
   check(
@@ -331,16 +334,23 @@ async function verifyPasswordChange({ tls, page, client, account, cookie, extraC
   const confirmation = page.getByLabel('새 비밀번호 확인', { exact: true });
   const save = page.getByRole('button', { name: '비밀번호 변경', exact: true });
   await save.click();
+  const validation = page.getByRole('alertdialog');
+  await validation.getByText('현재 비밀번호를 입력해 주세요.', { exact: true }).waitFor();
+  await validation.getByRole('button', { name: '확인' }).click();
   await page.waitForFunction(() => document.activeElement?.id === 'current-password');
   await current.fill('잘못된 현재 비밀번호');
   await replacement.fill('short');
   await confirmation.fill('mismatch');
   await save.click();
-  await page.getByText('새 비밀번호를 8자 이상 입력해 주세요.', { exact: true }).waitFor();
-  await page.getByText('새 비밀번호가 일치하지 않습니다.', { exact: true }).waitFor();
+  await validation.getByText('새 비밀번호를 8자 이상 입력해 주세요.', { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.id === 'new-password');
   const newPassword = randomBytes(24).toString('base64url');
   await replacement.fill(newPassword);
+  await save.click();
+  await validation.getByText('새 비밀번호가 일치하지 않습니다.', { exact: true }).waitFor();
+  await validation.getByRole('button', { name: '확인' }).click();
+  await page.waitForFunction(() => document.activeElement?.id === 'confirm-password');
   await confirmation.fill(newPassword);
   const rejected = await submit(page, save, changeApi, 'POST');
   check(rejected.status() === 400, 'wrong password HTTP 400');
@@ -447,11 +457,31 @@ async function verifyTheme(page, context, browser, cookie) {
   await page.getByRole('button', { name: '다크', exact: true }).focus();
   await page.keyboard.press('Enter');
   check((await page.locator('html').getAttribute('data-theme')) === 'dark', 'protected dark keyboard toggle');
+  const menu = page.getByRole('button', { name: '메뉴', exact: true });
+  const drawer = page.getByRole('dialog', { name: '작업 공간' });
+  const navigation = page.getByRole('navigation', { name: '작업 공간' });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  await drawer.waitFor();
+  check((await navigation.count()) === 1, 'one mobile workspace navigation');
+  check((await page.getByRole('button', { name: '로그아웃', exact: true }).count()) === 1, 'one mobile logout');
+  await dismissOverlay(page, drawer, menu);
+  await menu.click();
+  await navigation.getByRole('link', { name: '설정', exact: true }).click();
+  await page.waitForURL((url) => url.pathname === settingsPath);
+  await drawer.waitFor({ state: 'detached' });
+  await menu.click();
+  await drawer.waitFor();
+  await page.setViewportSize({ width: 768, height: 900 });
+  await drawer.waitFor({ state: 'detached' });
+  await page.waitForFunction(() => document.activeElement?.matches('aside [aria-current="page"]'));
+  check((await navigation.count()) === 1, 'desktop navigation restored on resize');
   const paths = ['/dashboard', tasksPath, settingsPath];
   const widths = [320, 768, 1280, 1468];
   for (const [index, path] of paths.entries()) {
     const label = ['대시보드', '업무', '설정'][index];
-    await page.getByRole('navigation', { name: '작업 공간' }).getByRole('link', { name: label, exact: true }).click();
+    await navigation.getByRole('link', { name: label, exact: true }).click();
     await page.waitForURL((url) => url.pathname === path);
     check((await page.locator('html').getAttribute('data-theme')) === 'dark', 'dark theme survives route navigation');
     await page.reload();

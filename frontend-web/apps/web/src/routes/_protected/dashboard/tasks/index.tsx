@@ -34,7 +34,13 @@ const TasksPage = (): JSX.Element => {
   /* 6. useEffect ================================================================================================================== */
 
   /* 7. 렌더링 ===================================================================================================================== */
-  return <TasksView context={context} search={search} onSearch={(nextSearch) => navigate({ search: nextSearch })} />;
+  return (
+    <TasksView
+      context={context}
+      search={search}
+      onSearch={(nextSearch, replace) => navigate({ search: nextSearch, replace })}
+    />
+  );
 };
 
 export const Route = createFileRoute('/_protected/dashboard/tasks/')({

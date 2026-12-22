@@ -45,7 +45,7 @@ const DASHBOARD_QUERY_KEY_MAP: DashboardQueryKeyMap = {
   page: true,
   size: true,
   q: true,
-  status: true,
+  statCd: true,
   sort: true,
 };
 const PUBLIC_PATH_MAP: PublicPathMap = {
@@ -70,7 +70,6 @@ const PROTECTED_METHOD_MAP: ProtectedMethodMap = {
   [PASSWORD_CHANGE_PATH]: 'POST',
   [PROFILE_PATH]: 'GET',
   [`${PROFILE_PATH}/update`]: 'POST',
-  [TASKS_PATH]: 'GET, POST',
   [`${TASKS_PATH}/stats`]: 'GET',
 };
 
@@ -167,12 +166,7 @@ const assertProductionConfiguration = (): void => {
   if (isProduction) readHopKey(process.env);
 };
 
-const OBJECT_METHOD_LIST = [
-  [/^\/api\/v1\/dashboard\/[1-9]\d*$/, 'GET'],
-  [/^\/api\/v1\/dashboard\/[1-9]\d*\/update$/, 'POST'],
-  [/^\/api\/v1\/dashboard\/[1-9]\d*\/delete$/, 'POST'],
-] as const;
-const dashboardDeletePattern = /^\/api\/v1\/dashboard\/[1-9]\d*\/delete$/;
+const objectPattern = /^(\/api\/v1\/[a-z]+)\/([1-9]\d*)(?:\/(update|delete))?$/;
 
 /**
  * @description 변경 요청의 정확한 Origin 필수 및 외부 Origin 조회 거부
@@ -202,8 +196,13 @@ const resolveBffTarget = (url: string, method: string): BffTarget => {
   if (/@|%40/i.test(path)) return { status: 400 };
   const sessionAction = SESSION_ACTION_MAP[path];
   const isPublic = PUBLIC_PATH_MAP[path] === true;
-  const protectedMethod = PROTECTED_METHOD_MAP[path];
-  const objectMethod = OBJECT_METHOD_LIST.find(([methodPattern]) => methodPattern.test(path))?.[1];
+  const isCollection = path === TASKS_PATH;
+  const protectedMethod = isCollection ? 'GET, POST' : PROTECTED_METHOD_MAP[path];
+  const objectMatchList = objectPattern.exec(path);
+  let objectMethod: string | undefined;
+  if (objectMatchList && objectMatchList[1] === TASKS_PATH && Number.isSafeInteger(Number(objectMatchList[2]))) {
+    objectMethod = objectMatchList[3] ? 'POST' : 'GET';
+  }
   let allowedMethodText: string | undefined;
   if (sessionAction) allowedMethodText = sessionAction === 'session' ? 'GET' : 'POST';
   else if (isPublic) allowedMethodText = 'POST';
@@ -211,7 +210,7 @@ const resolveBffTarget = (url: string, method: string): BffTarget => {
   if (!allowedMethodText) return { status: 404 };
   if (!allowedMethodText.split(', ').includes(method)) return { status: 405, allow: allowedMethodText };
   if (queryOffset >= 0) {
-    if (method !== 'GET' || path !== TASKS_PATH) return { status: 400 };
+    if (method !== 'GET' || !isCollection) return { status: 400 };
     const visitedQueryKeyList: string[] = [];
     for (const pair of pathWithQuery.slice(queryOffset + 1).split('&')) {
       const delimiter = pair.indexOf('=');
@@ -236,7 +235,7 @@ const resolveBffTarget = (url: string, method: string): BffTarget => {
       backendUrl,
       pathWithQuery,
       isProtected: !isPublic,
-      bodyless: dashboardDeletePattern.test(path),
+      bodyless: objectMatchList?.[3] === 'delete',
     };
   }
   return { status: 400 };

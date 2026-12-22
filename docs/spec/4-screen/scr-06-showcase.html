@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCR-09~17 Showcase 9화면 — 4. 화면설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="4-screen">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>SCR-09~17 · Showcase 별도 호스트 9화면</h1>
+          <p class="page-sub">
+            연결: <a href="../1-plan/showcase.html">1. Showcase 기획설계</a> ·
+            <a href="../3-api-impl/sample.html">3. Sample API구현설계</a> ·
+            <a href="../5-screen-impl/showcase-assets.html">5. Showcase 자산</a> ·
+            <a href="../5-screen-impl/scr-06-showcase.html">5. Showcase 구현설계</a>
+          </p>
+        </div>
+      </div>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">1</span> 공통 셸 · 호스트 격리</h2>
+        <div class="callout info">
+          <strong>보존 기준:</strong> Showcase는 Core와 <strong>별도 호스트명</strong>(로컬 <code>http://showcase.localhost:4110</code>, 운영 <code>https://showcase.hwiserver.duckdns.org</code>)에서 백엔드·세션·DB 자격 없이 정적 픽스처만으로 동작한다. 소스 전체에 <code>fetch(</code>, <code>src/lib/api</code>, <code>routes/api</code>, <code>createServerFn</code>, <code>localStorage</code> 호출이 0건이며, 새로고침하면 모든 메모리 변경이 초기 픽스처로 복원된다. 테마는 자동/라이트/다크 3상태이며 호스트 전용 <code>mw-theme</code> 쿠키를 쓴다.
+        </div>
+        <p>공통 셸(<code>__root.tsx</code>): 브랜드 링크 “{프로젝트명} Showcase” → <code>/</code>, 주 메뉴(aria-label “주 메뉴”) “샘플”(<code>/sample</code>) · “포트폴리오”(<code>/portfolio</code>) · “컴포넌트”(<code>/component</code>), “Core로 돌아가기” 링크(<code>referrerPolicy="no-referrer"</code>), 본문 바로가기 “본문으로 건너뛰기”, <code>ThemeToggle</code>(“화면 테마”, 자동/라이트/다크). 로더는 모두 테마 읽기 외의 부수효과가 없는 no-op이다.</p>
+      </section>
+
+      <section id="scr-09" class="screen-card" data-fidelity="as-is">
+        <div class="screen-card-header">
+          <div class="screen-title-wrap">
+            <span class="screen-id">SCR-09</span>
+            <h2>Showcase 홈</h2>
+            <span class="screen-url">/</span>
+          </div>
+          <span class="fidelity-badge">현행 기준 · as-is</span>
+        </div>
+        <div class="screen-meta-bar">
+          <span><strong>접근 권한:</strong> 공개 (인증 없음)</span>
+          <span><strong>데이터:</strong> 정적 픽스처</span>
+        </div>
+        <div class="screen-body">
+          <div class="screen-visual">
+            <div class="screen-image-frame">
+              <div class="screen-image-placeholder">SCR-09 현행 캡처 준비 중 (<code>scr-09-default.png</code>)</div>
+            </div>
+          </div>
+          <div class="screen-behavior">
+            <h3>영역별 동작 설명</h3>
+            <ol class="behavior-list">
+              <li><strong>제목·설명</strong> — 상단 라벨 “{프로젝트명} · 독립 데모”, h1 “{프로젝트명} Showcase”, 설명 “업무 화면과 인터랙티브 컴포넌트를 살펴보세요. 이 사이트의 예제 데이터는 실제 계정이나 서버와 연결되지 않습니다.”.</li>
+              <li><strong>데모 둘러보기</strong> — h2 “데모 둘러보기”. “샘플 화면” 섹션에 “전체 보기 →”(<code>/sample</code>) 링크와 샘플 데모 카드, “참고 자료” 섹션에 참고 링크 카드를 표시한다.</li>
+              <li><strong>동작 경계</strong> — 북마크·링크 이동만 수행하며 백엔드 요청이 없다.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section id="scr-10" class="screen-card" data-fidelity="as-is">
+        <div class="screen-card-header">
+          <div class="screen-title-wrap">
+            <span class="screen-id">SCR-10</span>
+            <h2>UI 컴포넌트 카탈로그</h2>
+            <span class="screen-url">/component</span>
+          </div>
+          <span class="fidelity-badge">현행 기준 · as-is</span>
+        </div>
+        <div class="screen-meta-bar">
+          <span><strong>접근 권한:</strong> 공개</span>
+          <span><strong>데이터:</strong> 정적 픽스처·로컬 코드(<code>?raw</code>)</span>
+        </div>
+        <div class="screen-body">
+          <div class="screen-visual">
+            <div class="screen-image-frame">
+              <div class="screen-image-placeholder">SCR-10 현행 캡처 준비 중 (<code>scr-10-default.png</code>)</div>
+            </div>
+          </div>
+          <div class="screen-behavior">
+            <h3>영역별 동작 설명</h3>
+            <ol class="behavior-list">
+              <li><strong>히어로</strong> — 라벨 “구현 카탈로그”, h1 “컴포넌트 카탈로그”, 설명 “33가지 UI 구성 요소를 직접 확인하세요. 실제 동작과 v2 구현 코드를 나란히 제공해 화면 구성과 재사용 시 필요한 상태·크기·입력 계약을 비교할 수 있습니다.”. 칩 “동작 예시”, “구현 코드”, “구현 검토용”.</li>
+              <li><strong>목차</strong> — 데스크톱 좌측 고정 “목차”(키보드 탐색), 모바일 상단 바 “UI 컴포넌트” + Drawer “목차”. 앵커 <code>/component#{id}</code>. 섹션 33개 순서: <code>dataclass</code>, <code>buttons</code>, <code>icons</code>, <code>inputs</code>, <code>textareas</code>, <code>selects</code>, <code>checkboxes</code>, <code>checkbuttons</code>, <code>radioboxes</code>, <code>radiobuttons</code>, <code>switches</code>, <code>number-inputs</code>, <code>datetime-inputs</code>, <code>comboboxes</code>, <code>dropdowns</code>, <code>loading</code>, <code>alerts</code>, <code>confirms</code>, <code>toasts</code>, <code>tooltips</code>, <code>badges</code>, <code>stats</code>, <code>skeletons</code>, <code>empties</code>, <code>cards</code>, <code>tables</code>, <code>pagination</code>, <code>tabs</code>, <code>drawers</code>, <code>modals</code>, <code>editors</code>, <code>easychart</code>, <code>pdfviewer</code>.</li>
+              <li><strong>섹션 구성</strong> — 각 섹션은 제목, “Props 및 사용 계약”, “동작 예시”, 구현 코드 블록(<code>구현 코드 · TSX</code>, 버튼 “복사”) 순이다. 복사 성공 “코드를 복사했습니다.”, 실패 “복사할 수 없습니다. 코드를 선택해 복사해 주세요.”. Toast 데모 기본 문구 “데모 알림을 표시했습니다.”. 스크롤 300px 초과 시 “맨 위로 이동” 버튼.</li>
+              <li><strong>확장 폼 어댑터</strong> — Showcase <code>extendForm</code>이 등록하는 6종(CheckButton, Combobox, DateInput, EasyEditor, Radiobox, TimeInput)의 라이브 예제를 포함한다. 외부 폰트·스크립트·다른 출처 워커는 사용하지 않는다(CSP nonce).</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section id="scr-11" class="screen-card" data-fidelity="as-is">
+        <div class="screen-card-header">
+          <div class="screen-title-wrap">
+            <span class="screen-id">SCR-11</span>
+            <h2>적용 사례 (포트폴리오)</h2>
+            <span class="screen-url">/portfolio</span>
+          </div>
+          <span class="fidelity-badge">현행 기준 · as-is</span>
+        </div>
+        <div class="screen-meta-bar">
+          <span><strong>접근 권한:</strong> 공개</span>
+          <span><strong>데이터:</strong> 정적 픽스처</span>
+        </div>
+        <div class="screen-body">
+          <div class="screen-visual">
+            <div class="screen-image-frame">
+              <div class="screen-image-placeholder">SCR-11 현행 캡처 준비 중 (<code>scr-11-default.png</code>)</div>
+            </div>
+          </div>
+          <div class="screen-behavior">
+            <h3>영역별 동작 설명</h3>
+            <ol class="behavior-list">
+              <li><strong>제목·설명</strong> — 라벨 “적용 사례”, h1 “Showcase 포트폴리오”, 설명 “템플릿을 활용한 세 가지 화면 구성을 소개합니다.”.</li>
+              <li><strong>사례 카드</strong> — <code>Weekly Pulse</code> → <code>/sample/dashboard</code>, <code>Team Desk</code> → <code>/sample/crud</code>, <code>Access Review</code> → <code>/sample/admin</code> 3개 카드.</li>
+              <li><strong>제안서 미리보기</strong> — “제안서 미리보기” 링크 → <code>/sample/portfolio</code>.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section id="scr-12" class="screen-card" data-fidelity="as-is">
+        <div class="screen-card-header">
+          <div class="screen-title-wrap">
+            <span class="screen-id">SCR-12</span>
+            <h2>샘플 허브</h2>
+            <span class="screen-url">/sample</span>
+          </div>
+          <span class="fidelity-badge">현행 기준 · as-is</span>
+        </div>
+        <div class="screen-meta-bar">
+          <span><strong>접근 권한:</strong> 공개</span>
+          <span><strong>데이터:</strong> 정적 픽스처</span>
+        </div>
+        <div class="screen-body">
+          <div class="screen-visual">
+            <div class="screen-image-frame">
+              <div class="screen-image-placeholder">SCR-12 현행 캡처 준비 중 (<code>scr-12-default.png</code>)</div>
+            </div>
+          </div>
+          <div class="screen-behavior">
+            <h3>영역별 동작 설명</h3>
+            <ol class="behavior-list">
+              <li><strong>제목·설명</strong> — 라벨 “샘플 모음”, h1 “업무 화면 샘플”, 설명 “정적 예제 데이터로 완성된 흐름을 직접 테스트할 수 있습니다.”.</li>
+              <li><strong>샘플 화면 5종</strong> — “대시보드”(<code>/sample/dashboard</code>), “CRUD”(<code>/sample/crud</code>), “폼”(<code>/sample/form</code>), “관리자”(<code>/sample/admin</code>), “샘플 포트폴리오”(<code>/sample/portfolio</code>) 카드. 각 카드 설명은 “KPI와 상호작용 차트, 팀 요약”, “검색·필터·페이지 이동과 브라우저 데이터 편집”, “입력 검증과 리치 편집 미리보기”, “권한 변경과 상세 드로어”, “로컬 worker 기반 PDF 미리보기”다.</li>
+              <li><strong>참고 자료</strong> — “컴포넌트 카탈로그”(<code>/component</code>)와 “포트폴리오 사례”(<code>/portfolio</code>) 링크.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section id="scr-13" class="screen-card" data-fidelity="as-is">
+        <div class="screen-card-header">
+          <div class="screen-title-wrap">
+            <span class="screen-id">SCR-13</span>
+            <h2>샘플 CRUD</h2>
+            <span class="screen-url">/sample/crud</span>
+          </div>
+          <span class="fidelity-badge">현행 기준 · as-is</span>
+        </div>
+        <div class="screen-meta-bar">
+          <span><strong>접근 권한:</strong> 공개 (메모리 데모)</span>
+          <span><strong>초기화:</strong> 새로고침 시 시드 복원</span>
+        </div>
+        <div class="screen-body">
+          <div class="screen-visual">
+            <div class="screen-image-frame">
+              <div class="screen-image-placeholder">SCR-13 현행 캡처 준비 중 (<code>scr-13-default.png</code>)</div>
+            </div>
+          </div>
+          <div class="screen-behavior">
+            <h3>영역별 동작 설명</h3>
+            <ol class="behavior-list">
+              <li><strong>제목·설명</strong> — 라벨 “샘플 02 · 레코드”, h1 “업무 CRUD”, 설명 “검색·필터와 업무 추가·수정·삭제를 시험해 보세요. 이 페이지를 새로고침하면 예제 업무가 복원됩니다.”.</li>
+              <li><strong>편집기</strong> — “업무 편집”, 필드 “업무 제목”(Input, 최대 100자), “업무 상태”(Select, 대기/진행/완료), 제출 “업무 추가” 또는 수정 시 “업무 저장”(진행 중 “저장 중…”), “편집 취소”. 검증 문구 “업무 제목을 입력해 주세요.” / “업무 제목은 100자 이하여야 합니다.”. 새 행은 <code>crypto.randomUUID()</code>를 사용하며 저장 성공 후 필터와 URL을 초기화하고 제목에 포커스한다.</li>
+              <li><strong>검색·필터</strong> — “업무 검색”, “상태 필터”(첫 옵션 “전체”), “검색”(진행 중 “검색 중…”). 필터 상태는 URL 검색어 <code>keyword, status, page</code>에 저장되며 잘못된 값은 독립적으로 폴백한다.</li>
+              <li><strong>표·페이징·삭제</strong> — EasyTable “데모 업무”, 컬럼 “제목/상태/작업”, 행 버튼 “수정”/“삭제”. 페이지당 3건, pagination 라벨 “업무 페이지”. 삭제 시 Confirm “업무 삭제” / “이 데모 업무를 목록에서 지울까요?” / “삭제 확인”. 마지막 유효 페이지로 자동 보정한다.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section id="scr-14" class="screen-card" data-fidelity="as-is">
+        <div class="screen-card-header">
+          <div class="screen-title-wrap">
+            <span class="screen-id">SCR-14</span>
+            <h2>샘플 폼</h2>
+            <span class="screen-url">/sample/form</span>
+          </div>
+          <span class="fidelity-badge">현행 기준 · as-is</span>
+        </div>
+        <div class="screen-meta-bar">
+          <span><strong>접근 권한:</strong> 공개 (메모리 데모)</span>
+          <span><strong>초기화:</strong> 새로고침 시 초기화</span>
+        </div>
+        <div class="screen-body">
+          <div class="screen-visual">
+            <div class="screen-image-frame">
+              <div class="screen-image-placeholder">SCR-14 현행 캡처 준비 중 (<code>scr-14-default.png</code>)</div>
+            </div>
+          </div>
+          <div class="screen-behavior">
+            <h3>영역별 동작 설명</h3>
+            <ol class="behavior-list">
+              <li><strong>제목·설명</strong> — 라벨 “샘플 03 · 입력”, h1 “업무 신청 폼”, 설명 “유효성 검증과 다양한 제어 입력을 시험해 보세요. 이 폼은 서버로 전송되지 않습니다.”.</li>
+              <li><strong>요청 정보</strong> — 섹션 “요청 정보”: “담당 팀” Combobox(placeholder “팀 이름을 입력해 주세요”), “우선순위” Radiobox(일반/긴급).</li>
+              <li><strong>희망 일정 · 신청 내용</strong> — 섹션 “희망 일정”: “희망 날짜”(DateInput), “희망 시간”(TimeInput), “리마인더 설정”(CheckButton). 섹션 “신청 내용”: “신청 메모”(EasyEditor, 최대 2000자, 굵게/기울임/제목/목록/코드, 실행취소, 초기화, 미리보기).</li>
+              <li><strong>제출·검증</strong> — 버튼 “데모 제출”(제출 중 “제출 중…”). 검증 문구: “목록에서 팀을 선택해 주세요.”, “날짜를 입력해 주세요.”, “시간을 입력해 주세요.”, “신청 메모를 입력해 주세요.”, “신청 메모는 2000자 이하여야 합니다.”. 첫 실패만 Alert로 안내 후 해당 필드에 포커스를 준다. 성공 시 Alert “데모 접수: {팀 · 날짜 시간 · 일반|긴급 · 리마인더}”.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section id="scr-15" class="screen-card" data-fidelity="as-is">
+        <div class="screen-card-header">
+          <div class="screen-title-wrap">
+            <span class="screen-id">SCR-15</span>
+            <h2>샘플 대시보드</h2>
+            <span class="screen-url">/sample/dashboard</span>
+          </div>
+          <span class="fidelity-badge">현행 기준 · as-is</span>
+        </div>
+        <div class="screen-meta-bar">
+          <span><strong>접근 권한:</strong> 공개 (메모리 데모)</span>
+          <span><strong>데이터:</strong> 정적 픽스처</span>
+        </div>
+        <div class="screen-body">
+          <div class="screen-visual">
+            <div class="screen-image-frame">
+              <div class="screen-image-placeholder">SCR-15 현행 캡처 준비 중 (<code>scr-15-default.png</code>)</div>
+            </div>
+          </div>
+          <div class="screen-behavior">
+            <h3>영역별 동작 설명</h3>
+            <ol class="behavior-list">
+              <li><strong>제목·설명</strong> — 라벨 “샘플 01 · 지표”, h1 “업무 대시보드”, 설명 “월별 업무 지표와 현재 팀 현황을 살펴보세요.”.</li>
+              <li><strong>업무 지표</strong> — Stat 3종 “완료 업무”, “진행 업무”, “참여 팀”과 보조 문구 “전월 대비 ±N건”.</li>
+              <li><strong>차트·표</strong> — Canvas <code>EasyChart</code> “월별 업무”(월별 완료/진행 계열, DPR 1·2 대응, 키보드·포인터 탐색, 데이터 없음 시 “데이터 없음”), EasyTable “팀별 업무 요약”(컬럼 팀/완료/진행, 빈 안내 기본 “표시할 항목이 없습니다.”).</li>
+              <li><strong>고정 데이터</strong> — 데이터는 9월~12월 월별 계열과 기획/개발/운영 팀 행 픽스처다.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section id="scr-16" class="screen-card" data-fidelity="as-is">
+        <div class="screen-card-header">
+          <div class="screen-title-wrap">
+            <span class="screen-id">SCR-16</span>
+            <h2>샘플 관리자</h2>
+            <span class="screen-url">/sample/admin</span>
+          </div>
+          <span class="fidelity-badge">현행 기준 · as-is</span>
+        </div>
+        <div class="screen-meta-bar">
+          <span><strong>접근 권한:</strong> 공개 (메모리 데모)</span>
+          <span><strong>초기화:</strong> 새로고침 시 시드 복원</span>
+        </div>
+        <div class="screen-body">
+          <div class="screen-visual">
+            <div class="screen-image-frame">
+              <div class="screen-image-placeholder">SCR-16 현행 캡처 준비 중 (<code>scr-16-default.png</code>)</div>
+            </div>
+          </div>
+          <div class="screen-behavior">
+            <h3>영역별 동작 설명</h3>
+            <ol class="behavior-list">
+              <li><strong>제목·설명</strong> — 라벨 “샘플 04 · 권한”, h1 “관리자 데모”, 설명 “가상의 구성원 권한을 전환하고 상세 정보를 열어 보세요. 실제 권한은 변경되지 않습니다.”.</li>
+              <li><strong>구성원 권한 표</strong> — EasyTable “구성원 권한”, 컬럼 “이름/팀/관리 권한/정보”. 각 행의 CheckButton “관리자”로 가상 권한을 전환한다.</li>
+              <li><strong>구성원 상세 Drawer</strong> — “상세” 버튼으로 Drawer “구성원 상세”를 열고 “이름/팀/역할”을 표시한다. 역할 값은 “관리자”/“일반 구성원”.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section id="scr-17" class="screen-card" data-fidelity="as-is">
+        <div class="screen-card-header">
+          <div class="screen-title-wrap">
+            <span class="screen-id">SCR-17</span>
+            <h2>샘플 포트폴리오</h2>
+            <span class="screen-url">/sample/portfolio</span>
+          </div>
+          <span class="fidelity-badge">현행 기준 · as-is</span>
+        </div>
+        <div class="screen-meta-bar">
+          <span><strong>접근 권한:</strong> 공개</span>
+          <span><strong>데이터:</strong> 정적 픽스처(로컬 생성 PDF)</span>
+        </div>
+        <div class="screen-body">
+          <div class="screen-visual">
+            <div class="screen-image-frame">
+              <div class="screen-image-placeholder">SCR-17 현행 캡처 준비 중 (<code>scr-17-default.png</code>)</div>
+            </div>
+          </div>
+          <div class="screen-behavior">
+            <h3>영역별 동작 설명</h3>
+            <ol class="behavior-list">
+              <li><strong>제목·설명</strong> — 라벨 “샘플 05 · 문서”, h1 “샘플 포트폴리오”, 설명 “업무 리포트의 요약·그래프 두 페이지를 추가 연결 없이 미리 볼 수 있습니다.”.</li>
+              <li><strong>PDF 뷰어</strong> — <code>PdfViewer</code> “리포트 제안서”가 로컬 생성 2페이지 PDF를 표시한다. 도구 버튼 “이전 페이지/다음 페이지/축소/확대”(확대 75~175%), 상태 문구 “PDF 페이지를 표시하는 중입니다.”, “PDF 샘플이 없습니다.”, “PDF 문서를 열 수 없습니다.”.</li>
+              <li><strong>격리</strong> — PDF.js 워커는 동일 출처에서 실행하며 컴포넌트 언마운트 시 워커를 해제한다. 네트워크 다운로드가 없다.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

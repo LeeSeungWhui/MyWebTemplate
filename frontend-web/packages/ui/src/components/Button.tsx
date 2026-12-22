@@ -15,9 +15,9 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** 네이티브 버튼 요소 참조 */
   ref?: Ref<HTMLButtonElement>;
   /** 강조 색상 */
-  tone?: 'primary' | 'secondary' | 'danger';
+  tone?: 'primary' | 'secondary' | 'danger' | 'link' | 'choice';
   /** 높이와 글자 크기 */
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'segment';
   /** 처리 중 중복 클릭 차단 여부 */
   loading?: boolean;
 }

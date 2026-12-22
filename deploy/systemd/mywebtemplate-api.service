@@ -1,5 +1,5 @@
 [Unit]
-Description=MyWebTemplate public API (FastAPI, loopback 4001)
+Description=${PROJECT_NAME} public API (FastAPI, loopback 4001)
 After=network-online.target postgresql.service
 Wants=network-online.target
 

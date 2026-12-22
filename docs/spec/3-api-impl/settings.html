@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>프로필 · 알림 API — 3. API구현설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="3-api-impl">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>프로필 · 알림 API</h1>
+          <p class="page-sub"><code>ProfileRouter</code> 공개 2개 작업. 인증 사용자 본인의 이름과 알림 수신 설정만 <code>t_user</code>에 저장한다.</p>
+        </div>
+        <span class="status-badge" data-status="draft">Stage 2 검토중</span>
+      </div>
+
+      <section class="spec-section" id="profile-api">
+        <h2><span class="sec-num">1</span> 프로필 엔드포인트 2개</h2>
+        <p>오류 기호는 <a href="./index.html#error-sets">공통 오류 범례</a> 참조. 응답 <code>ProfileMeResult</code>는 <code>userNo, userId, userNm?, userEml?, roleCd?, notifyEmail, notifySms, notifyPush</code>를 포함한다.</p>
+
+        <article class="info-box endpoint-block" id="ep-profile-me" data-kind="public" data-method="GET" data-path="/api/v1/profile/me">
+          <h3><span class="method-badge get">GET</span> <code>/api/v1/profile/me</code></h3>
+          <table>
+            <tbody>
+              <tr><th>contract</th><td>auth: <code>A</code> Bearer. rate/idem: 없음. input: 없음. success: <code>200 ProfileMeResult</code>. errors: <code>G</code>, <code>A</code>, <code>D</code>, <code>403 AUTH_403_FORBIDDEN</code>(빈 username), <code>404 AUTH_404_USER_NOT_FOUND</code>.</td></tr>
+              <tr><th>wire</th><td><code>ProfileRouter.py:42</code> → <code>getCurrentUser</code> → <code>ProfileService.py:101</code> → <code>profile.me</code> (auto) → <code>t_user</code> r. <code>ProfileRouter</code>가 <code>ProfileService</code> 결과를 안전 봉투로 감싼다.</td></tr>
+              <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>(getCurrentUser), <a href="../2-tech/shared-backend.html#mod-database">Database</a>(<code>requireManager</code>), <a href="../2-tech/shared-backend.html#mod-casing">Casing</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>.</td></tr>
+              <tr><th>consumer</th><td>Web <a href="./web-bff.html#op-web-get-profile">GET_PROFILE</a> → <a href="../5-screen-impl/scr-05-settings.html">SCR-08 설정</a>; App <a href="./app-client.html#op-app-profile">14 Session.profile</a> → <a href="../4-screen/app.html#scr-26">SCR-26 설정</a>. App/Web 모두 SSR/초기 로드·설정 탭에서 사용.</td></tr>
+              <tr><th>edge</th><td>사용자 id가 빈 문자열이면 403으로 방어. 사용자 행이 사라졌으면 404. <code>userNm</code>/<code>userEml</code>/<code>roleCd</code>는 NULL일 수 있다. 보호 경로·모바일 설정 탭이 로드 시 호출한다.</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="info-box endpoint-block" id="ep-profile-update" data-kind="public" data-method="POST" data-path="/api/v1/profile/me/update">
+          <h3><span class="method-badge post">POST</span> <code>/api/v1/profile/me/update</code></h3>
+          <table>
+            <tbody>
+              <tr><th>contract</th><td>auth: <code>A</code>. rate/idem: 없음. input: <code>ProfileUpdateRequest</code> — <code>userNm</code>? (trim 2~80), <code>notifyEmail</code>?, <code>notifySms</code>?, <code>notifyPush</code>? (bool). 최소 1개 필드. 본문은 JSON. success: <code>200 ProfileMeResult</code> (message <code>updated</code>). errors: <code>G</code>, <code>A</code>, <code>D</code>, <code>J(AUTH_422_INVALID_INPUT)</code>, <code>403</code>, <code>404</code>.</td></tr>
+              <tr><th>wire</th><td><code>ProfileRouter.py:59</code> → <code>getCurrentUser</code> → <code>ProfileService.py:118</code> → <code>@transaction</code> → <code>profile.updateMe</code>, <code>profile.updateNotify</code>, <code>profile.me</code> → <code>t_user</code> r/w.</td></tr>
+              <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>, <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>, <a href="../2-tech/shared-backend.html#mod-casing">Casing</a>.</td></tr>
+              <tr><th>consumer</th><td>Web <a href="./web-bff.html#op-web-update-profile">UPDATE_PROFILE</a> → <a href="../5-screen-impl/scr-05-settings.html">SCR-08 설정(프로필·알림)</a>; App <a href="./app-client.html#op-app-profile-update">15 Session.update</a> → <a href="../4-screen/app.html#scr-26">SCR-26 설정</a>. 이름과 알림 필드는 App에서도 별도 저장 요청으로 나뉜다.</td></tr>
+              <tr><th>edge</th><td>부분 업데이트: 보낸 필드만 갱신한다. 빈 객체/모든 필드 누락은 422. <code>userNm</code>은 trim 후 2~80자. 알림 플래그는 불리언만 수용. 프로필 이름 저장과 알림 저장은 UI에서 독립된 submit으로 호출되며 App은 각각 별도 요청을 보낸다. 저장 성공 시 Web은 <code>GET_PROFILE</code> 캐시를 무효화한다.</td></tr>
+            </tbody>
+          </table>
+        </article>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

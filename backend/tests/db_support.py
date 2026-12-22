@@ -13,10 +13,32 @@ from configparser import ConfigParser
 from typing import Any
 
 import asyncpg
+from fastapi.testclient import TestClient
 
 
 TEST_DB_MUTATION_APPROVAL_ENV = "MYWEB_TEST_DB_MUTATION_APPROVED"
 LOOPBACK_TEST_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def loginAs(client: TestClient, username: str, password: str) -> dict[str, str]:
+    response = client.post(
+        "/api/v1/auth/app/login",
+        json={"username": username, "password": password, "rememberMe": True},
+    )
+    assert response.status_code == 200
+    return {"Authorization": f"Bearer {response.json()['result']['accessToken']}"}
+
+
+def loginAsDemo(client: TestClient) -> dict[str, str]:
+    return loginAs(client, "demo@demo.demo", "password123")
+
+
+def ensureSignup(client: TestClient, *, name: str, email: str, password: str) -> None:
+    response = client.post(
+        "/api/v1/auth/signup",
+        json={"name": name, "email": email, "password": password},
+    )
+    assert response.status_code in (201, 409)
 
 
 def readConfig(path: str) -> ConfigParser:

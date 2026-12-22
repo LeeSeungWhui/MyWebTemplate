@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCR-08 설정 (프로필 · 알림 · 비밀번호) — 4. 화면설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="4-screen">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>SCR-08 · 설정 (프로필 · 알림 · 비밀번호 변경)</h1>
+          <p class="page-sub">
+            연결: <a href="../1-plan/settings.html">1. 설정 기획설계</a> ·
+            <a href="../3-api-impl/settings.html">3. 프로필 API구현설계</a> ·
+            <a href="../5-screen-impl/scr-05-settings.html">5. 설정 구현설계</a> ·
+            <a href="../1-plan/v2-029.html">V2-029</a>
+          </p>
+        </div>
+      </div>
+
+      <section id="scr-08" class="screen-card" data-fidelity="as-is">
+        <div class="screen-card-header">
+          <div class="screen-title-wrap">
+            <span class="screen-id">SCR-08</span>
+            <h2>설정 화면 (3개 탭)</h2>
+            <span class="screen-url">/dashboard/settings</span>
+          </div>
+          <span class="fidelity-badge">현행 기준 · as-is</span>
+        </div>
+        <div class="fidelity-notice">
+          <strong>보존 기준:</strong> ‘프로필’, ‘알림 설정’, ‘비밀번호 변경’ 3개 탭만 운영한다(구 System 탭 영구 제거). 비밀번호 변경 성공 시 모든 기기 세션이 무효화되고 <code>/login</code>으로 이동한다.
+        </div>
+        <div class="screen-meta-bar">
+          <span><strong>접근 권한:</strong> 로그인 사용자 (<code>/_protected</code>)</span>
+          <span><strong>진입 경로:</strong> 사이드바 ‘설정’</span>
+          <span><strong>URL 쿼리:</strong> <code>?tab=profile|notifications|security</code></span>
+        </div>
+        <div class="screen-body">
+          <div class="screen-visual">
+            <div class="screen-image-frame">
+              <div class="screen-image-placeholder">SCR-08 현행 캡처 준비 중 (<code>scr-08-default.png</code>)</div>
+            </div>
+          </div>
+          <div class="screen-behavior">
+            <h3>영역별 동작 설명</h3>
+            <ol class="behavior-list">
+              <li><strong>설정 탭 네비게이션</strong> — 페이지 제목 “설정”, 탭 탐색 aria-label “설정 탭”, 탭 “프로필”, “알림 설정”, “비밀번호 변경”, 선택 영역 aria-label “선택한 설정”. 허용되지 않거나 중복된 <code>tab</code> 쿼리 값은 렌더 전에 <code>?tab=profile</code>로 교체 이동한다. 보안 탭에서는 프로필 로더를 생략한다.</li>
+              <li><strong>공통 계정 로딩</strong> — 계정 정보 로딩 중 “계정 정보를 불러오는 중입니다.”, 실패 시 “계정 정보를 불러오지 못했습니다.” + “다시 시도”.</li>
+              <li><strong>프로필 탭 (<code>ProfileForm</code>, <code>profile-settings-form</code>)</strong> — 제목 “계정”, 라벨 “이름”(<code>userNm</code>), 버튼 “프로필 저장”(저장 중 “저장 중…”). <code>profileSchema</code>: trim 2~80자(“이름을 2자 이상 입력해 주세요.” / “이름은 80자 이하로 입력해 주세요.”). 저장 성공 시 “설정을 저장했습니다.” 표시, <code>GET_PROFILE</code> 무효화 및 토스트.</li>
+              <li><strong>알림 설정 탭 (<code>NotificationsForm</code>, <code>notification-settings-form</code>)</strong> — 스위치 “이메일 알림”(<code>notifyEmail</code>), “문자 알림”(<code>notifySms</code>), “푸시 알림”(<code>notifyPush</code>), 버튼 “알림 설정 저장”(저장 중 “저장 중…”). 프로필 저장과 독립 요청이며 성공 시 같은 “설정을 저장했습니다.” 피드백.</li>
+              <li><strong>비밀번호 변경 탭 (<code>PasswordSettings</code>, <code>password-change-form</code>)</strong> — 상단 안내 “비밀번호를 변경하면 모든 기기에서 로그아웃됩니다.”. 필드 “현재 비밀번호”(<code>#current-password</code>), “새 비밀번호”(<code>#new-password</code>), “새 비밀번호 확인”(<code>#confirm-password</code>), 버튼 “비밀번호 변경”(진행 중 “변경 중…”). <code>passwordValidation</code> 순서와 문구: “현재 비밀번호를 입력해 주세요.” → “새 비밀번호를 8자 이상 입력해 주세요.”(≥8, 상한 없음) → “현재 비밀번호와 다른 비밀번호를 입력해 주세요.” → “새 비밀번호가 일치하지 않습니다.”. 비밀번호 공백은 <code>trim</code>하지 않는다.</li>
+              <li><strong>비밀번호 오류 · 성공</strong> — 검증 실패 시 첫 오류만 <code>AlertDialog</code>로 안내 후 확인/Escape 시 해당 입력으로 포커스 복원. 서버 400 <code>AUTH_400_CURRENT_PASSWORD_INVALID</code>는 “현재 비밀번호가 일치하지 않습니다.”를 인라인 표시하고 현재 비밀번호로 포커스, 429는 “요청이 너무 많습니다. {n}초 후 다시 시도해 주세요.” 표시. 성공 시 폼 초기화, 신원 변경 알림, <code>/login</code> 이동. 네트워크 알림은 검증 다이얼로그와 합치지 않는다.</li>
+              <li><strong>V2-029 적용 경계</strong> — 비밀번호 변경의 반복 메타 조회만 공유 헬퍼로 줄이며 화면의 필드 순서·문구 출처·실제 ref·첫 실패 중단·포커스 복원은 동일하게 유지한다.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

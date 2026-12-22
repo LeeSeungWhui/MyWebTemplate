@@ -7,8 +7,10 @@
 
 import type { JSX, Ref } from 'react';
 import { NumberInput } from '../components/NumberInput';
+import { validationDescriptionContext } from '../components/validationDescriptionContext';
 import { firstFieldError } from './firstFieldError';
 import { useFieldContext } from './useAppForm';
+import { useValidationDescription } from './useValidationDescription';
 
 /** 숫자 입력 어댑터 계약 */
 interface FormNumberInputProps {
@@ -49,6 +51,7 @@ const FormNumberInput = ({ ref, ...props }: FormNumberInputProps): JSX.Element =
   const field = useFieldContext<string>();
 
   /* 4. 커스텀 훅 ================================================================================================================== */
+  const fieldValidation = useValidationDescription(field);
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -56,22 +59,24 @@ const FormNumberInput = ({ ref, ...props }: FormNumberInputProps): JSX.Element =
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <NumberInput
-      id={props.id}
-      name={field.name}
-      aria-describedby={props['aria-describedby']}
-      ref={ref}
-      label={props.label}
-      min={props.min}
-      max={props.max}
-      step={props.step}
-      placeholder={props.placeholder}
-      disabled={props.disabled}
-      value={field.state.value}
-      error={firstFieldError(field.state.meta.errors) ?? props.serverError}
-      onValueChange={field.handleChange}
-      onBlur={field.handleBlur}
-    />
+    <validationDescriptionContext.Provider value={fieldValidation.isDescriptionOnly}>
+      <NumberInput
+        id={props.id}
+        name={field.name}
+        aria-describedby={props['aria-describedby']}
+        ref={ref}
+        label={props.label}
+        min={props.min}
+        max={props.max}
+        step={props.step}
+        placeholder={props.placeholder}
+        disabled={props.disabled}
+        value={field.state.value}
+        error={firstFieldError(field.state.meta.errors) ?? props.serverError}
+        onValueChange={field.handleChange}
+        onBlur={fieldValidation.onBlur}
+      />
+    </validationDescriptionContext.Provider>
   );
 };
 

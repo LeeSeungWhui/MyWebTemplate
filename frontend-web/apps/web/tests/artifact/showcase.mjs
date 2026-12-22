@@ -12,15 +12,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import project from '../../../../project.json' with { type: 'json' };
 import { cspStats, observeBrowserCsp, observeCsp } from './csp.mjs';
 import { ArtifactFailure, check } from './fixtures.mjs';
 import { verifyComposition, verifyTheme } from './flows.mjs';
 import { webOrigin } from './tls.mjs';
 
-const showcaseOrigin = 'http://showcase.localhost:4110';
+const showcaseOrigin = project.local.showcase;
 const artifact = new URL('../../../showcase/dist/prod/nitro/server/index.mjs', import.meta.url);
 const routes = [
-  ['/', 'MyWebTemplate Showcase'],
+  ['/', `${project.name} Showcase`],
   ['/sample', '업무 화면 샘플'],
   ['/sample/dashboard', '업무 대시보드'],
   ['/sample/crud', '업무 CRUD'],
@@ -394,9 +395,10 @@ async function crud(page) {
 /** @description Zod 검증과 로컬 폼 상태 제출 및 reload 초기화 */
 async function form(page) {
   await button(page, '데모 제출').click();
-  const errorSummary = page.getByText('표시된 필드를 확인해 주세요.', { exact: true });
+  const errorSummary = page.getByRole('alertdialog').filter({ hasText: '목록에서 팀을 선택해 주세요.' });
   await errorSummary.waitFor();
   const rejectedIncomplete = await errorSummary.isVisible();
+  await errorSummary.getByRole('button', { name: '확인' }).click();
   const team = page.getByRole('combobox', { name: '담당 팀' });
   await page.waitForFunction(() => document.activeElement?.id === 'request-team');
   await team.fill('개');
@@ -411,8 +413,9 @@ async function form(page) {
   const note = page.getByRole('textbox', { name: '신청 메모' });
   await note.fill('');
   await button(page, '데모 제출').click();
-  const noteError = page.getByRole('alert').filter({ hasText: '신청 메모를 입력해 주세요.' });
+  const noteError = page.getByRole('alertdialog').filter({ hasText: '신청 메모를 입력해 주세요.' });
   await noteError.waitFor();
+  await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.id === 'request-note');
   const noteInvalid = await note.evaluate((field) => {
     const description = field.getAttribute('aria-describedby');

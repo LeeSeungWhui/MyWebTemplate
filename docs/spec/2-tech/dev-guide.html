@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>개발 가이드 · 게이트 — 2. 기술설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="2-tech">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>개발 가이드 · 게이트</h1>
+          <p class="page-sub">수기 확장 절차(페이지·비즈니스 도메인), Web/Backend 공통 규칙, 검증·규칙 프리셋 명령 카탈로그. 기준: <code>README.md:23-30</code>·<code>AGENTS.md</code>·<code>docs/hwi-work-profile.md</code> 및 라이브 코드.</p>
+        </div>
+        <span class="status-badge" data-status="draft">Stage 2 검토중</span>
+      </div>
+
+      <section class="spec-section" id="core-rules">
+        <h2><span class="sec-num">1</span> 공통 원칙 (예외 없음)</h2>
+        <ul>
+          <li><strong>HTTP 계약:</strong> 공개 비즈니스 HTTP는 <code>GET</code>/<code>POST</code>만 사용한다. 수정은 <code>POST /{id}/update</code>, 삭제는 본문 없는 <code>POST /{id}/delete</code>. 응답 봉투는 <a href="./index.html#envelopes">공통 봉투</a>를 따른다.</li>
+          <li><strong>Web API 퍼사드:</strong> 화면과 로더는 <code>Api.loadData</code>/<code>Api.useGet</code>/<code>Api.usePost</code> 3메서드만 사용한다. <code>client</code>, <code>fetch</code>, <code>baseUrl</code>, <code>method</code>, <code>url</code>, <code>queryKey</code>는 <code>@myweb/web</code> 밖으로 노출하지 않는다. 작업 상수는 <code>Object.freeze</code>, 정책은 비공개 <code>OPERATION_POLICIES</code>다.</li>
+          <li><strong>SSR:</strong> 로더는 <code>await Api.loadData(context, operation, params?)</code> 후 <code>void</code>; <code>QueryClient</code>는 라우터/요청마다 생성한다. SSR hydrate는 승인된 성공 목록/요약/프로필/멤버십만 싣고 상세·mutation·원시 오류는 제외한다.</li>
+          <li><strong>빌드 경계:</strong> Web·Showcase <code>vite.config.ts</code>의 TanStack Start <code>importProtection</code>은 <code>behavior: 'error'</code>이고 client에서 <code>**/*.server.*</code>·<code>**/server/**</code> import를 빌드 오류로 거부한다. 서버/클라이언트 분기는 <code>createIsomorphicFn</code>(<code>src/lib/api/client.ts</code> 전송, <code>src/lib/theme.ts</code> 초기 테마)으로 한다.</li>
+          <li><strong>Zod 사용 범위:</strong> 사용자 입력(폼 검증, URL 검색 스키마, BFF 로그인 DTO)에만 사용한다. 응답·SSR 스냅숏·BFF authorize 결과는 수동 타입 가드/accept로 검증한다. 웹은 <code>src/lib/schema.ts</code>의 <code>zod</code> + <code>jitless</code>(CSP), Showcase는 <code>zod/mini</code>. import 식별자 이름은 <code>zod</code>이며 <code>z</code> 별칭을 쓰지 않고, 스키마/validator는 JSX 밖에서 선언한다. 화면은 zod를 직접 import하지 않고 명명 validator/스키마를 쓴다.</li>
+          <li><strong>검증 피드백:</strong> <code>useAppForm</code>/<code>useValidation</code>/<code>ValidationHost</code>가 첫 실패 필드 하나에 대해 AlertDialog 하나를 띄우고 닫으면 해당 필드로 초점을 복원한다. 서버/네트워크 알림과 섞지 않는다. 금액 공백은 의도적으로 0으로 저장되며 비밀번호 공백은 절대 trim하지 않는다.</li>
+          <li><strong>컬럼 식별:</strong> 물리 컬럼명을 1회 camelCase로 바꾼다(<code>DATA_NM → dataNm</code>, <code>AMT → amt</code>). 화면의 한국어 라벨은 그대로 둔다. alias·자동 번역·예외 레지스트리 금지. 검사기는 <code>scripts/cli/check_column_identity.py</code>.</li>
+          <li><strong>공유 추상화:</strong> 새 공유 유틸·컴포넌트는 실제 호출처 <strong>3곳 이상</strong>이 있을 때만 만든다. 새 비즈니스 코드에 새 DTO를 만들지 않고 기존 Pydantic DTO를 보존한다.</li>
+          <li><strong>수기 확장 우선:</strong> SDK·OpenAPI·코드 생성기는 사용자에 의해 모두 거부됐다. OpenAPI 40개 작업은 FastAPI 스펙과 계약 테스트로 고정한다. 라우트 트리·Compiler·Nitro·Expo 빌드는 “생성기”가 아니라 프레임워크 산출물이다.</li>
+          <li><strong>App 경계:</strong> Expo 앱에 Web 규칙 프리셋을 적용하지 않는다. Web과 App은 설치·배포·인증·저장소가 분리된다.</li>
+        </ul>
+      </section>
+
+      <section class="spec-section" id="add-page">
+        <h2><span class="sec-num">2</span> 수기로 새 페이지 추가하기 (Core Web)</h2>
+        <ol class="flow-steps">
+          <li><strong>라우트 트리오:</strong> <code>frontend-web/apps/web/src/routes/&lt;path&gt;/index.tsx</code>, <code>-loader.ts</code>, <code>-view.tsx</code>를 만든다. <code>index.tsx</code>는 <code>Route</code>만 export하고, <code>-view.tsx</code>가 렌더링·상호작용을 담당한다. TanStack Router 파일 트리를 유지한다.</li>
+          <li><strong>보호 메뉴·복귀 경로:</strong> 보호 페이지면 <code>routes/_protected/route.tsx</code>의 메뉴에 항목을 추가한다. 로그인 복귀가 필요하면 <code>lib/reservedRoutes.ts</code>의 <code>sanitizeInternalPath</code> 허용 경로(<code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code> 등)에 안전한 내부 경로를 등록한다. <code>returnTo</code>가 기본이고 <code>next</code>는 별칭이다.</li>
+          <li><strong>BFF 허용목록:</strong> 브라우저가 호출할 새 API가 있으면 <code>src/server/originPolicy.server.ts</code>의 경로·메서드·쿼리 키 허용목록에 추가한다. 허용목록은 API 퍼사드의 비공개 <code>OPERATION_POLICIES</code>와 1:1로 맞춘다. GET/Search는 allowed query key 외 400, 경로·메서드 위반 404/405.</li>
+          <li><strong>API 퍼사드 상수:</strong> 16개 작업 상수는 도메인별 <code>features/auth/authOperations.ts</code>, <code>features/tasks/taskOperations.ts</code>, <code>features/settings/profileOperations.ts</code>에서 각각 <code>Object.freeze({...})</code>로 정의한다. <code>src/lib/api/index.ts</code>는 이를 import만 하고 비공개 <code>OPERATION_POLICIES</code> 등록을 소유한다. BFF 경로는 <code>OPERATION_POLICIES</code>와 1:1이어야 한다. <code>queryKey.ts</code>의 키 규칙(<code>[operation]</code>, <code>[LIST_TASKS,{query}]</code>, <code>[GET_TASK,{path:{dataNo}}]</code>)을 사용한다. 새 퍼블릭 API 경로가 필요하면 <code>Api.loadData/useGet/usePost</code> 외 새 메서드를 만들지 않는다.</li>
+          <li><strong>화면·상태·접근성:</strong> 화면은 공통 <code>@myweb/ui</code> 28컴포넌트와 7개 섹션 마커(빈 섹션 포함)를 사용한다. rem 단위, 3테마(<code>자동/라이트/다크</code>), 키보드/IME(80ms Enter 가드), WCAG AA를 지킨다. “데이터 없음”과 “검색 결과 없음”을 구분한다.</li>
+          <li><strong>등록·계약 고정:</strong> <code>frontend-web/additional-pages.json</code>의 <code>web</code> 배열에 라우트 디렉터리를 추가하고 정확한 Compiler identity(<code>routes/.../-view.tsx</code>)가 일치하도록 한다. <code>pnpm -C frontend-web --filter @myweb/web run compiler:check</code>가 페이지 수·오류 0·bailout 0·도달 UI/form 컴파일을 확인한다.</li>
+          <li><strong>테스트·문서:</strong> 해당 화면의 Vitest(폼·오류·포커스·SSR 경계)를 추가하고, 영향받는 <code>docs/spec/</code> 페이지(1-plan/4-screen/3-api-impl/5-screen-impl)를 같은 변경에서 갱신한다.</li>
+        </ol>
+        <div class="callout info">
+          <strong>페이지/도메인 공통 등록 체크리스트(README.md:23-30):</strong> 라우트 트리오 생성 → 보호 메뉴·예약 로그인 복귀 경로 확인 → BFF 허용목록 등록 → 동결 GET/POST 상수와 비공개 input/accept 정책 등록 → <code>queryKey.ts</code> 캐시 키·SSR 패턴 → <code>additional-pages.json</code> 등록과 Compiler identity 일치. Backend를 추가하면 Router·Service·SQL·ServiceError·metadata·Alembic·conftest 정리·HTTP/소비자 테스트까지 함께 등록한다.
+        </div>
+      </section>
+
+      <section class="spec-section" id="add-domain">
+        <h2><span class="sec-num">3</span> 수기로 새 비즈니스 도메인 추가하기 (Backend + 소비자)</h2>
+        <ol class="flow-steps">
+          <li><strong>Router:</strong> <code>backend/router/&lt;Domain&gt;Router.py</code>에 <code>APIRouter</code>를 만들고 공개 계약은 <code>GET</code>/<code>POST</code>만 둔다. 모든 응답에 공통 봉투를 반환한다. 라우터는 <code>backend/server.py</code>의 <code>pkgutil</code> 자동 탐색(<code>router</code> 패키지)으로 등록되므로 수동 import 목록을 늘리지 않는다. 단, PROD/샘플/트랜잭션 마운트 규칙과 모드별 공개 수(40/38/24/26)를 확인한다.</li>
+          <li><strong>Service:</strong> <code>backend/service/&lt;Domain&gt;Service.py</code>에 입력 검증·소유자 바인딩·조회·변경을 둔다. 트랜잭션 경계는 <code>@transaction</code> 또는 응답 검증·직렬화까지 유지하는 write scope(<code>dashboardWriteScope</code> 패턴)를 쓴다. 응답 검증·직렬화 완료 전에는 commit하지 않는다.</li>
+          <li><strong>SQL:</strong> <code>backend/query/&lt;domain&gt;.sql</code>에 <code>-- name: &lt;domain&gt;.&lt;query&gt;</code>로 명명 쿼리를 추가한다. named bind만 사용하고 인라인 리터럴·문자열 조합 금지. 소유자 조건(<code>USER_ID = :userId</code>)을 모든 읽기·수정·삭제에 포함한다.</li>
+          <li><strong>오류:</strong> <code>backend/lib/ServiceError.py</code>의 <code>SERVICE_ERROR_SPECS</code>에 새 도메인 코드/status/message를 등록한다. 라우터의 예외 변환(<code>buildMappedErrorResponse</code>)이 안전 봉투·requestId를 보장한다. 입력 에코·원시 예외 메시지 금지.</li>
+          <li><strong>DTO:</strong> 기존 Pydantic DTO 패턴(<code>extra=forbid</code>, strict, NaN/Inf 금지)을 유지한다. 새 DTO를 남발하지 말고 공통 DTO/응답 모델을 재사용한다. <code>include_in_schema=False</code>는 접근 제어가 아니다.</li>
+          <li><strong>DB 변경:</strong> <code>backend/db/metadata.py</code>와 새 Alembic 리비전을 함께 추가한다. 새 테이블/컬럼은 <code>*_ID</code>, <code>*_ST</code>, <code>INSERT_DT</code> 명명을 따르고 기존 테이블 rename이나 새 FK를 습관적으로 넣지 않는다. 앱 시작 DDL 금지. 테스트 정리는 <code>tests/conftest.py</code>와 reset 대상에 반영한다.</li>
+          <li><strong>프론트 소비자:</strong> Web 퍼사드 상수·<code>OPERATION_POLICIES</code>·BFF 허용목록·<code>queryKey</code>·필요한 <code>queryKey</code> 무효화(<code>refreshTaskQueries</code> 패턴)와 화면을 함께 추가한다. App을 확장할 때는 Web 계약과 별도 승인·별도 API 클라이언트 경계를 지킨다.</li>
+          <li><strong>테스트·문서:</strong> <code>backend/tests/</code>의 DB-free 계약/서비스 테스트와 승인된 PG17 통합 테스트를 추가한다. <code>test_openapi_contract.py</code>의 40개 계약 수·operationId/경로를 갱신하고 <code>docs/spec/3-api-impl/</code> 해당 페이지·1-plan/4-screen/5-screen-impl을 동기화한다.</li>
+        </ol>
+      </section>
+
+      <section class="spec-section" id="commands">
+        <h2><span class="sec-num">4</span> 검증 · 규칙 프리셋 명령 카탈로그</h2>
+        <div class="callout info">
+          <strong>공통 전처리:</strong> 각 셸에서 <code>source ./env.sh</code> 후 실행한다. 임시 분석기는 <code>/tmp</code>에서 실패하므로 <code>export TMPDIR="$HOME/.cache"</code>를 사용한다. DB 변경 테스트는 별도 승인 없이는 <code>MYWEB_TEST_DB_MUTATION_APPROVED=0</code>으로 실행한다.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">영역</th><th class="col-l">명령</th><th>비고</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>공통 규칙 게이트</td>
+                <td><code>source ./env.sh &amp;&amp; TMPDIR="$HOME/.cache" python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --all --fail-on-warn</code></td>
+                <td>변경 범위만 볼 때는 <code>--changed</code>. 프리셋 경로: <code>/home/hwi/.omp/agent/skills/hwi-rule-gate/references/tanstack-start-rule-preset.md</code>, <code>.../fastapi-backend-rule-preset.md</code>, <code>.../db-naming-rule-preset.md</code>. 경고·blocked 0이 아니면 PASS 아님.</td>
+              </tr>
+              <tr>
+                <td>수기 API 경계 검사</td>
+                <td><code>python3 -B scripts/cli/check_manual_api.py .</code><br/><code>python3 -B -m unittest scripts/cli/test_check_manual_api.py</code></td>
+                <td>CI <code>manual-api</code> 잡과 동일. CI path 필터·게이트 명령을 보존하는지도 검사한다.</td>
+              </tr>
+              <tr>
+                <td>컬럼 식별 검사</td>
+                <td><code>python3 -B scripts/cli/check_column_identity.py . --self-test</code><br/><code>python3 -B scripts/cli/check_column_identity.py . --all</code></td>
+                <td><code>TMPDIR</code>를 <code>$HOME/.cache</code>로. 실패 exit 1, 분석 불가 exit 2는 BLOCKED. App은 리니지 검사만 받고 Web 프리셋 대상이 아니다.</td>
+              </tr>
+              <tr>
+                <td>공유 UI 품질</td>
+                <td><code>pnpm -C frontend-web --filter @myweb/ui run quality</code></td>
+                <td>Biome + ESLint + tsgo.</td>
+              </tr>
+              <tr>
+                <td>Core Web 품질/타입/테스트</td>
+                <td><code>pnpm -C frontend-web --filter @myweb/web exec biome check . --error-on-warnings &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec eslint src tests --max-warnings 0 &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec tsgo --noEmit &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec vitest run</code></td>
+                <td>Core 뷰 8개 + 도달 컴포넌트. 테스트는 실제 제품 계약만 검증한다.</td>
+              </tr>
+              <tr>
+                <td>Showcase 품질/타입/테스트</td>
+                <td><code>pnpm -C frontend-web --filter @myweb/showcase exec biome check . --error-on-warnings &amp;&amp; pnpm -C frontend-web --filter @myweb/showcase exec eslint src tests --max-warnings 0 &amp;&amp; pnpm -C frontend-web --filter @myweb/showcase exec tsgo --noEmit &amp;&amp; pnpm -C frontend-web --filter @myweb/showcase exec vitest run</code></td>
+                <td>Showcase 뷰 9개, 33 카탈로그 섹션, 로컬 form 어댑터 6개.</td>
+              </tr>
+              <tr>
+                <td>Compiler 검사</td>
+                <td><code>pnpm -C frontend-web --filter @myweb/web run compiler:check</code><br/><code>pnpm -C frontend-web --filter @myweb/showcase run compiler:check</code></td>
+                <td>각 앱의 정확한 view identity·도달 UI/form 컴파일. 오류/bailout 0.</td>
+              </tr>
+              <tr>
+                <td>프로덕션 산출물/SBOM 검사</td>
+                <td><code>python3 -B scripts/cli/check_ui_artifact.py css &lt;NITRO_DIR&gt; --app web</code><br/><code>python3 -B scripts/cli/check_ui_artifact.py ssr &lt;NITRO_DIR&gt; --app web --showcase-url '' --sbom &lt;SBOM_FILE&gt; --retired valtio</code><br/><code>python3 -B scripts/cli/check_ui_artifact.py ssr &lt;NITRO_DIR&gt; --app showcase --showcase-url &lt;URL&gt;</code></td>
+                <td><code>dist/prod/nitro</code>를 대상으로 함. Core OFF 빌드는 <code>--retired valtio</code>, Showcase URL. CI와 같은 빌드 산출물에서만 신뢰.</td>
+              </tr>
+              <tr>
+                <td>App 품질/번들</td>
+                <td><code>pnpm -C frontend-app exec expo install --check</code><br/><code>pnpm -C frontend-app run lint &amp;&amp; pnpm -C frontend-app run typecheck &amp;&amp; pnpm -C frontend-app test</code><br/><code>pnpm -C frontend-app exec expo export --platform all</code></td>
+                <td>Android/iOS hbc + web JS 번들 존재 확인. 이 번들은 네이티브 실기기 Prove 증거가 아니다.</td>
+              </tr>
+              <tr>
+                <td>Backend 정적 검사</td>
+                <td><code>cd backend &amp;&amp; uv run --locked ruff check . ../scripts/cli/{check_manual_api,test_check_manual_api,seed_demo_user,render_deploy_qa,local_dev,test_local_dev,test_project}.py</code><br/><code>cd backend &amp;&amp; uv run --locked ty check --extra-search-path ../scripts/cli .</code></td>
+                <td>ruff/ty는 체크인된 기준선 외 진단 0. pyproject/uv.lock 잠금.</td>
+              </tr>
+              <tr>
+                <td>Backend DB-free 계약 테스트</td>
+                <td><code>cd backend &amp;&amp; BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run --locked pytest -W error tests/test_openapi_contract.py tests/test_dashboard_service.py tests/test_dashboard_profile_hardening.py tests/test_dashboard_cutover.py tests/test_request_trust.py tests/test_transaction_commit_safety.py</code></td>
+                <td>DB 변경 승인 없이 실행 가능한 계약·경계 테스트.</td>
+              </tr>
+              <tr>
+                <td>Backend PG17 통합 테스트</td>
+                <td><code>cd backend &amp;&amp; BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1 uv run --locked pytest -p no:cacheprovider -W error::Warning</code></td>
+                <td>승인된 격리 PG17 <code>mywebtemplate_test</code>(포트 ≠5432, 테스트 전용)에서만. <code>reset_test_schema</code> → <code>alembic upgrade head</code> → <code>alembic check</code>.</td>
+              </tr>
+              <tr>
+                <td>스펙 포털 검증</td>
+                <td><code>python3 ~/.omp/agent/skills/hwi-spec-portal/scripts/publish_spec.py --source docs/spec --slug mywebtemplate --dry-run --allow-draft</code></td>
+                <td>Stage 2 검토 중에는 <code>--allow-draft</code>까지. 실제 배포는 메인 작업 별도 승인과 nginx Basic Auth 확인 필요.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn">
+          <strong>금지:</strong> 테스트를 통과시키기 위해 계약·검사기·규칙을 약화하거나 예외 등록하지 않는다. DB·실기기·배포·VCS가 필요한 단계는 승인 없이 실행하지 않고 BLOCKED로 기록한다. Playwright·headless는 네이티브 <code>DISPLAY=:0</code> Chrome Prove의 대체가 아니다.
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -5,9 +5,10 @@
  * 설명: 프로필 이름 변경 폼
  */
 
-import { focusInvalidField, useAppForm } from '@myweb/ui/form';
+import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
-import type { ProfileUpdateRequest } from '../../lib/api/generated/types.gen';
+import { useRef } from 'react';
+import type * as Api from '../../lib/api';
 import { profileSchema } from './profileSchema';
 
 const PROFILE_FORM_ID = 'profile-settings-form';
@@ -19,7 +20,7 @@ interface ProfileFormProps {
   /** 저장된 현재 이름 */
   profileName: string;
   /** 검증된 이름 저장 */
-  onSave: (body: ProfileUpdateRequest) => Promise<void>;
+  onSave: (body: Api.ProfileEdit) => Promise<void>;
 }
 
 /**
@@ -34,10 +35,17 @@ const ProfileForm = ({ userLabel, profileName, onSave }: ProfileFormProps): JSX.
   /* 2. 서버 데이터 ================================================================================================================ */
 
   /* 3. UI·폼 ====================================================================================================================== */
+  const nameRef = useRef<HTMLInputElement>(null);
+  const validate = useValidation(PROFILE_FORM_ID);
   const profileForm = useAppForm({
+    formId: PROFILE_FORM_ID,
     defaultValues: { userNm: profileName },
     validators: { onSubmit: profileSchema },
-    onSubmitInvalid: () => focusInvalidField(PROFILE_FORM_ID),
+    onSubmitInvalid: ({ formApi }) => {
+      const nameIssue = firstFieldError(formApi.getFieldMeta('userNm')?.errors ?? []);
+      if (!validate(nameIssue === undefined, nameIssue, nameRef)) return;
+      focusInvalidField(PROFILE_FORM_ID);
+    },
     /** @description 검증된 이름만 프로필 저장 경계로 전달 */
     onSubmit: async ({ value }) => {
       const profileBody = profileSchema.parse(value);
@@ -60,7 +68,7 @@ const ProfileForm = ({ userLabel, profileName, onSave }: ProfileFormProps): JSX.
         onSubmit={(submitEvent) => {
           submitEvent.preventDefault();
           if (profileForm.state.isSubmitting) return;
-          void profileForm.handleSubmit();
+          void submitAppForm(profileForm);
         }}
         className="grid gap-4"
       >
@@ -69,7 +77,7 @@ const ProfileForm = ({ userLabel, profileName, onSave }: ProfileFormProps): JSX.
           <dd className="text-muted wrap-anywhere">{userLabel}</dd>
         </dl>
         <profileForm.AppField name="userNm">
-          {(field) => <field.Input id="profile-name" label="이름" autoComplete="name" />}
+          {(field) => <field.Input id="profile-name" ref={nameRef} label="이름" autoComplete="name" />}
         </profileForm.AppField>
         <profileForm.SubmitButton label="프로필 저장" pendingLabel="저장 중…" />
       </form>

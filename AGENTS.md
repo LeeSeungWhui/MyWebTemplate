@@ -1,17 +1,17 @@
-# AGENTS (MyWebTemplate HWI Work Harness)
+# AGENTS (MyWebTemplate)
 
-This file is a thin execution adapter for MyWebTemplate. It inherits the shared `hwi-work-harness` lifecycle and the global OMP instructions (`/home/hwi/.omp/agent/AGENTS.md`), including AnchorMind, OMP task routing, and hwiServer Computer Use defaults. This adapter defines only project paths, active scope, commands, approvals, and evidence policy through `docs/hwi-work-profile.md`; it must not duplicate or override the common execution/lifecycle policy.
+This file is a thin execution adapter for MyWebTemplate. It inherits the global OMP instructions (`/home/hwi/.omp/agent/AGENTS.md`), including AnchorMind, OMP task routing, and hwiServer Computer Use defaults. This adapter defines only project paths, active scope, commands, approvals, and evidence policy through `docs/hwi-work-profile.md`; it must not duplicate or override the common execution policy.
 
 ## Basic Paths
 
 - Project root: `.`
 - HWI project profile: `docs/hwi-work-profile.md`
-- Docs root: `docs/`
+- Docs root: `docs/spec/` (5-tab portal)
 - Previous docs archive: `docs_old/`
 - Older CU/archive docs: `docs_old_legacy_cu_20260306/`
 - Frontend web code: `frontend-web/`
 - Backend code: `backend/`
-- Frontend app code: `frontend-app/` (inactive; port after frontend-web is complete)
+- Frontend app code: `frontend-app/` (V2-016 implemented; CI quality/3-platform bundle target; Android/iOS device Prove blocked)
 - Automation scripts: `scripts/cli/`
 - Environment setup: `source ./env.sh`
 - Runtime/evidence outputs: `output/`, `logs/`; historical outputs: `codex-state/`
@@ -19,24 +19,20 @@ This file is a thin execution adapter for MyWebTemplate. It inherits the shared 
 
 ## Active Scope
 
-- Default active scope is `frontend-web/**`, `backend/**`, and their docs.
-- `frontend-app/**` is not an implementation or QA target until the user explicitly reactivates app work.
-- The current product path is: complete and prove Web + Backend first, then port the finished Web contract to App.
-- Do not mix App tasks into Web/Backend Ready-Set, Go-Check, rule-gate, or QA master unless the user explicitly changes the scope.
+- Default active code scope is `frontend-web/**`, `backend/**`, `frontend-app/**`, and their `docs/spec/` pages.
+- `frontend-app/**` is implemented under V2-016 and CI-blocking (quality, lint, typecheck, tests, 3-platform Expo bundle); Android/iOS real-device Prove remains BLOCKED. Expanding App feature scope requires explicit user request.
+- Keep Web/Backend rule-gate and evidence separate from App; Web rule presets do not judge App.
 
-## Harness Routing
+## Execution Routing
 
-- Use `hwi-work-harness` for non-trivial planning, docs, implementation, review, QA, evidence, rule-gate, migration, or artifact intake.
 - Use the bundle model:
   - `ready-set`: write/close planning docs before implementation.
   - `go-check`: implement and review one set unit at a time.
   - `prove`: run final evidence-backed QA only after the relevant Go-Check queue is complete.
 - Before execution, follow OMP approval rules and the host approval boundaries in
   the global OMP instructions. The main task owns planning, scope, acceptance,
-  final validation, and reporting. Use OMP's `task` tool with `scout` for read-only
-  exploration, `task` for the single implementation writer per checkout, and
-  `reviewer` for independent read-only review. Follow the harness worker ownership
-  contract when active.
+  final validation, and reporting. Delegation follows the global
+  `Execution And Elastic Role Dispatch` section.
 - A user's explicit implementation request authorizes bounded work in that
   scope. Ask separately only for external sharing,
   destructive browser actions, production operations, DB mutation, VCS
@@ -47,11 +43,8 @@ This file is a thin execution adapter for MyWebTemplate. It inherits the shared 
 
 1. Current user instruction.
 2. This `AGENTS.md` and `docs/hwi-work-profile.md`.
-3. `docs/index.md`.
-4. Relevant domain README.
-5. Relevant module docs.
-6. Relevant unit docs.
-7. Existing code, tests, logs, browser/API evidence, and archived docs.
+3. `docs/spec/` (5-tab portal; `docs/spec/index.html`).
+4. Existing code, tests, logs, browser/API evidence, and archived docs (`archive/v1-next`, `docs_old/`).
 
 If docs and code disagree, report the drift. Do not silently merge the two states.
 
@@ -64,26 +57,20 @@ If docs and code disagree, report the drift. Do not silently merge the two state
 ## Document Sources
 
 - HWI profile: `docs/hwi-work-profile.md`
-- Project index: `docs/index.md`
-- Frontend web docs: `docs/frontend-web/`
-- Backend docs: `docs/backend/`
-- App deferral note: `docs/frontend-app/README.md`
-- Framework/version decision: `docs/architecture/framework-version-decision.md`
-- QA master: `docs/ops/qa-master-test-cases.md`
-- Ready-Set reports and row closure: `docs/set/`
-- Full QA scenarios: `docs/qa/`
+- Spec portal: `docs/spec/index.html` (5 tabs: `1-plan`, `2-tech`, `3-api-impl`, `4-screen`, `5-screen-impl`)
+- Hop Signature v1 vectors: `docs/contracts/hop-signature-v1-vectors.json`
+- Archived docs: `docs_old/`, `docs_old_legacy_cu_20260306/` (historical only)
 
-Do not delete legacy specs immediately. During Ready-Set, treat archived docs as source inputs and decide where their content belongs in the HWI structure.
+`docs/spec/` pages are part of the change contract: update every affected spec page in the same task, with `planner` before multi-layer/API/schema work and independent `reviewer` before completion.
 
 ## Rule Preset / Rule Gate
 
 - Active common rule presets come from `docs/hwi-work-profile.md`.
-- Rule documents, rule-gate templates, and policy text are inherited from the HWI Work Harness and related shared skills. Do not duplicate local rule documents under project docs unless the user explicitly asks for a project-specific override.
+- Rule documents, rule-gate templates, and policy text are inherited from the global OMP instructions and shared HWI skills. Do not duplicate local rule documents under project docs unless the user explicitly asks for a project-specific override.
 - Warning policy: warnings block completion unless an active unit/profile records a narrower exception.
 - Before running project commands, apply `source ./env.sh` in the same shell invocation.
 - Baseline commands:
-  - `python3 scripts/cli/doc_sync_check_pst.py .`
-  - `python3 scripts/cli/qa_case_sync_pst.py .`
+  - `python3 /home/hwi/.omp/agent/skills/hwi-spec-portal/scripts/publish_spec.py --source docs/spec --slug mywebtemplate --dry-run` (`--allow-draft` while portal status is `draft`)
   - `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --changed --fail-on-warn`
   - `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --preset tanstack-start-rule-preset --all --fail-on-warn` (Stage 1 FE baseline)
   - `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --all --fail-on-warn` (Stage 2+ full baseline)
@@ -91,25 +78,31 @@ Do not delete legacy specs immediately. During Ready-Set, treat archived docs as
   - Core: `pnpm -C frontend-web --filter @myweb/web exec biome check . --error-on-warnings && pnpm -C frontend-web --filter @myweb/web exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/web exec tsgo --noEmit && pnpm -C frontend-web --filter @myweb/web exec vitest run && pnpm -C frontend-web --filter @myweb/web run compiler:check`
   - From V2-011, also run Showcase: `pnpm -C frontend-web --filter @myweb/showcase exec biome check . --error-on-warnings && pnpm -C frontend-web --filter @myweb/showcase exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/showcase exec tsgo --noEmit && pnpm -C frontend-web --filter @myweb/showcase exec vitest run && pnpm -C frontend-web --filter @myweb/showcase run compiler:check`
   - Core OFF artifact/SBOM: `python3 -B scripts/cli/check_ui_artifact.py ssr NITRO_DIR --app web --showcase-url '' --sbom FILE --retired valtio`
-  - `pnpm -C frontend-web --filter @myweb/api-codegen run verify-generated`
-  - `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run pytest` (safe default; before `BE-PLATFORM-002` use `pytest`)
+  - `python3 -B scripts/cli/check_manual_api.py .`
+  - `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run pytest` (safe default)
   - `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1 uv run pytest` (explicit DB-mutation approval required)
 
 ## Framework Version Policy
 
-- Current Web + Backend v2 framework baseline and clean-rewrite decisions are recorded in `docs/architecture/framework-version-decision.md`.
-- Active v2 Web target: Node 26 LTS, TanStack Start + Vite 8 + React 19.3 + React Compiler 1.0 + Tailwind v4, TypeScript 7 (`tsgo`) in `frontend-web/apps/web`, `frontend-web/apps/showcase` (from V2-011), and `frontend-web/packages/ui`; TypeScript 6 remains isolated in `frontend-web/packages/api-codegen`.
-- Active v2 Web contract (2026-12-12): rule preset `tanstack-start-rule-preset` (React Common Base v1.1 `RC-00`–`RC-29` + TanStack Start Extension v1.0 `TS-01`–`TS-10`). Public business HTTP is `GET`/`POST` only (`/{id}/update`, bodyless `/{id}/delete`). API runtime is the `Api.loadData`/`Api.useGet`/`Api.usePost` facade with central `QueryCache`/`MutationCache` `{code,message}` alarms and BFF safe error projection. Forms use the shared `@myweb/ui/form` `useAppForm` factory (+ Showcase `extendForm`) with Zod `parse()`. State is `useState`/`useImmer` plus SSR-isolated `Zustand` (`createStore` + Provider); Valtio `useEasyObjRef`/`useEasyListRef`/`bind` are removed. Styling is `rem`-only (1–2px hairline and DPR canvas geometry excepted) with `@theme` breakpoints 768/1280/1468px, and every component keeps the 7 section markers.
+- Current Web + Backend v2 framework baseline and clean-rewrite decisions are recorded in `docs/spec/2-tech/decisions.html`.
+- Active v2 Web target: Node 26 LTS, TanStack Start + Vite 8 + React 19.3 + React Compiler 1.0 + Tailwind v4, TypeScript 7 (`tsgo`) in `frontend-web/apps/web`, `frontend-web/apps/showcase` (from V2-011), and `frontend-web/packages/ui`; TypeScript 6 remains in the ESLint runner and the separate App toolchain.
+- Active v2 Web contract (2026-12-16): rule preset `tanstack-start-rule-preset` (React Common Base v1.1 `RC-00`–`RC-29` + TanStack Start Extension v1.0 `TS-01`–`TS-10`). Public business HTTP is `GET`/`POST` only (`/{id}/update`, bodyless `/{id}/delete`). API runtime is the `Api.loadData`/`Api.useGet`/`Api.usePost` facade with central `QueryCache`/`MutationCache` `{code,message}` alarms and BFF safe error projection. Forms use the shared `@myweb/ui/form` `useAppForm` factory (+ Showcase `extendForm`) with Zod `parse()`. State is `useState`/`useImmer` plus SSR-isolated `Zustand` (`createStore` + Provider); Valtio `useEasyObjRef`/`useEasyListRef`/`bind` are removed. Styling is `rem`-only (1–2px hairline and DPR canvas geometry excepted) with `@theme` breakpoints 768/1280/1468px, and every component keeps the 7 section markers.
 - Active v2 Backend target: `uv`, Python 3.15 default (CI 3.14 compatibility matrix), FastAPI/Starlette latest security patch with `lifespan`, SQLAlchemy 2.1 async + `asyncpg` + Alembic (PostgreSQL 17 single store for rate-limit, hop nonce, idempotency, refresh grace, and AEAD BFF sessions; Redis/Valkey removed per 2026-12-08 decision), `pwdlib` Argon2id, PyJWT.
 - Legacy Next.js v1 is preserved at git tag `archive/v1-next`; no Next v1 coexistence or rollback path is maintained in v2.
-- App dependency updates remain deferred until App porting is explicitly reactivated.
+- V2-016 App is implemented and CI-blocking; Android/iOS real-device Prove remains BLOCKED, and expanding App scope still requires explicit user request.
 
 ## TanStack Start & Build Policy
 
 - Core (`frontend-web/apps/web`) and the separate Showcase (`frontend-web/apps/showcase`, introduced in V2-011) each use TanStack Start on Vite 8 (`@rolldown/plugin-babel` + `reactCompilerPreset()` before `@vitejs/plugin-react`). The single project profile scans both app/route roots, `frontend-web/packages/ui/src/{components,form,styles}`, and the Showcase-only component/`controls`/`form` roots. Require shared UI quality plus separate quality, Vitest and Compiler results for each app (exact Core 8 and Showcase 9 view identities plus every reached UI/form adapter).
 - Loaders preload through `Api.loadData` only; views use `Api.useGet`/`Api.usePost`. `QueryClient` is per router/request, never a module singleton.
-- Production server adapter (Nitro vs srvx) is decided in Stage 1 (`FE-WEB-START-003`) via the 7-gate PoC (`G1`–`G7`).
+- Production server adapter: Nitro chosen (see `docs/spec/2-tech/decisions.html`); rerun both adapters and the 7-gate PoC (`G1`–`G7`) on Vite/Nitro/Start upgrades.
 - Formatting/general lint uses Biome with `--error-on-warnings`; React Compiler/Hooks + TanStack Query/Router rules run via minimal blocking ESLint (`--max-warnings 0`) plus `hwi-rule-gate` (`tanstack-start-rule-preset`, `fastapi-backend-rule-preset`, `db-naming-rule-preset`).
+
+## Manual Product Extensions
+
+- Follow the root README checklist: create the route trio, review the protected menu and reserved login return paths, then register BFF allowlists, direct named frozen GET/POST constants and their private input/accept policies. Use `src/lib/api/queryKey.ts` for reads, invalidation and SSR. Never replace the three-method facade or create a second client.
+- Register approved pages in `frontend-web/additional-pages.json` and compare exact compiler identities. Keep the framework route tree. For backend additions cover Router, service and SQL, ServiceError, metadata, Alembic and conftest cleanup, and update HTTP and consumer tests together.
+- Zod is for user input only. Keep named validators outside screen JSX. The shared ValidationHost shows the first failed check once, then restores focus after confirm or Escape. Preserve network and server feedback.
 
 ## Browser / Design Evidence
 
@@ -122,8 +115,8 @@ Do not delete legacy specs immediately. During Ready-Set, treat archived docs as
 
 ## Completion Criteria
 
-- Report the active profile, module/unit/QA docs used, changed files, commands run, results, skipped checks, and remaining risks.
-- Keep Web + Backend evidence separate from App deferral.
+- Report the active profile, `docs/spec/` pages used, changed files, commands run, results, skipped checks, and remaining risks.
+- Keep Web + Backend evidence separate from App CI/device Prove evidence.
 - Separate environment blockers from product failures.
 - Do not run production deploy/server operations, DB mutation, commit, stash, branch, or revert without explicit user approval. Named non-production dev operations in the current task use global standing authorization.
 - `git commit` and `svn commit` messages must be Korean unless the user specifies otherwise.

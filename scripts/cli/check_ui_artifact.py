@@ -1,24 +1,27 @@
 """Nitro 산출물의 공통 UI CSS와 독립 SSR 실행 계약을 검사한다."""
 
 import argparse
-from dataclasses import dataclass, field
-from html.parser import HTMLParser
-from http.client import HTTPConnection, HTTPException
 import json
 import os
-from pathlib import Path
 import re
 import socket
 import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import dataclass, field
+from html.parser import HTMLParser
+from http.client import HTTPConnection, HTTPException
+from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
+from lib.Project import loadProject
 
 CHECKOUT = Path(__file__).resolve().parents[2]
-APPS = {"web": (4100, "MyWebTemplate"), "showcase": (4110, "MyWebTemplate Showcase")}
-SHOWCASE_ORIGINS = {"http://showcase.localhost:4110", "https://showcase.hwiserver.duckdns.org"}
+PROJECT = loadProject()
+APPS = {"web": (4100, PROJECT["name"]), "showcase": (4110, PROJECT["name"] + " Showcase")}
+SHOWCASE_ORIGINS = {PROJECT[env]["showcase"]: PROJECT[env]["core"] for env in ("local", "live")}
 SHOWCASE_HOSTS = {urlsplit(origin).hostname for origin in SHOWCASE_ORIGINS}
 SHOWCASE_ROUTES = (
     "/component", "/portfolio", "/sample", "/sample/dashboard", "/sample/crud",
@@ -26,21 +29,21 @@ SHOWCASE_ROUTES = (
 )
 SHOWCASE_TOKENS = re.compile(r"--(?:color-|dark-)?(?:hero|tooltip)-")
 RICH_MARKERS = rb"pdf[._-]worker|pdfjs[-_]dist|easychart|easyeditor|pdfviewer|samplepdf"
-FORBIDDEN_ASSET_NAME = re.compile(rb"showcase|^(?:sample|portfolio)(?:[.-]|$)|" + RICH_MARKERS + rb"|\.pdf$", re.I)
-FORBIDDEN_ASSET_CONTENT = re.compile(rb"@myweb/showcase|" + RICH_MARKERS, re.I)
+FORBIDDEN_ASSET_NAME = re.compile(rb"showcase|^(?:sample|portfolio)(?:[.-]|$)|" + RICH_MARKERS + rb"|\.pdf$", re.IGNORECASE)
+FORBIDDEN_ASSET_CONTENT = re.compile(rb"@myweb/showcase|" + RICH_MARKERS, re.IGNORECASE)
 COMMENT = re.compile(r"/\*[\s\S]*?\*/")
-UNRESOLVED_DIRECTIVE = re.compile(r"@(?:import|source|theme)\b", re.I)
-REM_VALUE = re.compile(r"(?<![\w.-])-?\d*\.?\d+rem\b", re.I)
+UNRESOLVED_DIRECTIVE = re.compile(r"@(?:import|source|theme)\b", re.IGNORECASE)
+REM_VALUE = re.compile(r"(?<![\w.-])-?\d*\.?\d+rem\b", re.IGNORECASE)
 CSS_LITERAL = re.compile(
-    r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\burl\((?:\\.|[^)\\])*\)|/\*[\s\S]*?\*/''', re.I,
+    r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\burl\((?:\\.|[^)\\])*\)|/\*[\s\S]*?\*/''', re.IGNORECASE,
 )
 CSS_NUMBER = r"[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?"
-PX_VALUE = re.compile(rf"(?<![\w.-])({CSS_NUMBER})px\b", re.I)
-LENGTH = re.compile(rf"{CSS_NUMBER}(?:[a-z]+|%)?$", re.I)
+PX_VALUE = re.compile(rf"(?<![\w.-])({CSS_NUMBER})px\b", re.IGNORECASE)
+LENGTH = re.compile(rf"{CSS_NUMBER}(?:[a-z]+|%)?$", re.IGNORECASE)
 RING_GEOMETRY = re.compile(
     r"(?:var\(--tw-ring-inset\s*,\s*\)|inset)?\s*0\s+0\s+0\s+"
     rf"(?:({CSS_NUMBER}px)|calc\(\s*({CSS_NUMBER}px)\s*\+\s*var\(--tw-ring-offset-width\)\s*\))"
-    r"(?:\s+[^;]+)?$", re.I,
+    r"(?:\s+[^;]+)?$", re.IGNORECASE,
 )
 BREAKPOINTS = frozenset((768.0, 1280.0, 1468.0))
 HAIRLINE_PROPERTIES = frozenset({
@@ -114,7 +117,7 @@ def scan_css(css):
 
 def query_issue(prelude):
     """미디어·컨테이너 쿼리의 고정 px 브레이크포인트 검증."""
-    if not re.match(r"@(?:media|container)\b", prelude, re.I):
+    if not re.match(r"@(?:media|container)\b", prelude, re.IGNORECASE):
         return None
     for match in PX_VALUE.finditer(prelude):
         if float(match.group(1)) not in BREAKPOINTS:
@@ -245,9 +248,8 @@ class Document(HTMLParser):
         attributes = dict(attrs)
         if tag == "title":
             self._in_title = True
-        if tag == "link" and "stylesheet" in (attributes.get("rel") or "").lower().split():
-            if attributes.get("href"):
-                self.css.add(attributes["href"])
+        if tag == "link" and "stylesheet" in (attributes.get("rel") or "").lower().split() and attributes.get("href"):
+            self.css.add(attributes["href"])
         if tag == "a":
             self._href = attributes.get("href")
             self._label = ""
@@ -396,6 +398,8 @@ def check_ssr(root, app, showcase_url, requested_port, sbom, retired=()):
             home = check_document(port, "/", title, css_seen)
             result = {"port": port, "home": 200}
             if app == "showcase":
+                links = [href for href, label in home.anchors if label == "Core로 돌아가기"]
+                require(links == [SHOWCASE_ORIGINS[showcase_url]], f"unexpected Showcase Core links: {links}")
                 check_document(port, "/component", title, css_seen)
                 result["component"] = 200
             else:

@@ -7,8 +7,10 @@
 
 import type { JSX, Ref } from 'react';
 import { Input } from '../components/Input';
+import { validationDescriptionContext } from '../components/validationDescriptionContext';
 import { firstFieldError } from './firstFieldError';
 import { useFieldContext } from './useAppForm';
+import { useValidationDescription } from './useValidationDescription';
 
 /** 문자열 입력 어댑터 계약 */
 interface FormInputProps {
@@ -19,7 +21,7 @@ interface FormInputProps {
   /** 화면 레이블 */
   label: string;
   /** 입력 타입 */
-  type?: 'text' | 'email' | 'password' | 'search';
+  type?: 'text' | 'email' | 'password' | 'search' | 'tel';
   /** 자동 완성 힌트 */
   autoComplete?: string;
   /** 최대 입력 길이 */
@@ -49,6 +51,7 @@ const FormInput = ({ ref, ...props }: FormInputProps): JSX.Element => {
   const field = useFieldContext<string>();
 
   /* 4. 커스텀 훅 ================================================================================================================== */
+  const fieldValidation = useValidationDescription(field);
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -56,22 +59,24 @@ const FormInput = ({ ref, ...props }: FormInputProps): JSX.Element => {
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <Input
-      id={props.id}
-      type={props.type}
-      name={field.name}
-      aria-describedby={props['aria-describedby']}
-      ref={ref}
-      label={props.label}
-      autoComplete={props.autoComplete}
-      maxLength={props.maxLength}
-      placeholder={props.placeholder}
-      disabled={props.disabled}
-      value={field.state.value}
-      error={firstFieldError(field.state.meta.errors) ?? props.serverError}
-      onValueChange={field.handleChange}
-      onBlur={field.handleBlur}
-    />
+    <validationDescriptionContext.Provider value={fieldValidation.isDescriptionOnly}>
+      <Input
+        id={props.id}
+        type={props.type}
+        name={field.name}
+        aria-describedby={props['aria-describedby']}
+        ref={ref}
+        label={props.label}
+        autoComplete={props.autoComplete}
+        maxLength={props.maxLength}
+        placeholder={props.placeholder}
+        disabled={props.disabled}
+        value={field.state.value}
+        error={firstFieldError(field.state.meta.errors) ?? props.serverError}
+        onValueChange={field.handleChange}
+        onBlur={fieldValidation.onBlur}
+      />
+    </validationDescriptionContext.Provider>
   );
 };
 

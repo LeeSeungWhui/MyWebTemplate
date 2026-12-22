@@ -5,9 +5,9 @@
  * 설명: 알림 선호 변경 폼
  */
 
-import { focusInvalidField, useAppForm } from '@myweb/ui/form';
+import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
-import type { ProfileUpdateRequest } from '../../lib/api/generated/types.gen';
+import type * as Api from '../../lib/api';
 import { notificationSchema } from './notificationSchema';
 
 const NOTIFICATION_FORM_ID = 'notification-settings-form';
@@ -35,7 +35,7 @@ interface NotificationsFormProps {
   /** 저장된 푸시 알림 여부 */
   notifyPush: boolean;
   /** 검증된 선호 저장 */
-  onSave: (body: ProfileUpdateRequest) => Promise<void>;
+  onSave: (body: Api.ProfileEdit) => Promise<void>;
 }
 
 /**
@@ -50,10 +50,18 @@ const NotificationsForm = ({ notifyEmail, notifySms, notifyPush, onSave }: Notif
   /* 2. 서버 데이터 ================================================================================================================ */
 
   /* 3. UI·폼 ====================================================================================================================== */
+  const validate = useValidation(NOTIFICATION_FORM_ID);
   const notificationForm = useAppForm({
+    formId: NOTIFICATION_FORM_ID,
     defaultValues: { notifyEmail, notifySms, notifyPush },
     validators: { onSubmit: notificationSchema },
-    onSubmitInvalid: () => focusInvalidField(NOTIFICATION_FORM_ID),
+    onSubmitInvalid: ({ formApi }) => {
+      for (const field of NOTIFICATION_FIELD_LIST) {
+        const selectionIssue = firstFieldError(formApi.getFieldMeta(field.name)?.errors ?? []);
+        if (!validate(selectionIssue === undefined, selectionIssue)) return;
+      }
+      focusInvalidField(NOTIFICATION_FORM_ID);
+    },
     /** @description 검증된 알림 선호만 프로필 저장 경계로 전달 */
     onSubmit: async ({ value }) => {
       const notificationBody = notificationSchema.parse(value);
@@ -76,7 +84,7 @@ const NotificationsForm = ({ notifyEmail, notifySms, notifyPush, onSave }: Notif
         onSubmit={(submitEvent) => {
           submitEvent.preventDefault();
           if (notificationForm.state.isSubmitting) return;
-          void notificationForm.handleSubmit();
+          void submitAppForm(notificationForm);
         }}
         className="grid gap-4"
       >

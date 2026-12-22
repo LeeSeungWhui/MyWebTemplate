@@ -9,13 +9,11 @@ import { Alert } from '@myweb/ui/Alert';
 import { Badge } from '@myweb/ui/Badge';
 import { Button } from '@myweb/ui/Button';
 import { buttonClassName } from '@myweb/ui/buttonClassName';
-import { Skeleton } from '@myweb/ui/Skeleton';
-import { surfaceClassName } from '@myweb/ui/surfaceClassName';
 import { Link } from '@tanstack/react-router';
 import { type JSX, useState } from 'react';
-import { landingMembershipOptions } from '../features/auth/sessionQuery';
+import { GET_SESSION, LOGOUT } from '../features/auth/authOperations';
 import * as Api from '../lib/api';
-import { type ApiRouteContext, createLogoutWebMutation } from '../lib/api/client';
+import type { ApiRouteContext } from '../lib/api/client';
 import { extractApiError } from '../lib/api/extractApiError';
 
 /** 공개 홈 화면 계약 */
@@ -35,9 +33,9 @@ const HomeView = ({ context }: HomeViewProps): JSX.Element => {
   const showcaseOrigin = import.meta.env.VITE_SHOWCASE_URL;
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const membershipQuery = Api.useGet(landingMembershipOptions);
-  const logoutMutation = Api.usePost(createLogoutWebMutation, { silentError: true });
-  const membershipValue = membershipQuery.data;
+  const membershipQuery = Api.useGet(GET_SESSION);
+  const logoutMutation = Api.usePost(LOGOUT, { silentError: true });
+  const membershipValue = membershipQuery.isError ? null : membershipQuery.data;
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [logoutError, setLogoutError] = useState('');
@@ -69,79 +67,101 @@ const HomeView = ({ context }: HomeViewProps): JSX.Element => {
     <main
       id="main-content"
       tabIndex={-1}
-      className="mx-auto w-full max-w-shell px-5 py-12 tablet:px-8 tablet:py-20 desktop:py-24"
+      className="mx-auto grid w-full max-w-shell items-center gap-10 px-5 py-9 tablet:min-h-[calc(100svh-var(--spacing-header))] tablet:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] tablet:gap-7 tablet:px-6 tablet:py-12 desktop:gap-16 desktop:px-12 desktop:py-16"
     >
-      <div className="grid items-start gap-8 desktop:max-w-content desktop:grid-cols-[minmax(0,1fr)_25rem] desktop:gap-16">
-        <div className="grid min-w-0 justify-items-start gap-6">
-          <p className="text-sm font-semibold text-accent">웹 애플리케이션 템플릿</p>
-          <div className="space-y-4">
-            <h1 className="font-semibold text-3xl tablet:text-display wrap-anywhere">MyWebTemplate</h1>
-            <p className="max-w-[33.75rem] text-muted wrap-break-word break-keep">
-              공개 페이지와 업무 화면을 만드는 웹 애플리케이션의 출발점입니다. 라우팅, 스타일 토큰, API 계약을 하나의
-              워크스페이스에서 관리합니다.
+      <div className="grid min-w-0 justify-items-start gap-6 desktop:gap-8">
+        <div className="flex min-h-6 flex-wrap items-center gap-3">
+          {membershipQuery.isPending && (
+            <p role="status" className="text-sm text-muted">
+              로그인 상태 확인 중…
             </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Link
-              to="/login"
-              className={buttonClassName({ tone: membershipValue === false ? 'primary' : 'secondary' })}
-            >
-              로그인
-            </Link>
-            <Link
-              to="/dashboard"
-              className={buttonClassName({ tone: membershipValue === true ? 'primary' : 'secondary' })}
-            >
-              대시보드
-            </Link>
-            {showcaseOrigin && (
-              <a href={showcaseOrigin} referrerPolicy="no-referrer" className={buttonClassName({ tone: 'secondary' })}>
-                Showcase 둘러보기
-              </a>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {membershipQuery.isPending && <Skeleton />}
-            {membershipValue === true && (
-              <>
-                <Badge tone="success">로그인 상태</Badge>
-                <Button
-                  type="button"
-                  tone="secondary"
-                  size="sm"
-                  disabled={logoutMutation.isPending}
-                  onClick={handleLogout}
-                >
-                  {logoutMutation.isPending ? '로그아웃 중…' : '로그아웃'}
-                </Button>
-              </>
-            )}
-            {membershipValue === false && <Badge>게스트</Badge>}
-            {membershipValue === null && (
-              <Alert tone="info">현재 로그인 상태를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.</Alert>
-            )}
-            {logoutError && <Alert tone="error">{logoutError}</Alert>}
-          </div>
+          )}
+          {membershipValue === true && (
+            <>
+              <Badge tone="success">로그인 상태</Badge>
+              <Button
+                type="button"
+                tone="secondary"
+                size="sm"
+                disabled={logoutMutation.isPending}
+                onClick={handleLogout}
+              >
+                {logoutMutation.isPending ? '로그아웃 중…' : '로그아웃'}
+              </Button>
+            </>
+          )}
+          {membershipValue === false && <Badge>게스트</Badge>}
+          {membershipValue === null && (
+            <>
+              <Alert tone="info">현재 로그인 상태를 확인할 수 없습니다.</Alert>
+              <Button
+                type="button"
+                tone="secondary"
+                size="sm"
+                loading={membershipQuery.isFetching}
+                onClick={() => void membershipQuery.refetch()}
+              >
+                다시 확인
+              </Button>
+            </>
+          )}
+          {logoutError && <Alert tone="error">{logoutError}</Alert>}
         </div>
-        <section id="foundation" aria-labelledby="foundation-title" className="space-y-3">
-          <h2 id="foundation-title" className="text-heading font-semibold">
-            기반 구성
-          </h2>
-          <dl className={`divide-y divide-line ${surfaceClassName}`}>
-            <div className="p-4">
-              <dt className="font-semibold">라우팅</dt>
-              <dd className="mt-1 text-sm text-muted">TanStack Start의 파일 기반 SSR</dd>
-            </div>
-            <div className="p-4">
-              <dt className="font-semibold">스타일</dt>
-              <dd className="mt-1 text-sm text-muted">Tailwind CSS의 시맨틱 디자인 토큰</dd>
-            </div>
-            <div className="p-4">
-              <dt className="font-semibold">API 계약</dt>
-              <dd className="mt-1 text-sm text-muted">OpenAPI에서 생성한 TypeScript SDK</dd>
-            </div>
-          </dl>
-        </section>
+        <div className="grid gap-4 wrap-anywhere break-keep desktop:gap-5">
+          <h1 className="text-3xl font-bold tablet:text-4xl desktop:text-display">
+            {import.meta.env.VITE_PROJECT_NAME}
+          </h1>
+          <p className="max-w-[25rem] text-base leading-relaxed text-muted desktop:text-lg">
+            업무를 등록하고 진행 상태를 관리하세요. 최근 업무와 금액은 대시보드에서 한눈에 볼 수 있어요.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            to="/login"
+            className={buttonClassName({ tone: membershipValue === false ? 'primary' : 'secondary', size: 'lg' })}
+          >
+            로그인
+          </Link>
+          <Link
+            to="/dashboard"
+            className={buttonClassName({ tone: membershipValue === true ? 'primary' : 'secondary', size: 'lg' })}
+          >
+            대시보드
+          </Link>
+        </div>
+        {showcaseOrigin && (
+          <a
+            href={showcaseOrigin}
+            referrerPolicy="no-referrer"
+            className="inline-flex min-h-8 items-center gap-2 text-sm font-medium text-muted underline decoration-control underline-offset-[0.25rem] after:size-2 after:rotate-45 after:border-t after:border-r hover:text-accent"
+          >
+            Showcase 둘러보기
+          </a>
+        )}
+      </div>
+      <div
+        aria-hidden="true"
+        className="relative isolate overflow-hidden rounded-lg bg-accent-soft px-5 py-7 tablet:px-7 tablet:py-10 desktop:px-12 desktop:py-14"
+      >
+        <div className="absolute inset-y-0 right-[12%] -z-10 w-[38%] -skew-x-12 border-x border-accent/20 bg-accent/5" />
+        <div className="absolute inset-y-0 right-[19%] -z-10 w-[24%] -skew-x-12 border-x border-accent/15" />
+        <ol className="grid text-3xl font-semibold text-content tablet:text-4xl desktop:text-6xl">
+          <li className="flex items-center gap-4 border-y border-accent/40 py-4 desktop:gap-7 desktop:py-6">
+            <span className="font-mono text-sm text-accent">01</span>
+            준비
+            <span className="ml-auto size-5 rounded-full border-2 border-accent desktop:size-7" />
+          </li>
+          <li className="flex items-center gap-4 border-b border-accent/40 py-4 pl-[8%] desktop:gap-7 desktop:py-6">
+            <span className="font-mono text-sm text-accent">02</span>
+            진행 중
+            <span className="ml-auto size-5 rounded-full border-2 border-accent before:block before:h-full before:w-1/2 before:rounded-l-[0.875rem] before:bg-accent desktop:size-7" />
+          </li>
+          <li className="flex items-center gap-4 border-b border-accent/40 py-4 pl-[16%] text-accent desktop:gap-7 desktop:py-6">
+            <span className="font-mono text-sm">03</span>
+            완료
+            <span className="ml-auto grid size-5 place-items-center rounded-full bg-accent before:mb-0.5 before:h-2.5 before:w-1.5 before:rotate-45 before:border-r-2 before:border-b-2 before:border-on-accent desktop:size-7 desktop:before:h-3 desktop:before:w-2" />
+          </li>
+        </ol>
       </div>
     </main>
   );

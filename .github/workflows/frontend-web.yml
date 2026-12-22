@@ -4,16 +4,16 @@ name: frontend-web
   push:
     paths: &web_paths
       - "frontend-web/**"
+      - "frontend-app/**"
+      - "backend/**"
+      - "setup.sh"
+      - "dev.sh"
+      - "deploy/**"
       - "docs/contracts/**"
-      - "docs/qa/**"
-      - "docs/frontend-web/**"
-      - "docs/backend/**"
-      - "docs/ops/qa-master-test-cases.md"
-      - "docs/set/READY-SET-GO-CHECK-QUEUE-*.md"
       - "docs/hwi-work-profile.md"
       - "scripts/cli/**"
       - "env.sh"
-      - ".github/workflows/frontend-web.yml"
+      - ".github/workflows/**"
   pull_request:
     paths: *web_paths
 
@@ -25,6 +25,85 @@ defaults:
     shell: bash
 
 jobs:
+  column-identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26.15.0"
+      - name: Verify the pinned analyzer, mutation corpus and product column identity
+        run: |
+          source ./env.sh >/dev/null
+          python3 -m pip install --no-deps --only-binary=:all: --require-hashes --target scripts/cli/column_identity/sql_parser_vendor -r scripts/cli/column_identity/requirements.txt
+          npm ci --prefix scripts/cli/column_identity --ignore-scripts --no-audit --no-fund
+          python3 -B scripts/cli/check_column_identity.py . --self-test
+          python3 -B scripts/cli/check_column_identity.py . --all
+
+  manual-api:
+    runs-on: ubuntu-latest
+    env:
+      BACKEND_CONFIG: config.test.ini
+      APP_ENV: test
+      MYWEB_TEST_DB_MUTATION_APPROVED: "0"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+      - name: Check manual API boundaries on hosted runners
+        run: |
+          source ./env.sh >/dev/null
+          python3 -B scripts/cli/check_manual_api.py .
+          python3 -B -m unittest scripts/cli/test_check_manual_api.py
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Test native public HTTP contracts without PostgreSQL
+        working-directory: backend
+        run: |
+          source ../env.sh >/dev/null
+          sed -e 's/^runtime = DEV$/runtime = TEST/' -e 's/^port = 4001$/port = 4101/' \
+            -e 's/^disable_transaction_routes = true$/disable_transaction_routes = false/' \
+            config.example.ini > config.test.ini
+          trap 'rm -f config.test.ini' EXIT
+          uv run --locked pytest -W error tests/test_openapi_contract.py tests/test_dashboard_service.py tests/test_dashboard_profile_hardening.py tests/test_operational_hardening.py::testApiDocsExposure tests/test_dashboard_cutover.py
+
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26.15.0"
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend-app/package.json
+      - name: Install and test the App independently
+        run: |
+          source ./env.sh >/dev/null
+          pnpm -C frontend-app install --frozen-lockfile
+          pnpm -C frontend-app exec expo install --check
+          pnpm -C frontend-app run lint
+          pnpm -C frontend-app run typecheck
+          pnpm -C frontend-app test
+          pnpm -C frontend-app exec expo export --platform all
+          cd frontend-app/dist
+          for bundle in _expo/static/js/{android,ios}/index-*.hbc _expo/static/js/web/index-*.js; do
+            test -s "$bundle"
+          done
+          find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/expo.sha256"
+          sha256sum "$RUNNER_TEMP/expo.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expo-${{ github.sha }}
+          path: ${{ runner.temp }}/expo.sha256
+          if-no-files-found: error
+
   test:
     runs-on: ubuntu-latest
     env:
@@ -34,7 +113,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
         with:
-          node-version: "26"
+          node-version: "26.15.0"
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: frontend-web/package.json
@@ -45,13 +124,14 @@ jobs:
       - name: UI artifact regression tests
         run: |
           source ./env.sh >/dev/null
-          python3 -B -m unittest scripts/cli/test_check_ui_artifact.py
+          test "$(node --version)" = v26.15.0
+          test "$(pnpm --version)" = 11.5.1
+          python3 -B -m unittest scripts/cli/test_{check_ui_artifact,project,local_dev}.py
 
-      - name: Install the frozen frontend workspace and verify the isolated TS 6 SDK
+      - name: Install the frozen frontend workspace
         run: |
           source ./env.sh >/dev/null
           pnpm -C frontend-web install --frozen-lockfile
-          pnpm -C frontend-web --filter @myweb/api-codegen run verify-generated
 
       - name: Shared UI quality
         run: |
@@ -62,7 +142,7 @@ jobs:
         run: |
           source ./env.sh >/dev/null
           core=(pnpm -C frontend-web --filter @myweb/web)
-          "${core[@]}" exec biome check . --error-on-warnings
+          (cd frontend-web/apps/web && pnpm exec biome check . ../../project.ts ../../tools/*.mjs --error-on-warnings)
           "${core[@]}" exec eslint src tests --max-warnings 0
           "${core[@]}" exec tsgo --noEmit
           "${core[@]}" exec vitest run
@@ -81,7 +161,7 @@ jobs:
           source ./env.sh >/dev/null
           core=(pnpm -C frontend-web --filter @myweb/web)
           check=(python3 -B scripts/cli/check_ui_artifact.py)
-          url=http://showcase.localhost:4110
+          url=$(node -p "require('./frontend-web/project.json').local.showcase")
           tmp_base="${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}"
           mkdir -p "$tmp_base"
           dir=$(mktemp -d "$tmp_base/myweb-ui-ci.XXXXXXXX")
@@ -111,7 +191,8 @@ jobs:
         run: |
           source ./env.sh >/dev/null
           showcase=(pnpm -C frontend-web --filter @myweb/showcase)
-          APP_ENV=prod SHOWCASE_ORIGIN=http://showcase.localhost:4110 "${showcase[@]}" run build:prod
+          url=$(node -p "require('./frontend-web/project.json').local.showcase")
+          APP_ENV=prod SHOWCASE_ORIGIN="$url" "${showcase[@]}" run build:prod
           "${showcase[@]}" run compiler:check
           tmp_base="${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}"
           mkdir -p "$tmp_base"
@@ -120,21 +201,15 @@ jobs:
           cp -a frontend-web/apps/showcase/dist/prod/nitro "$dir/nitro"
           python3 -B scripts/cli/check_ui_artifact.py css "$dir/nitro" --app showcase
           python3 -B scripts/cli/check_ui_artifact.py ssr "$dir/nitro" \
-            --app showcase --showcase-url http://showcase.localhost:4110
+            --app showcase --showcase-url "$url"
 
-      - name: Check app boundaries, production route manifests, and QA traceability
+      - name: Check app boundaries and production route manifests
         run: |
           source ./env.sh >/dev/null
+          node --test frontend-web/tools/*.test.mjs
           python3 - <<'PY'
           import re
           from pathlib import Path
-
-          def is_page(path):
-              parts = path.split("/")
-              return (
-                  parts[0] != "api" and parts[-1] not in {"__root", "route"}
-                  and not any(part.startswith("-") for part in parts)
-              )
 
           apps = Path("frontend-web/apps")
           ui = Path("frontend-web/packages/ui/src")
@@ -145,28 +220,12 @@ jobs:
                   path.read_text(encoding="utf-8"),
               ):
                   raise SystemExit(f"{path}: shared UI must not expose a server function or use upstream data")
-          for name, expected_pages in (("web", 8), ("showcase", 9)):
+          # compiler:check already compares approved pages, triplets, manifest and Compiler output.
+          for name in ("web", "showcase"):
               app = apps / name
               src = app / "src"
-              routes = src / "routes"
               manifest = (src / "routeTree.gen.ts").read_text(encoding="utf-8")
               registered = set(re.findall(r"from ['\"]\./routes/([^'\"]+)['\"]", manifest))
-              page_sources = {
-                  path.relative_to(routes).with_suffix("").as_posix()
-                  for path in routes.rglob("*")
-                  if path.suffix in {".ts", ".tsx"} and not path.name.endswith(".d.ts")
-                  and is_page(path.relative_to(routes).with_suffix("").as_posix())
-              }
-              if page_sources != {route for route in registered if is_page(route)}:
-                  raise SystemExit(f"{name}: route manifest and page source inventory differ")
-              if len(page_sources) != expected_pages or "index" not in page_sources:
-                  raise SystemExit(f"{name}: expected {expected_pages} pages including /")
-              for route in sorted(page_sources):
-                  directory = (routes / route).parent
-                  paths = [directory / "index.tsx", directory / "-loader.ts", directory / "-view.tsx"]
-                  if Path(route).name != "index" or not all(path.is_file() for path in paths):
-                      raise SystemExit(f"{name}/{route}: incomplete or flat page triplet")
-                  print(f"{name}/{route}: {', '.join(str(path.relative_to(app)) for path in paths)}")
               config = (app / "vite.config.ts").read_text(encoding="utf-8")
               protection = (
                   r"importProtection:\s*\{\s*behavior:\s*'error',\s*client:\s*\{\s*"
@@ -186,31 +245,22 @@ jobs:
               ):
                   raise SystemExit("Showcase must not expose API routes or include a backend client")
           PY
-          python3 scripts/cli/qa_case_sync_pst.py .
 
-      - name: Shared HWI rule and adapter policy gates (skill-equipped runners)
+      - name: Shared HWI rule gate (skill-equipped runners)
         run: |
           source ./env.sh >/dev/null
           skills="${HWI_SKILLS_ROOT:-$HOME/.omp/agent/skills}"
-          hwi_python="${HWI_SKILLS_PYTHON:-$HOME/.hwi/runtimes/hwi-skills/bin/python}"
           gate="$skills/hwi-rule-gate/scripts/rule_gate.py"
-          validator="$skills/hwi-work-harness/scripts/validate_project_adapter.py"
           args=(. --profile docs/hwi-work-profile.md)
           if [[ "${HWI_REQUIRE_HOST_HARNESS:-0}" == 1 ]]; then
-            for tool in "$gate" "$validator"; do
-              if [[ ! -f "$tool" ]]; then
-                printf '::error::Required HWI script not found: %s\n' "$tool"
-                exit 1
-              fi
-            done
+            if [[ ! -f "$gate" ]]; then
+              printf '::error::Required HWI script not found: %s\n' "$gate"
+              exit 1
+            fi
           fi
           if [[ -f "$gate" ]]; then
             python3 "$gate" "${args[@]}" --all --fail-on-warn
+            python3 "$gate" "${args[@]}" --preset fastapi-backend-rule-preset --preset db-naming-rule-preset --all --fail-on-warn --column-identity
           else
             printf '::notice::HWI_HARNESS_STATUS=not_applicable_hosted_runner (rule-gate); run on an HWI host: source ./env.sh && python3 %s %s --all --fail-on-warn\n' "$gate" "${args[*]}"
-          fi
-          if [[ -f "$validator" ]]; then
-            "$hwi_python" "$validator" "${args[@]}" --policy-only
-          else
-            printf '::notice::HWI_HARNESS_STATUS=not_applicable_hosted_runner (adapter); run on an HWI host: source ./env.sh && %s %s %s --policy-only\n' "$hwi_python" "$validator" "${args[*]}"
           fi

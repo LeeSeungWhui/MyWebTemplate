@@ -1,16 +1,6 @@
-import { View, Text, Linking, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
 import * as Lib from '../../lib';
 
-const iconSetUrls = {
-    ai: 'https://oblador.github.io/react-native-vector-icons/#antdesign',
-    fi: 'https://oblador.github.io/react-native-vector-icons/#feather',
-    fa: 'https://oblador.github.io/react-native-vector-icons/#fontawesome',
-    io: 'https://oblador.github.io/react-native-vector-icons/#ionicons',
-    md: 'https://oblador.github.io/react-native-vector-icons/#materialicons',
-    mc: 'https://oblador.github.io/react-native-vector-icons/#materialcommunityicons',
-    oc: 'https://oblador.github.io/react-native-vector-icons/#octicons',
-    si: 'https://oblador.github.io/react-native-vector-icons/#simplelineicons'
-};
 
 export const IconExamples = () => {
     return [

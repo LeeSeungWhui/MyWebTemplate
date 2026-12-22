@@ -9,30 +9,28 @@ import { QueryClient } from '@tanstack/react-query';
 import { expect, test } from 'vitest';
 import type { ProtectedIssue } from '../../src/features/dashboard/projectProtectedIssue';
 import { dashboardIssueKeyList } from '../../src/features/dashboard/protectedIssueKey';
+import type { TaskStats } from '../../src/features/tasks/acceptStats';
+import type { TaskList } from '../../src/features/tasks/acceptTasks';
+import { GET_STATS, LIST_TASKS } from '../../src/features/tasks/taskOperations';
 import type { ApiRouteContext } from '../../src/lib/api/client';
-import {
-  dataTemplateStatsApiV1DashboardStatsGetQueryKey,
-  listDataTemplatesApiV1DashboardGetQueryKey,
-} from '../../src/lib/api/generated/@tanstack/react-query.gen';
-import { createClient } from '../../src/lib/api/generated/client';
-import type { DashboardListResponse, DashboardStatsResponse } from '../../src/lib/api/generated/types.gen';
+import { queryKey } from '../../src/lib/api/queryKey';
 import { createIdentityChanges } from '../../src/lib/auth/session';
 import { createNotificationStore } from '../../src/lib/ui/notificationStore';
 import { loadDashboard } from '../../src/routes/_protected/dashboard/-loader';
 
 const REQUEST_ID = '2e4a7d7e-0f0b-4a5e-9b7c-8d9e0f1a2b3c';
-const statsPayload: DashboardStatsResponse = {
+const statsPayload: TaskStats = {
   status: true,
   message: '',
   result: { totalCount: 3, totalAmount: 1200, statusSummaryList: [] },
 };
-const listPayload: DashboardListResponse = {
+const listPayload: TaskList = {
   status: true,
   message: '',
   count: 0,
   result: {
     dataTemplateList: [],
-    listMetaObj: { page: 1, size: 5, sort: 'reg_dt_desc', q: '', status: '', totalCount: 0 },
+    listMetaObj: { page: 1, size: 5, sort: 'reg_dt_desc', q: '', statCd: '', totalCount: 0 },
   },
 };
 
@@ -41,14 +39,14 @@ const createRouteContext = (fetchImpl: typeof fetch): ApiRouteContext => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   const notificationStore = createNotificationStore();
   return {
-    apiClient: createClient({ baseUrl: 'http://test.invalid/api/bff', fetch: fetchImpl }),
+    apiClient: fetchImpl,
     identityChanges: createIdentityChanges(queryClient, notificationStore),
     queryClient,
     notificationStore,
   };
 };
 
-test('loads stats and the latest five tasks in parallel with one generated key each', async () => {
+test('loads stats and the latest five tasks in parallel with one canonical key each', async () => {
   const startedPathList: string[] = [];
   let resolveBothStarted: () => void = () => undefined;
   const bothStarted = new Promise<void>((resolve) => {
@@ -68,17 +66,10 @@ test('loads stats and the latest five tasks in parallel with one generated key e
   const context = createRouteContext(fetchImpl);
   await loadDashboard({ context });
   expect(startedPathList).toHaveLength(2);
-  expect(
-    context.queryClient.getQueryData(dataTemplateStatsApiV1DashboardStatsGetQueryKey({ client: context.apiClient })),
-  ).toEqual(statsPayload);
-  expect(
-    context.queryClient.getQueryData(
-      listDataTemplatesApiV1DashboardGetQueryKey({
-        client: context.apiClient,
-        query: { size: 5, sort: 'reg_dt_desc' },
-      }),
-    ),
-  ).toEqual(listPayload);
+  expect(context.queryClient.getQueryData(queryKey(GET_STATS))).toEqual(statsPayload);
+  expect(context.queryClient.getQueryData(queryKey(LIST_TASKS, { query: { size: 5, sort: 'reg_dt_desc' } }))).toEqual(
+    listPayload,
+  );
   expect(context.queryClient.getQueryData(dashboardIssueKeyList)).toBeUndefined();
 });
 

@@ -7,12 +7,10 @@
 
 import { projectProtectedIssue } from '../../../features/dashboard/projectProtectedIssue';
 import { dashboardIssueKeyList } from '../../../features/dashboard/protectedIssueKey';
+import { GET_STATS, LIST_TASKS } from '../../../features/tasks/taskOperations';
 import * as Api from '../../../lib/api';
 import type { ApiRouteContext } from '../../../lib/api/client';
-import {
-  dataTemplateStatsApiV1DashboardStatsGetOptions,
-  listDataTemplatesApiV1DashboardGetOptions,
-} from '../../../lib/api/generated/@tanstack/react-query.gen';
+import { extractApiError } from '../../../lib/api/extractApiError';
 
 /**
  * @description 요약 수치를 라우터 요청 캐시에 적재
@@ -21,7 +19,7 @@ import {
  * @throws 조회 실패 시 네트워크 또는 권한 예외 전파
  */
 const loadStatsPreload = async (context: ApiRouteContext): Promise<void> => {
-  await Api.loadData(context, dataTemplateStatsApiV1DashboardStatsGetOptions);
+  await Api.loadData(context, GET_STATS);
 };
 
 /**
@@ -31,7 +29,7 @@ const loadStatsPreload = async (context: ApiRouteContext): Promise<void> => {
  * @throws 조회 실패 시 네트워크 또는 권한 예외 전파
  */
 const loadRecentPreload = async (context: ApiRouteContext): Promise<void> => {
-  await Api.loadData(context, listDataTemplatesApiV1DashboardGetOptions, {
+  await Api.loadData(context, LIST_TASKS, {
     query: { size: 5, sort: 'reg_dt_desc' },
   });
 };
@@ -46,6 +44,7 @@ const loadDashboard = async ({ context }: { context: ApiRouteContext }): Promise
   try {
     await Promise.all([loadStatsPreload(context), loadRecentPreload(context)]);
   } catch (error) {
+    if (extractApiError(error).isCanceled) return;
     context.queryClient.setQueryData(dashboardIssueKeyList, projectProtectedIssue(error));
     return;
   }

@@ -9,13 +9,15 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { getCookie } from '@tanstack/react-start/server';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { type ApiRouteContext, readWebSession } from '../src/lib/api/client';
-import {
-  dataTemplateStatsApiV1DashboardStatsGetQueryKey,
-  getMyProfileApiV1ProfileMeGetQueryKey,
-  listDataTemplatesApiV1DashboardGetQueryKey,
-} from '../src/lib/api/generated/@tanstack/react-query.gen';
-import type { DashboardListResponse } from '../src/lib/api/generated/types.gen';
+import { project, validateProject } from '../../../project';
+import { GET_SESSION } from '../src/features/auth/authOperations';
+import { GET_PROFILE } from '../src/features/settings/profileOperations';
+import type { TaskList } from '../src/features/tasks/acceptTasks';
+import { GET_STATS, LIST_TASKS } from '../src/features/tasks/taskOperations';
+import type { ApiRouteContext } from '../src/lib/api/client';
+import { queryKey } from '../src/lib/api/queryKey';
+
+import { sanitizeInternalPath } from '../src/lib/reservedRoutes';
 import { resolveShowcaseUrl } from '../src/lib/showcaseUrl';
 import { getRouter } from '../src/router';
 
@@ -29,19 +31,22 @@ vi.mock(import('@tanstack/react-start/server'), async (importOriginal) => ({
   ...(await importOriginal()),
   getCookie: vi.fn(),
 }));
-vi.mock(import('../src/lib/api/client'), async (importOriginal) => ({
-  ...(await importOriginal()),
-  readWebSession: vi.fn(),
-}));
+let membership: 'guest' | 'member' | 'unavailable';
 
 beforeEach(() => {
   vi.mocked(getCookie).mockReset();
-  vi.mocked(readWebSession).mockReset().mockResolvedValue('guest');
+  membership = 'guest';
 });
 
 /** @description 메모리 히스토리에서 공개 경로의 초기 SSR 문서 생성 */
 async function renderPage(path: string, seedQueries?: (context: ApiRouteContext) => void): Promise<string> {
   const router = getRouter();
+  router.options.context.apiClient = async (request) => {
+    if (new URL(request.url).pathname !== '/api/bff/auth/session') throw new Error('Unexpected SSR request');
+    return membership === 'unavailable'
+      ? new Response(null, { status: 503 })
+      : Response.json({ authenticated: membership === 'member' });
+  };
   seedQueries?.(router.options.context);
   router.update({
     history: createMemoryHistory({ initialEntries: [path] }),
@@ -60,7 +65,7 @@ function expectLandmarks(html: string): void {
 
 test('renders the public home with a focusable skip destination', async () => {
   const html = await renderPage('/');
-  expect(html).toMatch(/<h1\b[^>]*>MyWebTemplate<\/h1>/);
+  expect(html.match(/<h1\b[^>]*>([^<]+)<\/h1>/)?.[1]).toBe(project.name);
   expectLandmarks(html);
   expect(html).toContain('href="/login"');
   expect(html).toContain('href="/dashboard"');
@@ -72,7 +77,7 @@ test.each([
   ['member', '/dashboard', '로그인 상태'],
   ['unavailable', undefined, '현재 로그인 상태를 확인할 수 없습니다.'],
 ] as const)('keeps both home CTAs while highlighting the right action for %s', async (session, primary, status) => {
-  vi.mocked(readWebSession).mockResolvedValue(session);
+  membership = session;
   const html = await renderPage('/');
   const links = [...html.matchAll(/<a\b[^>]*href="(\/login|\/dashboard)"[^>]*>/g)];
   expect(links.map(([, href]) => href)).toEqual(['/login', '/dashboard']);
@@ -83,9 +88,30 @@ test.each([
   if (session === 'unavailable') expect(html).not.toContain('게스트');
 });
 
-test('renders a single shell-aligned main when the protection check is unavailable', async () => {
-  vi.mocked(readWebSession).mockResolvedValue('unavailable');
-  const html = await renderPage('/dashboard');
+test.each([true, false])('the landing page reuses a fresh membership result (%s)', async (cached) => {
+  membership = cached ? 'guest' : 'member';
+  const html = await renderPage('/', (context) => {
+    context.queryClient.setQueryData(queryKey(GET_SESSION), cached);
+  });
+  expect(html).toContain(cached ? '로그인 상태' : '게스트');
+});
+
+test.each(['expired', 'invalidated', 'unavailable'])('the landing page refreshes %s membership data', async (kind) => {
+  const html = await renderPage('/', ({ queryClient }) => {
+    const membershipKey = queryKey(GET_SESSION);
+    queryClient.setQueryData(membershipKey, kind === 'unavailable' ? null : true, {
+      updatedAt: kind === 'expired' ? 1 : Date.now(),
+    });
+    if (kind === 'invalidated') void queryClient.invalidateQueries({ queryKey: membershipKey });
+  });
+  expect(html).toContain('게스트');
+});
+
+test('a protected entry never relies on fresh landing state if the session check is unavailable', async () => {
+  membership = 'unavailable';
+  const html = await renderPage('/dashboard', ({ queryClient }) => {
+    queryClient.setQueryData(queryKey(GET_SESSION), true);
+  });
   expectLandmarks(html);
   expect(html).toMatch(/<main\b[^>]*\bmax-w-shell\b/);
   expect(html).toContain('>작업 공간을 열 수 없습니다.</h1>');
@@ -99,9 +125,9 @@ test.each([
   ['?tab=notifications', '알림 설정'],
   ['?tab=security', '비밀번호 변경'],
 ])('marks only the normalized settings link current for %s', async (search, current) => {
-  vi.mocked(readWebSession).mockResolvedValue('member');
-  const html = await renderPage(`/dashboard/settings${search}`, ({ queryClient, apiClient }) => {
-    queryClient.setQueryData(getMyProfileApiV1ProfileMeGetQueryKey({ client: apiClient }), {
+  membership = 'member';
+  const html = await renderPage(`/dashboard/settings${search}`, ({ queryClient }) => {
+    queryClient.setQueryData(queryKey(GET_PROFILE), {
       status: true,
       message: '',
       result: {
@@ -126,8 +152,62 @@ test.each([
   expect(nav).not.toContain('role="tab"');
 });
 
+test.each([
+  ['sort=amt_asc', ''],
+  ['q=a&sort=amt_desc', '?q=a'],
+  ['sort=data_nm_asc', ''],
+  ['sort=data_nm_desc', ''],
+  ['sort=reg_dt_asc', ''],
+  ['sort=reg_dt_desc', ''],
+  ['sort=unsupported', ''],
+  ['sort=123', ''],
+])('ignores sort in the task-list URL ?%s like 024', async (search, expectedQuery) => {
+  membership = 'member';
+  const requests: string[] = [];
+  const html = await renderPage(`/dashboard/tasks?${search}`, (context) => {
+    const sessionClient = context.apiClient;
+    context.apiClient = async (request) => {
+      const url = new URL(request.url);
+      if (url.pathname === '/api/bff/auth/session') return sessionClient(request);
+      requests.push(url.pathname + url.search);
+      return Response.json({
+        status: true,
+        message: '',
+        count: 0,
+        result: {
+          dataTemplateList: [],
+          listMetaObj: {
+            page: 1,
+            size: 20,
+            q: url.searchParams.get('q') ?? '',
+            statCd: '',
+            sort: 'reg_dt_desc',
+            totalCount: 0,
+          },
+        },
+      });
+    };
+  });
+  expect(requests).toEqual([`/api/bff/api/v1/dashboard${expectedQuery}`]);
+  expectLandmarks(html);
+  expect(html).toContain('업무 목록');
+  expect(html).not.toContain('조건을 다시 선택해');
+});
+
+test.each(['status=ready', 'status=done&statCd=ready', 'sort=title_asc', 'sort=title_desc'])(
+  'opens an obsolete tasks link with a reselect message, not an unfiltered SSR request: %s',
+  async (query) => {
+    membership = 'member';
+    const html = await renderPage(`/dashboard/tasks?${query}`);
+    expect(html).toContain('조건을 다시 선택해');
+    expectLandmarks(html);
+    expect(html).toContain('필터 적용');
+    expect(html).not.toContain('업무 목록을 불러오는 중입니다.');
+  },
+);
+
 test.each(['/dashboard', '/dashboard/tasks'])('renders all five task status tones in %s', async (path) => {
-  vi.mocked(readWebSession).mockResolvedValue('member');
+  membership = 'member';
   const samples = [
     ['ready', '준비', 'neutral'],
     ['pending', '대기', 'warning'],
@@ -136,41 +216,47 @@ test.each(['/dashboard', '/dashboard/tasks'])('renders all five task status tone
     ['failed', '실패', 'error'],
   ] as const;
   const title = '긴한글업무제목'.repeat(18);
-  const list: DashboardListResponse = {
+  const list: TaskList = {
     status: true,
     message: '',
     count: 5,
     result: {
-      dataTemplateList: samples.map(([status], index) => ({
-        id: index + 1,
-        title,
-        status,
-        description: '',
-        amount: 0,
-        tags: [],
-        createdAt: null,
+      dataTemplateList: samples.map(([statCd], index) => ({
+        dataNo: index + 1,
+        dataNm: title,
+        statCd,
+        dataDesc: '',
+        amt: 8354.678901,
+        tagJson: [],
+        regDt: null,
       })),
-      listMetaObj: { page: 1, size: 5, sort: 'reg_dt_desc', q: '', status: '', totalCount: 5 },
+      listMetaObj: { page: 1, size: 5, sort: 'reg_dt_desc', q: '', statCd: '', totalCount: 5 },
     },
   };
-  const html = await renderPage(path, ({ queryClient, apiClient }) => {
-    queryClient.setQueryData(
-      listDataTemplatesApiV1DashboardGetQueryKey({ client: apiClient, query: { size: 5, sort: 'reg_dt_desc' } }),
-      list,
-    );
-    queryClient.setQueryData(listDataTemplatesApiV1DashboardGetQueryKey({ client: apiClient, query: {} }), list);
-    queryClient.setQueryData(dataTemplateStatsApiV1DashboardStatsGetQueryKey({ client: apiClient }), {
+  const html = await renderPage(path, ({ queryClient }) => {
+    queryClient.setQueryData(queryKey(LIST_TASKS, { query: { size: 5, sort: 'reg_dt_desc' } }), list);
+    queryClient.setQueryData(queryKey(LIST_TASKS, { query: {} }), list);
+    queryClient.setQueryData(queryKey(GET_STATS), {
       status: true,
       message: '',
-      result: { totalCount: 5, totalAmount: 12_345.678901, statusSummaryList: [] },
+      result: {
+        totalCount: 5,
+        totalAmount: 12_345.678901,
+        statusSummaryList: samples.map(([statCd]) => ({ statCd, count: 1, amountSum: 0 })),
+      },
     });
   });
   expectLandmarks(html);
+  expect(html.match(/8,354\.678901/g)).toHaveLength(5);
+  expect(html.match(/aria-label="작업 공간"/g)).toHaveLength(1);
+  expect(html.match(/>로그아웃<\/button>/g)).toHaveLength(1);
   for (const [, label, tone] of samples) {
     expect(html).toMatch(new RegExp(`<span[^>]*data-tone="${tone}"[^>]*><span[^>]*></span>${label}</span>`));
   }
   if (path === '/dashboard') {
     expect(html).toContain('>12,345.678901</dd>');
+    expect(html).toMatch(/진행 중<\/dt><dd[^>]*>1<\/dd>/);
+    expect(html).toMatch(/완료<\/dt><dd[^>]*>1<\/dd>/);
   } else {
     expect(html).toMatch(
       new RegExp(`<button[^>]*aria-expanded="false"[^>]*aria-controls="task-details-1"[^>]*>${title}</button>`),
@@ -196,13 +282,19 @@ test.each([
   else expect(html).toMatch(new RegExp(`<html\\b[^>]*data-theme="${theme}"`));
 });
 
+test.each(['https://a.invalid/', 'https://a.invalid ', 'https://a..invalid', 'https://a.localhost', project.live.core])(
+  'rejects noncanonical or duplicate project origins: %s',
+  (api) => {
+    expect(() => validateProject({ ...project, live: { ...project.live, api } })).toThrow();
+  },
+);
+
 test.each([undefined, ''])('keeps the consumer Showcase switch off for %s', (value) => {
   expect(resolveShowcaseUrl(value)).toBe('');
 });
 
-test.each(['http://showcase.localhost:4110', 'https://showcase.hwiserver.duckdns.org'])(
-  'keeps the exact approved Showcase origin %s',
-  (value) => expect(resolveShowcaseUrl(value)).toBe(value),
+test.each([project.local.showcase, project.live.showcase])('keeps the exact approved Showcase origin %s', (value) =>
+  expect(resolveShowcaseUrl(value)).toBe(value),
 );
 
 test.each([
@@ -229,4 +321,9 @@ test.each([
   expect(html).toContain(`>${heading}</h1>`);
   expectLandmarks(html);
   expect(html).toContain(label);
+});
+
+test('allows only registered protected return paths', () => {
+  expect(sanitizeInternalPath('/dashboard/contacts')).toBe('/dashboard');
+  expect(sanitizeInternalPath('/dashboard/tasks?page=2')).toBe('/dashboard/tasks?page=2');
 });

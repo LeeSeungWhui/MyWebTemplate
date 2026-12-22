@@ -2,6 +2,8 @@
 
 이 디렉터리는 **설치용 완성 설정이 아닌 UTF-8 템플릿**이다. `${NAME}`을 승인된 배포 환경에서 단독 값으로 치환한다. 제품 env 예시는 `source`하지 않으며, 실제 env·INI·인증서·백업은 저장소 밖에 둔다. 아래 원장은 파일별로 자격 값의 위치 및 참조, 그리고 나머지 값의 공개 용도를 나눈다. 목록에 없거나 용도를 확인할 수 없는 값은 배포 전에 해결한다.
 
+공개 설정은 `frontend-web/project.json` 한 곳에서 관리한다. `scripts/cli/render_deploy_qa.py`의 `project_values`가 표시명(`PROJECT_NAME`), `live.core/api/showcase/dev`의 DNS 이름(`WEB/API/SHOWCASE/DEV_HOST`)과 점을 이스케이프한 정규식(`*_SNI`)을 만든다. API 단독 배포에는 같은 공개 파일을 복사하고 `MYWEB_PROJECT_FILE`에 절대 경로를 지정한다. `PUBLIC_ORIGIN`은 `live.core`, 외부 API는 `live.api`, `SHOWCASE_ORIGIN`과 `VITE_SHOWCASE_URL`은 `live.showcase`다. 내부 연결 주소는 외부 도메인으로 바꾸지 않는다.
+
 ## 파일별 값 분류
 
 env 예시의 키 이름은 전부 같은 이름의 `${NAME}`을 참조한다. KID는 비밀 키가 아니라 키 선택 식별자다. `ENV_FILE_*`와 `BACKEND_CONFIG`는 자격 값이 아닌 제한된 파일 위치다.
@@ -66,9 +68,11 @@ Core와 API가 동일 SAN 인증서를 공유하면 HTTP/2 클라이언트가 �
    ```
 
    INI는 필요한 서비스 계정(`User=myweb`, API·세션 전용)만 읽게 한다(`0640 root:myweb`). Core(`myweb-web`)와 Showcase(`myweb-showcase`)는 별도 OS 계정으로 분리하고 `InaccessiblePaths=-/etc/mywebtemplate -/data/workspace`로 DB·백엔드 INI 및 작업 트리 접근을 차단한다. 로그 디렉터리를 먼저 만들고 `ReadWritePaths`와 `LOG_DIR`를 일치시킨다.
-4. Core LIVE 빌드에는 `VITE_SHOWCASE_URL=https://showcase.hwiserver.duckdns.org`를, Showcase LIVE 빌드에는 `APP_ENV=prod SHOWCASE_ORIGIN=https://showcase.hwiserver.duckdns.org`를 준다. Showcase 런타임 origin은 빌드에 내장된 origin과 정확히 일치해야 한다. 다르면 기동이 실패한다. Showcase에는 별도 공개 origin 외에 Core나 백엔드·DB·세션 설정을 전달하지 않는다.
+4. Core LIVE 빌드에는 `VITE_SHOWCASE_URL`, Showcase LIVE 빌드에는 `APP_ENV=prod`와 `SHOWCASE_ORIGIN`을 준다. Showcase 런타임 origin은 빌드에 내장된 origin과 정확히 일치해야 한다. 다르면 기동이 실패한다. Showcase에는 별도 공개 origin 외에 Core나 백엔드·DB·세션 설정을 전달하지 않는다.
 
    `User=myweb`은 접근 권한 없는 비공개 사용자 홈(`0750`)을 통과하거나 소유자 전용 산출물(`0600`/`0700`)을 읽고 실행할 수 없다. Node, 잠금 파일로 구성한 Python `.venv`(인터프리터 링크 대상과 설치 모듈 포함), LIVE 빌드 산출물(서버 엔트리·청크·정적 파일)을 서비스가 읽을 수 있는 경로(예: `/opt/mywebtemplate-runtime/…`)에 스테이징한다. 공개 가능한 파일만 `umask 022`로 생성하거나 디렉터리·실행 파일 `0755`, 일반 파일 `0644`로 배치한다. 대안으로 systemd drop-in의 `BindReadOnlyPaths=`로 검증된 소스 경로를 서비스 네임스페이스의 읽기 전용 경로에 매핑한다. 바인드 마운트만으로 파일 모드가 바뀌지는 않으므로 대상 파일의 권한과 디렉터리 탐색 권한도 확인한다. 개인 홈이나 자격 파일에 공용 권한을 부여하지 않는다.
+
+   운영용 Python 환경은 배포 사본의 `backend`에서 `uv sync --locked --no-dev`로 구성한다. 테스트용 SQLite 드라이버와 개발 도구는 설치하지 않는다. API·세션·마이그레이션에는 이 환경의 Python을 지정한다.
 
    `systemctl start` 전에 승인된 스테이징 경로를 변수에 지정해서 아래 검사를 수행한다. 읽기 전용 매핑을 사용하면 동일한 매핑을 적용한 사전 검증 네임스페이스에서 실행한다. migrator는 별도 계정에도 같은 실행·읽기 검사를 한다.
 
@@ -89,6 +93,6 @@ Core와 API가 동일 SAN 인증서를 공유하면 HTTP/2 클라이언트가 �
    Core·Showcase unit의 `ExecStart`는 `NITRO_HOST`/`NITRO_PORT` env 예시가 비었거나 잘못돼도 각각 `127.0.0.1:4000`/`127.0.0.1:4010`을 덮어써서 고정한다. 두 unit은 `IPAddressDeny=any`와 `IPAddressAllow=localhost`로 cgroup의 IP 송수신도 loopback에 제한한다. API는 `4001`, 세션 전용 런처는 운영 모드에서 `4002`로 고정된다. 세션 env의 호스트/포트는 이 고정 계약을 나타내며 포트를 덮어쓰지 않는다.
 5. 별도 OS 계정으로 `mywebtemplate-migrator.service`를 한 번만 실행한다. 그 전용 INI에 `[DATABASE_MIGRATOR]`의 `myweb_migrator` DDL 자격과 seed용 `[DATABASE]`의 `myweb_app` DML 자격을 분리한다. Alembic과 seed 접근은 해당 실행에만 허용한다. seed에는 명시적인 별도 데모 암호가 필요하며 내장 테스트 암호는 거부된다. 성공 후 migrator env·INI 접근을 회수하고 unit을 자동 시작 대상에 넣지 않는다.
 6. A와 게시된 AAAA 레코드, ACME challenge 및 TLS 파일 권한을 확인한다. Showcase 인증서는 `showcase.hwiserver.duckdns.org` 전용 certbot lineage(기존 Core/API lineage에 확장 금지)를 사용한다. 세 제품 호스트의 SAN·체인·만료·갱신을 확인하고 별도 승인 없이 인증서를 먼저 발급하지 않는다. 유효한 TLS 이전에는 challenge 외 앱을 공개하지 않는다. 기존 사이트 및 default 선언과의 충돌을 제거한 뒤 `nginx -t`, `systemd-analyze verify` 통과 뒤에만 적용한다.
-7. 운영 승인 후에만 적용·기동하고 네 앱의 loopback 바인딩을 확인한다. API health/ready, 공개 내부 경로 `404`, 외부 서명 헤더 제거, Core/API의 SNI 불일치 `421`, catch-all/dev 및 Showcase의 SNI 불일치 `444`, Core `/dev`와 `/dev/…`의 `308`, 독립 Showcase HTTPS·갱신 dry-run, Core 인증과 Showcase 격리를 [QA 시나리오](../docs/qa/QA-FE-WEB-RELEASE-001.md)의 운영 행대로 기록한다. 미승인이나 실패 시 공개를 멈춘다. 복구는 사전 DB/호스트 설정 백업과 보존된 v1 태그로만 한다.
+7. 운영 승인 후에만 적용·기동하고 네 앱의 loopback 바인딩을 확인한다. API health/ready, 공개 내부 경로 `404`, 외부 서명 헤더 제거, Core/API의 SNI 불일치 `421`, catch-all/dev 및 Showcase의 SNI 불일치 `444`, Core `/dev`와 `/dev/…`의 `308`, 독립 Showcase HTTPS·갱신 dry-run, Core 인증과 Showcase 격리를 [Prove 기준](../docs/spec/1-plan/qa-prove.html)의 운영 행대로 기록한다. 미승인이나 실패 시 공개를 멈춘다. 복구는 사전 DB/호스트 설정 백업과 보존된 v1 태그로만 한다.
 
 Go 단계에서는 `scripts/cli/render_deploy_qa.py --out "$DEPLOY_QA_ROOT"`로 빈 격리 경로에만 렌더링하고, `nginx -t -p "$DEPLOY_QA_ROOT/" -c nginx.conf`와 `systemd-analyze verify "$DEPLOY_QA_ROOT"/units/*.service`만 수행한다. `nginx -t`의 임시 bind도 운영 주소를 건드리지 않도록 QA 렌더에서만 IPv4/IPv6 listen 주소·포트를 비특권 loopback으로 바꾸고 `ssl`, `http2`, `default_server` 옵션은 유지한다. 이 렌더링은 운영 설정 설치, 기동, 인증서 발급 또는 컷오버 증거가 아니다.

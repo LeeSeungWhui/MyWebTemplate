@@ -5,6 +5,7 @@
  * 갱신일: 2025-02-19
  */
 import { useEffect, useState } from "react";
+import { writeBinding } from "../dataset/binding";
 import { Pressable, View, Text } from "react-native";
 import { cn } from "../../common/util/cn";
 
@@ -51,9 +52,8 @@ const Radiobox = ({
     if (isControlled) return;
     if (!hasBinding) return;
     const next = dataObj[boundKey] === value;
-    setInnerChecked((prev) => (prev === next ? prev : next));
     if (typeof dataObj === "object" && dataObj !== null) {
-      dataObj.checked = next;
+      writeBinding(dataObj, "checked", next);
     }
   }, [boundKey, dataObj, hasBinding, isControlled, value]);
 
@@ -61,9 +61,9 @@ const Radiobox = ({
     if (disabled) return;
     if (!isControlled) {
       if (hasBinding) {
-        dataObj[boundKey] = value;
+        writeBinding(dataObj, boundKey, value);
         if (typeof dataObj === "object" && dataObj !== null) {
-          dataObj.checked = true;
+          writeBinding(dataObj, "checked", true);
         }
       } else {
         setInnerChecked(true);

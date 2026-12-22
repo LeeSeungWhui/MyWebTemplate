@@ -8,7 +8,10 @@
 import '@tanstack/react-start/server-only';
 import { resolveShowcaseOrigin } from '../lib/showcaseOrigins';
 
-const SHOWCASE_ORIGIN = resolveShowcaseOrigin(process.env.SHOWCASE_ORIGIN, process.env.APP_ENV);
+const SHOWCASE_ORIGIN = resolveShowcaseOrigin(process.env.SHOWCASE_ORIGIN, process.env.APP_ENV, {
+  local: import.meta.env.VITE_LOCAL_SHOWCASE_ORIGIN,
+  live: import.meta.env.VITE_LIVE_SHOWCASE_ORIGIN,
+});
 if (SHOWCASE_ORIGIN !== __MYWEB_SHOWCASE_ORIGIN__)
   throw new Error('SHOWCASE_ORIGIN must match the origin embedded in the Showcase build');
 

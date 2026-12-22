@@ -2,22 +2,7 @@ import { View, Text } from 'react-native';
 import { useState } from 'react';
 import * as Lib from '../../lib';
 
-export const SelectExamples = () => {
-  const jobOptions = Lib.EasyList([
-    { id: '', label: '직무를 선택하세요', placeholder: true, selected: true },
-    { id: 'designer', label: '디자이너' },
-    { id: 'developer', label: '개발자' },
-    { id: 'pm', label: '프로덕트 매니저' },
-  ]);
-
-  const emptyOptions = Lib.EasyList([]);
-
-  const getSelectedJobId = () => {
-    const selected = jobOptions.find((item) => item.selected);
-    return selected ? String(selected.id) : '';
-  };
-
-  const ControlledSelect = ({ jobs }) => {
+const ControlledSelect = ({ jobs }) => {
     const [role, setRole] = useState('developer');
     return (
       <View className="space-y-2">
@@ -37,6 +22,19 @@ export const SelectExamples = () => {
     );
   };
 
+export const SelectExamples = () => {
+  const jobOptions = Lib.EasyList([
+    { id: '', label: '직무를 선택하세요', placeholder: true, selected: true },
+    { id: 'designer', label: '디자이너' },
+    { id: 'developer', label: '개발자' },
+    { id: 'pm', label: '프로덕트 매니저' },
+  ]);
+  const controlledJobs = Lib.EasyList(Array.from(jobOptions));
+  const emptyOptions = Lib.EasyList([]);
+  const getSelectedJobId = () => {
+    const selected = jobOptions.find((item) => item.selected);
+    return selected ? String(selected.id) : '';
+  };
   return [
     {
       title: 'EasyList 모드',
@@ -73,7 +71,7 @@ export const SelectExamples = () => {
     {
       title: '컨트롤드 모드',
       component: (
-        <ControlledSelect jobs={jobOptions} />
+        <ControlledSelect jobs={controlledJobs} />
       ),
       description: 'value prop을 사용해 외부 상태와 맞춰 쓰는 컨트롤드 패턴.',
       code: `const [role, setRole] = useState('developer');

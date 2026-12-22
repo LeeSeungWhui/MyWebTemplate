@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>App API 클라이언트 — 3. API구현설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="3-api-impl">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>App API 클라이언트</h1>
+          <p class="page-sub">Expo App의 <code>frontend-app/src/api/session.ts</code> 15개 작업(1~15), <code>transport.ts</code> 정책, <code>model.ts</code> 검증·오류 복사, SecureStore/Bearer 세션. Web BFF·쿠키·4002를 사용하지 않는다.</p>
+        </div>
+        <span class="status-badge" data-status="draft">Stage 2 검토중</span>
+      </div>
+
+      <section class="spec-section" id="app-client-boundary">
+        <h2><span class="sec-num">1</span> App 클라이언트 경계</h2>
+        <ul>
+          <li><strong>전송:</strong> base <code>{api}/api/v1/</code>. <code>credentials: omit</code>, <code>redirect: error</code>, <code>cache: no-store</code>, 헤더 <code>Accept</code>·<code>Accept-Language: ko</code>·Bearer·선택 <code>Idempotency-Key</code>. 타임아웃 <strong>15초</strong>. 응답 JSON 파싱 후 봉투 <code>success()</code>와 각 작업 accept 함수로 검증한다.</li>
+          <li><strong>저장:</strong> access token은 메모리만. refresh token은 <strong>네이티브 + <code>로그인 유지</code></strong>일 때만 <code>Expo SecureStore</code> 키 <code>app.refresh.{target}.{api}</code>에 저장하며 <code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>를 사용한다. 웹 미리보기에서는 refresh를 저장하지 않는다. reset 링크/토큰은 절대 저장·라우팅·로그하지 않는다.</li>
+          <li><strong>갱신·재시도:</strong> 보호 요청이 401이면 <code>Session.rotate</code>(refresh)를 single-flight로 1회 실행하고 성공 시 요청을 1회 재시도한다. 진행 중 refresh가 있으면 다른 401 요청은 그 결과를 기다린다. 두 번째 401·refresh 401이면 세션 만료. 오래된 access token의 늦은 401은 새 토큰을 회전하지 않는다. 오프라인·5xx는 토큰을 보존하고 재시도 가능 상태를 유지한다. <strong>그 밖의 자동 재시도는 없다.</strong></li>
+          <li><strong>검증 실패:</strong> 재검증 응답의 사용자 identity가 현재와 다르면 세션 만료. SecureStore 쓰기 실패 시 메모리 전용으로 전환하고 “기기에 저장하지 못했습니다. 이번 실행 중에만 로그인합니다.” 안내. 삭제 실패는 세션 만료 + 해제 오류 문구.</li>
+          <li><strong>로그아웃:</strong> 진행 중 요청 abort → 서버 <code>Session.close</code>(refresh 폐기) → 로컬 vault 삭제. 로그아웃은 서버 폐기 성공 여부를 boolean으로 반환하며, 폐기 실패 시 기기 로그아웃은 성공해도 서버 종료가 확인되지 않았다는 문구를 남긴다.</li>
+          <li><strong>429 대기:</strong> <code>Retry-After</code>(초 또는 날짜)를 해석하고 기본 60초. 대기 키는 <code>method + path + guest email</code>이며, 계정이 바뀌면 이전 대기는 해제된다. 로그아웃은 대기를 저장하지 않는다. reset 완료는 <code>account: null</code>이므로 대기 키를 저장하지 않는다. 대기 중인 호출은 요청을 보내지 않는다.</li>
+          <li><strong>서버 오류 문구 필터:</strong> 서버 <code>message</code>는 코드가 <code>AUTH|DASH|PROFILE|PROF|IDEMPOTENCY</code> 패턴이고, 한국어·180자 이하·안전 문자이고 비밀 유사 문자열이 없을 때만 노출한다. 그 외는 클라이언트 기본 문구로 대체한다.</li>
+        </ul>
+        <div class="callout warn">
+          <strong>보안·범위:</strong> App은 WebView가 아니며 쿠키·BFF·4002 세션 저장소를 쓰지 않는다. Web <code>Origin</code>을 보내지 않는다. 비밀번호 변경은 Core Web <code>https://.../dashboard/settings?tab=security</code>를 브라우저로 열며 자격증명 인계가 없다. 앱 Web 미리보기는 반드시 <code>http://127.0.0.1:4100</code>이며 Core dev 4100과 동시에 실행하지 않는다. 앱 번들·웹 미리보기는 네이티브 실기기 Prove 증거가 아니다.
+        </div>
+      </section>
+
+      <section class="spec-section" id="app-error-copy">
+        <h2><span class="sec-num">2</span> 오류 문구 · 타임아웃 · 대기</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">상황</th><th class="col-l">문구 / 규칙</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>잘못된 payload/status</td><td>“서버 응답을 확인하지 못했습니다. 다시 시도해 주세요.”</td></tr>
+              <tr><td>요청 취소</td><td>“요청이 취소되었습니다.”</td></tr>
+              <tr><td>알 수 없는 오류</td><td>“처리하지 못했습니다. 잠시 후 다시 시도해 주세요.”</td></tr>
+              <tr><td>429 (서버)</td><td>“요청이 많습니다. 잠시 기다려 주세요.”</td></tr>
+              <tr><td>로컬 대기</td><td>“잠시 기다린 뒤 다시 시도해 주세요.”</td></tr>
+              <tr><td>401</td><td>“인증 정보를 확인해 주세요.”</td></tr>
+              <tr><td>404</td><td>“해당 항목을 찾을 수 없습니다.”</td></tr>
+              <tr><td>5xx</td><td>“서비스가 일시적으로 불안정합니다. 잠시 후 다시 시도해 주세요.”</td></tr>
+              <tr><td>기타 4xx</td><td>“요청을 처리하지 못했습니다. 입력 내용을 확인해 주세요.”</td></tr>
+              <tr><td>15초 타임아웃</td><td>“응답 시간이 초과되었습니다. 다시 시도해 주세요.”</td></tr>
+              <tr><td>네트워크</td><td>“네트워크 연결을 확인한 후 다시 시도해 주세요.”</td></tr>
+              <tr><td>비밀번호 재설정 400</td><td>“링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.”</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="app-model">
+        <h2><span class="sec-num">3</span> <code>model.ts</code> 검증·파생 규칙</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">함수/상수</th><th class="col-l">규칙</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>checkEmail(value)</code></td><td>trim 후 ≤254, 이메일 형식. 오류 “올바른 이메일 주소를 입력해 주세요.”</td></tr>
+              <tr><td><code>checkName(value)</code></td><td>trim 후 2~80. “이름은 2~80자로 입력해 주세요.”</td></tr>
+              <tr><td><code>checkPassword(value)</code></td><td>회원가입·재설정: 8~256. “비밀번호를 8~256자로 입력해 주세요.”</td></tr>
+              <tr><td><code>checkLoginPassword(value)</code></td><td>로그인: 8~4096 <strong>UTF-16 단위</strong>. “비밀번호를 8~4096자로 입력해 주세요.”</td></tr>
+              <tr><td><code>checkResetLink(value)</code></td><td>Core origin + 경로 정확히 <code>/reset-password</code>, 토큰 정확히 1개, <code>#token=</code> 우선/<code>?token=</code> 폴백, 추가 쿼리·해시 거부. “메일에 있는 올바른 재설정 링크 전체를 입력해 주세요.”</td></tr>
+              <tr><td><code>securityPage()</code>, <code>afterLogin</code></td><td>비밀번호 변경은 <code>{core}/dashboard/settings?tab=security</code>; 로그인 후 목적지는 대시보드·업무·설정만 허용, 미상 값은 대시보드.</td></tr>
+              <tr><td>상수</td><td>상태 5종 <code>준비/대기/진행 중/완료/실패</code>; 정렬 6종 <code>최신순/오래된 순/높은 금액순/낮은 금액순/제목 오름차순/제목 내림차순</code> ↔ <code>reg_dt_desc/asc, amt_desc/asc, data_nm_asc/desc</code>; <code>amountFormat</code> ko-KR 최대 21 유효자리.</td></tr>
+              <tr><td><code>checkFilters</code>, <code>listPath</code></td><td><code>q</code> ≤100, <code>size</code> 1~50 clamp, 필터 적용 시 page=1, 기본 최신순·pageSize 20. <code>listPath</code>는 폐기 키/정렬을 거부.</td></tr>
+              <tr><td><code>checkTitle</code>, <code>checkAmount</code></td><td>제목 1~200. 초기 초안은 <code>'0'</code>이며, 금액 빈 값은 검증 오류(“금액을 올바른 숫자로 입력해 주세요.”)로 차단한다(빈 값을 0으로 저장하는 Web과 다름). <code>0</code> 입력은 정상 전송.</td></tr>
+              <tr><td><code>Draft</code>, <code>Preferences</code>, <code>Latest</code>, <code>Attempt</code></td><td>초안 기본 status <code>ready</code>·<code>amt</code> <code>'0'</code>·tags []; 알림 3개 불리언; <code>Latest</code>는 최신 요청 우선(늦은 응답 폐기); <code>Attempt</code>는 재시도용 idempotency key 보관.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="app-ops">
+        <h2><span class="sec-num">4</span> App 작업 15개 (1~15)</h2>
+        <p>모든 작업은 <code>frontend-app/src/api/session.ts</code>의 <code>Registration</code>(1~3) 또는 <code>Session</code>(4~15)에 있다. 각 블록은 대응 공개 API 엔드포인트와 화면 앵커를 연결한다. 오류 기호는 <a href="./index.html#error-sets">전체 API 목록</a>.</p>
+
+        <article class="info-box app-op" id="op-app-signup" data-op="1 Registration.signup">
+          <h3><code>1 · Registration.signup</code> — <span class="method-badge post">POST</span> <code>auth/signup</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: <code>name, email, password</code> + <code>Idempotency-Key</code>. success: 201, accept <code>userId</code>·<code>userNm</code>가 문자열인지 검사. 401 refresh 없음(공개).</td></tr>
+            <tr><th>api block</th><td><a href="./auth.html#ep-auth-signup">ep-auth-signup</a>. BFF 없음. <code>Idempotency-Key</code> 전달, 같은 body 재시도에 키 유지.</td></tr>
+            <tr><th>request</th><td>JSON, <code>credentials: omit</code>, 15초. 필드/키가 바뀌면 새 키 발급.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App SCR-20 회원가입 구현</a> · <a href="../4-screen/app.html#scr-20">SCR-20</a>.</td></tr>
+            <tr><th>edge</th><td>성공해도 자동 로그인하지 않고 “가입되었습니다. 새 계정으로 로그인해 주세요.” 안내 후 로그인 화면으로. 409·422·429는 오류 필터/대기 규칙 적용.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-reset-request" data-op="2 Registration.request">
+          <h3><code>2 · Registration.request</code> — <span class="method-badge post">POST</span> <code>auth/password-reset/request</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: <code>email</code>. success: 200, accept <code>accepted === true</code>.</td></tr>
+            <tr><th>api block</th><td><a href="./auth.html#ep-auth-reset-request-hyphen">ep-auth-reset-request-hyphen</a>. 공개.</td></tr>
+            <tr><th>request</th><td>JSON, 15초. 응답 계정 존재 여부를 노출하지 않는다.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App SCR-21 비밀번호 찾기 구현</a> · <a href="../4-screen/app.html#scr-21">SCR-21</a>.</td></tr>
+            <tr><th>edge</th><td>성공 시 “가입된 주소라면 재설정 메일을 보냈습니다. 스팸함도 확인해 주세요.”와 함께 <code>이미 메일을 받았어요</code> 링크가 SCR-22(비밀번호 재설정)로 이동한다. 링크/토큰은 저장하지 않는다.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-reset-complete" data-op="3 Registration.reset">
+          <h3><code>3 · Registration.reset</code> — <span class="method-badge post">POST</span> <code>auth/password-reset/complete</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: <code>token, newPassword</code>. success: 200, accept <code>completed === true</code>.</td></tr>
+            <tr><th>api block</th><td><a href="./auth.html#ep-auth-reset-complete-hyphen">ep-auth-reset-complete-hyphen</a>. 공개.</td></tr>
+            <tr><th>request</th><td>JSON, 15초. 429 대기 키 <code>account: null</code>로 저장하지 않는다.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App SCR-22 비밀번호 재설정 구현</a> · <a href="../4-screen/app.html#scr-22">SCR-22</a>.</td></tr>
+            <tr><th>edge</th><td>400이면 “링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.”로 토큰 입력을 초기화하지 않고 새 링크 요청 안내. 성공 시 “비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.”</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-login" data-op="4 Session.login">
+          <h3><code>4 · Session.login</code> — <span class="method-badge post">POST</span> <code>auth/app/login</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: <code>username, password, rememberMe</code>. success: 200, <code>accept()</code>(AuthAppTokenResult 검증).</td></tr>
+            <tr><th>api block</th><td><a href="./auth.html#ep-auth-app-login">ep-auth-app-login</a>. 공개. 401 + 레이트리밋.</td></tr>
+            <tr><th>request</th><td>JSON, 15초. 네이티브 + rememberMe일 때만 refresh를 SecureStore에 저장.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App SCR-19 로그인 구현</a> · <a href="../4-screen/app.html#scr-19">SCR-19</a>.</td></tr>
+            <tr><th>edge</th><td>성공 후 즉시 <code>auth/me</code> validate(op 6)로 identity 확인 후 gate open. rememberMe 체크박스는 네이티브이면서 로그인 유지 시에만 표시/저장.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-refresh" data-op="5 Session.rotate(private)">
+          <h3><code>5 · Session.rotate (private)</code> — <span class="method-badge post">POST</span> <code>auth/app/refresh</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: <code>refreshToken</code>. success: 200 <code>accept()</code>. 공개 경로(단 refresh 토큰 필요), 401 시 세션 만료.</td></tr>
+            <tr><th>api block</th><td><a href="./auth.html#ep-auth-app-refresh">ep-auth-app-refresh</a>. refresh jti 1회 소비 + 10초 유예(≤30초), <code>t_refresh_grace</code>.</td></tr>
+            <tr><th>request</th><td>JSON, 15초. single-flight: 동시 401 요청은 진행 중 refresh 결과를 기다린다. 오프라인/5xx는 토큰 보존.</td></tr>
+            <tr><th>consumer</th><td>전역(private): <a href="../5-screen-impl/app.html">App 구현</a> · <a href="../4-screen/app.html#scr-28">SCR-28</a> 및 보호 화면 <a href="../4-screen/app.html#scr-23">SCR-23</a>~<a href="../4-screen/app.html#scr-26">SCR-26</a>의 401 경로. UI 직접 호출 없음.</td></tr>
+            <tr><th>edge</th><td>401 1회당 refresh 1회 + 재시도 1회. 두 번째 401이면 만료. 오래된 토큰의 늦은 401은 새 토큰 회전 금지. refresh도 401이면 expire, SecureStore 정리 실패 시 삭제 실패 알림.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-validate" data-op="6 Session.validate">
+          <h3><code>6 · Session.validate</code> — <span class="method-badge get">GET</span> <code>auth/me</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: 없음. success: 200, 비어 있지 않은 <code>username</code>이며 현재 세션 identity와 같아야 한다. 보호(Bearer, 401 시 1회 refresh).</td></tr>
+            <tr><th>api block</th><td><a href="./auth.html#ep-auth-me">ep-auth-me</a>. <code>auth_version</code> 비교로 전역 폐기·비밀번호 변경을 감지.</td></tr>
+            <tr><th>request</th><td>GET, 15초. access token은 메모리.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App gate/startup 구현</a> · <a href="../4-screen/app.html#scr-28">SCR-28 로그인 상태 확인 overlay</a>.</td></tr>
+            <tr><th>edge</th><td>앱 시작·foreground 복귀·재개 시. <strong>백그라운드 전환(네이티브 AppState non-active)</strong>에는 즉시 checking overlay. identity가 다르면 세션 만료. 실패 시 <code>다시 확인</code>/<code>로그아웃</code> 제공(복구 실패), 지우기 실패 시 삭제 필요 안내.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-logout" data-op="7 Session.close">
+          <h3><code>7 · Session.close</code> — <span class="method-badge post">POST</span> <code>auth/app/logout</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: <code>refreshToken</code>. success: 204(상태만 확인). 보호 아님(본문 토큰).</td></tr>
+            <tr><th>api block</th><td><a href="./auth.html#ep-auth-app-logout">ep-auth-app-logout</a>. refresh 폐기 + grace 삭제.</td></tr>
+            <tr><th>request</th><td>JSON, 15초. 로그아웃 시 대기 잠금을 저장하지 않는다. 서버 요청 실패와 로컬 vault 삭제를 분리 처리한다.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 로그아웃 wiring</a> · <a href="../4-screen/app.html#scr-18">SCR-18 홈</a> · <a href="../4-screen/app.html#scr-26">SCR-26 설정</a> · <a href="../4-screen/app.html#scr-28">SCR-28</a>.</td></tr>
+            <tr><th>edge</th><td>홈·설정·gate에서 로그아웃. 서버 폐기 실패 시 “기기에서 로그아웃했지만 서버 종료는 확인하지 못했습니다.”; 로컬 정보 삭제 실패 시 “기기 로그인 정보를 지우지 못했습니다.” 후 재시도 안내. access는 만료까지 남을 수 있어 로컬 메모리 토큰 즉시 폐기.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-overview" data-op="8 Session.overview">
+          <h3><code>8 · Session.overview</code> — <span class="method-badge get">GET</span> <code>dashboard/stats</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: 없음. success: 200, totals + <code>statusSummaryList[{statCd,count,amountSum}]</code> 검증. 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-stats">ep-dashboard-stats</a>. <code>DashboardStatusSummaryItem.statCd</code>.</td></tr>
+            <tr><th>request</th><td>GET, 15초.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App Workspace 요약 wiring</a> · <a href="../4-screen/app.html#scr-23">SCR-23 요약</a>.</td></tr>
+            <tr><th>edge</th><td>Workspace 요약 탭에서 stats+list를 함께 조회. 401은 refresh 재시도. 응답 키/타입 불일치 시 일반 오류.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-list" data-op="9 Session.list">
+          <h3><code>9 · Session.list</code> — <span class="method-badge get">GET</span> <code>dashboard?page&amp;size&amp;sort[&amp;q][&amp;statCd]</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: <code>page,size,sort,q?,statCd?</code>. success: 200, meta가 요청과 일치하고 행 수 ≤ size, 각 행을 <code>task()</code>로 검증(구 키 <code>id,title,description,status,amount,tags,createdAt</code> 거부). 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-list">ep-dashboard-list</a>. 정렬 6종·필터 정책 공유.</td></tr>
+            <tr><th>request</th><td>GET, 15초. <code>checkFilters</code>가 q≤100·size 1~50 clamp·필터 적용 시 page=1 보정, <code>listPath</code>가 폐기 키/정렬 거부.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 목록 wiring</a> · <a href="../4-screen/app.html#scr-23">SCR-23</a> · <a href="../4-screen/app.html#scr-24">SCR-24 내 업무 목록</a>.</td></tr>
+            <tr><th>edge</th><td>요약은 최근 5건, 목록은 5/20개씩. 페이지가 범위를 넘으면 마지막 유효 페이지로 보정. 오프라인 생성 후 재시도 시 같은 키 사용. 목록/통계는 401 시 refresh.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-detail" data-op="10 Session.detail">
+          <h3><code>10 · Session.detail</code> — <span class="method-badge get">GET</span> <code>dashboard/{dataNo}</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: 양의 안전 정수 <code>dataNo</code>. success: 200 <code>task()</code> + 응답 <code>dataNo</code> 일치. 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-detail">ep-dashboard-detail</a>. 404 <code>DASH_404_NOT_FOUND</code>.</td></tr>
+            <tr><th>request</th><td>GET, 15초. 경로 id는 <code>listPath</code>/model이 검증.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 편집/상세 wiring</a> · <a href="../4-screen/app.html#scr-25">SCR-25 업무 상세·수정</a>.</td></tr>
+            <tr><th>edge</th><td>404/삭제된 업무는 “업무가 삭제되었거나 더 이상 볼 수 없습니다.” + 목록 다시 불러오기. 초안은 서버 응답으로 덮지 않는다.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-create" data-op="11 Session.save(create)">
+          <h3><code>11 · Session.save (create)</code> — <span class="method-badge post">POST</span> <code>dashboard</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: <code>dataNm, dataDesc, statCd, amt, tagJson</code> + <code>Idempotency-Key</code>. success: 201 <code>task()</code>. 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-create">ep-dashboard-create</a>. V2-027/V2-028 키.</td></tr>
+            <tr><th>request</th><td>JSON, 15초. 생성 초기 태그 <code>[]</code>, 초기 초안 금액 <code>'0'</code>. 빈 금액은 검증 오류(“금액을 올바른 숫자로 입력해 주세요.”)로 차단하며 <code>0</code> 입력은 정상 전송한다(빈 값을 0으로 저장하는 Web과 다름). 같은 body 재시도는 키 재사용, 필드 edit 후 새 키.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 업무 등록 wiring</a> · <a href="../4-screen/app.html#scr-25">SCR-25 업무 등록</a> · 진입점 <a href="../4-screen/app.html#scr-24">SCR-24</a>.</td></tr>
+            <tr><th>edge</th><td>성공 “업무를 등록했습니다.” 후 목록·요약 무효화/재조회. 실패 시 초안 유지, 자동 재시도 금지(오프라인 재시도만 같은 키).</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-update" data-op="12 Session.save(update)">
+          <h3><code>12 · Session.save (update)</code> — <span class="method-badge post">POST</span> <code>dashboard/{dataNo}/update</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: partial <code>dataNm, dataDesc, statCd, amt, tagJson</code>. success: 200 <code>task()</code> + 응답 dataNo 일치. 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-update">ep-dashboard-update</a>. 수정은 <code>tagJson</code>을 보내지 않아 기존 태그를 보존한다.</td></tr>
+            <tr><th>request</th><td>JSON, 15초. idempotency 헤더 없음. 편집 초안은 재조회/실패로 덮지 않는다.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 업무 수정 wiring</a> · <a href="../4-screen/app.html#scr-25">SCR-25 업무 수정</a>.</td></tr>
+            <tr><th>edge</th><td>성공 “변경 사항을 저장했습니다.” 404면 삭제된 업무 안내. App의 요청에는 tagJson 미포함(태그는 표시 전용).</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-delete" data-op="13 Session.remove">
+          <h3><code>13 · Session.remove</code> — <span class="method-badge post">POST</span> <code>dashboard/{dataNo}/delete</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: <code>dataNo</code>, 본문 없음. success: 200, 응답 <code>dataNo</code>가 path와 같고 <code>id</code>가 없어야 한다. 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-delete">ep-dashboard-delete</a>. 본문 있는 삭제는 415.</td></tr>
+            <tr><th>request</th><td>빈 body, 15초. 인라인 확인 “이 업무를 삭제할까요? 삭제하면 되돌릴 수 없습니다.” 후 실행.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 업무 삭제 wiring</a> · <a href="../4-screen/app.html#scr-25">SCR-25 상세</a>.</td></tr>
+            <tr><th>edge</th><td>성공 “업무를 삭제했습니다.” 후 목록으로 돌아가 재조회. 404 시 삭제됨으로 간주하고 목록 안내. 실패 시 초안/확인 상태 유지 가능.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-profile" data-op="14 Session.profile">
+          <h3><code>14 · Session.profile</code> — <span class="method-badge get">GET</span> <code>profile/me</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: 없음. success: 200 <code>profile()</code> 검증. 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./settings.html#ep-profile-me">ep-profile-me</a>. ProfileMeResult.</td></tr>
+            <tr><th>request</th><td>GET, 15초.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 설정 wiring</a> · <a href="../4-screen/app.html#scr-26">SCR-26 설정</a>.</td></tr>
+            <tr><th>edge</th><td>설정 화면이 처음 열릴 때 조회. 읽기 실패 시 “불러오지 못했습니다.”와 재시도. 프로필 이름/알림/테마 탭 표시.</td></tr>
+          </tbody></table>
+        </article>
+
+        <article class="info-box app-op" id="op-app-profile-update" data-op="15 Session.update">
+          <h3><code>15 · Session.update</code> — <span class="method-badge post">POST</span> <code>profile/me/update</code></h3>
+          <table><tbody>
+            <tr><th>contract</th><td>input: <code>userNm</code> 및/또는 <code>notifyEmail/notifySms/notifyPush</code>. success: 200 <code>profile()</code> 검증. 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./settings.html#ep-profile-update">ep-profile-update</a>. 부분 필드 갱신.</td></tr>
+            <tr><th>request</th><td>JSON, 15초. 이름 저장과 알림 설정 저장은 별도 요청(독립 저장).</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 설정 저장 wiring</a> · <a href="../4-screen/app.html#scr-26">SCR-26 설정</a>.</td></tr>
+            <tr><th>edge</th><td>이름 성공 “이름을 저장했습니다.”, 알림 성공 “알림 설정을 저장했습니다.” 검증 오류는 첫 필드 Alert 후 포커스. 비밀번호 변경은 직접 API 없이 Core 보안 페이지로 이동.</td></tr>
+          </tbody></table>
+        </article>
+      </section>
+
+      <section class="spec-section" id="app-ops-summary">
+        <h2><span class="sec-num">5</span> App 작업–API–화면 연결 요약</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">App #</th><th>클래스.메서드</th><th>API 블록</th><th class="col-l">화면</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><a href="#op-app-signup">1</a></td><td><code>Registration.signup</code></td><td><a href="./auth.html#ep-auth-signup">ep-auth-signup</a></td><td><a href="../4-screen/app.html#scr-20">SCR-20</a></td></tr>
+              <tr><td><a href="#op-app-reset-request">2</a></td><td><code>Registration.request</code></td><td><a href="./auth.html#ep-auth-reset-request-hyphen">ep-auth-reset-request-hyphen</a></td><td><a href="../4-screen/app.html#scr-21">SCR-21</a></td></tr>
+              <tr><td><a href="#op-app-reset-complete">3</a></td><td><code>Registration.reset</code></td><td><a href="./auth.html#ep-auth-reset-complete-hyphen">ep-auth-reset-complete-hyphen</a></td><td><a href="../4-screen/app.html#scr-22">SCR-22</a></td></tr>
+              <tr><td><a href="#op-app-login">4</a></td><td><code>Session.login</code></td><td><a href="./auth.html#ep-auth-app-login">ep-auth-app-login</a></td><td><a href="../4-screen/app.html#scr-19">SCR-19</a></td></tr>
+              <tr><td><a href="#op-app-refresh">5</a></td><td><code>Session.rotate</code></td><td><a href="./auth.html#ep-auth-app-refresh">ep-auth-app-refresh</a></td><td><a href="../4-screen/app.html#scr-28">SCR-28</a> + 보호 화면</td></tr>
+              <tr><td><a href="#op-app-validate">6</a></td><td><code>Session.validate</code></td><td><a href="./auth.html#ep-auth-me">ep-auth-me</a></td><td><a href="../4-screen/app.html#scr-28">SCR-28</a></td></tr>
+              <tr><td><a href="#op-app-logout">7</a></td><td><code>Session.close</code></td><td><a href="./auth.html#ep-auth-app-logout">ep-auth-app-logout</a></td><td><a href="../4-screen/app.html#scr-18">SCR-18</a> · <a href="../4-screen/app.html#scr-26">SCR-26</a> · <a href="../4-screen/app.html#scr-28">SCR-28</a></td></tr>
+              <tr><td><a href="#op-app-overview">8</a></td><td><code>Session.overview</code></td><td><a href="./dashboard.html#ep-dashboard-stats">ep-dashboard-stats</a></td><td><a href="../4-screen/app.html#scr-23">SCR-23</a></td></tr>
+              <tr><td><a href="#op-app-list">9</a></td><td><code>Session.list</code></td><td><a href="./dashboard.html#ep-dashboard-list">ep-dashboard-list</a></td><td><a href="../4-screen/app.html#scr-23">SCR-23</a> · <a href="../4-screen/app.html#scr-24">SCR-24</a></td></tr>
+              <tr><td><a href="#op-app-detail">10</a></td><td><code>Session.detail</code></td><td><a href="./dashboard.html#ep-dashboard-detail">ep-dashboard-detail</a></td><td><a href="../4-screen/app.html#scr-25">SCR-25</a></td></tr>
+              <tr><td><a href="#op-app-create">11</a></td><td><code>Session.save</code>(create)</td><td><a href="./dashboard.html#ep-dashboard-create">ep-dashboard-create</a></td><td><a href="../4-screen/app.html#scr-24">SCR-24</a> · <a href="../4-screen/app.html#scr-25">SCR-25</a></td></tr>
+              <tr><td><a href="#op-app-update">12</a></td><td><code>Session.save</code>(update)</td><td><a href="./dashboard.html#ep-dashboard-update">ep-dashboard-update</a></td><td><a href="../4-screen/app.html#scr-25">SCR-25</a></td></tr>
+              <tr><td><a href="#op-app-delete">13</a></td><td><code>Session.remove</code></td><td><a href="./dashboard.html#ep-dashboard-delete">ep-dashboard-delete</a></td><td><a href="../4-screen/app.html#scr-25">SCR-25</a></td></tr>
+              <tr><td><a href="#op-app-profile">14</a></td><td><code>Session.profile</code></td><td><a href="./settings.html#ep-profile-me">ep-profile-me</a></td><td><a href="../4-screen/app.html#scr-26">SCR-26</a></td></tr>
+              <tr><td><a href="#op-app-profile-update">15</a></td><td><code>Session.update</code></td><td><a href="./settings.html#ep-profile-update">ep-profile-update</a></td><td><a href="../4-screen/app.html#scr-26">SCR-26</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">비밀번호 변경은 App API 작업이 아니라 Core Web SCR-08의 보안 탭(<code>/dashboard/settings?tab=security</code>)이다. App ATS/cleartext·iOS/Android 기기 차이는 <a href="../1-plan/app.html">Expo 앱</a>·<a href="../1-plan/qa-prove.html">QA·Prove</a> 참조.</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

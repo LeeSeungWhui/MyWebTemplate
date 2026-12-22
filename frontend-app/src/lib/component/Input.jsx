@@ -5,6 +5,7 @@
  * 갱신일: 2025-02-19
  */
 import { forwardRef, useState } from "react";
+import { writeBinding } from "../dataset/binding";
 import { View, TextInput, TouchableOpacity } from "react-native";
 import { cn } from "../../common/util/cn";
 import Icon from "./Icon";
@@ -149,7 +150,7 @@ const Input = forwardRef(
       }
 
       if (isControlled && dataObj) {
-        dataObj[dataKey] = value;
+        writeBinding(dataObj, dataKey, value);
       } else if (props.value === undefined) {
         setInnerValue(value);
       }

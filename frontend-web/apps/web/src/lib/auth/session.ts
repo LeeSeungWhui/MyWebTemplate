@@ -13,6 +13,8 @@ const AUTH_CHANNEL = 'myweb:identity';
 
 /** 신원 변경 통지 계약 */
 interface IdentityChanges {
+  /** 현재 신원을 벗어나는 즉시 취소할 요청 신호 */
+  getSignal: () => AbortSignal;
   /** 다른 문서의 변경 수신 등록 */
   subscribe: (onChange: () => void) => () => void;
   /** 현재 문서와 다른 문서의 상태 초기화 */
@@ -31,14 +33,27 @@ const createIdentityChanges = (
   notificationStore: StoreApi<NotificationState>,
 ): IdentityChanges => {
   let authChannel: BroadcastChannel | undefined;
+  let identityController = new AbortController();
+
+  /**
+   * @description 신원 교체 전 조회·저장 취소와 이전 상태 제거
+   * @returns 없음
+   * @throws 없음
+   */
+  const clearIdentity = (): void => {
+    identityController.abort();
+    identityController = new AbortController();
+    queryClient.clear();
+    notificationStore.getState().clearNotifications();
+  };
   return {
+    getSignal: () => identityController.signal,
     subscribe: (onChange: () => void): (() => void) => {
       const openedChannel = new BroadcastChannel(AUTH_CHANNEL);
       authChannel = openedChannel;
       openedChannel.onmessage = ({ data: messageData }) => {
         if (messageData !== 'changed') return;
-        queryClient.clear();
-        notificationStore.getState().clearNotifications();
+        clearIdentity();
         onChange();
       };
       return () => {
@@ -47,8 +62,7 @@ const createIdentityChanges = (
       };
     },
     notify: (): void => {
-      queryClient.clear();
-      notificationStore.getState().clearNotifications();
+      clearIdentity();
       authChannel?.postMessage('changed');
     },
   };

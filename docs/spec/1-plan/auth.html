@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>인증 · 세션 · 비밀번호 기획 — 1. 기획설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="1-plan">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>인증 · 세션 · 비밀번호 기획</h1>
+          <p class="page-sub">
+            연결 문서:
+            <a href="../3-api-impl/auth.html">3. API구현설계</a> ·
+            <a href="../3-api-impl/web-bff.html">웹 BFF</a> ·
+            <a href="../2-tech/security-session.html">2. 보안·세션</a> ·
+            <a href="../4-screen/scr-02-auth.html#scr-02">4. 화면설계 (SCR-02~05)</a> ·
+            <a href="../5-screen-impl/scr-02-auth.html">5. 화면구현설계</a> ·
+            <a href="./qa-prove.html">QA·Prove</a>
+          </p>
+        </div>
+        <span class="status-badge" data-status="approved">현행 반영</span>
+      </div>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">1</span> 사용자 흐름 (User Flow)</h2>
+        <ol class="flow-steps">
+          <li><strong>STEP 1 · 회원가입 / 로그인</strong>이메일·비밀번호 입력(로그인 시 ‘로그인 유지’ 선택 가능). 웹은 BFF를 통해 <code>__Host-sid</code> 세션 쿠키를 발급받고 안전하게 정제된 내부 경로(기본 <code>/dashboard</code>)로 이동한다. <code>/login</code>에는 <strong>회원 가드가 없어</strong> 로그인 상태에서도 별도로 <code>/dashboard</code>로 자동 리다이렉트하지 않는다.</li>
+          <li><strong>STEP 2 · 보호 경로 진입</strong><code>/_protected/*</code> 진입 시 서버 가드가 매번 신선한 멤버십(<code>loadMembership({requireFresh:true})</code>)을 확인한다. 확인 결과가 <code>false</code>면 캐시·알림을 비우고 원래 경로를 <code>returnTo</code> 파라미터에 담아 <code>/login?returnTo=&lt;내부경로&gt;</code>로 리다이렉트한다. <code>next</code>는 허용된 별칭이며, 복귀 허용 경로는 <code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code>(+쿼리)뿐이다.</li>
+          <li><strong>STEP 3 · 비밀번호 재설정</strong><code>/forgot-password</code>에서 이메일 제출 시 계정 존재 여부와 무관하게 동일한 성공 응답(<code>accepted: true</code>, 200)을 안내한다. 메일 링크는 <code>/reset-password#token=…</code> 형식이며 <code>#token=</code>이 우선, <code>?token=</code>은 폴백이다. <code>/reset-password</code> 완료 시 단일 트랜잭션으로 토큰 소비·비밀번호 변경·<code>auth_version</code> 증가·웹 세션 전체 삭제를 수행한다.</li>
+          <li><strong>STEP 4 · 로그아웃 / 비밀번호 변경</strong>작업 공간 셸의 ‘로그아웃’은 BFF 세션을 폐기하고 쿠키를 만료시킨 뒤 <code>/login</code>으로 이동한다. 공개 랜딩의 ‘로그아웃’은 다른 탭에 신원 변경을 통지(<code>identityChanges.notify</code>)한 뒤 현재 URL(<code>/</code>)을 그대로 새로고침해 비로그인 랜딩에 머문다. <code>REVOKE_ALL</code>(전체 세션 폐기)은 API 퍼사드에 정의돼 있으나 <strong>UI 소비자가 없다</strong>. 비밀번호 변경 성공은 모든 기기의 세션을 무효화하고 클라이언트를 <code>/login</code>으로 이동시킨다.</li>
+        </ol>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">2</span> 핵심 정책 &amp; 예외 처리</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">구분</th><th class="col-l">정책 / 규칙</th><th>예외 · 실패 시 동작</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>웹 BFF 세션 저장소</td>
+                <td>웹은 내부 루프백 세션 리스너(dev 4102 / prod 4002, 고정 포트, OpenAPI 없음)와 <code>BffSessionStore</code>의 PostgreSQL AEAD 저장소를 사용한다. 세션 쿠키는 <code>__Host-sid</code>(<code>Path=/; Secure; HttpOnly; SameSite=Lax</code>, Domain 없음), 값은 43자 base64url이다. 절대 수명 8시간(로그인 유지 7일) / 유휴 30분(로그인 유지 24시간), 내부 access 토큰은 최대 5분. 쿠키 <code>Max-Age</code>는 로그인 유지가 참일 때만 설정한다.</td>
+                <td>장기 세션 남은 시간 ≤30초 시 행 잠금 + generation 검사로 내부 토큰을 1회 회전한다(웹 리프레시 재생 유예 없음). 폐기된 리프레시 재사용 시 해당 패밀리 세션을 삭제하고 <code>FAMILY</code> 폐기를 7일 기록한다. AEAD 키 변경으로 행을 읽지 못하면 세션을 폐기(<code>401</code>)하며 로그아웃/전체 폐기는 <code>204</code>다. 저장소 장애는 <code>503</code>이고 쿠키를 유지한다.</td>
+              </tr>
+              <tr>
+                <td>구 웹 직접 경로 폐기</td>
+                <td>공개 <code>POST /api/v1/auth/login</code>, <code>/api/v1/auth/refresh</code>, <code>/api/v1/auth/logout</code>은 영구 폐기해 항상 <code>410 AUTH_410_WEB_COOKIE_RETIRED</code>를 반환한다. 모바일 앱은 <code>/api/v1/auth/app/login|refresh|logout</code> 및 <code>GET /api/v1/auth/me</code> Bearer 경로로 분리한다.</td>
+                <td>구 경로 호출은 요청 본문을 해석하지 않고 410. 미인증 보호 API는 <code>401 AUTH_401_UNAUTHORIZED</code> + <code>WWW-Authenticate: Bearer</code>.</td>
+              </tr>
+              <tr>
+                <td>로그인 복귀 경로</td>
+                <td>가드는 <code>returnTo</code>에 원래 내부 href를 넣는다. 로그인 화면 검색 스키마는 <code>returnTo</code>(우선)와 <code>next</code>(허용 별칭)를 받아 <code>sanitizeInternalPath(returnTo ?? next)</code>로 정제한다. 허용 목록은 <code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code>와 해당 쿼리다.</td>
+                <td>외부 URL, <code>//</code>, 예약 경로(로그인·회원가입·재설정 등), 허용 목록 밖 경로는 무시하고 기본 <code>/dashboard</code>로 이동한다. 잘못된 값은 검색 스키마에서 <code>undefined</code>로 폴백.</td>
+              </tr>
+              <tr>
+                <td>Hop Signature v1 &amp; 서명된 클라이언트 IP</td>
+                <td>BFF→BE 및 BFF→세션 저장소 호출은 루프백 피어 + Hop Signature v1로 보호한다. HMAC-SHA256, 키 ≥32바이트, 시계 허용 오차 ±30초, 논스 1회용 90초(PG 저장), 감사 대상은 <code>public-api</code>(<code>x-myweb-*</code> 헤더 존재 시)와 <code>bff-session</code>(항상). 표준 벡터는 <code>docs/contracts/hop-signature-v1-vectors.json</code>.</td>
+                <td>서명 헤더 형식·세트 누락·서명 불일치·만료·논스 재사용 시 <code>403</code> 또는 <code>503</code>으로 거절한다. 신뢰 프록시 IP는 루프백 피어 + <code>MYWEB_TRUST_LOOPBACK_PROXY=1</code>일 때만 사용한다.</td>
+              </tr>
+              <tr>
+                <td>레이트리밋</td>
+                <td>PG 원자 카운터(<code>t_rate_limit</code>)로 60초 창·기본 5회(<code>AUTH_RATE_LIMIT</code>), IP 버킷과 계정 버킷을 분리한다. 로그인·비밀번호 변경은 <strong>실패만</strong> 차감하고 성공은 환급한다. 회원가입·재설정 요청은 <strong>매 요청</strong> 차감한다. 원본 IP·계정은 저장하지 않고 HMAC 태그만 저장한다.</td>
+                <td>한도 초과 시 <code>429 AUTH_429_RATE_LIMIT</code> + <code>Retry-After</code>(초). DB·설정 장애 시 <code>503</code>이며 인메모리 폴백이 없다. 재설정 완료와 App 리프레시는 레이트리밋이 없다.</td>
+              </tr>
+              <tr>
+                <td>비밀번호 해시 &amp; 길이 규칙</td>
+                <td>비밀번호 해시는 <code>pwdlib</code> Argon2id(기본 m=65536, t=3, p=4, 이벤트 루프 밖 실행, 없는 계정도 더미 검증). 길이 계층: Backend <code>AuthService.py</code>는 회원가입·재설정 완료에서 <strong>최소 8자만</strong> 강제하고 상한은 두지 않는다. 256자 상한은 Web·App 클라이언트 검증기(회원가입·비밀번호 재설정)의 제한이다. 로그인 4096자 상한은 BFF 로그인 입력 검증의 제한이며 Backend App 로그인 API에는 상한이 없다. 비밀번호 변경은 현재 ≥1자·새 비밀번호 ≥8자(<strong>상한 없음</strong>)이고 현재와 달라야 한다(422). 비밀번호 공백은 <code>trim</code>하지 않는다.</td>
+                <td>형식 오류는 첫 실패 항목 안내·포커스 복원. 로그인 실패는 계정 열거를 막기 위해 모호한 문구를 사용. 현재 비밀번호 불일치는 <code>400 AUTH_400_CURRENT_PASSWORD_INVALID</code>.</td>
+              </tr>
+              <tr>
+                <td>회원가입 멱등성</td>
+                <td><code>POST /api/v1/auth/signup</code>은 <code>Idempotency-Key</code>(<code>[A-Za-z0-9._:-]{8,120}</code>, TTL 24시간)를 지원한다. 웹은 폼 제출에서 같은 키를 재사용하고 입력이 바뀌면 새 키를 만든다.</td>
+                <td>동일 키·동일 본문은 기존 결과를 재생하고, 다른 본문은 <code>409 IDEMPOTENCY_409_PAYLOAD_MISMATCH</code>, 진행 중이면 <code>409 IDEMPOTENCY_409_IN_PROGRESS</code>. 중복 이메일은 <code>409 AUTH_409_USER_EXISTS</code>.</td>
+              </tr>
+              <tr>
+                <td>비밀번호 재설정 토큰</td>
+                <td>토큰은 <code>token_urlsafe(32)</code>, DB에는 SHA-256 해시만 저장, TTL 30분, 1회용, 새 요청이 기존 미사용 토큰을 무효화한다. 완료 시 사용자 행 잠금 → 토큰 소비 → 해시/버전 갱신 → 웹 세션 삭제 → 폐기 원장 기록을 한 트랜잭션으로 처리한다. 운영 메일은 HTTPS <code>PASSWORD_RESET.public_origin</code>과 TLS/SSL SMTP를 요구한다.</td>
+                <td>모든 잘못된 토큰(누락·만료·기사용)은 동일한 <code>400 AUTH_400_RESET_INVALID_OR_EXPIRED</code>. 응답은 계정 존재 여부와 무관하게 동일하며, 메일 발송은 커밋 후 백그라운드에서 처리한다. 재설정 완료 호출은 레이트리밋 대상이 아니다.</td>
+              </tr>
+              <tr>
+                <td>비밀번호 변경</td>
+                <td><code>POST /api/v1/auth/password-change</code>는 Bearer + 현재 비밀번호를 요구한다. Origin 규칙: BFF는 정확히 <code>PUBLIC_ORIGIN</code>만 허용한다. Backend 직접 요청은 설정된 CORS <code>allow_origins</code>·정규식·<code>frontendHost</code>(localhost/127.0.0.1 별칭 포함)와 <code>Origin</code> 또는 <code>Referer</code> 폴백을 검사한다. 성공 시 <code>auth_version</code> 증가, 미사용 재설정 토큰 무효화, 모든 웹 세션 삭제 및 폐기 기록을 단일 트랜잭션으로 수행한다.</td>
+                <td>본인 토큰을 포함한 모든 기기 세션이 무효화되며 Web은 성공 시 폼을 비우고 신원 변경 알림 후 <code>/login</code>으로 이동한다. BFF는 비밀번호 변경 HTTP 200에서만 <code>__Host-sid</code> 쿠키를 만료시킨다. Origin 불일치는 <code>403</code>.</td>
+              </tr>
+              <tr>
+                <td>App Bearer 세션</td>
+                <td>App access JWT는 메모리 전용(기본 60분, 최대 24시간), refresh는 네이티브 + ‘로그인 유지’일 때만 SecureStore(<code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>)에 저장한다(기본 7일). 리프레시 회전은 단일 <code>jti</code> 1회 클레임 및 10초(최대 30초, 5,000행) 재생 유예를 갖는다. 로그아웃은 refresh <code>jti</code>를 폐기하며 access는 만료까지 유효하고, 전역 폐기는 <code>auth_version</code>으로 비교한다.</td>
+                <td>유예 이후 재사용은 <code>401</code>만 반환하고 패밀리 폐기는 없다. Web 리프레시 토큰을 App 경로에서 사용하면 거부한다. App은 쿠키·BFF·내부 리스너를 사용하지 않는다.</td>
+              </tr>
+              <tr>
+                <td>비밀번호 재설정 화면 토큰 처리</td>
+                <td><code>/reset-password</code>는 <code>#token=</code> 조각을 우선 읽고 <code>?token=</code>을 폴백으로 읽은 뒤 <code>history.replaceState</code>로 URL에서 토큰을 제거한다. 라우트는 <code>Referrer-Policy: no-referrer</code>로 응답한다.</td>
+                <td>토큰 누락 시 “유효한 재설정 링크가 필요합니다.”, 만료·기사용 시 “재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.”와 <code>/forgot-password</code> 링크를 제공한다.</td>
+              </tr>
+              <tr>
+                <td>공개 경로 폴백</td>
+                <td><code>/</code>는 세션 조회 실패(401)를 오류 알림으로 띄우지 않고 비로그인 상태로 렌더한다. 멤버십 조회 실패 시 상태를 알 수 없는 것으로 표시하고 ‘다시 확인’ 버튼을 제공한다.</td>
+                <td>BFF <code>503</code>은 <code>/</code>를 제외한 문서 요청을 <code>503</code>으로 응답한다.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">3</span> 완료 기준 (Acceptance Criteria)</h2>
+        <ul class="checklist">
+          <li><input id="auth-ac1" type="checkbox" checked disabled /><label for="auth-ac1">로그인·회원가입·로그아웃이 BFF <code>__Host-sid</code> 쿠키만으로 완결되며 브라우저에 JWT가 노출되지 않는다. <code>/login</code>에는 회원 가드가 없다.</label></li>
+          <li><input id="auth-ac2" type="checkbox" checked disabled /><label for="auth-ac2">구 <code>/api/v1/auth/{login,refresh,logout}</code> 호출은 <code>410</code>을 반환하고, App Bearer 경로는 별도 동작한다.</label></li>
+          <li><input id="auth-ac3" type="checkbox" checked disabled /><label for="auth-ac3">비밀번호 재설정 요청→링크 확인→완료 후 기존 웹 세션 무효화 및 새 비밀번호 로그인이 정상 동작한다.</label></li>
+          <li><input id="auth-ac4" type="checkbox" checked disabled /><label for="auth-ac4">비밀번호 변경 성공 시 모든 기기가 로그아웃되고 Web은 <code>/login</code>으로 이동한다. 외부 Origin BFF 변경 요청·잘못된 Hop Signature·레이트리밋 초과(429)가 모두 차단된다.</label></li>
+          <li><input id="auth-ac5" type="checkbox" checked disabled /><label for="auth-ac5">보호 경로 리다이렉트는 <code>returnTo</code>(별칭 <code>next</code>)를 허용 목록으로 정제하고 외부 URL·예약 경로를 차단한다.</label></li>
+          <li><input id="auth-ac6" type="checkbox" checked disabled /><label for="auth-ac6"><code>REVOKE_ALL</code>은 UI 소비자가 없으며, 랜딩 로그아웃은 <code>/</code>에 머물고 셸 로그아웃은 <code>/login</code>으로 이동한다.</label></li>
+        </ul>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

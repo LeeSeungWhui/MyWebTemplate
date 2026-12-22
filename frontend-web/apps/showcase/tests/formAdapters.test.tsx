@@ -12,15 +12,15 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { showcaseFixtureObj } from '../src/fixtures/overview';
 import { useAppForm } from '../src/lib/form/useAppForm';
-import { z } from '../src/lib/schema';
+import { zod } from '../src/lib/schema';
 
-const adapterSchema = z.object({
-  team: z.enum(showcaseFixtureObj.channelOptionList, { error: '목록에서 팀을 선택해 주세요.' }),
-  priority: z.enum(['normal', 'urgent']),
-  date: z.iso.date({ error: '날짜를 입력해 주세요.' }),
-  time: z.iso.time({ precision: -1, error: '시간을 입력해 주세요.' }),
-  isReminder: z.boolean(),
-  note: z.string().check(z.trim(), z.minLength(1, '메모를 입력해 주세요.'), z.maxLength(2000)),
+const adapterSchema = zod.object({
+  team: zod.enum(showcaseFixtureObj.channelOptionList, { error: '목록에서 팀을 선택해 주세요.' }),
+  priority: zod.enum(['normal', 'urgent']),
+  date: zod.iso.date({ error: '날짜를 입력해 주세요.' }),
+  time: zod.iso.time({ precision: -1, error: '시간을 입력해 주세요.' }),
+  isReminder: zod.boolean(),
+  note: zod.string().check(zod.trim(), zod.minLength(1, '메모를 입력해 주세요.'), zod.maxLength(2000)),
 });
 const TEST_FORM_ID = 'showcase-adapter-form';
 

@@ -7,6 +7,7 @@
 
 import { beforeEach, expect, test, vi } from 'vitest';
 import { rawTargetRejection } from '../../src/lib/api/rawTargetRejection';
+
 import { forwardBff } from '../../src/server/bffTransport.server';
 import { canonicalClientIp, resolveClientIp } from '../../src/server/hopSignature.server';
 import { isBffOriginAllowed, readHopKey, resolveBffTarget } from '../../src/server/originPolicy.server';
@@ -33,8 +34,8 @@ test('keeps the raw allowed query and rejects unauthorized or ambiguous paths', 
   const allowed = resolveBffTarget(`${dashboard}?q=%ED%95%9C+%2B%20`, 'GET');
   expect(allowed.status).toBe(200);
   expect(allowed.backendUrl?.href).toBe('http://127.0.0.1:4101/api/v1/dashboard?q=%ED%95%9C+%2B%20');
-  expect(resolveBffTarget(`${dashboard}?q=one?&status=ready`, 'GET').status).toBe(400);
-  expect(resolveBffTarget(`${dashboard}?q=%ED%95%9C&status=ready&page=2&size=5`, 'GET').status).toBe(200);
+  expect(resolveBffTarget(`${dashboard}?q=one?&statCd=ready`, 'GET').status).toBe(400);
+  expect(resolveBffTarget(`${dashboard}?q=%ED%95%9C&statCd=ready&page=2&size=5`, 'GET').status).toBe(200);
   expect(resolveBffTarget(`${dashboard}?page=1&page=2`, 'GET').status).toBe(400);
   expect(resolveBffTarget(`${dashboard}?page=1`, 'POST').status).toBe(400);
   expect(resolveBffTarget(`${dashboard}/42`, 'PUT')).toEqual({ status: 405, allow: 'GET' });
@@ -89,6 +90,26 @@ test('keeps the raw allowed query and rejects unauthorized or ambiguous paths', 
       expect(resolveBffTarget(`${origin}/api/bff/api/v1/sample/${path}`, method).status).toBe(404);
     }
   }
+});
+
+test.each([
+  ['?status=ready', 'GET', 400],
+  ['?status=ready&statCd=done', 'GET', 400],
+  ['?statCd=ready&statCd=done', 'GET', 400],
+  ['?page=1&page=2', 'GET', 400],
+  ['/dataId', 'GET', 404],
+  ['/0', 'GET', 404],
+  ['/-1/update', 'POST', 404],
+  ['/1.5/delete', 'POST', 404],
+  ['/9007199254740992/delete', 'POST', 404],
+  ['/1/update', 'GET', 405],
+  ['/2/delete', 'DELETE', 405],
+] as const)('rejects %s %s with %i before any upstream request', async (suffix, method, status) => {
+  const upstream = vi.fn();
+  vi.stubGlobal('fetch', upstream);
+  const request = new Request(`${dashboard}${suffix}`, { method, headers: { origin } });
+  expect((await forwardBff(request, request)).status).toBe(status);
+  expect(upstream).not.toHaveBeenCalled();
 });
 
 test.each([200, 400, 422, 429, 503])('password change HTTP %i expires SID only on successful JSON', async (status) => {
@@ -196,7 +217,7 @@ test('bodyless POST delete reaches the authorized upstream without an adapter bo
   const upstream = vi
     .fn<(target: URL, init: RequestInit) => Promise<Response>>()
     .mockResolvedValueOnce(Response.json({ result: { accessToken: bearer } }))
-    .mockResolvedValueOnce(Response.json({ result: { id: 42 } }));
+    .mockResolvedValueOnce(Response.json({ result: { dataNo: 42 } }));
   vi.stubGlobal('fetch', upstream);
   const bodyless = new Request(`${dashboard}/42/delete`, {
     method: 'POST',
@@ -233,7 +254,7 @@ test.each<HeadersInit>([
   const upstream = vi
     .fn()
     .mockResolvedValueOnce(Response.json({ result: { accessToken: bearer } }))
-    .mockResolvedValueOnce(Response.json({ result: { id: 42 } }));
+    .mockResolvedValueOnce(Response.json({ result: { dataNo: 42 } }));
   vi.stubGlobal('fetch', upstream);
   const request = new Request(`${dashboard}/42/delete`, {
     method: 'POST',
@@ -479,7 +500,50 @@ test('a configured key set never silently falls back to an unrelated key', () =>
   );
 });
 
-test('forwards idempotency-key only to dashboard creation and signup', async () => {
+test.each(['GET', 'POST'])('rejects unregistered feature paths before upstream %s', async (method) => {
+  const upstream = vi.fn();
+  vi.stubGlobal('fetch', upstream);
+  const request = new Request(`${origin}/api/bff/api/v1/contacts`, {
+    method,
+    headers: { cookie: `__Host-sid=${sid}` },
+  });
+  const response = await forwardBff(request, request);
+  expect(response.status).toBe(404);
+  expect(upstream).not.toHaveBeenCalled();
+});
+
+test.each([
+  { sid: 'invalid', expiresIn: 1 },
+  { sid, expiresIn: 0 },
+  { sid, expiresIn: 1.5 },
+  { sid, expiresIn: '900' },
+])('rejects an invalid session result without setting a cookie', async (result) => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ result })));
+  const request = new Request(`${origin}/api/bff/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'demo@example.invalid', password: 'test-password', rememberMe: false }),
+  });
+  const response = await forwardBff(request, request);
+  expect(response.status).toBe(503);
+  expect(response.headers.has('set-cookie')).toBe(false);
+  expect(await response.text()).not.toContain(sid);
+});
+
+test.each([null, {}, { accessToken: 'invalid.token' }, { accessToken: 4 }])(
+  'rejects invalid authorization without forwarding it',
+  async (result) => {
+    const upstream = vi.fn().mockResolvedValue(Response.json({ result }));
+    vi.stubGlobal('fetch', upstream);
+    const request = new Request(dashboard, { headers: { cookie: `__Host-sid=${sid}` } });
+    const response = await forwardBff(request, request);
+    expect(response.status).toBe(503);
+    expect(upstream).toHaveBeenCalledOnce();
+    expect(await response.text()).not.toContain('invalid.token');
+  },
+);
+
+test('forwards idempotency-key only to registered creates and signup', async () => {
   const upstream = vi
     .fn<(target: URL, init: RequestInit) => Promise<Response>>()
     .mockResolvedValueOnce(Response.json({ result: { accessToken: bearer } }))
@@ -496,7 +560,7 @@ test('forwards idempotency-key only to dashboard creation and signup', async () 
   const dashboardRequest = new Request(`${origin}/api/bff/api/v1/dashboard`, {
     method: 'POST',
     headers: idempotencyHeaders,
-    body: JSON.stringify({ title: '새 업무' }),
+    body: JSON.stringify({ dataNm: '새 업무', statCd: 'ready' }),
   });
   await forwardBff(dashboardRequest, dashboardRequest);
   expect(new Headers(upstream.mock.calls[1]?.[1].headers).get('idempotency-key')).toBe('retry-key');
@@ -517,3 +581,45 @@ test('forwards idempotency-key only to dashboard creation and signup', async () 
   await forwardBff(resetRequest, resetRequest);
   expect(new Headers(upstream.mock.calls[3]?.[1].headers).has('idempotency-key')).toBe(false);
 });
+
+test.each([
+  ['text/plain', '{}', 415],
+  ['application/json', '{', 422],
+  ['application/json', JSON.stringify({ username: 3, password: true }), 422],
+  ['application/json', JSON.stringify({ username: 'demo', password: 'demo-password', rememberMe: 'true' }), 422],
+] as const)(
+  'rejects unsupported media or incorrect login input before the private request: %s',
+  async (media, body, status) => {
+    const upstream = vi.fn();
+    vi.stubGlobal('fetch', upstream);
+    const request = new Request(`${origin}/api/bff/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': media },
+      body,
+    });
+    expect((await forwardBff(request, request)).status).toBe(status);
+    expect(upstream).not.toHaveBeenCalled();
+  },
+);
+
+test.each(['{', '{}', '{"status":true,"result":null}'])(
+  'rejects a damaged 200 storage body for both login and authorization',
+  async (body) => {
+    const upstream = vi.fn(
+      async () => new Response(body, { status: 200, headers: { 'content-type': 'application/json' } }),
+    );
+    vi.stubGlobal('fetch', upstream);
+    const login = new Request(`${origin}/api/bff/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'demo', password: 'demo-password', rememberMe: false }),
+    });
+    const read = new Request(dashboard, { headers: { cookie: `__Host-sid=${sid}` } });
+    for (const request of [login, read]) {
+      const response = await forwardBff(request, request);
+      expect(response.status).toBe(503);
+      expect(response.headers.has('set-cookie')).toBe(false);
+    }
+    expect(upstream).toHaveBeenCalledTimes(2);
+  },
+);

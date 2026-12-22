@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>V2-029 · 업무·비밀번호 폼 첫 오류 안내 간소화 — 1. 기획설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="1-plan">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>V2-029 · 업무·비밀번호 폼 첫 오류 안내 간소화</h1>
+          <p class="page-sub">
+            단위 <code>FE-WEB-DASHBOARD-004</code> · 상태 <strong>pending (미착수)</strong>.
+            연결: <a href="./dashboard.html">대시보드·업무 기획</a> ·
+            <a href="./settings.html">설정 기획</a> ·
+            <a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07</a> ·
+            <a href="../4-screen/scr-05-settings.html#scr-08">SCR-08</a> ·
+            <a href="./qa-prove.html">QA·Prove</a> ·
+            <a href="./roadmap-ops.html">로드맵</a>
+          </p>
+        </div>
+        <span class="status-badge" data-status="draft">미착수 · 029</span>
+      </div>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">1</span> 목표 · 범위 · 사전 조건</h2>
+        <div class="callout info">
+          <strong>목표:</strong> “화면에서 반복하는 메타데이터 조회만 줄인다. 어느 입력부터 무슨 문구로 안내하고 어디로 돌아가는지는 화면 코드를 읽는 사람이 그대로 확인할 수 있어야 한다.”
+        </div>
+        <div class="callout warn">
+          <strong>공유 범위:</strong> “이번 제출의 한 필드 메타를 읽는 반복”만 공유한다. 화면은 필드명, 검증 순서, 메시지 출처, 실제 ref, 첫 실패 중단을 그대로 유지한다. “새 검증 엔진이나 화면별 구독은 없다.” “단순 축약 줄 수는 채택 근거가 아니다.”
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">항목</th><th class="col-l">내용</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>대상 화면 (파일 2개)</td>
+                <td><code>apps/web/src/features/tasks/TaskEditor.tsx</code>, <code>apps/web/src/features/settings/PasswordSettings.tsx</code>. 후보 변경은 이 2개 화면에 한정하고, 참조 공유 모듈(<code>packages/ui/src/form/{useAppForm,firstFieldError,useValidation,focusInvalidField,canFocusField,useValidationDescription}.ts</code>, <code>ValidationHost.tsx</code>)과 <code>features/tasks/taskValidation.ts</code>, <code>features/settings/passwordValidation.ts</code>는 필요한 최소 변경만 하며 “기존 동작 확인용 파일을 일괄 재작성하지 않는다.”</td>
+              </tr>
+              <tr>
+                <td>포함 (In)</td>
+                <td>업무 신규/수정 모달 + 설정 비밀번호 변경 폼의 반복 메타 조회 축소. 최소 공유 폼 유틸과 직접 테스트. 주석, <code>AppField</code>, 타입 안전성, 7섹션 마커 유지. 필드명 오타와 잘못된 대상은 별도 검사.</td>
+              </tr>
+              <tr>
+                <td>제외 (Out)</td>
+                <td>App, 인증/비밀번호 재설정/업무 검색/프로필 화면, Showcase, 문구·레이아웃·스타일·HTTP·DB 변경, form-factory 교체, 필드 레지스트리, 자체 문법, 동적 순서 추론, 값 복사, 전역 구독. <strong>“공백 금액을 오류나 null로 바꾸지 않는다.”</strong></td>
+              </tr>
+              <tr>
+                <td>사전 조건</td>
+                <td>V2-028 Check PASS, 사용자 확인, 최신 Completion 기준. 028 동결 사본 + 두 화면만 바꾼 후보. 수정 대상에 금액 포함, 설정 폼에 기존 오류 포함.</td>
+              </tr>
+              <tr>
+                <td>동일 패턴이지만 범위 밖</td>
+                <td><code>NotificationsForm.tsx</code>, <code>ProfileForm.tsx</code>, tasks <code>-view.tsx</code> 검색 폼, forgot/login/reset/signup 폼, Showcase <code>AppFormDocs.tsx</code>, Showcase crud/form 폼. 이번 행에서 확장하지 않는다.</td>
+              </tr>
+              <tr>
+                <td>현행 반복 지점</td>
+                <td><code>TaskEditor.tsx</code> 제출 핸들러(검증 메타 조회 후 첫 오류 안내·포커스), <code>PasswordSettings.tsx</code> 제출 핸들러의 동일 패턴.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">2</span> 계약 조건 (Predicates 1~14)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>조건</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td>모달 제목은 ‘업무 추가’/‘업무 수정’. 표시 필드는 제목·설명·업무 상태·금액. 오류 순서는 <code>dataNm</code>(<code>#task-title</code>) → <code>statCd</code>(<code>#task-status</code>) → <code>amt</code>(<code>#task-amount</code>). 설명은 <code>trim</code>만 하며 새 필수 규칙을 두지 않는다.</td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td>업무 문구: ‘제목을 입력해 주세요.’ · ‘제목은 200자까지 입력할 수 있습니다.’ · 기존 첫 상태 메시지 · ‘유효한 금액을 입력해 주세요.’</td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td><code>/dashboard/settings?tab=security</code>: <code>currentPassword</code>(<code>#current-password</code>) → <code>newPassword</code>(<code>#new-password</code>) → <code>confirmation</code>(<code>#confirm-password</code>).</td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td>비밀번호 문구: ‘현재 비밀번호를 입력해 주세요.’ · ‘새 비밀번호를 8자 이상 입력해 주세요.’ · ‘현재 비밀번호와 다른 비밀번호를 입력해 주세요.’ · ‘새 비밀번호가 일치하지 않습니다.’. 비밀번호 공백은 절대 <code>trim</code>하지 않는다. 새 비밀번호 상한 없음.</td>
+              </tr>
+              <tr>
+                <td>5</td>
+                <td><code>validators.onSubmit</code>의 명명 규칙. 첫 문자열 또는 <code>message</code> 오류. 메시지/ref가 없으면 ‘입력한 내용을 확인해 주세요.’ + 폼 내 첫 오류 필드 탐색.</td>
+              </tr>
+              <tr>
+                <td>6</td>
+                <td>유효하지 않은 제출은 전송 0건. 유효한 제출은 “같은 규칙의 <code>parse(value)</code> 결과”만 사용한다. 확인 비밀번호는 절대 전송하지 않는다.</td>
+              </tr>
+              <tr>
+                <td>7</td>
+                <td><code>ValidationHost</code>를 통한 <code>AlertDialog</code> 하나만 사용. 인라인·토스트 중복 안내 금지. <code>aria-invalid</code>/<code>aria-describedby</code> 유지. 확인·Escape는 안내만 닫고, 원래 폼이 열려 있고 같은 ref가 여전히 유효할 때만 포커스를 복원한다.</td>
+              </tr>
+              <tr>
+                <td>8</td>
+                <td>숨김·비활성·inert·제거됨·다른 폼 대상은 건너뛴다. 모든 대상이 부적격이면 기존의 지연된 안내 1건. 같은 ID로 재마운트되었거나 교체된 ref는 포커스를 가로채지 않는다. 재제출은 새 메타만 읽는다.</td>
+              </tr>
+              <tr>
+                <td>9</td>
+                <td><code>submitAppForm</code> 정리, blur, IME Enter/229 + 80ms 가드 유지. 검증/저장 중에는 제출 1건만 허용. 키 입력마다 검증, 폼 전체 구독, 리스트 렌더 없음.</td>
+              </tr>
+              <tr>
+                <td>10</td>
+                <td><code>Number('') = 0</code> 유지, 유한 숫자만. 저장 실패 시 초안과 멱등 키 유지.</td>
+              </tr>
+              <tr>
+                <td>11</td>
+                <td>비밀번호 400 → ‘현재 비밀번호가 일치하지 않습니다.’ + 포커스. 429 → 기존 대기 시간 안내. 성공 → 폼 초기화, 신원 변경 알림, <code>/login</code>. 네트워크 안내를 검증 다이얼로그와 합치지 않는다.</td>
+              </tr>
+              <tr>
+                <td>12</td>
+                <td>공유 코드는 Zod를 다시 실행하지 않고, 순서를 추론하지 않고, DOM을 스캔하지 않는다. 비밀번호/입력값을 로그하지 않는다.</td>
+              </tr>
+              <tr>
+                <td>13</td>
+                <td>화면 순서가 오류 생성 순서보다 우선한다. 저장·닫기·재열기 중 IME, 사라진 대상, 취소된 요청, 404, 다른 계정의 늦은 응답을 모두 커버한다.</td>
+              </tr>
+              <tr>
+                <td>14</td>
+                <td>“단순 축약 줄 수는 채택 근거가 아니다.” 가독성·회귀 조건 미달이면 후보를 보류한다. 전체 폼 확산이나 App 이전은 별도 결정이다.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">3</span> 완료 기준 · QA (TC-FEEDBACK-001~005)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>AC → TC</th><th>Go 검증</th><th>Prove 검증</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>01 → <code>TC-FEEDBACK-001</code>: 메타 조회만 축소, 순서·문구·ref 추적 가능</td>
+                <td>두 화면에서 이름·메시지·ref 추적. 오류 배열을 섞어도 화면 우선순위 승리. 문자열/객체 메시지 및 명시/기본 케이스.</td>
+                <td>리뷰어가 먼저 기대 순서를 작성 → 게스트 가드 → 로그인 → 업무·보안 탭에서 메시지와 포커스 비교.</td>
+              </tr>
+              <tr>
+                <td>02 → <code>TC-FEEDBACK-002</code>: 모달 첫 실패 1회, 같은 필드 복귀</td>
+                <td>신규·수정에서 빈 제목 + 다른 오류. 다이얼로그 1개, 전송 0, 중복 0. 확인과 Escape 각각 검증.</td>
+                <td><code>/dashboard/tasks</code> 신규·수정: 빈 제출 → 확인 → 재제출 → Escape. 모달·입력·스크롤 복귀 캡처.</td>
+              </tr>
+              <tr>
+                <td>03 → <code>TC-FEEDBACK-003</code>: 비밀번호 재제출은 현재 오류 사용</td>
+                <td>모두 빈 값 → 짧은 새 비밀번호 → 현재와 같은 값 → 불일치 순서. 이후 유효 2키, 400/429, 성공 초기화·알림·<code>/login</code>.</td>
+                <td>같은 순서, 잘못된 현재 값 서버 안내, 변경, 세션 종료, 재인증. 키 이름·상태만 로그.</td>
+              </tr>
+              <tr>
+                <td>04 → <code>TC-FEEDBACK-004</code>: 포커스 도난·손실·중복 0</td>
+                <td>숨김/비활성/inert/다른 폼 우선, 전부 부적격, ref 교체, 같은 ID 재마운트, Enter/229 + 80ms, 지연 중 반복 클릭.</td>
+                <td>실제 한글 IME Enter → 확인 → 계속 → 저장 → 취소 → 재열기. 입력 손실·도난·조합 중 제출 모두 0.</td>
+              </tr>
+              <tr>
+                <td>05 → <code>TC-FEEDBACK-005</code>: 정규화 값만 전송, 빈 금액 = 0</td>
+                <td>공백 패딩 제목/설명, 빈 금액·공백·0·소수. parse 결과와 실제 전송 비교. 실패 후 입력·키 유지.</td>
+                <td>패딩 + 빈 금액으로 생성 → 소수 수정 → 실패/재시도 → 새로고침 → DB 비교. 프로필/알림 탭 확인.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <h2><span class="sec-num">4</span> 검증 명령 · 승인 · 증거 · 정지 조건</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">항목</th><th class="col-l">내용</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>테스트 명령</td>
+                <td><code>source ./env.sh</code> 및 <code>export TMPDIR=$HOME/.cache</code> 후 <code>vitest run tests/tasks/tasksFlows.test.tsx tests/settings/settingsFlows.test.tsx tests/form/appForm.test.tsx tests/form/loginForm.test.tsx tests/form/formTypes.test.ts</code>(5개 모두 존재) + 경계 테스트; <code>@myweb/ui</code> quality(<code>pnpm -C frontend-web --filter @myweb/ui run quality</code>); 두 앱 <code>@myweb/web</code>·<code>@myweb/showcase</code> 각각 quality·test·Compiler(<code>run compiler:check</code>); 산출물 검사(<code>check_ui_artifact.py</code>); <code>python3 -B scripts/cli/check_manual_api.py .</code>; V2-025 <code>check_column_identity.py --self-test</code>·제품 <code>--all</code>; 프로필 §6 <code>biome check</code>·<code>eslint --max-warnings 0</code>·<code>tsgo --noEmit</code>·<code>hwi-rule-gate</code>·<code>doc_sync</code>·<code>qa_case_sync</code>.</td>
+              </tr>
+              <tr>
+                <td>화면 Prove 환경</td>
+                <td>네이티브 <code>DISPLAY=:0</code> Chrome, <code>https://web.localhost:4443</code>, 폭 320/768/1280/1468, 라이트/다크, 키보드+한글 IME.</td>
+              </tr>
+              <tr>
+                <td>승인</td>
+                <td>Prove는 승인된 격리 PG17 <code>mywebtemplate_test</code>와 폐기 가능 테스트 계정이 필요하다. <code>source ./env.sh</code>, <code>MYWEB_TEST_DB_MUTATION_APPROVED=0</code> 기본 준수. DB·장치·배포·VCS는 이 계획 문서만으로 승인되지 않는다.</td>
+              </tr>
+              <tr>
+                <td>증거 경로</td>
+                <td><code>output/go-check/fe-web-dashboard-004/</code>, <code>output/review/</code>, <code>output/prove/&lt;실행일&gt;-v2-029/</code>.</td>
+              </tr>
+              <tr>
+                <td>정지 조건</td>
+                <td>가독성·회귀 조건 미달이면 후보 보류. 전체 폼 확산이나 App 이전은 별도 결정. 029 완료 및 사용자 확인 전에는 V2-030을 시작하지 않는다.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

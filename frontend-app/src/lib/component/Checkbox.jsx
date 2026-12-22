@@ -5,6 +5,7 @@
  * 갱신일: 2026-04-08
  */
 import { useEffect, useState } from "react";
+import { writeBinding } from "../dataset/binding";
 import { Pressable, Text, View } from "react-native";
 import Icon from "./Icon";
 import { cn } from "../../common/util/cn";
@@ -38,17 +39,16 @@ const Checkbox = ({
     if (dataObj && dataKey) return !!dataObj[dataKey];
     return false;
   });
-  const currentChecked = isControlled ? !!checked : innerChecked;
+  const currentChecked = isControlled ? checked : dataObj && dataKey ? !!dataObj[dataKey] : innerChecked;
 
   useEffect(() => {
     if (isControlled) return;
     if (dataObj && dataKey) {
       const next = !!dataObj[dataKey];
-      setInnerChecked((prev) => (prev === next ? prev : next));
       if (typeof dataObj === "object" && dataObj !== null) {
 
         // 체크 상태를 checked 플래그로도 남긴다.
-        dataObj.checked = next;
+        writeBinding(dataObj, "checked", next);
       }
     }
   }, [dataObj, dataKey, isControlled]);
@@ -59,9 +59,9 @@ const Checkbox = ({
     if (!isControlled) {
       setInnerChecked(next);
       if (dataObj && dataKey) {
-        dataObj[dataKey] = next;
+        writeBinding(dataObj, dataKey, next);
         if (typeof dataObj === "object" && dataObj !== null) {
-          dataObj.checked = next;
+          writeBinding(dataObj, "checked", next);
         }
       }
     }

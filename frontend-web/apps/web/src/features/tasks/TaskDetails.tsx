@@ -8,15 +8,18 @@
 import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
 import { Skeleton } from '@myweb/ui/Skeleton';
-import type { JSX } from 'react';
+import { type JSX, useEffect } from 'react';
+import { GET_TASK } from '../../features/tasks/taskOperations';
 import * as Api from '../../lib/api';
-import { getDataTemplateDetailApiV1DashboardDataIdGetOptions } from '../../lib/api/generated/@tanstack/react-query.gen';
+import { extractApiError } from '../../lib/api/extractApiError';
 import { taskAmountFormat } from './taskAmountFormat';
 
 /** 업무 상세 표시 계약 */
 interface TaskDetailsProps {
   /** 상세를 조회할 업무 식별자 */
-  dataId: number;
+  dataNo: number;
+  /** 상세 조회 중 삭제된 업무와 서버 안내 전달 */
+  onMissing: (dataNo: number, message: string) => void;
 }
 
 /**
@@ -25,15 +28,11 @@ interface TaskDetailsProps {
  * @returns 상세 값과 실패 복구를 제공하는 조회 영역
  * @throws 없음
  */
-const TaskDetails = ({ dataId }: TaskDetailsProps): JSX.Element => {
+const TaskDetails = ({ dataNo, onMissing }: TaskDetailsProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const detailQuery = Api.useGet(
-    getDataTemplateDetailApiV1DashboardDataIdGetOptions,
-    { path: { dataId } },
-    { enabled: dataId > 0 },
-  );
+  const detailQuery = Api.useGet(GET_TASK, { path: { dataNo } }, { enabled: dataNo > 0 });
   const detailItem = detailQuery.data?.result;
 
   /* 3. UI·폼 ====================================================================================================================== */
@@ -51,6 +50,12 @@ const TaskDetails = ({ dataId }: TaskDetailsProps): JSX.Element => {
   };
 
   /* 6. useEffect ================================================================================================================== */
+  /** @description 상세 조회 중 삭제된 업무를 목록에서 제외하고 서버 안내 유지 */
+  useEffect(() => {
+    if (!detailQuery.isError) return;
+    const issue = extractApiError(detailQuery.error);
+    if (issue.code === 'DASH_404_NOT_FOUND') onMissing(dataNo, issue.message);
+  }, [dataNo, detailQuery.error, detailQuery.isError, onMissing]);
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
@@ -58,7 +63,7 @@ const TaskDetails = ({ dataId }: TaskDetailsProps): JSX.Element => {
       {detailQuery.isPending ? <Skeleton /> : null}
       {detailQuery.isError ? (
         <div className="space-y-2">
-          <Alert tone="error">업무 상세를 불러오지 못했습니다.</Alert>
+          <Alert tone="error">{extractApiError(detailQuery.error).message}</Alert>
           <Button type="button" tone="secondary" onClick={handleRetry}>
             상세 다시 불러오기
           </Button>
@@ -67,9 +72,9 @@ const TaskDetails = ({ dataId }: TaskDetailsProps): JSX.Element => {
       {detailItem ? (
         <>
           <p className="whitespace-pre-wrap wrap-anywhere break-keep">
-            {detailItem.description || '등록된 설명이 없습니다.'}
+            {detailItem.dataDesc || '등록된 설명이 없습니다.'}
           </p>
-          <p>금액: {taskAmountFormat.format(detailItem.amount)}</p>
+          <p>금액: {taskAmountFormat.format(detailItem.amt)}</p>
         </>
       ) : null}
     </div>

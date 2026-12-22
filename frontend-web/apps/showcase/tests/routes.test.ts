@@ -10,6 +10,7 @@ import { getCookie } from '@tanstack/react-start/server';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { project } from '../../../project';
 import { routeTree } from '../src/routeTree.gen';
 
 vi.mock('../src/styles/app.css?url', () => ({ default: '/assets/test.css' }));
@@ -42,7 +43,7 @@ function mainOf(html: string): string {
 }
 
 test.each([
-  ['/', '데모 둘러보기', 'MyWebTemplate Showcase'],
+  ['/', '데모 둘러보기', `${project.name} Showcase`],
   ['/sample', '업무 화면 샘플', '샘플'],
   ['/sample/dashboard', '업무 대시보드', '샘플'],
   ['/sample/crud', '프로젝트 브리프 정리', '샘플'],
@@ -54,6 +55,7 @@ test.each([
 ])('renders real fixture content and the correct current link for %s', async (path, marker, label) => {
   const html = await renderPage(path);
   expect(html).toContain(marker);
+  expect(headerOf(html)).toContain(`href="${project.local.core}"`);
   expect(html.match(/<header\b/g) ?? []).toHaveLength(1);
   expect(html.match(/<main\b/g) ?? []).toHaveLength(1);
   expect(html.match(/href="#main-content"/g) ?? []).toHaveLength(1);

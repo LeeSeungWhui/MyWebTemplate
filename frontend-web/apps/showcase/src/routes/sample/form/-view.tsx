@@ -6,27 +6,13 @@
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { focusInvalidField } from '@myweb/ui/form';
-import { type JSX, useState } from 'react';
+import { firstFieldError, focusInvalidField, submitAppForm, useValidation } from '@myweb/ui/form';
+import { type JSX, useRef, useState } from 'react';
 import { DemoPage } from '../../../components/DemoPage';
+import { formValidation } from '../../../features/sample/formValidation';
 import { showcaseFixtureObj } from '../../../fixtures/overview';
 import { useAppForm } from '../../../lib/form/useAppForm';
-import { z } from '../../../lib/schema';
 
-const formSchema = z.object({
-  team: z.enum(showcaseFixtureObj.channelOptionList, { error: '목록에서 팀을 선택해 주세요.' }),
-  priority: z.enum(['normal', 'urgent']),
-  date: z.iso.date({ error: '날짜를 입력해 주세요.' }),
-  time: z.iso.time({ precision: -1, error: '시간을 입력해 주세요.' }),
-  isReminder: z.boolean(),
-  note: z
-    .string()
-    .check(
-      z.trim(),
-      z.minLength(1, '신청 메모를 입력해 주세요.'),
-      z.maxLength(2000, '신청 메모는 2000자 이하여야 합니다.'),
-    ),
-});
 const SAMPLE_FORM_ID = 'sample-form';
 
 /** 신청 폼 값 계약 */
@@ -66,20 +52,31 @@ const FormView = (): JSX.Element => {
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [summaryMessage, setSummaryMessage] = useState('');
-  const [feedbackError, setFeedbackError] = useState('');
+  const teamRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
+  const timeRef = useRef<HTMLInputElement>(null);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  const validate = useValidation(SAMPLE_FORM_ID);
   const form = useAppForm({
+    formId: SAMPLE_FORM_ID,
     defaultValues: INITIAL_FORM_VALUES,
-    validators: { onSubmit: formSchema },
-    /** @description 오류를 안내하고 첫 잘못된 필드로 포커스 */
-    onSubmitInvalid: () => {
+    validators: { onSubmit: formValidation },
+    /** @description 첫 오류를 안내하고 확인 후 해당 필드로 이동 */
+    onSubmitInvalid: ({ formApi }) => {
       setSummaryMessage('');
-      setFeedbackError('표시된 필드를 확인해 주세요.');
+      const teamIssue = firstFieldError(formApi.getFieldMeta('team')?.errors ?? []);
+      if (!validate(teamIssue === undefined, teamIssue, teamRef)) return;
+      const dateIssue = firstFieldError(formApi.getFieldMeta('date')?.errors ?? []);
+      if (!validate(dateIssue === undefined, dateIssue, dateRef)) return;
+      const timeIssue = firstFieldError(formApi.getFieldMeta('time')?.errors ?? []);
+      if (!validate(timeIssue === undefined, timeIssue, timeRef)) return;
+      const noteIssue = firstFieldError(formApi.getFieldMeta('note')?.errors ?? []);
+      if (!validate(noteIssue === undefined, noteIssue, noteRef)) return;
       focusInvalidField(SAMPLE_FORM_ID);
     },
     /** @description Zod 검사 뒤 저장 결과를 현재 화면 메모리에만 기록 */
     onSubmit: ({ value }) => {
-      const parsedValue = formSchema.parse(value);
-      setFeedbackError('');
+      const parsedValue = formValidation.parse(value);
       setSummaryMessage(
         `${parsedValue.team} · ${parsedValue.date} ${parsedValue.time} · ${parsedValue.priority === 'urgent' ? '긴급' : '일반'}${parsedValue.isReminder ? ' · 리마인더' : ''}`,
       );
@@ -106,7 +103,7 @@ const FormView = (): JSX.Element => {
           onSubmit={(event) => {
             event.preventDefault();
             if (form.state.isSubmitting) return;
-            void form.handleSubmit();
+            void submitAppForm(form);
           }}
           className="grid max-w-[65rem] gap-5"
         >
@@ -117,6 +114,7 @@ const FormView = (): JSX.Element => {
                 {(field) => (
                   <field.Combobox
                     id="request-team"
+                    ref={teamRef}
                     label="담당 팀"
                     placeholder="팀 이름을 입력해 주세요"
                     options={showcaseFixtureObj.channelOptionList}
@@ -139,10 +137,10 @@ const FormView = (): JSX.Element => {
             <div className="grid min-w-0 gap-4">
               <div className="grid gap-3 tablet:grid-cols-2">
                 <form.AppField name="date">
-                  {(field) => <field.DateInput id="request-date" label="희망 날짜" />}
+                  {(field) => <field.DateInput id="request-date" ref={dateRef} label="희망 날짜" />}
                 </form.AppField>
                 <form.AppField name="time">
-                  {(field) => <field.TimeInput id="request-time" label="희망 시간" />}
+                  {(field) => <field.TimeInput id="request-time" ref={timeRef} label="희망 시간" />}
                 </form.AppField>
               </div>
               <form.AppField name="isReminder">
@@ -158,11 +156,15 @@ const FormView = (): JSX.Element => {
             <h2 className="text-base font-semibold">신청 내용</h2>
             <form.AppField name="note">
               {(field) => (
-                <field.EasyEditor id="request-note" label="신청 메모" initial={showcaseFixtureObj.editorSeed} />
+                <field.EasyEditor
+                  id="request-note"
+                  ref={noteRef}
+                  label="신청 메모"
+                  initial={showcaseFixtureObj.editorSeed}
+                />
               )}
             </form.AppField>
           </section>
-          {feedbackError && <Alert tone="error">{feedbackError}</Alert>}
           <div>
             <form.SubmitButton label="데모 제출" pendingLabel="제출 중…" />
           </div>

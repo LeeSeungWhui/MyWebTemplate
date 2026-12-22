@@ -1,7 +1,7 @@
 """
 파일명: backend/lib/Config.py
 작성자: LSH
-갱신일: 2026-02-24
+갱신일: 2026-12-13
 설명: 구성 로더 + server. config 접근 헬퍼
  - loadConfig: backend 기준 상대 경로로 INI 로드
  - get: server.config 노출 값을 간편히 읽기
@@ -9,7 +9,7 @@
 
 from __future__ import annotations
 
-from configparser import ConfigParser
+from configparser import ConfigParser, RawConfigParser
 import ipaddress
 import math
 import os
@@ -19,6 +19,7 @@ from typing import TypedDict
 from urllib.parse import quote, urlsplit
 
 from .Logger import logger
+from .Project import LOCAL_CORE_DEV_ORIGIN, runtimeProject
 
 
 configCache: ConfigParser | None = None
@@ -45,6 +46,20 @@ def getDatabasePoolSettings(config: ConfigParser, section: str) -> DatabasePoolS
     return {"pool_size": size, "max_overflow": overflow, "pool_timeout": timeout}
 
 
+def effectiveListSize(config: ConfigParser, requested: int, *, section: str = "API_POLICY", maximum: int = 50) -> int:
+    """설명: 양수 요청 크기와 전체 절대 한도, API별 최대 크기 중 최솟값 적용. 갱신일: 2026-12-13"""
+    try:
+        absolute = config.getint("API_POLICY", "absolute_list_size_cap", fallback=500)
+    except ValueError:
+        absolute = 500
+    policy = section if config.has_option(section, "list_size_max") else "API_POLICY"
+    try:
+        configured = config.getint(policy, "list_size_max", fallback=50)
+    except ValueError:
+        configured = 50
+    return max(1, min(requested, absolute, configured, maximum))
+
+
 def getOpenApiServers(config: ConfigParser) -> list[dict[str, str]]:
     """Use the configured public backend URL and any additional advertised servers."""
     section = config["SERVER"]
@@ -54,22 +69,46 @@ def getOpenApiServers(config: ConfigParser) -> list[dict[str, str]]:
     return [{"url": url} for url in urls or ("http://localhost:4001",)]
 
 
-def ensureAllowedDatabaseTarget(dbType: str, database: str | None) -> None:
+def isTestRuntime(config: RawConfigParser | None = None) -> bool:
+    """SQLite requires explicit APP_ENV=test and no conflicting runtime source."""
+    if os.getenv("APP_ENV", "").strip().upper() != "TEST":
+        return False
+    if config is None:
+        config = getConfig() if configCache is not None or os.getenv("BACKEND_CONFIG") else ConfigParser()
+    return resolveRuntimeMode(config) == "TEST"
+
+
+def asyncDatabaseDriver(dbType: str, config: RawConfigParser | None = None) -> str:
+    """Reject unsupported dialects before creating an engine or loading a driver."""
+    if dbType == "postgresql":
+        return "postgresql+asyncpg"
+    if not dbType:
+        raise RuntimeError("Missing database target type. Set type = postgresql in the database section.")
+    if dbType == "sqlite":
+        if isTestRuntime(config):
+            return "sqlite+aiosqlite"
+        raise RuntimeError("Unsupported database target type. SQLite requires APP_ENV=test and a test runtime.")
+    raise RuntimeError("Unsupported database target type. Set type = postgresql in the database section.")
+
+
+def ensureAllowedDatabaseTarget(dbType: str, database: str | None, config: RawConfigParser | None = None) -> str:
     """Refuse network DB names or SQLite file stems not ending in `_test` before opening a connection.
 
     Startup and migration entrypoints must pass the actual target, not its configured alias.
     SQLite `:memory:` is isolated by construction.
     """
+    driver = asyncDatabaseDriver(dbType, config)
     if not database:
         raise RuntimeError("A database target must be configured before connecting.")
     if dbType == "sqlite":
         if database == ":memory:":
-            return
+            return driver
         dbName = Path(database).resolve().stem
     else:
         dbName = database
     if not dbName.endswith("_test") and os.getenv("MYWEB_ALLOW_NON_TEST_DB") != "1":
         raise RuntimeError("Non-test database target requires MYWEB_ALLOW_NON_TEST_DB=1.")
+    return driver
 
 
 def encodeDsnUserInfo(value: object) -> str:
@@ -93,7 +132,7 @@ def buildNetworkDbUrl(
     password: str,
 ) -> str:
     """
-    설명: mysql/postgresql 접속에 사용하는 DSN 문자열 조합 유틸(계정 정보 URL 인코딩 포함)
+    설명: PostgreSQL 접속에 사용하는 DSN 문자열 조합 유틸(계정 정보 URL 인코딩 포함)
     처리 규칙: 사용자명/비밀번호는 encodeDsnUserInfo로 선인코딩해 특수문자 충돌을 방지
     반환값: SQLAlchemy가 해석할 접속 URL 문자열
     갱신일: 2026-02-24
@@ -143,15 +182,14 @@ def getDatabaseTargets(config: ConfigParser) -> dict[str, str]:
                 database = str((backendPath / database).resolve())
                 if any(delimiter in database for delimiter in "?#%"):
                     raise RuntimeError("SQLite database file must be a plain path.")
-            ensureAllowedDatabaseTarget(dbType, database)
+            ensureAllowedDatabaseTarget(dbType, database, config)
             dbTargets[dbName] = f"sqlite:///{database}"
-        elif dbType in {"mysql", "mariadb", "postgresql"}:
-            ensureAllowedDatabaseTarget(dbType, database)
-            isPostgres = dbType == "postgresql"
+        else:
+            ensureAllowedDatabaseTarget(dbType, database, config)
             dbUrl = buildNetworkDbUrl(
-                scheme="postgresql" if isPostgres else "mysql+aiomysql",
+                scheme="postgresql",
                 host=dbConfig.get("host", "localhost"),
-                port=str(dbConfig.getint("port", 5432 if isPostgres else 3306)),
+                port=str(dbConfig.getint("port", 5432)),
                 database=database,
                 user=dbConfig.get("user", ""),
                 password=dbConfig.get("password", ""),
@@ -160,12 +198,10 @@ def getDatabaseTargets(config: ConfigParser) -> dict[str, str]:
             if urlParts.path != f"/{database}" or any(char in database for char in "/?#%"):
                 raise RuntimeError("Network database target must be a plain database name.")
             dbTargets[dbName] = dbUrl
-        else:
-            logger.warning("unsupported database type in configured database section")
     return dbTargets
 
 
-def resolveRuntimeMode(config: ConfigParser) -> str:
+def resolveRuntimeMode(config: RawConfigParser) -> str:
     """Resolve one security mode; PROD, unknown, and DEV veto test-only allowances."""
     modes = tuple(mode.strip().upper() for mode in (
         os.getenv("APP_ENV", ""), os.getenv("ENV", ""), config.get("SERVER", "runtime", fallback=""),
@@ -276,7 +312,13 @@ def getAuth(key: str, default: str | None = None) -> str:
 
 
 def loadConfig(filename: str) -> ConfigParser:
-    """설명: backend 기준 상대경로로 설정 파일을 반환값: 로드 완료된 ConfigParser 인스턴스. 갱신일: 2025-11-12"""
+    """
+    설명: backend 상대 경로 또는 절대 경로에서 읽은 설정의 @project.* 공개 주소를 제자리에서 치환
+    처리 규칙: PROD는 live, 그 외에는 local을 사용하며 로컬 web에는 개발 서버 주소도 포함
+    실패 동작: 잘못된 참조 또는 공개 프로젝트 설정은 ValueError 발생
+    반환값: 주소 치환이 끝난 ConfigParser 인스턴스
+    갱신일: 2026-12-13
+    """
     logger.info("config load start")
 
     config = ConfigParser(interpolation=None)
@@ -285,6 +327,24 @@ def loadConfig(filename: str) -> ConfigParser:
     configPath = resolvePath(filename)
     with open(configPath, "r", encoding="utf-8") as f:
         config.read_file(f)
+
+    publicFields = (
+        ("SERVER", "backendHost", "api"), ("SERVER", "frontendHost", "web"),
+        ("CORS", "allow_origins", "web"), ("PASSWORD_RESET", "public_origin", "core"),
+    )
+    origins = None
+    for section, field, key in publicFields:
+        configured = config.get(section, field, fallback="")
+        if "@project." not in configured:
+            continue
+        if configured != f"@project.{key}":
+            raise ValueError(f"Invalid project reference in [{section}] {field}; expected @project.{key}.")
+        if origins is None:
+            live = resolveRuntimeMode(config) == "PROD"
+            projectObj = runtimeProject()
+            origins = (projectObj["live"] if live else projectObj["local"]).copy()
+            origins["web"] = origins["core"] if live else LOCAL_CORE_DEV_ORIGIN + "," + origins["core"]
+        config[section][field] = origins[key]
 
     logger.info("config load done")
     return config

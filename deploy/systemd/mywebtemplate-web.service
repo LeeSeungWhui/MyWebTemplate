@@ -1,5 +1,5 @@
 [Unit]
-Description=MyWebTemplate Core (Nitro, loopback 4000)
+Description=${PROJECT_NAME} Core (Nitro, loopback 4000)
 After=network-online.target
 Wants=network-online.target
 

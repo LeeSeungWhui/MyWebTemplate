@@ -12,15 +12,15 @@ SELECT DATA_NO AS "dataNo"
          OR LOWER(COALESCE(DATA_DESC, '')) LIKE LOWER(:qLike)
        )
    AND USER_ID = :userId
-   AND ( :status = ''
-         OR STAT_CD = :status
+   AND ( :statCd = ''
+         OR STAT_CD = :statCd
        )
  ORDER BY CASE WHEN :sort = 'reg_dt_asc' THEN REG_DT END ASC
         , CASE WHEN :sort = 'reg_dt_desc' THEN REG_DT END DESC
         , CASE WHEN :sort = 'amt_asc' THEN AMT END ASC
         , CASE WHEN :sort = 'amt_desc' THEN AMT END DESC
-        , CASE WHEN :sort = 'title_asc' THEN DATA_NM END ASC
-        , CASE WHEN :sort = 'title_desc' THEN DATA_NM END DESC
+        , CASE WHEN :sort = 'data_nm_asc' THEN DATA_NM END ASC
+        , CASE WHEN :sort = 'data_nm_desc' THEN DATA_NM END DESC
         , DATA_NO DESC
  LIMIT :limit
 OFFSET :offset;
@@ -33,8 +33,8 @@ SELECT COUNT(*) AS "totalCount"
          OR LOWER(COALESCE(DATA_DESC, '')) LIKE LOWER(:qLike)
        )
    AND USER_ID = :userId
-   AND ( :status = ''
-         OR STAT_CD = :status
+   AND ( :statCd = ''
+         OR STAT_CD = :statCd
        );
 
 -- name: dashboard.detail
@@ -46,7 +46,7 @@ SELECT DATA_NO AS "dataNo"
      , TAG_JSON AS "tagJson"
      , REG_DT AS "regDt"
   FROM T_DATA
- WHERE DATA_NO = :id
+ WHERE DATA_NO = :dataNo
    AND USER_ID = :userId;
 
 -- name: dashboard.create
@@ -59,11 +59,11 @@ INSERT INTO T_DATA
      , TAG_JSON
      )
 VALUES ( :userId
-       , :title
-       , :description
-       , :status
-       , :amount
-       , :tags
+       , :dataNm
+       , :dataDesc
+       , :statCd
+       , :amt
+       , :tagJson
        );
 
 -- name: dashboard.createReturning
@@ -76,42 +76,39 @@ INSERT INTO T_DATA
      , TAG_JSON
      )
 VALUES ( :userId
-       , :title
-       , :description
-       , :status
-       , :amount
-       , :tags
+       , :dataNm
+       , :dataDesc
+       , :statCd
+       , :amt
+       , :tagJson
        )
 RETURNING DATA_NO AS "dataNo";
 
 -- name: dashboard.update
 UPDATE T_DATA
-   SET DATA_NM = CASE WHEN :setTitle THEN :title ELSE DATA_NM END
-     , DATA_DESC = CASE WHEN :setDescription THEN :description ELSE DATA_DESC END
-     , STAT_CD = CASE WHEN :setStatus THEN :status ELSE STAT_CD END
-     , AMT = CASE WHEN :setAmount THEN :amount ELSE AMT END
-     , TAG_JSON = CASE WHEN :setTags THEN :tags ELSE TAG_JSON END
- WHERE DATA_NO = :id
+   SET DATA_NM = CASE WHEN :setDataNm THEN :dataNm ELSE DATA_NM END
+     , DATA_DESC = CASE WHEN :setDataDesc THEN :dataDesc ELSE DATA_DESC END
+     , STAT_CD = CASE WHEN :setStatCd THEN :statCd ELSE STAT_CD END
+     , AMT = CASE WHEN :setAmt THEN :amt ELSE AMT END
+     , TAG_JSON = CASE WHEN :setTagJson THEN :tagJson ELSE TAG_JSON END
+ WHERE DATA_NO = :dataNo
    AND USER_ID = :userId;
 
 -- name: dashboard.delete
 DELETE
   FROM T_DATA
- WHERE DATA_NO = :id
+ WHERE DATA_NO = :dataNo
    AND USER_ID = :userId;
 
 -- name: dashboard.deleteReturning
 DELETE
   FROM T_DATA
- WHERE DATA_NO = :id
+ WHERE DATA_NO = :dataNo
    AND USER_ID = :userId
 RETURNING DATA_NO AS "dataNo";
 
 -- name: dashboard.sqliteAffectedRows
 SELECT CHANGES() AS "affectedRows";
-
--- name: dashboard.mysqlAffectedRows
-SELECT ROW_COUNT() AS "affectedRows";
 
 -- name: dashboard.statusSummary
 SELECT STAT_CD AS "statCd"

@@ -1,5 +1,6 @@
 import { View, Text, TouchableOpacity } from 'react-native';
 import * as Lib from '../../lib';
+import { writeBinding } from '../../lib/dataset/binding';
 
 export const DataClassExamples = () => {
     const data = Lib.EasyObj({
@@ -28,7 +29,7 @@ export const DataClassExamples = () => {
                 <View className="space-y-4">
                     <TouchableOpacity
                         className="bg-blue-500 px-4 py-2 rounded"
-                        onPress={() => data.count++}
+                        onPress={() => writeBinding(data, 'count', data.count + 1)}
                     >
                         <Text className="text-white">카운트 증가</Text>
                     </TouchableOpacity>
@@ -86,7 +87,7 @@ list.pop();`
                 <View className="space-y-4">
                     <TouchableOpacity
                         className="bg-blue-500 px-4 py-2 rounded"
-                        onPress={() => data.items[0].count++}
+                        onPress={() => writeBinding(data.items[0], 'count', data.items[0].count + 1)}
                     >
                         <Text className="text-white">첫 번째 아이템 카운트 증가</Text>
                     </TouchableOpacity>

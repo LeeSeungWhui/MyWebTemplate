@@ -6,20 +6,21 @@
  * 설명: 공용 폼 어댑터의 값·오류·포커스·제출 상태 회귀 검증
  */
 
-import { focusInvalidField, useAppForm } from '@myweb/ui/form';
+import { focusInvalidField, useAppForm, useValidation } from '@myweb/ui/form';
+import { ValidationHost } from '@myweb/ui/form/ValidationHost';
 import type { SelectOption } from '@myweb/ui/Select';
-import { act, createRef, type JSX } from 'react';
+import { act, createRef, type JSX, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { z } from '../../src/lib/schema';
+import { zod } from '../../src/lib/schema';
 
-const adapterSchema = z.object({
-  nickname: z.string().min(1, '이름을 입력해 주세요.'),
-  note: z.string(),
-  amount: z.string(),
-  role: z.string(),
-  agreed: z.boolean(),
-  notifications: z.boolean(),
+const adapterSchema = zod.object({
+  nickname: zod.string().min(1, '이름을 입력해 주세요.'),
+  note: zod.string(),
+  amount: zod.string(),
+  role: zod.string(),
+  agreed: zod.boolean(),
+  notifications: zod.boolean(),
 });
 const TEST_FORM_ID = 'adapter-test-form';
 const ROLE_OPTIONS: readonly SelectOption[] = [
@@ -282,3 +283,83 @@ test('disables the submit button and blocks duplicate submission while pending',
   expect(submitButton.disabled).toBe(false);
   expect(submitButton.textContent).toBe('저장');
 });
+
+const ValidationHarness = (): JSX.Element => {
+  const validate = useValidation('simple-validation');
+  const missingRef = useRef<HTMLInputElement>(null);
+  const hiddenRef = useRef<HTMLInputElement>(null);
+  const disabledRef = useRef<HTMLInputElement>(null);
+  const validRef = useRef<HTMLInputElement>(null);
+  return (
+    <form id="simple-validation">
+      <input ref={hiddenRef} hidden aria-invalid="true" />
+      <input ref={disabledRef} disabled aria-invalid="true" />
+      <input ref={validRef} id="first-enabled" aria-invalid="true" />
+      <button
+        type="button"
+        onClick={() => {
+          if (!validate(true, '통과한 필드', validRef)) return;
+          if (!validate(false, '숨김', hiddenRef)) return;
+          if (!validate(false, '비활성', disabledRef)) return;
+          validate(false, '', validRef);
+        }}
+      >
+        지정
+      </button>
+      <button type="button" onClick={() => validate(false, '오류 대상')}>
+        기본
+      </button>
+      <button type="button" onClick={() => validate(false, '연결되지 않은 값', missingRef)}>
+        없음
+      </button>
+      <button type="button" onClick={() => validate(false, '비활성 값', disabledRef)}>
+        비활성
+      </button>
+    </form>
+  );
+};
+
+test.each([0, 1])(
+  'skips hidden and disabled checks and restores focus for explicit and implicit targets (%i)',
+  async (index) => {
+    act(() =>
+      root.render(
+        <ValidationHost>
+          <ValidationHarness />
+        </ValidationHost>,
+      ),
+    );
+    act(() => container.querySelectorAll('button')[index].click());
+    const alert = container.querySelector('dialog[open]');
+    expect(alert?.textContent).toContain(index ? '오류 대상' : '입력한 내용을 확인해 주세요.');
+    expect(alert?.textContent).not.toMatch(/숨김|비활성|통과한 필드/);
+    act(() => alert?.querySelector('button')?.click());
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe('first-enabled'));
+  },
+);
+
+test.each([
+  [2, '연결되지 않은 값'],
+  [3, '비활성 값'],
+] as const)(
+  'announces the only error without redirecting a missing or unusable target (%i)',
+  async (index, message) => {
+    act(() =>
+      root.render(
+        <ValidationHost>
+          <ValidationHarness />
+        </ValidationHost>,
+      ),
+    );
+    const unrelated = findNode<HTMLInputElement>('#first-enabled');
+    const focus = vi.spyOn(unrelated, 'focus');
+    await act(async () => {
+      container.querySelectorAll('button')[index].click();
+    });
+    const alert = findNode<HTMLDialogElement>('dialog[open]');
+    expect(alert.textContent).toContain(message);
+    act(() => alert.querySelector('button')?.click());
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    expect(focus).not.toHaveBeenCalled();
+  },
+);

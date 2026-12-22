@@ -5,7 +5,12 @@
  * 설명: 문자열 후보 필드를 Showcase 콤보박스에 연결하는 폼 어댑터
  */
 
-import { firstFieldError, useFieldContext } from '@myweb/ui/form';
+import {
+  firstFieldError,
+  useFieldContext,
+  useValidationDescription,
+  validationDescriptionContext,
+} from '@myweb/ui/form';
 import type { JSX, Ref } from 'react';
 import { Combobox } from '../../components/Combobox';
 
@@ -44,6 +49,7 @@ const FormCombobox = ({ ref, ...props }: FormComboboxProps): JSX.Element => {
   const field = useFieldContext<string>();
 
   /* 4. 커스텀 훅 ================================================================================================================== */
+  const fieldValidation = useValidationDescription(field);
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -51,20 +57,22 @@ const FormCombobox = ({ ref, ...props }: FormComboboxProps): JSX.Element => {
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <Combobox
-      id={props.id}
-      name={field.name}
-      aria-describedby={props['aria-describedby']}
-      ref={ref}
-      label={props.label}
-      placeholder={props.placeholder}
-      options={props.options}
-      disabled={props.disabled}
-      value={field.state.value}
-      error={firstFieldError(field.state.meta.errors) ?? props.serverError}
-      onValueChange={field.handleChange}
-      onBlur={field.handleBlur}
-    />
+    <validationDescriptionContext.Provider value={fieldValidation.isDescriptionOnly}>
+      <Combobox
+        id={props.id}
+        name={field.name}
+        aria-describedby={props['aria-describedby']}
+        ref={ref}
+        label={props.label}
+        placeholder={props.placeholder}
+        options={props.options}
+        disabled={props.disabled}
+        value={field.state.value}
+        error={firstFieldError(field.state.meta.errors) ?? props.serverError}
+        onValueChange={field.handleChange}
+        onBlur={fieldValidation.onBlur}
+      />
+    </validationDescriptionContext.Provider>
   );
 };
 

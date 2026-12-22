@@ -6,22 +6,14 @@
  */
 
 import { Button } from '@myweb/ui/Button';
-import { focusInvalidField } from '@myweb/ui/form';
+import { firstFieldError, focusInvalidField, submitAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
+import { useRef } from 'react';
 import { useImmer } from 'use-immer';
 import { useAppForm } from '../../lib/form/useAppForm';
-import { z } from '../../lib/schema';
+import { taskValidation } from './taskValidation';
 
 const TASK_FORM_ID = 'doc-task-form';
-const taskSchema = z.object({
-  title: z
-    .string()
-    .check(
-      z.trim(),
-      z.minLength(1, '업무 이름을 입력해 주세요.'),
-      z.maxLength(100, '업무 이름은 100자 이하여야 합니다.'),
-    ),
-});
 
 /** 업무 폼 값 계약 */
 interface TaskFormValues {
@@ -52,14 +44,21 @@ const AppFormDocs = (): JSX.Element => {
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [taskList, updateTaskList] = useImmer<TaskRow[]>(INITIAL_TASK_LIST.map((row) => ({ ...row })));
+  const titleRef = useRef<HTMLInputElement>(null);
+  const validate = useValidation(TASK_FORM_ID);
   const form = useAppForm({
+    formId: TASK_FORM_ID,
     defaultValues: INITIAL_FORM_VALUES,
-    validators: { onSubmit: taskSchema },
+    validators: { onSubmit: taskValidation },
     /** @description 첫 오류 필드로 포커스 이동 */
-    onSubmitInvalid: () => focusInvalidField(TASK_FORM_ID),
+    onSubmitInvalid: ({ formApi }) => {
+      const titleIssue = firstFieldError(formApi.getFieldMeta('title')?.errors ?? []);
+      if (!validate(titleIssue === undefined, titleIssue, titleRef)) return;
+      focusInvalidField(TASK_FORM_ID);
+    },
     /** @description Zod 검사 뒤 안정 ID를 가진 목록에 새 업무 추가 */
     onSubmit: ({ value, formApi }) => {
-      const parsedValue = taskSchema.parse(value);
+      const parsedValue = taskValidation.parse(value);
       updateTaskList((draft) => {
         draft.push({ id: crypto.randomUUID(), title: parsedValue.title });
       });
@@ -95,13 +94,13 @@ const AppFormDocs = (): JSX.Element => {
           onSubmit={(event) => {
             event.preventDefault();
             if (form.state.isSubmitting) return;
-            void form.handleSubmit();
+            void submitAppForm(form);
           }}
           className="flex flex-wrap items-end gap-2"
         >
           <div className="min-w-[14rem] flex-1">
             <form.AppField name="title">
-              {(field) => <field.Input id="doc-task-title" label="새 업무 이름" maxLength={100} />}
+              {(field) => <field.Input id="doc-task-title" ref={titleRef} label="새 업무 이름" maxLength={100} />}
             </form.AppField>
           </div>
           <form.SubmitButton label="목록에 추가" pendingLabel="추가 중…" />

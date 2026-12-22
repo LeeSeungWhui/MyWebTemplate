@@ -5,32 +5,29 @@
  * 설명: 업무 쓰기 이후 목록·요약·상세 조회 동기화
  */
 
+import { GET_STATS, GET_TASK, LIST_TASKS } from '../../features/tasks/taskOperations';
 import type { ApiRouteContext } from '../../lib/api/client';
-import {
-  dataTemplateStatsApiV1DashboardStatsGetQueryKey,
-  getDataTemplateDetailApiV1DashboardDataIdGetQueryKey,
-  listDataTemplatesApiV1DashboardGetQueryKey,
-} from '../../lib/api/generated/@tanstack/react-query.gen';
+import { queryKey } from '../../lib/api/queryKey';
 
 /**
  * @description 모든 필터 목록과 통계, 변경된 ID의 상세 쿼리만 무효화
  * @param context - 라우터 API·캐시 문맥
- * @param dataId - 변경된 업무 식별자
+ * @param dataNo - 변경된 업무 식별자
  * @returns 없음
  * @throws 없음
  */
-const refreshTaskQueries = async (context: ApiRouteContext, dataId?: number): Promise<void> => {
-  const { apiClient, queryClient } = context;
+const refreshTaskQueries = async (context: ApiRouteContext, dataNo?: number): Promise<void> => {
+  const { queryClient } = context;
   await queryClient.invalidateQueries({
-    queryKey: listDataTemplatesApiV1DashboardGetQueryKey({ client: apiClient }),
+    queryKey: queryKey(LIST_TASKS),
   });
   await queryClient.invalidateQueries({
-    queryKey: dataTemplateStatsApiV1DashboardStatsGetQueryKey({ client: apiClient }),
+    queryKey: queryKey(GET_STATS),
     exact: true,
   });
-  if (dataId === undefined) return;
+  if (dataNo === undefined) return;
   await queryClient.invalidateQueries({
-    queryKey: getDataTemplateDetailApiV1DashboardDataIdGetQueryKey({ client: apiClient, path: { dataId } }),
+    queryKey: queryKey(GET_TASK, { path: { dataNo } }),
     exact: true,
   });
 };

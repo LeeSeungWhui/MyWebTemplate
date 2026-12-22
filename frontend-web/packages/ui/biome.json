@@ -1,14 +1,6 @@
 {
   "files": {
-    "includes": [
-      "**",
-      "!!dist",
-      "!!.output",
-      "!!.nitro",
-      "!!.tanstack",
-      "!!src/lib/api/generated",
-      "!!src/routeTree.gen.ts"
-    ]
+    "includes": ["**", "!!dist", "!!.output", "!!.nitro", "!!.tanstack", "!!src/routeTree.gen.ts"]
   },
   "formatter": {
     "indentStyle": "space",

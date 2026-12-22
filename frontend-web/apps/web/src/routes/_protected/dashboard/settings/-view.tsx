@@ -56,13 +56,13 @@ const SettingsView = ({ context, tab }: SettingsViewProps): JSX.Element => {
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <main id="main-content" tabIndex={-1} className="w-full min-w-0 max-w-content space-y-6 py-8 desktop:py-12">
-      <div className="space-y-2">
-        <p className="text-sm font-semibold text-accent">작업 공간</p>
-        <h1 className="text-title font-semibold">설정</h1>
-        <p className="text-muted wrap-break-word break-keep">계정 정보, 알림, 비밀번호를 관리하세요.</p>
-      </div>
-      <nav aria-label="설정 탭" className="flex flex-wrap gap-1 border-b border-line">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="w-full min-w-0 max-w-content space-y-5 py-4 tablet:space-y-6 tablet:py-6 desktop:py-8"
+    >
+      <h1 className="text-heading font-bold desktop:text-[1.875rem] desktop:leading-10">설정</h1>
+      <nav aria-label="설정 탭" className="flex max-w-[38rem] flex-wrap gap-1 border-b border-line">
         {settingsTabList.map((settingsTabItem) => (
           <Link
             key={settingsTabItem.tab}
@@ -76,11 +76,11 @@ const SettingsView = ({ context, tab }: SettingsViewProps): JSX.Element => {
           </Link>
         ))}
       </nav>
-      <section aria-label="선택한 설정" className={`max-w-[33.75rem] p-4 tablet:p-6 ${surfaceClassName}`}>
+      <section aria-label="선택한 설정" className={`grid max-w-[38rem] gap-4 p-4 tablet:p-6 ${surfaceClassName}`}>
         {tab === 'security' ? (
           <PasswordSettings context={context} />
         ) : (
-          <ProfileSettings key={tab} context={context} isNotifications={tab === 'notifications'} />
+          <ProfileSettings key={tab} isNotifications={tab === 'notifications'} />
         )}
       </section>
     </main>

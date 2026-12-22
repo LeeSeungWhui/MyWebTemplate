@@ -10,6 +10,7 @@ import pytest
 from db_support import connectPg
 
 from conftest import pgAppSettings, pgTestSettings
+from db.metadata import metadata
 
 pytestmark = pytest.mark.backend_integration
 
@@ -140,7 +141,7 @@ def testAppRoleCannotRunDdlAndCanUseEveryMigratedTableAndSequence():
                   FROM PG_CLASS AS C JOIN PG_NAMESPACE AS N ON C.RELNAMESPACE = N.OID
                  WHERE N.NSPNAME = 'public' AND C.RELKIND = 'r' AND C.RELNAME <> 'alembic_version'
             """)
-            assert len(tables) == 16
+            assert {table["relname"] for table in tables} == set(metadata.tables) - {"alembic_version"}
             assert {"t_hop_nonce", "t_rate_limit", "t_refresh_grace", "t_bff_session", "t_bff_session_revocation"} <= {
                 table["relname"] for table in tables
             }
@@ -160,11 +161,22 @@ def testAppRoleCannotRunDdlAndCanUseEveryMigratedTableAndSequence():
                     is False
                 )
             sequences = await appConnection.fetch("""
-                SELECT C.OID
-                  FROM PG_CLASS AS C JOIN PG_NAMESPACE AS N ON C.RELNAMESPACE = N.OID
+                SELECT C.OID, T.RELNAME, A.ATTNAME
+                  FROM PG_CLASS AS C
+                  JOIN PG_NAMESPACE AS N ON C.RELNAMESPACE = N.OID
+             LEFT JOIN PG_DEPEND AS D ON D.CLASSID = 'pg_class'::REGCLASS AND D.OBJID = C.OID
+                   AND D.REFCLASSID = 'pg_class'::REGCLASS AND D.DEPTYPE IN ('a', 'i')
+             LEFT JOIN PG_CLASS AS T ON T.OID = D.REFOBJID AND T.RELNAMESPACE = N.OID
+             LEFT JOIN PG_ATTRIBUTE AS A ON A.ATTRELID = T.OID AND A.ATTNUM = D.REFOBJSUBID
                  WHERE N.NSPNAME = 'public' AND C.RELKIND = 'S'
             """)
-            assert len(sequences) == 6
+            expectedOwners = {
+                (table.name, column.name)
+                for table in metadata.tables.values()
+                if (column := table.autoincrement_column) is not None
+            }
+            assert {(row["relname"], row["attname"]) for row in sequences} == expectedOwners
+            assert len(sequences) == len(expectedOwners)
             for sequence in sequences:
                 for privilege in ("SELECT", "USAGE"):
                     assert await appConnection.fetchval(
