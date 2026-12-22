@@ -5,7 +5,7 @@ window.HWI_SPEC_NAV = {
   "title": "기획 · 설계 포털",
   "slug": "mywebtemplate",
   "updated": "2026-12-22",
-  "status": "draft",
+  "status": "approved",
   "requireAuth": false,
   "tabs": [
     {
@@ -21,7 +21,7 @@ window.HWI_SPEC_NAV = {
         {"file": "showcase.html", "label": "공개 랜딩 · Showcase 앱"},
         {"file": "app.html", "label": "Expo 앱 (V2-016)"},
         {"file": "v2-029.html", "label": "V2-029 · 첫 오류 안내"},
-        {"file": "v2-030.html", "label": "V2-030 · 서버 계약 비교"},
+        {"file": "v2-030.html", "label": "V2-030 · Backend DTO 제거"},
         {"file": "v2-031.html", "label": "V2-031 · 비품 수기 작성"},
         {"file": "qa-prove.html", "label": "QA · Prove 기준"},
         {"file": "roadmap-ops.html", "label": "품질 · 남은 과제 · 운영 전환"}
@@ -34,6 +34,7 @@ window.HWI_SPEC_NAV = {
       "title": "2. 기술설계",
       "pages": [
         {"file": "index.html", "label": "아키텍처 & 공통 규약"},
+        {"file": "structure.html", "label": "코드 구조 · 레이어"},
         {"file": "decisions.html", "label": "버전 · 어댑터 결정"},
         {"file": "database.html", "label": "DB / ERD 명세"},
         {"file": "shared-backend.html", "label": "백엔드 공통 함수 카탈로그"},

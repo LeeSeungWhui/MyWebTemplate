@@ -34,7 +34,7 @@
           <strong>목표:</strong> “처음 보는 개발자가 새 업무를 화면부터 SQL까지 직접 작성하고 다음 필드를 다시 찾아 고칠 수 있는지 검증한다. 처음 여는 비용과 이후 필드 한 개의 비용을 분리한다.”
         </div>
         <div class="callout warn">
-          <strong>순서:</strong> “A: 네 입력 완성 → 지문 고정 → B: 메모 한 칸만 추가”. V2-031은 제품 본체가 아니라 “029 직후 동결본”의 <strong>독립 사본</strong>에서 Web+Backend 비품(‘비품’, 회원 전용) 기능 5개 작업을 수기로 작성한다. <code>030</code>의 판정·독립 Check·사용자 확인이 선행한다. “A를 동결하기 전에 B를 작성하지 않는다.”
+          <strong>순서:</strong> “A: 네 입력 완성 → 지문 고정 → B: 메모 한 칸만 추가”. V2-031은 제품 본체가 아니라 “030 직후 동결본”의 <strong>독립 사본</strong>에서 Web+Backend 비품(‘비품’, 회원 전용) 기능 5개 작업을 수기로 작성한다. <code>030</code> 완료·독립 Check·사용자 확인이 선행한다. “A를 동결하기 전에 B를 작성하지 않는다.”
         </div>
         <div class="table-wrap">
           <table>
@@ -48,11 +48,11 @@
               </tr>
               <tr>
                 <td>제외 (Out)</td>
-                <td>제품 원본, App, Showcase, 기존 40쌍, 017~023/030 사본, SDK, DTO, 전송 타입, 스펙 사본, 필드 레지스트리, 범용 CRUD, 코드 생성기, 업그레이드, 배포.</td>
+                <td>제품 원본, App, Showcase, 기존 40쌍, 017~023, SDK, DTO, 전송 타입, 스펙 사본, 필드 레지스트리, 범용 CRUD, 코드 생성기, 업그레이드, 배포.</td>
               </tr>
               <tr>
                 <td>사전 조건</td>
-                <td>030 판정 + 독립 Check + 사용자 확인 + 최신 진입 판정. 그 다음 “029 직후 동결본”의 새 사본을 만든다. A 동결 전 B 작성 금지. 고정 픽스처: 갑 0→6행(크기 5), 을 1행, 동률, 한글, <code>%</code>·<code>_</code>, 수량 0과 9999.</td>
+                <td>030 완료 + 독립 Check + 사용자 확인 + 최신 진입 판정. 그 다음 “030 직후 동결본”의 새 사본을 만든다. A 동결 전 B 작성 금지. 고정 픽스처: 갑 0→6행(크기 5), 을 1행, 동률, 한글, <code>%</code>·<code>_</code>, 수량 0과 9999.</td>
               </tr>
               <tr>
                 <td>Web 파일 (구조)</td>
@@ -64,11 +64,11 @@
               </tr>
               <tr>
                 <td>공유 입력 경계 (A 선행)</td>
-                <td><code>backend/lib/JsonPayloadRoute.py</code>에 <code>readJsonObject</code>를 구현하고 사본의 프로필 §3에 등록한다(기존 DTO 경로 불변). 비용은 최초→A에서 계산한다. <code>FASTAPI-BE-011</code>은 리더가 있으면 통과, <code>await request.json()</code> 대체 시 실패해야 한다. <code>FASTAPI-BE-048</code>: 공유 호출 + 직접 파싱 혼용은 결과와 무관하게 거절. 두 검사 전에는 비품 쓰기 금지. 공유 변경이 필요하면 정지 후 승인.</td>
+                <td>V2-030이 제품에 도입한 <code>readJsonObject</code>를 그대로 사용한다. 새 리더를 만들거나 바꾸지 않는다. <code>FASTAPI-BE-011</code>은 공용 호출이면 통과, <code>await request.json()</code>이면 실패해야 한다. 공용 변경이 필요하면 정지 후 승인.</td>
               </tr>
               <tr>
                 <td>공유 리더 규칙</td>
-                <td>인증 → JSON 미디어 타입 → UTF-8 1회 읽기. 누적 상한 <strong>1 MiB (1,048,576바이트 포함, 초과 413)</strong>이며 길이 헤더가 없어도 즉시 413. 빈 본문, 잘못된 인코딩/JSON, 중복 키, 비객체, 비유한 숫자(<code>1e999</code> 포함) → 안전한 422(입력 에코 없음). 삭제는 기존 빈 요청 검사를 사용한다. 공유 부분은 JSON 객체까지만 책임지고 필드 규칙은 비품 코드가 소유한다.</td>
+                <td>공용 리더 규칙은 <a href="./v2-030.html#input">V2-030 §3</a>을 따른다. 필드 규칙은 비품 코드가 소유한다.</td>
               </tr>
             </tbody>
           </table>
@@ -115,7 +115,7 @@
           <li>메뉴 ‘비품’ → <code>/dashboard/assets</code>, 서버 <code>/api/v1/assets</code>. 새 Router만 <code>include_in_schema=False</code>이며 운영 스펙 공개 수는 <strong>40을 유지</strong>하고 정확히 5쌍이 추가된다. <code>include_in_schema=False</code>는 접근 제어가 아니다.</li>
           <li><code>assetId</code>: 1~9007199254740991의 10진 정수. 부호·소수·빈 값 금지. <code>{dataNo}</code>와 혼용하지 않는다.</li>
           <li>쿼리: <code>page</code> 기본 1, 1~100000; <code>size</code> 기본 20, 1~50; <code>q</code> trim 0~100; <code>assetSt</code> 미지정·<code>active</code>·<code>inactive</code>; <code>sort</code> <code>insert_dt_desc</code>(기본)·<code>insert_dt_asc</code>·<code>asset_nm_asc</code>·<code>asset_nm_desc</code>. 소유 비품명이나 위치에 대한 대소문자 무시 리터럴 일치이며 <code>%</code>·<code>_</code>는 리터럴이다. 동률 타이브레이크 <code>ASSET_ID DESC</code>. count와 목록은 같은 조건을 공유한다.</li>
-          <li>BFF: 중복/알 수 없는 쿼리·경로·메서드 → <code>400</code>/<code>404</code>/<code>405</code>. 서버: 입력 <code>422 ASSET_422_INVALID_INPUT</code>, 인증 <code>401</code>, 미존재·타인 소유 <code>404 ASSET_404_NOT_FOUND</code>, 미디어 타입 또는 삭제 본문 <code>415</code>. 응답 <code>no-store</code>.</li>
+          <li>BFF: 중복/알 수 없는 쿼리·경로·메서드 → <code>400</code>/<code>404</code>/<code>405</code>. 서버: 입력 <code>422 ASSET_422_INVALID_INPUT</code>, 인증 <code>401</code>, 미존재·타인 소유 <code>404 ASSET_404_NOT_FOUND</code>, 직접 API의 잘못된 매체형 <code>422</code>(BFF는 <code>415</code>), 삭제 본문 <code>415</code>. 응답 <code>no-store</code>.</li>
         </ul>
       </section>
 
@@ -244,7 +244,7 @@
             <tbody>
               <tr>
                 <td>경계 벡터</td>
-                <td>본문 1,048,575 / 1,048,576 / 1,048,577바이트(길이 헤더 있음/없음, 청크 포함; 무인증 손상 JSON은 401 우선). 잘못된 매체형·삭제 본문은 415, 중복 키·배열·깨진 UTF-8·최상위 비객체·중첩 <code>1e999</code>는 422(업무 호출 0). <code>assetId</code> 1·최대 안전 정수, 0·음수·소수·누락·초과·<code>{dataNo}</code> 혼용. <code>page</code> 1/100000과 바깥값 0/100001, <code>size</code> 1/50과 바깥값 0/51, <code>q</code> 0/1/100/101, 리터럴 <code>%</code>·<code>_</code>, 미지원 상태/정렬. 비품명 0/1/100/101, 위치 0/1/200/201, 수량 -1/0/9999/10000·소수·불리언·숫자 문자열·빈 값. 메모 생략/null/빈 값/공백/499/500/501·보충 평면 포함 500자·trim 후 500자·내부 개행·U+0085·U+FEFF·NUL·고립 surrogate·숫자. 읽기 전용·소유자·추가 키·다른 작업 키.</td>
+                <td>본문 1,048,575 / 1,048,576 / 1,048,577바이트(길이 헤더 있음/없음, 청크 포함; 무인증 손상 JSON은 401 우선). 잘못된 매체형은 422, 삭제 본문은 415, 중복 키·배열·깨진 UTF-8·최상위 비객체·중첩 <code>1e999</code>는 422(업무 호출 0). <code>assetId</code> 1·최대 안전 정수, 0·음수·소수·누락·초과·<code>{dataNo}</code> 혼용. <code>page</code> 1/100000과 바깥값 0/100001, <code>size</code> 1/50과 바깥값 0/51, <code>q</code> 0/1/100/101, 리터럴 <code>%</code>·<code>_</code>, 미지원 상태/정렬. 비품명 0/1/100/101, 위치 0/1/200/201, 수량 -1/0/9999/10000·소수·불리언·숫자 문자열·빈 값. 메모 생략/null/빈 값/공백/499/500/501·보충 평면 포함 500자·trim 후 500자·내부 개행·U+0085·U+FEFF·NUL·고립 surrogate·숫자. 읽기 전용·소유자·추가 키·다른 작업 키.</td>
               </tr>
               <tr>
                 <td>등록 재생·전환 벡터</td>

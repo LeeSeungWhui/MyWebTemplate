@@ -15,9 +15,9 @@
       <div class="page-head">
         <div>
           <h1>MyWebTemplate 전체 개요</h1>
-          <p class="page-sub">TanStack Start + FastAPI + PostgreSQL 17 기반 3계층 템플릿(Backend · Core Web/Showcase · Expo App) 정본 기획·설계 포털 (V2-028 현행 · V2-029~031 계획 반영, 최종 확인 대기)</p>
+          <p class="page-sub">TanStack Start + FastAPI + PostgreSQL 17 기반 3계층 템플릿(Backend · Core Web/Showcase · Expo App) 정본 기획·설계 포털 (V2-028 현행 · V2-029~031 계획 반영, 승인 완료)</p>
         </div>
-        <span class="status-badge" data-status="review">검토 완료 · 최종 확인 대기 · 47페이지</span>
+        <span class="status-badge" data-status="approved">승인 완료 · 48페이지</span>
       </div>
 
       <section class="spec-section">
@@ -64,7 +64,7 @@
           <a class="portal-card" href="./2-tech/index.html">
             <div class="card-kicker">TAB 02 · ARCHITECTURE</div>
             <h3>2. 기술설계</h3>
-            <p>v2 아키텍처, 버전·어댑터 결정, PostgreSQL 17 DB/ERD, 백엔드 공통 함수, 보안·세션, 개발 가이드, 배포 토폴로지</p>
+            <p>v2 아키텍처, 코드 구조·레이어, 버전·어댑터 결정, PostgreSQL 17 DB/ERD, 백엔드 공통 함수, 보안·세션, 개발 가이드, 배포 토폴로지</p>
           </a>
           <a class="portal-card" href="./3-api-impl/index.html">
             <div class="card-kicker">TAB 03 · BE WIRING</div>
@@ -156,9 +156,9 @@
               </tr>
               <tr>
                 <td><strong>V2-029 ~ V2-031</strong></td>
-                <td><a href="./1-plan/v2-029.html">V2-029 첫 오류 안내</a> · <a href="./1-plan/v2-030.html">V2-030 서버 비교</a> · <a href="./1-plan/v2-031.html">V2-031 비품 작성</a></td>
+                <td><a href="./1-plan/v2-029.html">V2-029 첫 오류 안내</a> · <a href="./1-plan/v2-030.html">V2-030 DTO 제거</a> · <a href="./1-plan/v2-031.html">V2-031 비품 작성</a></td>
                 <td><a href="./2-tech/shared-backend.html">공통 함수·게이트</a></td>
-                <td><a href="./3-api-impl/dashboard.html">Dashboard 계약 비교</a></td>
+                <td><a href="./3-api-impl/index.html">공개·내부 API 계약</a></td>
                 <td><a href="./4-screen/scr-04-tasks.html#scr-07">SCR-07</a> · <a href="./4-screen/scr-05-settings.html#scr-08">SCR-08</a></td>
                 <td><a href="./5-screen-impl/shared-ui.html">공유 폼 자산</a></td>
                 <td><span class="status-badge" data-status="draft">미착수 · 029 → 030 → 031</span></td>
@@ -171,7 +171,7 @@
       <section class="spec-section">
         <h2><span class="sec-num">3</span> 정본 체계 및 운영 원칙</h2>
         <div class="callout info">
-          <strong>Stage 2 작성 &amp; 상시 동기화:</strong> Stage 1의 1. 기획설계(11페이지)·4. 화면설계(8페이지)에 이어 Stage 2의 2. 기술설계(7)·3. API구현설계(8)·5. 화면구현설계(12) 본문까지 총 47페이지를 작성했다. 모든 페이지는 검토 상태이며, 이후 모든 코드 변경은 영향받는 포털 페이지(<code>docs/spec/</code>)를 같은 작업에서 함께 갱신한다.
+          <strong>Stage 2 작성 &amp; 상시 동기화:</strong> Stage 1의 1. 기획설계(11페이지)·4. 화면설계(8페이지)에 이어 Stage 2의 2. 기술설계(8)·3. API구현설계(8)·5. 화면구현설계(12) 본문까지 총 48페이지를 작성하고 포털 승인을 마쳤다. 이후 모든 코드 변경은 영향받는 포털 페이지(<code>docs/spec/</code>)를 같은 작업에서 함께 갱신한다.
         </div>
         <div class="table-wrap">
           <table>
@@ -187,12 +187,12 @@
           </table>
         </div>
         <div class="callout warn">
-          <strong>발행 게이트:</strong> <code>nav.js</code>는 <code>status: "draft"</code>, <code>requireAuth: true</code>다. 승인 전 <code>publish_spec.py --dry-run --allow-draft</code>까지만 허용하며, 실제 배포는 메인 작업과 별도 승인이 필요하다. 템플릿 샘플 파일·템플릿 예시 표식·깨진 내부 링크는 발행 차단 대상이다.
+          <strong>발행 상태:</strong> <code>nav.js</code>는 <code>status: "approved"</code>, <code>requireAuth: false</code>다. <code>X-Robots-Tag: noindex, nofollow</code>로 검색 색인만 막는다(접근 제어가 아니다). <code>requireAuth: true</code>와 nginx Basic Auth는 별도 요청 시 적용한다. 발행은 메인 작업만 한다. 템플릿 샘플 파일·템플릿 예시 표식·깨진 내부 링크는 발행 차단 대상이다.
         </div>
         <ul>
           <li>Stage 1 본문: <a href="./1-plan/index.html">1. 기획설계</a> 11페이지 · <a href="./4-screen/index.html">4. 화면설계</a> 8페이지 (총 28화면/상태).</li>
-          <li>Stage 2 본문: <a href="./2-tech/index.html">2. 기술설계</a> 7페이지 · <a href="./3-api-impl/index.html">3. API구현설계</a> 8페이지 · <a href="./5-screen-impl/index.html">5. 화면구현설계</a> 12페이지 (기술·API·화면구현 와이어링, 총 47페이지).</li>
-          <li>Stage 2 신규/확장 페이지: <a href="./2-tech/decisions.html">decisions</a>, <a href="./2-tech/database.html">database</a>, <a href="./2-tech/shared-backend.html">shared-backend</a>, <a href="./2-tech/security-session.html">security-session</a>, <a href="./2-tech/dev-guide.html">dev-guide</a>, <a href="./2-tech/ops-deploy.html">ops-deploy</a>, <a href="./3-api-impl/web-bff.html">web-bff</a>, <a href="./3-api-impl/app-client.html">app-client</a>, <a href="./5-screen-impl/shared-ui.html">shared-ui</a>, <a href="./5-screen-impl/web-runtime.html">web-runtime</a>, <a href="./5-screen-impl/showcase-assets.html">showcase-assets</a>, <a href="./5-screen-impl/app-assets.html">app-assets</a>, <a href="./5-screen-impl/app.html">5-screen-impl/app</a>.</li>
+          <li>Stage 2 본문: <a href="./2-tech/index.html">2. 기술설계</a> 8페이지 · <a href="./3-api-impl/index.html">3. API구현설계</a> 8페이지 · <a href="./5-screen-impl/index.html">5. 화면구현설계</a> 12페이지 (기술·API·화면구현 와이어링, 총 48페이지).</li>
+          <li>Stage 2 신규/확장 페이지: <a href="./2-tech/structure.html">structure</a>, <a href="./2-tech/decisions.html">decisions</a>, <a href="./2-tech/database.html">database</a>, <a href="./2-tech/shared-backend.html">shared-backend</a>, <a href="./2-tech/security-session.html">security-session</a>, <a href="./2-tech/dev-guide.html">dev-guide</a>, <a href="./2-tech/ops-deploy.html">ops-deploy</a>, <a href="./3-api-impl/web-bff.html">web-bff</a>, <a href="./3-api-impl/app-client.html">app-client</a>, <a href="./5-screen-impl/shared-ui.html">shared-ui</a>, <a href="./5-screen-impl/web-runtime.html">web-runtime</a>, <a href="./5-screen-impl/showcase-assets.html">showcase-assets</a>, <a href="./5-screen-impl/app-assets.html">app-assets</a>, <a href="./5-screen-impl/app.html">5-screen-impl/app</a>.</li>
           <li>규칙 게이트(<code>hwi-rule-gate</code>)와 컬럼명 검사기(<code>scripts/cli/check_column_identity.py</code>), 수기 API 검사기(<code>scripts/cli/check_manual_api.py</code>)를 함께 사용한다.</li>
         </ul>
       </section>

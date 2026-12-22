@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>코드 구조 · 레이어 — 2. 기술설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="2-tech">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>코드 구조 · 레이어 (BE · Web · App)</h1>
+          <p class="page-sub">세 계층의 폴더 책임과 import 방향. 파일 전체 목록이 아니라 새 코드를 어디에 둘지 정하는 기준이다.</p>
+        </div>
+        <span class="status-badge" data-status="approved">승인 완료</span>
+      </div>
+
+      <section class="spec-section" id="repo">
+        <h2><span class="sec-num">1</span> 저장소 한눈에</h2>
+        <pre><code>MyWebTemplate/
+├─ backend/            FastAPI 공개 API + 내부 세션 리스너
+├─ frontend-web/       pnpm 워크스페이스: Core · Showcase · 공유 UI
+├─ frontend-app/       Expo 앱 (독립 설치 · 잠금 파일)
+├─ deploy/             env · nginx · systemd 예시
+├─ scripts/cli/        검사기 · 로컬 실행 · 시드
+├─ docs/               spec 포털 · 규칙 프로필 · 서명 벡터
+├─ .github/workflows/  backend.yml · frontend-web.yml
+├─ env.sh              도구 경로 (명령 전에 source)
+├─ setup.sh            로컬 설치 (local_dev.py setup)
+└─ dev.sh              로컬 실행 (local_dev.py dev)</code></pre>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">경로</th><th class="col-l">책임</th><th>함께 볼 문서</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>backend/</code></td>
+                <td>FastAPI 공개 API와 내부 세션 리스너, 업무 규칙·SQL·계약 테스트</td>
+                <td><a href="#backend">Backend 레이어</a></td>
+              </tr>
+              <tr>
+                <td><code>frontend-web/</code></td>
+                <td>Core·Showcase·공유 UI를 담은 pnpm 워크스페이스</td>
+                <td><a href="#web">Frontend Web 모노레포</a></td>
+              </tr>
+              <tr>
+                <td><code>frontend-app/</code></td>
+                <td>Expo SDK 58 앱, 독립 설치와 잠금 파일</td>
+                <td><a href="#app">Frontend App</a></td>
+              </tr>
+              <tr>
+                <td><code>deploy/</code></td>
+                <td>env·nginx·systemd 예시와 배포 경계</td>
+                <td><a href="./ops-deploy.html#topology">운영 · 배포 토폴로지</a></td>
+              </tr>
+              <tr>
+                <td><code>scripts/cli/</code></td>
+                <td>검사기·로컬 실행·시드</td>
+                <td><a href="./dev-guide.html#commands">검증 · 규칙 프리셋 명령</a></td>
+              </tr>
+              <tr>
+                <td><code>docs/</code></td>
+                <td>spec 포털·규칙 프로필·서명 벡터. <code>docs/contracts/hop-signature-v1-vectors.json</code>은 Backend·Web 테스트가 함께 읽는다.</td>
+                <td><a href="../index.html">포털 개요</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout info">
+          <strong>세 계층 공유 파일:</strong> <code>frontend-web/project.json</code>의 이름·주소를 Web(<code>project.ts</code>), Backend(<code>lib/Project.py</code>), App(<code>app.config.ts</code>)이 함께 읽는다. API만 따로 배포하면 <code>MYWEB_PROJECT_FILE</code>로 사본을 지정한다.
+        </div>
+      </section>
+
+      <section class="spec-section" id="backend">
+        <h2><span class="sec-num">2</span> Backend 레이어</h2>
+        <pre><code>backend/
+├─ server.py           공개 앱: 미들웨어 · 라우터 자동 등록
+├─ run.py · run.sh     로컬 실행 진입점
+├─ router/             HTTP 경로 · 인증 · 입력 · 응답 봉투
+├─ service/            업무 규칙 · 소유자 조건 · 트랜잭션
+├─ query/              이름 붙은 SQL (.sql 9개 · 쿼리 90개)
+├─ dto/                요청 · 응답 모양 (Pydantic) · V2-030 폐기 예정
+├─ lib/                공통 모듈 23개
+├─ internal/           BFF 전용 세션 리스너 (별도 프로세스)
+├─ db/                 metadata · 대상 DB 보호 · 테스트 초기화
+├─ alembic/versions/   스키마 변경 이력 (0001~0003)
+└─ tests/              계약 · 서비스 · PG17 통합 테스트</code></pre>
+        <ol class="flow-steps">
+          <li><strong><code>server.py</code></strong> 라우터 자동 탐색 →</li>
+          <li><strong><code>router</code></strong> 인증·DTO 검증 →</li>
+          <li><strong><code>service</code></strong> 업무 판단 →</li>
+          <li><strong><code>query</code></strong> <code>Database</code>가 이름으로 SQL 실행 →</li>
+          <li><strong>응답</strong> <code>router</code>가 공통 봉투로 반환.</li>
+        </ol>
+        <p class="muted"><code>service/</code>는 <code>dto/</code>·FastAPI·<code>router/</code>를 import하지 않는다. 이 방향은 리뷰와 규칙으로 지킨다(규칙 게이트가 import 방향을 자동 차단하는 것은 아니다).</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">레이어</th><th class="col-l">맡는 일</th><th>불러도 되는 것</th><th>두지 않는 것</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>router/</code></td>
+                <td>HTTP 경로·인증·DTO 검증·응답 봉투</td>
+                <td><code>service</code>, <code>dto</code>, <code>lib</code> (예외: <code>SampleRouter</code>가 <code>AuthRouter</code> Origin 검사 공유)</td>
+                <td>SQL 실행, 업무 판단</td>
+              </tr>
+              <tr>
+                <td><code>service/</code></td>
+                <td>업무 규칙·소유자 조건·트랜잭션</td>
+                <td><code>lib</code>, 이름 붙은 <code>query</code></td>
+                <td><code>dto</code>·FastAPI·<code>router</code> import</td>
+              </tr>
+              <tr>
+                <td><code>query/</code></td>
+                <td>이름 붙은 SQL 문</td>
+                <td>–</td>
+                <td>문자열로 조립한 SQL, 소유자 조건 누락</td>
+              </tr>
+              <tr>
+                <td><code>dto/</code> <span class="tag">V2-030 폐기 예정</span></td>
+                <td>요청·응답 스키마(Pydantic)</td>
+                <td><code>dto</code></td>
+                <td>업무 로직</td>
+              </tr>
+              <tr>
+                <td><code>lib/</code></td>
+                <td>DB·인증·보안·로깅 등 공통 모듈 23개</td>
+                <td><code>lib</code> (<code>dto</code>는 <code>JsonPayloadRoute</code>만)</td>
+                <td><code>service</code>·<code>router</code>·<code>internal</code> import</td>
+              </tr>
+              <tr>
+                <td><code>internal/</code></td>
+                <td>BFF 전용 세션 리스너</td>
+                <td><code>AuthService</code>, <code>lib</code>, <code>dto</code></td>
+                <td>공개 앱(<code>server.py</code>)에 등록</td>
+              </tr>
+              <tr>
+                <td><code>db/</code>, <code>alembic/</code></td>
+                <td>메타데이터·DB 보호·마이그레이션</td>
+                <td><code>lib</code> 설정·로거, <code>db</code></td>
+                <td>앱 시작 시 DDL</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout info">
+          <strong>목표 구조 (V2-030 이후, 현재 아님):</strong> <code>router</code>가 <code>lib/JsonPayloadRoute.py</code>의 <code>readJsonObject</code>로 입력을 검사하고 <code>service → query</code>를 거친 명시적 dict를 공통 봉투로 반환한다. <code>dto/</code>는 없다. 상세: <a href="../1-plan/v2-030.html">V2-030</a> · <a href="./decisions.html#dto-removal">DTO 제거 결정</a>.
+        </div>
+        <ul>
+          <li>세션·레이트리밋·멱등성처럼 상태를 다루는 <code>lib</code> 모듈도 이름 붙은 쿼리를 실행한다.</li>
+          <li>대시보드 쓰기는 응답 검증과 직렬화가 끝난 뒤 커밋한다(<code>dashboardWriteScope</code>).</li>
+          <li>새 라우터는 <code>router/</code>에 두면 등록된다. 샘플·트랜잭션 라우터만 실행 모드에 따라 빠진다(<code>backend/server.py:277-304</code>).</li>
+        </ul>
+        <p class="muted">관련: <a href="./shared-backend.html#module-index">공통 함수 카탈로그</a> · <a href="./database.html#queries">DB / ERD · 명명 쿼리</a> · <a href="./security-session.html#bff-session">보안 · 세션 · BFF 세션</a> · <a href="./dev-guide.html#add-domain">비즈니스 도메인 추가 가이드</a> · <a href="../3-api-impl/index.html#wiring-rules">와이어링 규칙</a>.</p>
+      </section>
+
+      <section class="spec-section" id="web">
+        <h2><span class="sec-num">3</span> Frontend Web 모노레포</h2>
+        <pre><code>frontend-web/
+├─ apps/web/src/           Core (로그인 · 대시보드 · 설정)
+│  ├─ routes/              화면 = index.tsx + -loader.ts + -view.tsx
+│  │  ├─ _protected/       로그인 필요한 화면과 공통 셸
+│  │  └─ api/bff.$.ts      BFF 단일 HTTP 진입점
+│  ├─ features/            업무별 작업 상수 · 검증 · 조각 화면
+│  ├─ lib/                 api 퍼사드 · 세션 신호 · 알림 · 테마
+│  ├─ server/              BFF 전송 · 허용목록 · 세션 · 보안 헤더
+│  └─ router.tsx · start.ts
+├─ apps/showcase/src/      별도 호스트 데모 (백엔드 없음)
+│  ├─ routes/ · features/{catalog,sample}/
+│  ├─ components/          데모 전용 컴포넌트 (controls/ 포함)
+│  ├─ fixtures/            정적 데이터
+│  └─ lib/form/ · server/  확장 폼 · 보안 헤더
+├─ packages/ui/src/        @myweb/ui: components · form · styles
+├─ packages/eslint-runner/ 공용 ESLint 실행기
+├─ tools/                  React Compiler 결과 검사
+├─ project.json · project.ts   공개 이름 · 주소
+└─ additional-pages.json   추가한 화면 등록</code></pre>
+        <ol class="flow-steps">
+          <li><strong><code>routes</code></strong> 로더와 화면이 작업 상수를 고른다.</li>
+          <li><strong><code>lib/api</code></strong> <code>Api.loadData</code>·<code>useGet</code>·<code>usePost</code>가 정책과 키를 적용한다.</li>
+          <li><strong><code>client.ts</code></strong> 브라우저는 <code>/api/bff</code>, SSR은 같은 프로세스로 보낸다.</li>
+          <li><strong><code>server</code></strong> 허용목록·세션 확인 후 API를 호출한다.</li>
+        </ol>
+        <div class="callout info">
+          <strong>작업 상수와 정책:</strong> <code>features/</code>는 작업 상수와 검증을 소유하고, <code>lib/api/index.ts</code>가 그것을 가져와 비공개 <code>OPERATION_POLICIES</code>에 등록한다. 그래서 이 두 폴더는 서로를 참조한다.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">규칙</th><th class="col-l">강제 수단</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>화면·로더는 <code>Api</code> 3메서드만 호출한다. <code>client.ts</code>에서는 타입만 가져온다</td><td>타입 <code>never</code> 가드 (<code>lib/api/index.ts:50-64</code>), apiBoundary 테스트, 규칙 게이트(RC-20·TS-03), 리뷰</td></tr>
+              <tr><td><code>fetch</code>는 <code>lib/api/client.ts</code>, <code>server/bffTransport.server.ts</code>, <code>server/sessionAuth.server.ts</code>에만 둔다</td><td>규칙 게이트(RC-20), 리뷰</td></tr>
+              <tr><td>브라우저 번들은 <code>server/**</code>, <code>*.server.*</code>를 포함할 수 없다. <code>lib</code>에서 넘어가는 곳은 <code>client.ts</code>와 <code>theme.ts</code>뿐이다</td><td>Vite <code>importProtection: error</code>, 규칙 게이트(TS-06)</td></tr>
+              <tr><td><code>createServerFn</code>을 쓰지 않는다</td><td>CI, <code>/_serverFn</code> 404</td></tr>
+              <tr><td>zod는 <code>lib/schema.ts</code>로만 가져오고, <code>.tsx</code>에서는 이름 붙은 검증 함수를 쓴다</td><td>ESLint</td></tr>
+              <tr><td><code>routeTree.gen.ts</code>는 손으로 고치지 않는다. 새 화면은 <code>additional-pages.json</code>에 등록한다</td><td><code>compiler:check</code> (등록·누락 화면 대조)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="grid-2">
+          <div class="info-box">
+            <h3>Showcase 격리</h3>
+            <p><code>fetch</code>, <code>lib/api</code>, <code>routes/api</code>가 없다(CI 차단). 데이터는 <code>fixtures/</code>와 메모리뿐이다. Core와 코드를 공유하는 통로는 <code>@myweb/ui</code>다.</p>
+          </div>
+          <div class="info-box">
+            <h3><code>@myweb/ui</code> 소유권</h3>
+            <p>두 앱이 함께 쓰는 화면 부품만 둔다. 앱 코드·네트워크·서버 함수를 모른다. <code>form/</code>이 <code>components/</code>를 쓰며 반대는 없다. <code>package.json</code>의 <code>exports</code> 경로로만 가져온다.</p>
+          </div>
+        </div>
+        <p class="muted">관련: <a href="../5-screen-impl/index.html#asset-catalogs">공통 자산 카탈로그</a> · <a href="../5-screen-impl/shared-ui.html#ui-components">@myweb/ui 컴포넌트</a> · <a href="../5-screen-impl/web-runtime.html#web-api-facade">Web API 퍼사드</a> · <a href="../5-screen-impl/web-runtime.html#web-server-modules">Web server 모듈</a> · <a href="../5-screen-impl/showcase-assets.html#showcase-isolation">Showcase 격리</a> · <a href="../3-api-impl/web-bff.html#bff-boundary">BFF 경계</a> · <a href="./dev-guide.html#add-page">페이지 추가 가이드</a>.</p>
+      </section>
+
+      <section class="spec-section" id="app">
+        <h2><span class="sec-num">4</span> Frontend App</h2>
+        <pre><code>frontend-app/
+├─ index.js · app.config.ts   진입점 · 이름과 주소 주입
+├─ src/
+│  ├─ App.tsx              내비게이션 · 세션 소유 · 테마
+│  ├─ Auth · Workspace · Tasks · Settings (.tsx)   제품 화면
+│  ├─ api/                 transport.ts(HTTP) · session.ts(15개 작업)
+│  ├─ model.ts             입력 검증 · 타입 · 표시 규칙
+│  ├─ hooks.ts             조회 · 제출 · 검증 훅
+│  ├─ ui.tsx               제품 화면용 UI와 색상
+│  ├─ runtime.ts           주소 · 전송 · 보안 저장소 연결
+│  ├─ Component.jsx · docs/        컴포넌트 카탈로그 화면
+│  ├─ lib/{component,dataset}/     카탈로그용 부품
+│  └─ common/{store,util}/         카탈로그 공용 상태 · 유틸
+└─ tests/                  Jest</code></pre>
+        <ul>
+          <li>제품 화면은 <code>ui.tsx</code>·<code>hooks.ts</code>·<code>model.ts</code>·<code>api/</code>·<code>runtime.ts</code>를 쓴다. <code>lib/</code>, <code>docs/</code>, <code>common/</code>은 카탈로그용이며, <code>App.tsx</code>만 카탈로그 화면과 <code>UiOverlay</code>를 연결한다.</li>
+          <li>HTTP는 <code>api/transport.ts</code>만 맡는다. <code>api/</code>는 화면을 import하지 않는다.</li>
+          <li><code>@myweb/ui</code>와 Web 코드를 가져오지 않는다. 공유하는 것은 <code>project.json</code>뿐이다.</li>
+        </ul>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">항목</th><th class="col-l">Web</th><th>App</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>API 경로</td><td><code>/api/bff</code> → 공개 API</td><td>공개 API <code>/api/v1</code> 직접</td></tr>
+              <tr><td>인증</td><td><code>__Host-sid</code> 쿠키</td><td>Bearer(access)는 메모리만, refresh는 네이티브+로그인 유지일 때만 기기 보안 저장소</td></tr>
+              <tr><td>렌더링</td><td>SSR + hydration</td><td>네이티브·웹은 미리보기</td></tr>
+              <tr><td>도구</td><td>TypeScript 7, Biome·ESLint, Vitest</td><td>TypeScript 6, oxlint, Jest</td></tr>
+              <tr><td>설치</td><td>pnpm 워크스페이스</td><td>별도 <code>pnpm-lock.yaml</code></td></tr>
+              <tr><td>규칙</td><td><code>tanstack-start-rule-preset</code></td><td>Web 프리셋 미적용</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">관련: <a href="../1-plan/app.html">App 기획</a> · <a href="../3-api-impl/app-client.html#app-client-boundary">App API 클라이언트 경계</a> · <a href="../5-screen-impl/app.html#app-files-gate">App 파일 게이트</a> · <a href="../5-screen-impl/app-assets.html#app-architecture-assets">App 자산 구조</a>.</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

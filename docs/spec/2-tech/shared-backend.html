@@ -17,7 +17,7 @@
           <h1>백엔드 공통 함수 카탈로그</h1>
           <p class="page-sub"><code>backend/lib/*</code> 모듈 23개, 공통 심볼, <code>ServiceError</code> 카탈로그, 공유 DTO. 모든 항목은 <span class="tag shared">shared</span> 자산이며 <code>3-api-impl</code> Wiring Map이 이 앵커를 참조한다.</p>
         </div>
-        <span class="status-badge" data-status="draft">Stage 2 검토중</span>
+        <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
 
       <section class="spec-section" id="module-index">
@@ -75,7 +75,7 @@
                 <td><code>JsonPayloadRoute</code> <span class="tag shared">shared</span><br/>class <code>JsonPayloadRequest</code> :19, <code>rejectNullJsonPayload(request, payload)</code> :30, <code>requireEmptyRequest(request)</code> :40, class <code>JsonPayloadRoute</code> :49, <code>invalidBody</code> :75</td>
                 <td>JSON 본문 DTO 라우트 래퍼, 명시적 <code>null</code> 본문 거부, 본문 없는 삭제 요청(<code>415</code>) 강제, 파싱 실패·비유한 값 등을 도메인 422로 변환(입력 에코 금지).</td>
                 <td><code>AuthRouter</code>, <code>DashboardRouter</code>, <code>ProfileRouter</code>, <code>SampleRouter</code>, <code>session_router</code></td>
-                <td>본문 파싱/스키마 위반은 <code>HTTP_400</code> 또는 도메인 422; 본문 있는 삭제는 415. <code>readJsonObject</code>는 제품에 없다 — “V2-031 사본 계획 (현재 제품 미존재)”으로만 기록(1 MiB 누적 상한 etc는 계획).</td>
+                <td>본문 파싱/스키마 위반은 <code>HTTP_400</code> 또는 도메인 422; 본문 있는 삭제는 415. <code>readJsonObject</code>는 제품에 없다 — “V2-030 제품 도입 예정 (현재 미존재)”으로만 기록(<a href="../1-plan/v2-030.html#input">V2-030 §3</a>, 1 MiB 누적 상한 etc는 계획).</td>
               </tr>
               <tr id="mod-logger">
                 <td><code>Logger</code> <span class="tag shared">shared</span><br/><code>logger</code> :18, <code>resolveLogLevel()</code> :21, class <code>JsonLineFormatter</code> :37</td>
@@ -203,7 +203,7 @@
               <tr id="sym-read-json-object">
                 <td><code>readJsonObject</code></td>
                 <td>— <code>backend/lib/JsonPayloadRoute.py</code>에 현재 없음</td>
-                <td><strong>V2-031 사본 계획 (현재 제품 미존재).</strong> 공유 JSON 객체 리더(인증 후 1 MiB 누적 상한, 413/415/422, 최대 1,048,576바이트 포함)는 V2-031 독립 사본에서만 구현하는 계획 항목이다. 현재 제품에 있는 것으로 링크·호출하지 않는다.</td>
+                <td><strong>V2-030 제품 도입 예정 (현재 미존재).</strong> 공유 JSON 객체 리더(인증 후 1 MiB 누적 상한, 413/422, 최대 1,048,576바이트 포함)는 V2-030에서 제품에 도입하는 계획 항목이다. <a href="../1-plan/v2-030.html#input">V2-030 §3</a>을 따른다. 현재 제품에 있는 것으로 링크·호출하지 않는다.</td>
               </tr>
             </tbody>
           </table>
@@ -247,7 +247,10 @@
 
       <section class="spec-section" id="shared-dtos">
         <h2><span class="sec-num">4</span> 공유 DTO 계약</h2>
-        <p>모든 DTO는 Pydantic v2 기반 <code>extra=forbid</code>, strict, NaN/Inf 금지이며 오류 응답에 입력값을 에코하지 않는다. 새 비즈니스 코드는 새 DTO를 만들지 않고 기존 Pydantic DTO를 보존한다. 요청·응답 DTO 전체 목록은 각 엔드포인트 블록에 연결한다.</p>
+        <div class="callout warn">
+          <strong>V2-030 폐기 예정:</strong> 아래는 현재 코드의 DTO 목록이다. 새 항목을 추가하지 않는다. 상세: <a href="../1-plan/v2-030.html">V2-030</a> · <a href="./decisions.html#dto-removal">DTO 제거 결정</a>.
+        </div>
+        <p>모든 DTO는 Pydantic v2 기반 <code>extra=forbid</code>, strict, NaN/Inf 금지이며 오류 응답에 입력값을 에코하지 않는다. 요청·응답 DTO 전체 목록은 각 엔드포인트 블록에 연결한다.</p>
         <div class="grid-2">
           <div class="info-box">
             <h3>요청 DTO</h3>

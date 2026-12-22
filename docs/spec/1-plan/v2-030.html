@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>V2-030 · 대시보드 서버 중복과 계약 손실 비교 — 1. 기획설계</title>
+  <title>V2-030 · Backend DTO 제거와 공용 입력 경계 전환 — 1. 기획설계</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="../_shared/hwi-spec.css" />
   <script defer src="../_shared/nav.js"></script>
@@ -14,13 +14,15 @@
     <main>
       <div class="page-head">
         <div>
-          <h1>V2-030 · 대시보드 서버 중복과 계약 손실 비교</h1>
+          <h1>V2-030 · Backend DTO 제거와 공용 입력 경계 전환</h1>
           <p class="page-sub">
-            단위 <code>BE-DASHBOARD-003</code> · 상태 <strong>pending (미착수)</strong>.
-            연결: <a href="./dashboard.html">대시보드·업무 기획</a> ·
+            단위 <code>BE-PLATFORM-010</code> · 상태 <strong>pending (미착수)</strong> · 2026-12-22 재정의
+            연결: <a href="../2-tech/decisions.html#dto-removal">DTO 제거 결정</a> ·
+            <a href="../2-tech/structure.html#backend">Backend 레이어</a> ·
+            <a href="../2-tech/shared-backend.html#shared-dtos">공유 DTO 계약</a> ·
+            <a href="../3-api-impl/index.html">공개·내부 API 계약</a> ·
             <a href="./v2-029.html">V2-029</a> ·
             <a href="./v2-031.html">V2-031</a> ·
-            <a href="../3-api-impl/dashboard.html">3. Dashboard API</a> ·
             <a href="./qa-prove.html">QA·Prove</a> ·
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
@@ -28,13 +30,13 @@
         <span class="status-badge" data-status="draft">미착수 · 030</span>
       </div>
 
-      <section class="spec-section">
-        <h2><span class="sec-num">1</span> 목표 · 기준본 · 범위</h2>
+      <section class="spec-section" id="goal">
+        <h2><span class="sec-num">1</span> 목표 · 범위</h2>
         <div class="callout info">
-          <strong>목표:</strong> “같은 필드가 여러 곳에 보인다는 이유만으로 검증·문서화·영속화 경계를 없애지 않는다.” 기준본 A와 격리 후보 B를 비교해 <strong>현행 유지</strong> 또는 <strong>동등성이 확인된 변경의 별도 채택 검토</strong>를 권고한다. “어느 경우에도 이 행이 제품 모델을 제거하지 않는다.”
+          <strong>목표:</strong> <code>backend/dto/</code>(파일 8개, 클래스 89개, 613줄)를 삭제한다. 요청은 공용 입력 경계에서 검사한 <code>dict</code>로, 응답은 서비스가 키를 직접 적은 <code>dict</code>로 전달한다. Web·App 코드는 바꾸지 않는다.
         </div>
         <div class="callout warn">
-          <strong>기준본:</strong> A는 029 완료 직후의 청정 사본이다. “단순히 모델을 <code>dict</code>로 교체하면 같은 계약이라고 볼 수 없다.” “필수 비교를 생략한 채 부정적 결론만 적으면 완료가 아니다.” “차이가 없어도 실제 이익과 가독성 근거가 없으면 현행을 유지한다.” “이를 삭제 성공이나 실제 제품 변경으로 표기하지 않는다.”
+          <strong>대체 이력:</strong> 구 <code>BE-DASHBOARD-003</code>(대시보드 사본 비교, 제품 무수정)과 <code>TC-COMPARE-001~005</code>, <code>COMPARE-PROVE-01~05</code>는 실행 전에 2026-12-22 사용자 결정으로 폐기했다. (기존 009 번호는 V2-026에서 이미 사용 중이므로 <code>BE-PLATFORM-010</code>을 부여한다.)
         </div>
         <div class="table-wrap">
           <table>
@@ -43,126 +45,259 @@
             </thead>
             <tbody>
               <tr>
-                <td>포함 (In)</td>
-                <td>대시보드 6개 작업 판독. B에서만 동일 값·동일 목적의 중복을 줄인다. 변경은 생성/부분 수정 및 그 재조회 경로에 한정하고 나머지는 대조군으로 둔다.</td>
-              </tr>
-              <tr>
-                <td>제외 (Out)</td>
-                <td>제품 본체 수정·자동 채택, <code>JsonPayloadRoute</code>·테스트 완화, 새 DTO·전송 타입·JSON Schema·수기 OpenAPI·SDK·Zod 응답 검증·생성기·숨김 라우트, 인증/샘플/프로필, Web·App, DDL, UI·기기 테스트.</td>
+                <td>제외</td>
+                <td>DB 스키마, 공개 키·경로·상태 코드 변경(§3 의도한 차이 표 제외), 수기 OpenAPI·JSON Schema, 새 <code>BaseModel</code>·<code>TypedDict</code>·dataclass 전송 타입, 필드 정의표·검증 문법, Web·App 코드, <code>lib/Auth.py</code>의 <code>Token</code>·<code>TokenData</code>, FastAPI가 내부에서 쓰는 Pydantic.</td>
               </tr>
               <tr>
                 <td>사전 조건</td>
-                <td>V2-029 Check PASS, 사용자 단계 확인, 진입 지문(fingerprint) 기록. A/B 사본은 개인 설정·캐시·의존성을 제외하며 동일 잠금파일·환경·시계·입력을 사용한다. 두 구성원, 금액 0 + 태그 행, 일치/불일치 키, 손상된 응답을 준비한다.</td>
-              </tr>
-              <tr>
-                <td>A/B 사본 파일</td>
-                <td>사본에서만 <code>backend/dto/Dashboard.py</code>, <code>backend/router/DashboardRouter.py</code>, <code>backend/service/DashboardService.py</code>가 바뀔 수 있다. 고정 대조군: <code>dto/Common.py</code>, <code>dto/Sample.py</code>, <code>lib/JsonPayloadRoute.py</code>, <code>lib/Transaction.py</code>, <code>lib/Idempotency.py</code>, <code>lib/ServiceError.py</code>, <code>query/dashboard.sql</code>, <code>tests/test_openapi_contract.py</code>, 소비자 테스트. 결함 주입은 동일한 외부 경계에서 한다.</td>
-              </tr>
-              <tr>
-                <td>재사용 금지</td>
-                <td>V2-019의 수기 JSON Schema, V2-020의 사본을 재사용하지 않는다.</td>
-              </tr>
-              <tr>
-                <td>종료·인계</td>
-                <td>제출 시 A/B 첫·마지막 해시, 패치, 판정, 원본 미변경 증거를 남긴다. V2-031은 030의 B를 복사하지 않고 “<strong>029의 별도 새 사본</strong>”에서 시작한다. B 채택은 031의 전제 조건이 아니다.</td>
+                <td>029 Go·Check와 사용자 확인, §6의 1단계 완료.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <section class="spec-section">
-        <h2><span class="sec-num">2</span> 계약 조건 (Predicates 1~9)</h2>
+      <section class="spec-section" id="target">
+        <h2><span class="sec-num">2</span> 현행 → 목표</h2>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>#</th><th>조건</th></tr>
+              <tr><th class="col-s">항목</th><th class="col-l">현행 (지금 코드)</th><th>목표 (V2-030 이후)</th></tr>
             </thead>
             <tbody>
               <tr>
-                <td>1</td>
-                <td>6개 작업: 생성 201, 나머지 200, 삭제는 본문 없는 POST. 샘플 <code>DashboardStatsItem.status</code>와 대시보드 <code>statCd</code>를 독립적으로 비교한다.</td>
+                <td>요청 본문</td>
+                <td>Pydantic 요청 DTO</td>
+                <td><code>readJsonObject</code> + 라우터가 직접 쓴 키·타입 검사</td>
               </tr>
               <tr>
-                <td>2</td>
-                <td>40쌍 비교 항목: 메서드, 경로, operationId, 보안, 입력 위치, 필수/선택/null, 기본값, enum, <code>additionalProperties</code>, 컴포넌트 이름/ref, 상태 코드, 헤더, 응답. 무시할 수 있는 것은 키 순서와 문법 공백뿐이다.</td>
+                <td>쿼리</td>
+                <td><code>DashboardListQuery</code>, <code>SampleTaskListQuery</code>, <code>PageQuery</code></td>
+                <td>핸들러의 개별 인자(<code>page: int | None = None</code>). 오류 코드·위치 동일</td>
               </tr>
               <tr>
-                <td>3</td>
-                <td>조립·등록이 먼저다. 잘못된 JSON 처리, 인증 우선, 본문 전용 422 프로젝션, 분리된 URL 오류를 유지한다. <code>dict</code> 주석이 등록 실패·스펙 손실·응답 검증 상실을 일으키면 “그 방식은 비동등이다”.</td>
+                <td>경로</td>
+                <td>FastAPI <code>int</code></td>
+                <td>변경 없음</td>
               </tr>
               <tr>
-                <td>4</td>
-                <td>같은 이름이라도 실패 지점·책임이 다르면 중복이 아니다. 선언, 분기, 수정 지점/줄, 테스트 비용, 암묵적 동작을 각각 센다.</td>
+                <td>응답</td>
+                <td><code>response_model=</code> 40곳 (라우터 38 + 내부 2)</td>
+                <td><code>successResponse(...)</code> / <code>errorResponse(...)</code> 직접 반환</td>
               </tr>
               <tr>
-                <td>5</td>
-                <td>두 구성원 권한, 0, 빈 설명, 태그, 생략/null, <code>userId</code> 조건, 부분 수정 원자성, 키 충돌/재생, 비즈니스/원장 순서를 비교한다.</td>
+                <td>출력 검사</td>
+                <td>응답 모델</td>
+                <td>서비스의 명시 키 + 대시보드 전용 검사 (§5)</td>
               </tr>
               <tr>
-                <td>6</td>
-                <td>필수 출력 누락, 잘못된 타입, 직렬화 실패, 커밋 실패 <strong>4가지 결함 주입</strong>. “실패 후 쓰기가 남거나 재생이 검사를 우회하면 채택을 막는다.” 기준본 자체의 결함은 별도 보고한다.</td>
-              </tr>
-              <tr>
-                <td>7</td>
-                <td>B가 조립 단계에서 막히면 원인 수정 + 최소 반례를 남기고, 도달 불가능한 단계를 표시하며 나머지를 계속 비교한다. 스펙·공유 코드·테스트를 바꿔 B를 구제하지 않는다.</td>
-              </tr>
-              <tr>
-                <td>8</td>
-                <td>실격: 제약을 <code>dict</code> 검사에 복사, 커밋 후 검증, <code>$ref</code> 단언 제거.</td>
-              </tr>
-              <tr>
-                <td>9</td>
-                <td>환경 누락, 알 수 없는 기준본, 미실행은 반례가 아니다. “차이가 없어도 실제 이익과 가독성 근거가 없으면 현행을 유지한다.”</td>
+                <td>개발 문서 <code>/docs</code></td>
+                <td>요청·응답 스키마 표시</td>
+                <td>경로·operationId·인증·쿼리·상태 코드만 표시</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <section class="spec-section">
-        <h2><span class="sec-num">3</span> 완료 기준 · QA (TC-COMPARE-001~005)</h2>
+      <section class="spec-section" id="input">
+        <h2><span class="sec-num">3</span> 공용 입력 경계</h2>
+        <p>단일 파일 확장: <code>backend/lib/JsonPayloadRoute.py</code> (<code>backend/lib</code> 23개 모듈 수 유지). 제거 대상: <code>JsonPayloadRequest</code>, <code>rejectNullJsonPayload</code>.</p>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>AC → TC</th><th>Go 검증</th><th>Prove 검증</th></tr>
+              <tr><th class="col-s">심볼</th><th class="col-l">계약</th></tr>
             </thead>
             <tbody>
               <tr>
-                <td>01 → <code>TC-COMPARE-001</code>: 경계·중복·비용 재계산 가능</td>
-                <td>지문 + 변경 파일. <code>amt</code>/<code>tagJson</code> 생성·수정→읽기 추적. 이동/복사/실제 제거 표시.</td>
-                <td>독립 리뷰어가 새로운 A와 패치된 B에서 비용 표를 파일:줄 근거로 재구성.</td>
+                <td><code>readJsonObject(request, *, allowEmpty=False) -&gt; dict</code></td>
+                <td>본문을 한 번 읽어 JSON 객체로 반환. <code>allowEmpty=True</code>이고 0바이트면 <code>{}</code> (App logout 전용)</td>
               </tr>
               <tr>
-                <td>02 → <code>TC-COMPARE-002</code>: 본문 처리와 거절 순서</td>
-                <td>양쪽 조립. 미인증 + 깨진 JSON = 401 Bearer. 인증 후 빈 값/배열/추가 키/잘못된 숫자 = 안전한 422.</td>
-                <td>부팅부터 반복. URL 쿼리 오류, 본문 없는 삭제, 민감 값 미노출.</td>
+                <td><code>checkKeys(payload, *, required, optional=())</code></td>
+                <td>필수 누락·미등록 키 거절</td>
               </tr>
               <tr>
-                <td>03 → <code>TC-COMPARE-003</code>: 네이티브 스펙 + 실제 HTTP</td>
-                <td>원본 <code>tests/test_openapi_contract.py</code> vs <code>app.openapi()</code>. Write/Patch, 목록 enum, 샘플 vs 대시보드 통계 ref.</td>
-                <td>40쌍 재계산. 운영 문서/샘플·내부 경로가 숨겨지는지 확인.</td>
+                <td><code>readText(value, *, minLength=0, maxLength=None)</code></td>
+                <td><code>str</code>만. 고립 surrogate 거절</td>
               </tr>
               <tr>
-                <td>04 → <code>TC-COMPARE-004</code>: 소유자, 부분 수정, 재생, 실패</td>
-                <td>소유자 A/B, 생략/null/0, 재생, 충돌. 4가지 결함 주입. DB 증거로 간주하지 않음.</td>
-                <td>A 생성 → B 거부 → 금액 0 → 재생, 변경 409. 실패별 비즈니스 행과 원장 행 수.</td>
+                <td><code>readInteger</code> / <code>readNumber</code> / <code>readFlag</code> / <code>readTextList</code></td>
+                <td><code>bool</code>은 숫자가 아니다. <code>1.0</code>은 정수가 아니다. 숫자는 유한값만</td>
               </tr>
               <tr>
-                <td>05 → <code>TC-COMPARE-005</code>: 비동등/미확인은 채택 안 함, 격리 증명</td>
-                <td>별도 차이/도달 불가/환경 누락. 원본·공유 코드·테스트·031 시작 해시 불변.</td>
-                <td>판정 재도출. 어떤 반례든 “현행 유지”로 종료.</td>
+                <td><code>readOptional(payload, key, read)</code></td>
+                <td>생략·<code>null</code> → <code>None</code></td>
+              </tr>
+              <tr>
+                <td><code>InvalidJsonBody</code></td>
+                <td>입력 오류 전용 예외. 값을 담지 않는다</td>
+              </tr>
+              <tr>
+                <td><code>JsonPayloadRoute</code></td>
+                <td><code>bodyErrorCode</code>, <code>bodyErrorHeaders</code>로 도메인 422 생성</td>
+              </tr>
+              <tr>
+                <td><code>requireEmptyRequest</code></td>
+                <td>변경 없음 (삭제 본문 415)</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div class="callout info">
-          <strong>도달 불가 B 증명 묶음:</strong> “양성 A 실행 + 같은 입력의 B 최초 실패 + 최소 반례 재현 + 영향받는 경로 명부”.
+        <ul>
+          <li>JSON 디코딩: strict UTF-8, <code>object_pairs_hook</code>(중복 키), <code>parse_constant</code>(NaN·Infinity), <code>parse_float</code>(<code>1e999</code>), <code>ValueError</code>·<code>RecursionError</code> 포착.</li>
+          <li>App login/refresh는 <code>bodyErrorHeaders = {"WWW-Authenticate": "Bearer"}</code>를 가진 라우트 클래스 사용; logout은 미사용.</li>
+          <li>BFF <code>sid</code>는 <code>re.fullmatch</code> 사용(<code>re.match</code> + <code>$</code>는 끝 개행 허용).</li>
+          <li>Starlette <code>max_body_size</code>는 평문 응답 및 401 대체 위험이 있으므로 쓰지 않고, <code>readJsonObject</code> 내부에서 바이트를 센다.</li>
+        </ul>
+        <pre><code>payload = await readJsonObject(request)
+checkKeys(payload, required=("dataNm", "statCd"), optional=("dataDesc", "amt", "tagJson"))
+fields = {
+    "dataNm": readText(payload["dataNm"]),
+    "statCd": readText(payload["statCd"]),
+    "dataDesc": readOptional(payload, "dataDesc", readText),
+    "amt": readOptional(payload, "amt", readNumber),
+    "tagJson": readOptional(payload, "tagJson", readTags),
+}</code></pre>
+        <p>검사는 작업마다 라우터에 직접 쓴다. <code>readTags</code>(문자열 또는 문자열 목록)는 <code>DashboardRouter</code>에 둔다.</p>
+        <p><strong>판정 순서:</strong> 인증 401 → 경로·쿼리 422 <code>VALID_422_REQUEST</code> → Origin 403 → 본문 413/422 → 레이트리밋 → 업무. 본문 검사는 <code>requireDataNo</code>보다 먼저다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">본문</th><th class="col-l">결과</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>빈 본문, <code>null</code>, 배열, 깨진 JSON, 과도한 중첩, JSON이 아니거나 없는 매체형</td><td>도메인 422</td></tr>
+              <tr><td>미등록 키, 필수 누락, 타입 불일치</td><td>도메인 422</td></tr>
+              <tr><td>1,048,576바이트 초과 (길이 헤더가 없어도)</td><td>413 <code>HTTP_413</code></td></tr>
+              <tr><td>삭제 요청의 본문</td><td>415</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">422 본문은 <code>status</code>, <code>code</code>, <code>message</code>(“잘못된 입력” / “invalid input”), <code>requestId</code>뿐이다. 입력값과 필드명을 담지 않는다.</p>
+        <h3>의도한 차이 5건 (이 밖의 차이는 결함)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">입력</th><th class="col-l">현행</th><th>이후</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1 MiB 초과</td><td>앱 상한 없음 (nginx 20m)</td><td>413</td></tr>
+              <tr><td>중복 키</td><td>마지막 값 사용</td><td>422</td></tr>
+              <tr><td>UTF-16, UTF-8 BOM</td><td>허용</td><td>422</td></tr>
+              <tr><td><code>refreshToken</code> 자리의 NaN·Infinity·<code>1e999</code></td><td>토큰 없음으로 처리</td><td>422</td></tr>
+              <tr><td>고립 surrogate 문자열</td><td>길이·패턴 제약이 있는 필드만 422</td><td>모든 문자열 422</td></tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
-      <section class="spec-section">
-        <h2><span class="sec-num">4</span> 검증 명령 · 승인 · 증거</h2>
+      <section class="spec-section" id="input-shapes">
+        <h2><span class="sec-num">4</span> 작업별 입력 18종 (23개 본문 작업: 공개 19 + 내부 4)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">작업</th><th class="col-l">필수·형태</th><th>선택 필드</th><th>처리</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1. <code>signup</code></td><td><code>name</code>, <code>email</code>, <code>password</code></td><td>–</td><td>그대로</td></tr>
+              <tr><td>2. 재설정 요청 (3경로)</td><td><code>email</code></td><td>–</td><td>그대로</td></tr>
+              <tr><td>3. 재설정 완료 (2경로)</td><td><code>token</code>, <code>newPassword</code></td><td>–</td><td>그대로</td></tr>
+              <tr><td>4. <code>password-change</code></td><td><code>currentPassword</code> ≥1, <code>newPassword</code> ≥8</td><td>–</td><td>그대로</td></tr>
+              <tr><td>5. app login</td><td><code>username</code> ≥3, <code>password</code> ≥8</td><td><code>rememberMe</code> bool, 기본 false, <code>null</code> 불가</td><td>그대로</td></tr>
+              <tr><td>6. app refresh</td><td>–</td><td><code>refreshToken</code></td><td>문자열이 아니면 없음으로 처리 (401)</td></tr>
+              <tr><td>7. app logout</td><td>본문 생략 가능</td><td><code>refreshToken</code></td><td>위와 같음 (204)</td></tr>
+              <tr><td>8. BFF login</td><td><code>username</code> 3~254, <code>password</code> 8~4096</td><td><code>rememberMe</code> bool, 기본 false, <code>null</code> 불가</td><td>그대로</td></tr>
+              <tr><td>9. BFF authorize·logout·revoke-all</td><td><code>sid</code> (base64url 43자)</td><td>–</td><td>그대로</td></tr>
+              <tr><td>10. 업무 등록</td><td><code>dataNm</code>, <code>statCd</code></td><td><code>dataDesc</code>, <code>amt</code>, <code>tagJson</code></td><td>생략은 <code>None</code></td></tr>
+              <tr><td>11. 업무 수정</td><td>–</td><td><code>dataNm</code>, <code>statCd</code>, <code>dataDesc</code>, <code>amt</code>, <code>tagJson</code></td><td><code>null</code> 제거, 남은 키 0개면 422</td></tr>
+              <tr><td>12. 프로필 수정</td><td>–</td><td><code>userNm</code>, <code>notifyEmail</code>, <code>notifySms</code>, <code>notifyPush</code></td><td><code>null</code> 제거</td></tr>
+              <tr><td>13. 샘플 업무 등록</td><td><code>title</code>, <code>status</code></td><td><code>description</code>, <code>owner</code>, <code>amount</code>, <code>attachmentName</code></td><td>생략은 <code>None</code></td></tr>
+              <tr><td>14. 샘플 업무 수정</td><td>–</td><td><code>title</code>, <code>status</code>, <code>description</code>, <code>owner</code>, <code>amount</code>, <code>attachmentName</code></td><td><code>null</code> 제거</td></tr>
+              <tr><td>15. 샘플 폼</td><td><code>name</code>, <code>email</code>, <code>phone</code>, <code>category</code>, <code>startDate</code>, <code>endDate</code>, <code>budgetRange</code></td><td><code>requirement</code>, <code>selectedFeatures</code>, <code>referenceUrl</code>, <code>attachmentName</code></td><td>생략은 <code>None</code></td></tr>
+              <tr><td>16. 샘플 사용자 등록</td><td><code>name</code>, <code>email</code>, <code>role</code>, <code>status</code></td><td>notify 3종(<code>notifyEmail</code>, <code>notifySms</code>, <code>notifyPush</code>), <code>profileImageUrl</code></td><td><code>null</code> 제거</td></tr>
+              <tr><td>17. 샘플 사용자 수정</td><td>–</td><td><code>name</code>, <code>role</code>, <code>status</code>, notify 3종, <code>profileImageUrl</code> (<code>email</code> 불가)</td><td><code>null</code> 제거</td></tr>
+              <tr><td>18. 샘플 설정</td><td><code>siteName</code>, <code>adminEmail</code>, <code>sessionTimeout</code>, <code>maxUploadMb</code> (정수)</td><td><code>maintenanceMode</code></td><td><code>null</code> 제거</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="output">
+        <h2><span class="sec-num">5</span> 출력 · 커밋 안전</h2>
+        <ul>
+          <li>조회 행 그대로 내보내는 곳을 명시 키로 전환: <code>ProfileService.getMyProfile</code>·<code>updateMyProfile</code>, <code>DashboardService.dataTemplateStats</code>, <code>SampleService.getSampleAdminSettings</code>(설정 5키, 역할별 권한 5키). 누락·추가 키는 500.</li>
+          <li><strong>비대시보드 출력 차이 수용:</strong> 대시보드 외 도메인(프로필·샘플 등)은 런타임 응답 모델이 없어지므로 값 타입·enum 불일치를 런타임 500으로 거르지 않고 명시 키 구성 + HTTP 계약 시험으로 검증한다.</li>
+          <li>대시보드 항목 검사는 서비스 함수 하나에 둔다: 정확한 7키, 타입, <code>statCd</code> 허용값, 유한한 <code>amt</code>. <code>convertDashboardRow</code>와 <code>checkWriteResponse</code>가 함께 쓴다. 삭제 결과는 <code>{dataNo}</code>만 허용.</li>
+          <li>신규 응답과 멱등 재생에 같은 검사 적용. 실패는 값 없는 <code>ValueError</code> → 500 + 업무·원장 롤백.</li>
+        </ul>
+        <div class="callout warn">
+          <strong>금지:</strong> <code>InvalidJsonBody</code>는 본문을 읽는 단계에서만 던진다. 출력 검사에 입력 함수를 재사용하지 않는다. FastAPI function scope가 라우트 클래스 바깥에서 닫히므로 트랜잭션을 연 뒤 <code>InvalidJsonBody</code>를 던져 라우트 클래스가 422로 받으면 422를 반환하면서 커밋된다.
+        </div>
+        <p>핸들러에 <code>-&gt; dict</code> 반환 주석을 붙이면 FastAPI가 응답 모델을 만든다. 반환 주석을 생략하거나 <code>response_model=None</code>을 쓴다.</p>
+        <p><code>apiResponses</code>, <code>apiErrorResponses</code>, 헤더 상수는 모델 없이 <code>lib/Response.py</code>로 옮긴다. 본문 작업 19개에 <code>413</code>을 추가한다.</p>
+      </section>
+
+      <section class="spec-section" id="checklist">
+        <h2><span class="sec-num">6</span> 전환 순서 (9단계)</h2>
+        <ol class="flow-steps">
+          <li><strong>규칙 먼저:</strong> <code>docs/hwi-work-profile.md</code>의 025~031 절, DTO 경로, 입력 함수 이름(<code>readJsonObject</code>), “현재 구현” 문구 갱신. 컬럼 검사기 <code>engine.py</code>·<code>service.py</code>·<code>corpus.py</code>·<code>scope.json</code>을 라우터의 dict와 입력 검사를 추적하도록 새 버전으로 올리고, 저장소와 호스트 사본을 같은 바이트로 맞춘 뒤 <code>column_identity_sha256</code> 갱신.</li>
+          <li><strong>기준 고정:</strong> HTTP 계약 시험을 현행 코드에서 먼저 통과시킨다. 의도한 차이 5건은 별도 시험으로 둔다.</li>
+          <li><strong>공용:</strong> <code>lib/JsonPayloadRoute.py</code>, <code>lib/Response.py</code>(<code>BaseModel</code> 분기 제거).</li>
+          <li><strong>라우터 7개:</strong> Auth 10, Common 2, Dashboard 6, Profile 2, SampleReadOnly 2, Sample 14, Transaction 2곳의 <code>response_model</code> 제거. <code>internal/session_router.py</code> 2곳과 <code>healthz</code>·<code>readyz</code>의 <code>-&gt; dict</code> 주석 제거.</li>
+          <li><strong><code>server.py</code>:</strong> 검증 오류를 dict로 구성하고, 도달할 수 없는 <code>ResponseValidationError</code> 처리기를 제거한다.</li>
+          <li><strong>서비스:</strong> §5의 명시 키와 검사 적용.</li>
+          <li><strong>삭제:</strong> <code>backend/dto/</code> 전체.</li>
+          <li><strong>시험:</strong> <code>test_openapi_contract.py</code>(스키마 단언 → 마운트 경로·HTTP 계약), <code>test_dashboard_cutover.py</code>(<code>serialize_json</code> 관찰 지점 → <code>JSONResponse.render</code>), <code>test_response.py</code>(<code>BaseModel</code> 결과 시험 삭제).</li>
+          <li><strong>문서:</strong> <code>structure</code>, <code>shared-backend</code>, <code>dev-guide</code>, <code>decisions</code>, <code>3-api-impl/*</code>의 현행 설명 갱신.</li>
+        </ol>
+      </section>
+
+      <section class="spec-section" id="acceptance">
+        <h2><span class="sec-num">7</span> 완료 기준 (<code>TC-NODTO-001~006</code>)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">AC → TC</th><th class="col-l">Go 검증</th><th>Prove 검증</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>01 → <code>TC-NODTO-001</code> 제거 완결</td>
+                <td><code>backend/dto/</code>, <code>from dto</code>, 실제 <code>response_model</code> 0건. 컬럼 검사 자체 시험·<code>--all</code>, 규칙 게이트 통과</td>
+                <td>새 사본에서 재실행, 두 검사기 사본의 바이트 일치</td>
+              </tr>
+              <tr>
+                <td>02 → <code>TC-NODTO-002</code> 입력 경계</td>
+                <td>18종 × 누락·추가 키·타입·<code>null</code>, NaN/<code>1e999</code>, bool 숫자, 중복 키, 1 MiB ±1바이트</td>
+                <td>실제 서버에서 청크 본문 포함 반복</td>
+              </tr>
+              <tr>
+                <td>03 → <code>TC-NODTO-003</code> HTTP 동등</td>
+                <td>공개 40, PROD 읽기 전용 2, 내부 4, 리스너 헬스 2의 상태·봉투·헤더·결과 키</td>
+                <td>모드별 40/38/24/26 재계산</td>
+              </tr>
+              <tr>
+                <td>04 → <code>TC-NODTO-004</code> 커밋 안전</td>
+                <td>등록·수정·삭제·재생 × 누락·타입·추가·대상·봉투·직렬화 결함 → 500·롤백</td>
+                <td>실제 DB의 업무·원장 전후 행 수</td>
+              </tr>
+              <tr>
+                <td>05 → <code>TC-NODTO-005</code> 노출·순서</td>
+                <td>401 우선, 입력 에코·로그 0, 삭제 본문 415</td>
+                <td>PROD <code>/docs</code>·<code>/redoc</code>·<code>/openapi.json</code> 404, 내부 경로 비노출</td>
+              </tr>
+              <tr>
+                <td>06 → <code>TC-NODTO-006</code> 소비자 무변경</td>
+                <td>Web·App 제품 코드 차이 0, 소비자 시험 통과, 같은 입력의 멱등 다이제스트 동일</td>
+                <td>전환 전 키를 전환 후 재생</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="commands">
+        <h2><span class="sec-num">8</span> 명령 · 승인 · 증거</h2>
         <div class="table-wrap">
           <table>
             <thead>
@@ -171,19 +306,15 @@
             <tbody>
               <tr>
                 <td>명령</td>
-                <td><code>source ./env.sh</code> 후 양쪽 사본에서 <code>ruff</code>, <code>ty</code>, DB 없는 pytest(<code>tests/test_openapi_contract.py</code>, <code>tests/test_dashboard_profile_hardening.py</code>, <code>tests/test_dashboard_service.py</code>, <code>tests/test_transaction_commit_safety.py</code>). 승인된 PG에서만 <code>test_dashboard_api.py</code>, <code>test_idempotency.py</code>, <code>test_sample_public_api.py</code> 실행.</td>
+                <td><a href="../2-tech/dev-guide.html#commands">개발 가이드 §4 명령</a>의 Backend 정적 검사, DB-free 계약 시험, 컬럼 검사, 규칙 게이트. 공통 경계 변경이므로 전체 Backend 시험을 추가한다.</td>
               </tr>
               <tr>
                 <td>승인</td>
-                <td>사본마다 별도 신규 격리 PG17 <code>mywebtemplate_test</code>(포트 ≠5432) 승인 필요. <code>source ./env.sh</code> 선행, <code>MYWEB_TEST_DB_MUTATION_APPROVED=0</code> 기본.</td>
+                <td>격리 PG17 <code>mywebtemplate_test</code>(포트 ≠5432)와 호스트 검사기 변경.</td>
               </tr>
               <tr>
-                <td>증거 경로</td>
-                <td><code>output/go-check/be-dashboard-003/</code>, <code>output/review/</code>, <code>output/prove/&lt;실행일&gt;-v2-030/</code>. 원장·키·자격증명 원본은 남기지 않는다.</td>
-              </tr>
-              <tr>
-                <td>정지</td>
-                <td>음성 결과는 “현행 유지”로 종료할 수 있다. 필수 비교를 생략한 부정적 결론은 완료가 아니다. 채택하더라도 별도 변경·검증이 필요하며 이 행이 제품을 수정하지 않는다.</td>
+                <td>증거</td>
+                <td><code>output/go-check/be-platform-010/</code>, <code>output/prove/&lt;실행일&gt;-v2-030/</code>.</td>
               </tr>
             </tbody>
           </table>

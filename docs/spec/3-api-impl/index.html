@@ -17,7 +17,7 @@
           <h1>전체 API 목록</h1>
           <p class="page-sub">모드별 공개 작업 수, 공통 오류 집합, 48개 엔드포인트 블록(공개 40 + PROD 읽기 전용 2 + 내부 BFF 4 + 리스너 헬스 2)의 전체 인덱스. 각 상세 페이지의 <code>ep-*</code> 앵커로 연결한다.</p>
         </div>
-        <span class="status-badge" data-status="draft">Stage 2 검토중</span>
+        <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
 
       <section class="spec-section" id="mode-counts">
@@ -166,6 +166,9 @@
 
       <section class="spec-section" id="wiring-rules">
         <h2><span class="sec-num">4</span> 공통 Wiring·트랜잭션 규칙</h2>
+        <div class="callout info">
+          <strong>현행 기준:</strong> 이 탭은 DTO가 있는 지금 코드를 설명한다. <a href="../1-plan/v2-030.html">V2-030</a>이 끝나면 DTO 이름과 줄 번호를 갱신한다. HTTP 계약은 <a href="../1-plan/v2-030.html#input">의도한 차이 5건</a> 외에는 바뀌지 않는다.
+        </div>
         <div class="callout warn">
           <strong>대시보드 쓰기 순서(전 엔드포인트 공통):</strong> 만료 원장 정리(자체 commit) → 업무 트랜잭션 → 원장 키 claim → 업무 쓰기/읽기 → 응답 검증 및 직렬화 바이트 생성 → <strong>한 번 commit</strong> → 전송. commit 결과 불명이면 원장을 확인하며 절대 다시 저장하지 않는다. 응답 검증·직렬화 실패는 업무·원장 동시 롤백 + 안전한 500이다.
         </div>

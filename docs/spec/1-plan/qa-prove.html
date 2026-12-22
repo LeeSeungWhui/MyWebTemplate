@@ -14,7 +14,7 @@
     <main>
       <div class="page-head">
         <div>
-          <h1>QA · Prove 기준 (수용 ID 112건)</h1>
+          <h1>QA · Prove 기준 (수용 ID 113건)</h1>
           <p class="page-sub">
             연결: <a href="./roadmap-ops.html">로드맵·운영 전환</a> ·
             <a href="./v2-029.html">V2-029</a> ·
@@ -24,7 +24,7 @@
             <a href="../2-tech/dev-guide.html">2. 개발 가이드</a>
           </p>
         </div>
-        <span class="status-badge" data-status="draft">Stage 1 초안</span>
+        <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
 
       <section class="spec-section">
@@ -52,10 +52,10 @@
       </section>
 
       <section class="spec-section">
-        <h2><span class="sec-num">2</span> 이관 수량 요약 · 폐기 35건</h2>
+        <h2><span class="sec-num">2</span> 이관 수량 요약 · 폐기 40건</h2>
         <div class="grid-3">
           <div class="info-box">
-            <h3>제품 수용 78건</h3>
+            <h3>제품 수용 84건</h3>
             <p>제품 동작·보안·화면·앱·컷오버 계약. V2-001~031 및 릴리스 기준의 활성 수용 ID.</p>
           </div>
           <div class="info-box">
@@ -63,17 +63,17 @@
             <p>생성기 퇴출(7) · 컬럼명 게이트(6) · 릴리스(1) · 3-Way Prove(4).</p>
           </div>
           <div class="info-box">
-            <h3>계획된 실험 16건 (제품 수용 아님)</h3>
-            <p>소유자 인벤토리(4) · 서버 비교(5) · 비품 수기(7). 제품 수용으로 표기하지 않는다.</p>
+            <h3>계획된 실험 11건 (제품 수용 아님)</h3>
+            <p>소유자 인벤토리(4) · 비품 수기(7). 제품 수용으로 표기하지 않는다.</p>
           </div>
         </div>
         <div class="callout info">
-          <strong>합계:</strong> 78 + 18 + 16 = <strong>112</strong>건을 이관한다. 구 문서의 “96”·“81” 합계는 오계산이다. v1 아카이브 59건은 v2 계약이 아니며 이관하지 않는다(단 <code>TC-RESET-004</code>는 실제 메일 미검증 추적을 위해 유지).
+          <strong>합계:</strong> 이관 당시 112건. 2026-12-22에 <code>TC-COMPARE</code> 5건을 폐기하고 <code>TC-NODTO</code> 6건을 제품 수용에 추가했다. 현재 84 + 18 + 11 = <strong>113</strong>건. 78 + 18 + 16 = <strong>112</strong>건을 이관했다. 구 문서의 “96”·“81” 합계는 오계산이다. v1 아카이브 59건은 v2 계약이 아니며 이관하지 않는다(단 <code>TC-RESET-004</code>는 실제 메일 미검증 추적을 위해 유지).
         </div>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th class="col-s">폐기 35건</th><th class="col-l">사유 / 흡수</th></tr>
+              <tr><th class="col-s">폐기 40건</th><th class="col-l">사유 / 흡수</th></tr>
             </thead>
             <tbody>
               <tr><td><code>TC-START-001</code></td><td>→ <code>TC-RCTS-001</code> + <code>TC-DX-002</code> 흡수.</td></tr>
@@ -87,13 +87,14 @@
               <tr><td><code>TC-GEN-001</code>, <code>TC-GEN-002</code>, <code>TC-GEN-003</code>, <code>TC-GEN-004</code> (4)</td><td>V2-021 미개시 — 재계획+사용자 확인 전 재사용 금지.</td></tr>
               <tr><td><code>TC-MOVE-001</code>, <code>TC-MOVE-002</code>, <code>TC-MOVE-003</code>, <code>TC-MOVE-004</code>, <code>TC-MOVE-005</code> (5)</td><td>V2-022 미개시 — 재계획+사용자 확인 전 재사용 금지.</td></tr>
               <tr><td><code>TC-GRADE-001</code>, <code>TC-GRADE-002</code>, <code>TC-GRADE-003</code>, <code>TC-GRADE-004</code> (4)</td><td>V2-023 미개시 — 재계획+사용자 확인 전 재사용 금지.</td></tr>
+              <tr><td><code>TC-COMPARE-001</code>~<code>005</code> (5)</td><td>구 V2-030 사본 비교. 미실행, DTO 제거 결정으로 <code>TC-NODTO-001</code>~<code>006</code>이 대체.</td></tr>
             </tbody>
           </table>
         </div>
       </section>
 
       <section class="spec-section">
-        <h2><span class="sec-num">3</span> 제품 수용 ID — 78건 (전수 실행 요약)</h2>
+        <h2><span class="sec-num">3</span> 제품 수용 ID — 84건 (전수 실행 요약)</h2>
         <p class="muted">각 행은 이관된 TC ID별 최소 1개의 실행 요약과 합격 기준이다. 모드는 <code>command</code>·<code>api</code>·<code>native_screen</code>·<code>mixed</code>·<code>db</code> 중 하나로 표기한다.</p>
         <div class="table-wrap">
           <table>
@@ -113,7 +114,7 @@
               <tr><td><code>TC-BEASYNC-005</code></td><td>BE-AUTH-004 AC-01/02 · Hop·rate-limit·DB fail-closed</td><td><code>mixed</code></td><td>PG17 <code>0002</code> drift 0, 공유 Hop 벡터 100%, <code>X-MyWeb-*</code> 예약 헤더 비전달, 위조/재사용 서명 403, 2-worker IP·계정 별도 rate-limit과 HMAC 태그, DB 장애 <code>/readyz</code>·auth 503 fail-closed·복구를 확인한다. 429+<code>Retry-After</code>, 메모리 우회 0이면 PASS.</td></tr>
               <tr><td><code>TC-BEASYNC-006</code></td><td>BE-AUTH-004 AC-03/04 · Argon2id·PyJWT·grace·멱등</td><td><code>mixed</code></td><td>비ASCII 가입/변경과 v2 seed 계정 로그인으로 Argon2id·PyJWT를 확인한다. <code>T_REFRESH_GRACE</code> 공유·동시 refresh 2요청 단일 회전·동시 멱등 single write·<code>AuthService</code>/<code>Auth</code>/<code>AuthRouter</code> gate 검사를 수행한다. 추가 쓰기 0·단일 회전·gate 0/0이면 PASS.</td></tr>
               <tr><td><code>TC-BEASYNC-007</code></td><td>BE-AUTH-004 AC-05 · PROD sample 차단</td><td><code>api</code></td><td><code>config.test.ini</code>+<code>APP_ENV=prod</code>에서 sample 미등록과 명시적 ON의 GET/쓰기·BFF/직접 응답·DB 전후를 대조한다. 기본 404, ON에도 <code>adminEmail</code> 등 PII·<code>ensureBootstrap</code>·쓰기 0이면 PASS.</td></tr>
-              <tr><td><code>TC-BEASYNC-008</code></td><td>BE-PLATFORM-004 AC-01/03 · Pydantic v2·계약</td><td><code>mixed</code></td><td>Profile/Dashboard/Auth/Sample/Platform의 Pydantic 요청·응답·responses, envelope/204, 422 input/ctx 마스킹, <code>rememberMe</code> strict bool, reset alias·App JSON과 BE+DB 전체 rule-gate를 검사한다. 계약 보존·422 코드 구분·BE+DB 0/0/0이면 PASS.</td></tr>
+              <tr><td><code>TC-BEASYNC-008</code></td><td>BE-PLATFORM-004 AC-01/03 · Pydantic v2·계약</td><td><code>mixed</code></td><td>Profile/Dashboard/Auth/Sample/Platform의 Pydantic 요청·응답·responses, envelope/204, 422 input/ctx 마스킹, <code>rememberMe</code> strict bool, reset alias·App JSON과 BE+DB 전체 rule-gate를 검사한다. 계약 보존·422 코드 구분·BE+DB 0/0/0이면 PASS. (V2-030 이후 <code>TC-NODTO-002</code>·<code>003</code>으로 대체.)</td></tr>
               <tr><td><code>TC-BEASYNC-010</code></td><td>BE-PLATFORM-005 · 새 클론 Quickstart·CI·정책</td><td><code>command</code></td><td>별도 새 clone에서 frozen install→Alembic→ready/login/list와 두 앱 품질·시험·Compiler, 단일 프로필 <code>rule_gate --all --fail-on-warn</code>, BE Py3.14/3.15 CI, PG skip 0, 정책 전용 검사, 포털 문서·QA 검증(<code>publish_spec.py --source docs/spec --slug mywebtemplate --dry-run</code>; 기존 <code>doc_sync_check_pst</code>/<code>qa_case_sync_pst</code>는 포털 전환으로 은퇴), 추적 시크릿·의도치 않은 파일 0, 활성 체크아웃 re-pin 뒤 포털/어댑터 검사를 확인한다. 모두 0/0/0이면 PASS.</td></tr>
 
               <tr><td><code>TC-BFFSID-001</code></td><td>BE-AUTH-005 AC-01~03 · 공개/내부 경계·AEAD 저장</td><td><code>api</code></td><td>공개 4101 ASGI/OpenAPI에서 <code>/internal/bff-session/*</code> 비노출·폐쇄 Web login/refresh/logout 410·정상 App JSON 로그인→갱신→로그아웃을 확인한다. 내부 4102 서명 검증·IP/계정 rate-limit과 <code>T_BFF_SESSION</code> AEAD 저장 형태를 검사한다. 내부 404·스키마 제외, 공개 410/App 정상, 429+<code>Retry-After</code>, 평문 토큰 0이면 PASS.</td></tr>
@@ -189,6 +190,12 @@
               <tr><td><code>TC-FEEDBACK-003</code></td><td>FE-WEB-DASHBOARD-004 AC-03 · 비밀번호 재제출·현재 오류</td><td><code>mixed</code></td><td>비밀번호 변경에서 모두 빈 값→짧은 새 비밀번호→현재와 동일→확인 불일치 순으로 재제출한다. 매회 해당 첫 문구·포커스 1개·전송 0, 이후 유효 제출의 키 2개·서버 400/429 인라인, 성공 시 초기화·<code>identityChanges.notify</code>·<code>/login</code>·재인증이면 PASS.</td></tr>
               <tr><td><code>TC-FEEDBACK-004</code></td><td>FE-WEB-DASHBOARD-004 AC-04 · 포커스 도난·손실·IME·지연</td><td><code>mixed</code></td><td>숨김·비활성·inert·다른 폼이 첫 대상일 때 다음 유효 오류 우선, 모두 부적격·닫기 전 ref 교체·동일 ID 재마운트·한글 조합 Enter/229+80ms·지연 검증 중 연속 클릭을 시험한다. 입력 손실·포커스 도난·조합 중 제출·중복 요청 0이면 PASS.</td></tr>
               <tr><td><code>TC-FEEDBACK-005</code></td><td>FE-WEB-DASHBOARD-004 AC-05 · 정규화·빈 금액=0</td><td><code>mixed</code></td><td>제목·설명 양끝 공백, 금액 빈 값·공백·0·소수를 넣어 <code>parse</code> 결과와 실제 전송을 비교한다. 빈 금액/공백은 숫자 0, 실패 후 입력·키 유지·확인값 미전송, 로그인/프로필/Showcase 기존 계약 불변, Prove에서 실제 DB 저장값 일치면 PASS.</td></tr>
+              <tr><td><code>TC-NODTO-001</code></td><td>BE-PLATFORM-010 AC-01 · 제거 완결</td><td><code>command</code></td><td><code>backend/dto/</code>, <code>from dto</code>, 실제 <code>response_model</code> 0건, 컬럼 검사 자체 시험·<code>--all</code>, 규칙 게이트를 확인한다. Prove에서 새 사본에서 재실행하고 두 검사기 사본의 바이트 일치면 PASS.</td></tr>
+              <tr><td><code>TC-NODTO-002</code></td><td>BE-PLATFORM-010 AC-02 · 입력 경계</td><td><code>mixed</code></td><td>18종 입력에 누락·추가 키·타입·<code>null</code>, NaN/<code>1e999</code>, bool 숫자, 중복 키, 1 MiB ±1바이트를 시험한다. Prove에서 실제 서버에서 청크 본문 포함 반복해 413/422와 저장 0이면 PASS.</td></tr>
+              <tr><td><code>TC-NODTO-003</code></td><td>BE-PLATFORM-010 AC-03 · HTTP 동등</td><td><code>mixed</code></td><td>공개 40, PROD 읽기 전용 2, 내부 4, 리스너 헬스 2의 상태·봉투·헤더·결과 키를 대조한다. Prove에서 모드별 40/38/24/26 재계산이면 PASS.</td></tr>
+              <tr><td><code>TC-NODTO-004</code></td><td>BE-PLATFORM-010 AC-04 · 커밋 안전</td><td><code>mixed</code></td><td>등록·수정·삭제·재생 × 누락·타입·추가·대상·봉투·직렬화 결함을 주입해 500·롤백을 확인한다. Prove에서 실제 DB의 업무·원장 전후 행 수가 일치하면 PASS.</td></tr>
+              <tr><td><code>TC-NODTO-005</code></td><td>BE-PLATFORM-010 AC-05 · 노출·순서</td><td><code>mixed</code></td><td>401 우선, 입력 에코·로그 0, 삭제 본문 415를 확인한다. Prove에서 PROD <code>/docs</code>·<code>/redoc</code>·<code>/openapi.json</code> 404와 내부 경로 비노출이면 PASS.</td></tr>
+              <tr><td><code>TC-NODTO-006</code></td><td>BE-PLATFORM-010 AC-06 · 소비자 무변경</td><td><code>mixed</code></td><td>Web·App 제품 코드 차이 0, 소비자 시험 통과, 같은 입력의 멱등 다이제스트 동일을 확인한다. Prove에서 전환 전 키를 전환 후 재생해 일치하면 PASS.</td></tr>
               <tr><td><code>TC-RESET-004</code></td><td>v1 유지 · 실제 재설정 메일 provider 계약</td><td><code>mixed</code></td><td>설정·주입 sender 검증: disabled/test sender, production은 provider/from/public origin 없으면 fail-closed, 단일 public origin fragment 링크만 생성(요청 Host·다중 origin 금지), simulated failure에도 generic public response 유지, 승인 provider로 실제 외부 재설정 메일 1회 수신을 확인한다. 현재 <code>SKIPPED_BY_USER_SCOPE_DECISION</code>(외부 메일 제공자·계정 승인 없음).</td></tr>
             </tbody>
           </table>
@@ -229,7 +236,7 @@
       </section>
 
       <section class="spec-section">
-        <h2><span class="sec-num">5</span> 계획된 실험 ID — 16건 (제품 수용 아님, 전수 실행 요약)</h2>
+        <h2><span class="sec-num">5</span> 계획된 실험 ID — 11건 (제품 수용 아님, 전수 실행 요약)</h2>
         <div class="table-wrap">
           <table>
             <thead>
@@ -241,14 +248,9 @@
               <tr><td><code>TC-OWNERS-003</code></td><td>BE-PLATFORM-009 AC-03 · 독립 판정·역할</td><td><code>command</code></td><td>독립 판정을 먼저 동결한 뒤 025의 <code>AMT</code> 읽기/쓰기·<code>amountSum</code>·봉투/행 <code>status</code>·<code>USER_ID</code>·<code>REG_DT</code> 결과를 열어 비교한다. 모든 행에 역할·실제 판정·검출 차이별 근거가 있어야 한다. Prove는 소유자·작업·방향·소비자로 재집계하고 타 테이블 동명 행 오결합을 거부하면 PASS.</td></tr>
               <tr><td><code>TC-OWNERS-004</code></td><td>BE-PLATFORM-009 AC-04 · 대시보드 6쌍·전환 경계</td><td><code>command</code></td><td>대시보드 6쌍에서 SQL·모델·호출·시험·캐시 파일을 표시하고 공유 통계 모델·타 업무 잔존 위반·소관을 분리한다. 사전/사후 제품 해시 차이 0. Prove에서 027 전환 전 명부와 비교해 6작업·비대상 34쌍·공유 소비자 경계와 사후 통과로 덮이지 않은 FAIL 판정표를 남기면 PASS.</td></tr>
 
-              <tr><td><code>TC-COMPARE-001</code></td><td>BE-DASHBOARD-003 AC-01 · A/B 최초 비용 비교</td><td><code>command</code></td><td>A/B 최초 지문과 변경 파일을 대조하고 <code>amt</code>·<code>tagJson</code>을 등록/수정/조회 순으로 읽어 모델·서비스·SQL 선언·실패 지점을 분리한다. 이동·복제·삭제와 수기 비용을 패치에 표시. Prove에서 독립 검토자가 감소·공용부/시험 이동을 구분해 모든 차이를 파일·줄에 연결하면 PASS.</td></tr>
-              <tr><td><code>TC-COMPARE-002</code></td><td>BE-DASHBOARD-003 AC-02 · 조립·JSON 경계</td><td><code>mixed</code></td><td>두 앱을 조립해 <code>JsonPayloadRoute</code> 모델 선택·등록을 기록한다. 미인증+깨진 JSON 401, 인증 뒤 빈 본문/ null/배열/추가 키/잘못된 수치 422·안전 오류, URL 오류와 본문 코드 차이를 기록한다. Prove에서 검증된 기동부터 구/신 경로 반복, 상태·코드·헤더·민감값 미노출이면 PASS.</td></tr>
-              <tr><td><code>TC-COMPARE-003</code></td><td>BE-DASHBOARD-003 AC-03 · 기존 명세·40쌍</td><td><code>mixed</code></td><td>원본 <code>test_openapi_contract.py</code>와 양쪽 <code>app.openapi()</code>의 경로·component, Write/Patch 필수 본문·추가 키 금지, 목록 enum, 샘플/대시보드 통계 <code>$ref</code>를 실제 HTTP 정상/오류와 별도 비교한다. Prove에서 40쌍·6작업·샘플 통계·운영 문서/샘플/내부 비노출을 검산하면 PASS.</td></tr>
-              <tr><td><code>TC-COMPARE-004</code></td><td>BE-DASHBOARD-003 AC-04 · 소유자·부분 수정·출력 실패</td><td><code>mixed</code></td><td>A/B 소유자, 생략/null/0, 완료 재생·키 충돌을 대조하고 출력 키 누락·잘못된 타입·최종 직렬화·커밋 실패를 각각 주입한다. 안전한 오류·호출/커밋/롤백 순서를 비교하고 DB 증거로 대체하지 않는다. Prove에서 실제 생성/거절/0 금액/재생·409 전후 행과 원장 수·복구 결과가 일치하면 PASS.</td></tr>
-              <tr><td><code>TC-COMPARE-005</code></td><td>BE-DASHBOARD-003 AC-05 · 비교 판정·원본 불변</td><td><code>command</code></td><td>확인된 차이·도달 불가·환경 부재를 분리하고 모델 유지 또는 별도 검토 근거를 작성한다. 원본·공용 처리기·기존 시험·031 출발 지문 불변이면 후보 판정 기록. Prove에서 01~04 재구성으로 판정을 재도출, 어떤 반례든 “현행 유지”로 닫고 동등도 별도 승인 없이 반영하지 않으면 PASS.</td></tr>
 
-              <tr><td><code>TC-ASSET-001</code></td><td>FE-WEB-START-012 AC-01 · 새 사본·A 동결</td><td><code>mixed</code></td><td>029 직후 동결본의 새 사본에서 과거 실험·비품 부재를 확인하고 A의 라우트 3파일·보호 메뉴/복귀·additional-pages·Compiler·5쌍·SQL·metadata·첫 revision·시험 정리를 대조한다. 메모 열·키·입력·빈 자리 0 확인 후 A 동결. Prove에서 첫 migration·역할·인덱스, 게스트 <code>/dashboard/assets</code> 차단→로그인 복귀→메뉴→빈 목록과 4입력만 노출되면 PASS.</td></tr>
-              <tr><td><code>TC-ASSET-002</code></td><td>FE-WEB-START-012 AC-02 · 공유 리더·5작업 경계</td><td><code>mixed</code></td><td><code>readJsonObject</code> 등록 후 공통 호출만이면 <code>FASTAPI-BE-011</code> 통과, Router의 <code>await request.json()</code> 대체·혼용은 <code>FASTAPI-BE-048</code>에서 반려. 직접 HTTP/BFF 5작업 200/201, 무인증 손상 JSON 401, 소유자 주입 422, 타인 404, <code>{}</code> 삭제 415, BFF 400/404/405 전달 0, 본문 1,048,575/1,048,576/1,048,577바이트 경계(413)를 확인한다. Prove에서 실제 CRUD·타인 404·주입/본문 삭제 저장 0·삭제 후 404면 PASS.</td></tr>
+              <tr><td><code>TC-ASSET-001</code></td><td>FE-WEB-START-012 AC-01 · 새 사본·A 동결</td><td><code>mixed</code></td><td>030 직후 동결본의 새 사본에서 과거 실험·비품 부재를 확인하고 A의 라우트 3파일·보호 메뉴/복귀·additional-pages·Compiler·5쌍·SQL·metadata·첫 revision·시험 정리를 대조한다. 메모 열·키·입력·빈 자리 0 확인 후 A 동결. Prove에서 첫 migration·역할·인덱스, 게스트 <code>/dashboard/assets</code> 차단→로그인 복귀→메뉴→빈 목록과 4입력만 노출되면 PASS.</td></tr>
+              <tr><td><code>TC-ASSET-002</code></td><td>FE-WEB-START-012 AC-02 · 공유 리더·5작업 경계</td><td><code>mixed</code></td><td>V2-030의 <code>readJsonObject</code> 공통 호출만이면 <code>FASTAPI-BE-011</code> 통과, Router의 <code>await request.json()</code> 직접 호출은 <code>FASTAPI-BE-011</code>에서 반려하며 혼용은 리뷰에서 반려. 직접 HTTP/BFF 5작업 200/201, 무인증 손상 JSON 401, 소유자 주입 422, 타인 404, <code>{}</code> 삭제 415, BFF 400/404/405 전달 0, 본문 1,048,575/1,048,576/1,048,577바이트 경계(413)를 확인한다. Prove에서 실제 CRUD·타인 404·주입/본문 삭제 저장 0·삭제 후 404면 PASS.</td></tr>
               <tr><td><code>TC-ASSET-003</code></td><td>FE-WEB-START-012 AC-03 · 필터·정렬·페이징·SSR</td><td><code>mixed</code></td><td>두 정규화 필터를 preload해 SSR 복원하고 첫 중복 조회 0, 상세·실패·초안 제외, 늦은 앞 검색 폐기를 확인한다. 같은 필터 건수/SQL·동률 정렬·빈 목록·검색 없음·마지막 행 삭제 후 1회 replace. Prove에서 6행을 이름/위치/상태·4정렬·2페이지·뒤로/새로고침/초기화로 대조하고 2쪽 유일 행 삭제 뒤 1쪽 1회 복귀면 PASS.</td></tr>
               <tr><td><code>TC-ASSET-004</code></td><td>FE-WEB-START-012 AC-04 · 입력 경계·모달·초안</td><td><code>mixed</code></td><td>네 입력 경계(이름 0/1/100/101, 위치 0/1/200/201, 수량 -1/0/9999/10000·소수·bool·문자열·빈 값, 상태 active/inactive/기타)를 폼과 API에 적용한다. 수량 0 저장·빈 값 차단, 첫 오류 확인/취소·IME·연속 제출·수정 실패 후 초안·삭제 취소/확인·초점·요청 수·정규 본문·번호를 기록한다. Prove에서 오류→IME→생성 0→상세→수정/취소→저장→삭제 취소와 id/등록일 안정성 확인이면 PASS.</td></tr>
               <tr><td><code>TC-ASSET-005</code></td><td>FE-WEB-START-012 AC-05 · B 메모 추가</td><td><code>mixed</code></td><td>B 설계 전 A에 메모 열·키·자리 0을 확인하고, B에서만 nullable 열·전체 수정 필수 키·기존 행 null·생성 생략/명시 null/빈/공백 null·499/500/501·보충 평면 포함 500·trim 후 500·내부 개행·U+0085/U+FEFF·NUL/고립 surrogate/숫자 거절을 검증한다. 025가 메모 단독 개명/누락을 실패 처리. Prove에서 기존 행 보존·메모 500 저장·501 거절·명시 null 제거와 다른 열/소유주 불변 확인이면 PASS.</td></tr>
@@ -336,7 +338,7 @@
               <tr><td>V2-016 App</td><td>Go 9/9 PASS. <code>APP-PROVE-01</code> PASS(의존성 재설치·3플랫폼 export 번들, 네이티브 실기기 실행 증거 아님), <code>APP-PROVE-02~09</code> <strong>BLOCKED</strong>(Android/iOS 장치 없음, 04는 테스트 메일 승인 필요).</td></tr>
               <tr><td>V2-017~023</td><td>017 기준선 기록, 018 2 PASS / 2 BLOCKED(미채택), 019 Go PASS(미채택), 020 FAIL(02, 04, 미채택), 021~023 미개시. 재계획과 사용자 확인 전 재사용 금지.</td></tr>
               <tr><td>V2-024~028</td><td>구현·Go/Check PASS(로컬 <code>output/</code> 보고 기준). Prove <strong>NOT_RUN</strong>; 아래 상세 실행표 참조. V2-027은 드레인 조건 전 배포 금지.</td></tr>
-              <tr><td>V2-029~031</td><td>미착수. <code>FEEDBACK-PROVE-01~05</code>, <code>COMPARE-PROVE-01~05</code>, <code>ASSET-PROVE-01~07</code> 계획 행 <strong>NOT_RUN</strong>; 아래 실행표 참조.</td></tr>
+              <tr><td>V2-029~031</td><td>미착수. <code>FEEDBACK-PROVE-01~05</code>, <code>NODTO-PROVE-01~06</code>, <code>ASSET-PROVE-01~07</code> 계획 행 <strong>NOT_RUN</strong>; 아래 실행표 참조.</td></tr>
               <tr><td><code>TC-RESET-004</code></td><td>실제 비밀번호 재설정 메일 전송 미검증 — <code>SKIPPED_BY_USER_SCOPE_DECISION</code>(사용자 승인 제외). 외부 메일 제공자·계정 승인 전까지 유지.</td></tr>
               <tr><td>구 조건부 행</td><td><code>BASE-PROVE-02</code>, <code>JSON-PROVE-01</code>은 아카이브·명시 승인 없으면 BLOCKED였다(폐기 실험 기록).</td></tr>
             </tbody>
@@ -431,7 +433,7 @@
           </table>
         </div>
 
-        <h3>미착수 단위 · FEEDBACK / COMPARE / ASSET 계획 Prove 행 (NOT_RUN)</h3>
+        <h3>미착수 단위 · FEEDBACK / NODTO / ASSET 계획 Prove 행 (NOT_RUN)</h3>
         <div class="table-wrap">
           <table>
             <thead>
@@ -444,11 +446,12 @@
               <tr><td><code>FEEDBACK-PROVE-04</code><br/>AC-04</td><td><code>mixed</code></td><td>native_screen/command: 재로그인 후 실제 한글 조합 중 Enter→확정→연속 입력·저장→취소·재열기를 진행한다. 유실·이전 초점 탈취·조합 중 제출이 0인지, 동일 조작 입력/표시 순서·지연과 별도 숨김/교체 시험을 비교한다.</td><td>입력 손실·포커스 도난·조합 중 제출·중복 요청 0, 숨김/비활성/inert/ref 교체/재마운트 경계 일치.</td></tr>
               <tr><td><code>FEEDBACK-PROVE-05</code><br/>AC-05</td><td><code>mixed</code></td><td>native_screen/api/db: 양끝 공백·빈 금액으로 등록→소수 수정→실패·재시도→새로고침한다. 정규화 값·0·소수와 실제 저장값을 맞추고 목록·상세 갱신, 다른 탭 프로필/알림 저장·기존 확인창 동작을 비교한다.</td><td>정규화 제출·빈 금액 0·소수 저장값 일치, 실패 후 입력/키 보존, 목록/상세/DB 재조회 일치, 프로필/알림 계약 불변.</td></tr>
 
-              <tr><td><code>COMPARE-PROVE-01</code><br/>AC-01</td><td><code>command</code></td><td>독립 검토자가 새 A와 보존 패치를 적용한 B에서 동일 비용표를 다시 작성한다. 실제 감소와 공용부/시험으로 옮겨간 선언을 구분해 모든 차이를 파일·줄에 연결한다.</td><td>비용표 재현 가능·차이 누락 0, 원본/031 출발 지문 불변, 제품 수정 없음.</td></tr>
-              <tr><td><code>COMPARE-PROVE-02</code><br/>AC-02</td><td><code>mixed</code></td><td>command/api: 검증한 기동·라우트 등록부터 반복한다. 인증 전후 손상 JSON, 누락·잘못된 타입·추가 필드, URL 쿼리 오류·본문 없는 삭제를 순서대로 요청해 상태·코드·헤더와 민감값 미노출을 대조한다.</td><td>401/422/415/404 등 경계 일치, 안전한 오류 봉투, raw 진단·자격·내부 경로 누출 0.</td></tr>
-              <tr><td><code>COMPARE-PROVE-03</code><br/>AC-03</td><td><code>mixed</code></td><td>command/api: 실제 개발 명세 40쌍의 의미 차이를 검산하고 여섯 작업·샘플 통계의 실제 결과·오류를 비교한다. 운영 모드 문서·샘플·내부 경로 비노출도 확인한다.</td><td>40쌍 차이 근거 명확, 6작업/샘플 통계 응답·오류 일치, 운영 문서/샘플/내부 비노출.</td></tr>
-              <tr><td><code>COMPARE-PROVE-04</code><br/>AC-04</td><td><code>mixed</code></td><td>api/db: A 회원 생성→B 회원 거절→금액만 0→같은 생성 키 재생·변경 입력 409를 확인한다. 신규 쓰기·재생·수정의 결과 손상, 직렬화·커밋 실패마다 업무/원장 전후 건수와 롤백·재시도 결과를 비교한다.</td><td>B 거절·부분 수정 0·태그 보존·재생/409 일치, 실패 시 업무/원장 0 변경·안전 500, 정상 경로 커밋 1회.</td></tr>
-              <tr><td><code>COMPARE-PROVE-05</code><br/>AC-05</td><td><code>command</code></td><td>01~04 독립 재현 자료에서 채택 가능 여부와 비용 결론을 다시 산출한다. 반례 하나라도 있으면 현행 유지로 닫고, 동등해도 별도 승인 없이 반영하지 않는다. 원제품/다음 실험의 해시와 판정을 연결한다.</td><td>판정 재현 가능·근거 있는 결론, 원본·공유 처리기·시험·031 지문 불변, 임의 삭제/도입 0.</td></tr>
+              <tr><td><code>NODTO-PROVE-01</code><br/>AC-01</td><td><code>command</code></td><td>새 사본에서 제거 결과와 컬럼 검사 자체 시험·<code>--all</code>·규칙 게이트를 재실행하고 두 검사기 사본의 바이트를 비교한다.</td><td><code>backend/dto/</code>·<code>from dto</code>·실제 <code>response_model</code> 0건, 검사·게이트 통과, 두 검사기 사본 바이트 일치.</td></tr>
+              <tr><td><code>NODTO-PROVE-02</code><br/>AC-02</td><td><code>mixed</code></td><td>실제 서버에 18종 입력의 누락·추가 키·타입·<code>null</code>, NaN/<code>1e999</code>, bool 숫자, 중복 키, 1 MiB ±1바이트를 청크 본문 포함 반복 전송한다.</td><td>명시한 413/422 경계, 입력값 에코 0, 업무 저장 0.</td></tr>
+              <tr><td><code>NODTO-PROVE-03</code><br/>AC-03</td><td><code>mixed</code></td><td>공개 40, PROD 읽기 전용 2, 내부 4, 리스너 헬스 2의 상태·봉투·헤더·결과 키를 실행하고 모드별 공개 수를 재계산한다.</td><td>모드별 40/38/24/26, 상태·봉투·헤더·결과 키 동등.</td></tr>
+              <tr><td><code>NODTO-PROVE-04</code><br/>AC-04</td><td><code>mixed</code></td><td>등록·수정·삭제·재생에 누락·타입·추가·대상·봉투·직렬화 결함을 주입하고 실제 DB의 업무·원장 전후 행 수를 센다.</td><td>각 결함 500·롤백, 전후 행 수 변화 0, 정상 경로만 커밋.</td></tr>
+              <tr><td><code>NODTO-PROVE-05</code><br/>AC-05</td><td><code>mixed</code></td><td>인증 401 우선, 입력 에코·로그 0, 삭제 본문 415를 확인하고 PROD에서 <code>/docs</code>·<code>/redoc</code>·<code>/openapi.json</code> 404와 내부 경로 비노출을 확인한다.</td><td>401 우선, 입력 에코·로그·내부 경로 누출 0, 문서 404.</td></tr>
+              <tr><td><code>NODTO-PROVE-06</code><br/>AC-06</td><td><code>mixed</code></td><td>Web·App 제품 코드 차이 0과 소비자 시험 통과를 확인하고 전환 전 키로 동일 입력을 전환 후 재생해 멱등 다이제스트를 비교한다.</td><td>소비자 코드 차이 0·시험 통과, 같은 입력의 멱등 다이제스트 동일·재생 결과 일치.</td></tr>
 
               <tr><td><code>ASSET-PROVE-01</code><br/>AC-01</td><td><code>mixed</code></td><td>승인된 새 A 사본에서 첫 migration·역할·인덱스·열을 확인하고 게스트 <code>/dashboard/assets</code> 차단→로그인 복귀→보호 메뉴→빈 목록을 진행한다. 네 입력만 보이고 미등록 경로가 거절되는지 확인한다.</td><td>DDL/DML 역할 분리·인덱스/제약 일치, 게스트 차단·로그인 복귀, 빈 목록, 미등록 경로 거절, 메모 열/자리 0.</td></tr>
               <tr><td><code>ASSET-PROVE-02</code><br/>AC-02</td><td><code>mixed</code></td><td>api/db: 갑의 등록→상세→전체 수정→삭제를 직접 API와 BFF에서 따로 실행한다. 을의 같은 번호 조회·수정·삭제는 모두 404, 소유자/시각 주입과 본문 있는 삭제는 저장 0임을 확인한다. 삭제 직후 재조회 404와 계정별 행 수를 대조한다.</td><td>직접 API/BFF 각각 200/201·안전 오류, 을 404·변경 0, 주입/본문 삭제 저장 0, 삭제 후 404·행 수 일치.</td></tr>

@@ -17,11 +17,12 @@
           <h1>개발 가이드 · 게이트</h1>
           <p class="page-sub">수기 확장 절차(페이지·비즈니스 도메인), Web/Backend 공통 규칙, 검증·규칙 프리셋 명령 카탈로그. 기준: <code>README.md:23-30</code>·<code>AGENTS.md</code>·<code>docs/hwi-work-profile.md</code> 및 라이브 코드.</p>
         </div>
-        <span class="status-badge" data-status="draft">Stage 2 검토중</span>
+        <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
 
       <section class="spec-section" id="core-rules">
         <h2><span class="sec-num">1</span> 공통 원칙 (예외 없음)</h2>
+        <p class="muted">폴더 책임과 import 방향은 <a href="./structure.html">코드 구조 · 레이어</a>를 먼저 본다.</p>
         <ul>
           <li><strong>HTTP 계약:</strong> 공개 비즈니스 HTTP는 <code>GET</code>/<code>POST</code>만 사용한다. 수정은 <code>POST /{id}/update</code>, 삭제는 본문 없는 <code>POST /{id}/delete</code>. 응답 봉투는 <a href="./index.html#envelopes">공통 봉투</a>를 따른다.</li>
           <li><strong>Web API 퍼사드:</strong> 화면과 로더는 <code>Api.loadData</code>/<code>Api.useGet</code>/<code>Api.usePost</code> 3메서드만 사용한다. <code>client</code>, <code>fetch</code>, <code>baseUrl</code>, <code>method</code>, <code>url</code>, <code>queryKey</code>는 <code>@myweb/web</code> 밖으로 노출하지 않는다. 작업 상수는 <code>Object.freeze</code>, 정책은 비공개 <code>OPERATION_POLICIES</code>다.</li>
@@ -30,7 +31,7 @@
           <li><strong>Zod 사용 범위:</strong> 사용자 입력(폼 검증, URL 검색 스키마, BFF 로그인 DTO)에만 사용한다. 응답·SSR 스냅숏·BFF authorize 결과는 수동 타입 가드/accept로 검증한다. 웹은 <code>src/lib/schema.ts</code>의 <code>zod</code> + <code>jitless</code>(CSP), Showcase는 <code>zod/mini</code>. import 식별자 이름은 <code>zod</code>이며 <code>z</code> 별칭을 쓰지 않고, 스키마/validator는 JSX 밖에서 선언한다. 화면은 zod를 직접 import하지 않고 명명 validator/스키마를 쓴다.</li>
           <li><strong>검증 피드백:</strong> <code>useAppForm</code>/<code>useValidation</code>/<code>ValidationHost</code>가 첫 실패 필드 하나에 대해 AlertDialog 하나를 띄우고 닫으면 해당 필드로 초점을 복원한다. 서버/네트워크 알림과 섞지 않는다. 금액 공백은 의도적으로 0으로 저장되며 비밀번호 공백은 절대 trim하지 않는다.</li>
           <li><strong>컬럼 식별:</strong> 물리 컬럼명을 1회 camelCase로 바꾼다(<code>DATA_NM → dataNm</code>, <code>AMT → amt</code>). 화면의 한국어 라벨은 그대로 둔다. alias·자동 번역·예외 레지스트리 금지. 검사기는 <code>scripts/cli/check_column_identity.py</code>.</li>
-          <li><strong>공유 추상화:</strong> 새 공유 유틸·컴포넌트는 실제 호출처 <strong>3곳 이상</strong>이 있을 때만 만든다. 새 비즈니스 코드에 새 DTO를 만들지 않고 기존 Pydantic DTO를 보존한다.</li>
+          <li><strong>공유 추상화:</strong> 새 공유 유틸·컴포넌트는 실제 호출처 <strong>3곳 이상</strong>이 있을 때만 만든다. 새 DTO를 만들지 않는다. 기존 DTO는 <a href="../1-plan/v2-030.html">V2-030</a>에서 제거한다.</li>
           <li><strong>수기 확장 우선:</strong> SDK·OpenAPI·코드 생성기는 사용자에 의해 모두 거부됐다. OpenAPI 40개 작업은 FastAPI 스펙과 계약 테스트로 고정한다. 라우트 트리·Compiler·Nitro·Expo 빌드는 “생성기”가 아니라 프레임워크 산출물이다.</li>
           <li><strong>App 경계:</strong> Expo 앱에 Web 규칙 프리셋을 적용하지 않는다. Web과 App은 설치·배포·인증·저장소가 분리된다.</li>
         </ul>
@@ -59,7 +60,7 @@
           <li><strong>Service:</strong> <code>backend/service/&lt;Domain&gt;Service.py</code>에 입력 검증·소유자 바인딩·조회·변경을 둔다. 트랜잭션 경계는 <code>@transaction</code> 또는 응답 검증·직렬화까지 유지하는 write scope(<code>dashboardWriteScope</code> 패턴)를 쓴다. 응답 검증·직렬화 완료 전에는 commit하지 않는다.</li>
           <li><strong>SQL:</strong> <code>backend/query/&lt;domain&gt;.sql</code>에 <code>-- name: &lt;domain&gt;.&lt;query&gt;</code>로 명명 쿼리를 추가한다. named bind만 사용하고 인라인 리터럴·문자열 조합 금지. 소유자 조건(<code>USER_ID = :userId</code>)을 모든 읽기·수정·삭제에 포함한다.</li>
           <li><strong>오류:</strong> <code>backend/lib/ServiceError.py</code>의 <code>SERVICE_ERROR_SPECS</code>에 새 도메인 코드/status/message를 등록한다. 라우터의 예외 변환(<code>buildMappedErrorResponse</code>)이 안전 봉투·requestId를 보장한다. 입력 에코·원시 예외 메시지 금지.</li>
-          <li><strong>DTO:</strong> 기존 Pydantic DTO 패턴(<code>extra=forbid</code>, strict, NaN/Inf 금지)을 유지한다. 새 DTO를 남발하지 말고 공통 DTO/응답 모델을 재사용한다. <code>include_in_schema=False</code>는 접근 제어가 아니다.</li>
+          <li><strong>입력·출력:</strong> 새 DTO와 <code>response_model</code>을 추가하지 않는다. 기존 DTO는 결함만 고친다. JSON 본문을 받는 새 도메인은 <a href="../1-plan/v2-030.html#input">V2-030 공용 입력 경계</a>가 들어온 뒤 추가한다. <code>include_in_schema=False</code>는 접근 제어가 아니다.</li>
           <li><strong>DB 변경:</strong> <code>backend/db/metadata.py</code>와 새 Alembic 리비전을 함께 추가한다. 새 테이블/컬럼은 <code>*_ID</code>, <code>*_ST</code>, <code>INSERT_DT</code> 명명을 따르고 기존 테이블 rename이나 새 FK를 습관적으로 넣지 않는다. 앱 시작 DDL 금지. 테스트 정리는 <code>tests/conftest.py</code>와 reset 대상에 반영한다.</li>
           <li><strong>프론트 소비자:</strong> Web 퍼사드 상수·<code>OPERATION_POLICIES</code>·BFF 허용목록·<code>queryKey</code>·필요한 <code>queryKey</code> 무효화(<code>refreshTaskQueries</code> 패턴)와 화면을 함께 추가한다. App을 확장할 때는 Web 계약과 별도 승인·별도 API 클라이언트 경계를 지킨다.</li>
           <li><strong>테스트·문서:</strong> <code>backend/tests/</code>의 DB-free 계약/서비스 테스트와 승인된 PG17 통합 테스트를 추가한다. <code>test_openapi_contract.py</code>의 40개 계약 수·operationId/경로를 갱신하고 <code>docs/spec/3-api-impl/</code> 해당 페이지·1-plan/4-screen/5-screen-impl을 동기화한다.</li>
@@ -140,7 +141,7 @@
               <tr>
                 <td>스펙 포털 검증</td>
                 <td><code>python3 ~/.omp/agent/skills/hwi-spec-portal/scripts/publish_spec.py --source docs/spec --slug mywebtemplate --dry-run --allow-draft</code></td>
-                <td>Stage 2 검토 중에는 <code>--allow-draft</code>까지. 실제 배포는 메인 작업 별도 승인과 nginx Basic Auth 확인 필요.</td>
+                <td>Stage 2 검토 중에는 <code>--allow-draft</code>까지. 실제 발행은 메인 작업만 한다. <code>requireAuth: true</code>로 바꾸면 nginx Basic Auth 확인이 필요하다.</td>
               </tr>
             </tbody>
           </table>

@@ -83,9 +83,9 @@
                 <td>V2-029 미적용 현행 코드에서도 동작·문구·순서·포커스 복원은 100% 동일해야 한다. 공백 금액을 오류나 <code>null</code>로 바꾸지 않는다. <a href="./v2-029.html">V2-029 계약 전체</a> 참조.</td>
               </tr>
               <tr>
-                <td>V2-030 서버 비교</td>
-                <td>V2-030은 029 직후 기준본(A)과 별도 격리 사본(B)에서 대시보드 서버 DTO/SQL 중복 비용과 40쌍 OpenAPI 계약 차이를 비교 보고하는 실험이다. 제품 본체·공유 테스트·스키마를 수정하지 않는다.</td>
-                <td>차이가 없거나 근거가 약하면 현행 유지가 정상 결론이다. <a href="./v2-030.html">V2-030 계약 전체</a> 참조.</td>
+                <td>V2-030 DTO 제거</td>
+                <td><code>backend/dto/</code>를 삭제하고 공용 입력 경계로 바꾼다. 대시보드 6개 작업의 키·상태·오류와 커밋 전 출력 검사는 유지한다.</td>
+                <td>출력 검사 실패는 500과 롤백이다. <a href="./v2-030.html">V2-030 계약 전체</a> 참조.</td>
               </tr>
             </tbody>
           </table>
@@ -98,7 +98,7 @@
           <li><input id="dash-ac1" type="checkbox" checked disabled /><label for="dash-ac1">대시보드 6개 작업의 컬럼명 위반이 BE·Web·App 전 계층 0건이며 룰게이트·CI에서 자동 강제된다 (V2-027).</label></li>
           <li><input id="dash-ac2" type="checkbox" checked disabled /><label for="dash-ac2">등록·수정 입력 타입과 전송 필드 선택 정책이 <code>features/tasks/</code>로 분리되고 요청 24건이 기존과 동일하다 (V2-028).</label></li>
           <li><input id="dash-ac3" type="checkbox" disabled /><label for="dash-ac3">업무·비밀번호 폼의 첫 오류 안내와 포커스 복원 보일러플레이트를 공유 헬퍼로 간소화하되 기존 순서·문구·ref가 100% 동등함을 검증한다 (V2-029 예정).</label></li>
-          <li><input id="dash-ac4" type="checkbox" disabled /><label for="dash-ac4">대시보드 서버 DTO/SQL 중복 비용과 40쌍 OpenAPI 계약 비교를 별도 사본에서 보고한다 (V2-030 예정).</label></li>
+          <li><input id="dash-ac4" type="checkbox" disabled /><label for="dash-ac4">대시보드 6개 작업이 DTO 없이 같은 HTTP 계약과 커밋 전 출력 검사를 유지한다 (V2-030 예정).</label></li>
         </ul>
       </section>
     </main>
