@@ -7,18 +7,16 @@ project_root: /data/workspace/My/MyWebTemplate
 docs_base: docs
 status: active
 owner: hwi
-updated_at: 2026-12-16
+updated_at: 2026-12-23
 vcs_adapter: git
 db_naming_sql_dialect: postgresql
 column_identity_mode: diagnostic
 column_identity_scope: scripts/cli/column_identity/scope.json
-column_identity_sha256: 54adc8ed51d795f4be1a09f35b3a9b0ee09f29763686cd1b8a18b83cd546535c
+column_identity_sha256: 1e638293cee2b7acfd0262953772cc3e1c45784440a17cb0e987b33a1a1f8ce3
 source_roots:
   - frontend-web
   - backend
   - frontend-app
-source_snapshot_policy: required
-material_boundary_route: host-approval
 frameworks:
   - tanstack-start-frontend-active
   - fastapi-backend-active
@@ -109,14 +107,6 @@ tanstack_start_bff_request_headers:
   - 'frontend-web/apps/web/src/routes/api/bff.$.ts -> idempotency-key'
 tanstack_start_bff_request_cookies: []
 tanstack_start_codegen_manifests: []
-default_stage_routes:
-  ready: []
-  set: []
-  go: []
-  check:
-    - hwi-rule-gate
-  prove:
-    - hwiserver-computer-use
 approval_required_for:
   - module_contract_change
   - profile_policy_change
@@ -140,8 +130,8 @@ approval_required_for:
 
 - 025는 [컬럼 정체성 검사](spec/2-tech/dev-guide.html#core-rules)대로 별도 승인한 공용 선택 모드와 호스팅 CI에 동일 버전을 적용한다. 물리 열을 lower camelCase로만 표기한다(`AMT → amt`, `DATA_NM → dataNm`). 의미상 개명·일괄 누락은 실패, 분석 불능은 차단한다. 봉투·실제 집계·표시 라벨은 원본 값과 구분한다. 진단 누락·검사 생략·억제는 허용하지 않는다.
 - 025~026은 검사기 시험과 실제 제품 결과를 분리한다. 기존 검사는 계속 필수다. 026은 전체 업무를 독립적으로 조사하되 대시보드 외의 제품을 바꾸거나 전부 일괄 강제하지 않는다. 027 후보부터 대시보드 여섯 작업의 실제 동일 키 검사를 로컬·호스팅 양쪽에서 필수로 차단한다.
-- 027은 [대시보드 전환](spec/1-plan/roadmap-ops.html)의 공개 계약과 직접 App 소비자 변경을 별도 승인한 뒤에만 수행한다. 기존 Pydantic 검증은 유지한다. `DashboardStatsItem.status`를 쓰는 샘플을 보존하기 위해 대시보드 통계의 `statCd` 응답 행만 분리한다. 이는 신규 업무 DTO 허용이나 §4의 전면 변경이 아니다. 이전 클라이언트·원장·복구 조건을 확인하기 전 혼합 배포하지 않는다.
-- 028~029는 Web의 입력 선택과 오류 표시 연결만 정리한다. 세 가지 Api 호출, 비공개 등록, 입력 전용 Zod, 필드별 문구·순서·ref, Alert 종료 후 포커스와 주석은 유지한다. 030은 기준본과 격리 비교하고 제품에 반영하지 않는다. 031은 029 직후의 별도 Web·Backend 사본에서만 새 업무를 직접 작성한다. 공용·제품 채택에는 별도 결정이 필요하다.
+- 027은 [대시보드 전환](spec/1-plan/roadmap-ops.html)의 공개 계약과 직접 App 소비자 변경을 별도 승인한 뒤에만 수행한다. 샘플 통계의 `status` 키를 보존하고 대시보드 통계 행만 `statCd`로 응답한다. 이전 클라이언트·원장·복구 조건을 확인하기 전 혼합 배포하지 않는다.
+- 028~029는 Web의 입력 선택과 오류 표시 연결만 정리한다. 세 가지 Api 호출, 비공개 등록, 입력 전용 Zod, 필드별 문구·순서·ref, Alert 종료 후 포커스와 주석은 유지한다. 030은 [V2-030 계약](spec/1-plan/v2-030.html)대로 `backend/dto/`와 `response_model`을 제거하고 공용 입력 경계로 바꾼다. 컬럼 검사기 2.0.0과 제품 전환은 한 번에 반영하며 공개 키·경로·상태와 Web·App 코드는 바꾸지 않는다. 031은 030 직후의 별도 Web·Backend 사본에서만 새 업무를 직접 작성한다. 공용·제품 채택에는 별도 결정이 필요하다.
 
 <a id="retirement"></a>
 ### V2-024 · 기존 계약을 유지한 생성기 폐기 (2026-12-16)
@@ -149,20 +139,20 @@ approval_required_for:
 [024 계약](spec/2-tech/decisions.html)과 [QA 실행표](spec/1-plan/qa-prove.html)는 024의 기준이다. 생성기 폐기와 수기 호출 규칙은 유지한다. 020~023은 당시 조건을 보존하며 재개 전 새 기준과 검토가 필요하다. 024 판정은 대시보드 공개 변경·실험 코드 채택·DTO 교체를 승인하지 않았다.
 
 - **현행:** Web은 수기 작업 모드다. TypeScript 6은 ESLint 실행기와 별도 App 도구에만 남는다. 공통 CI 검사는 `python3 -B scripts/cli/check_manual_api.py .`이며, 제품의 HTTP 계약은 서버와 실제 소비자 시험으로 대조한다.
-- **제품 Go 전 별도 승인:** 호스트의 공용 preset·검사기·회귀 시험에 선택 기능만 먼저 추가한다. `RC-01`은 수기 모드의 작업 전용 모듈에서만 이름 있는 불변 작업 상수 export를 허용한다. 일반 모듈·혼합 export·기본 export·가변 객체는 허용하지 않는다. 미지정 프로젝트의 기존 판정은 그대로이며 잘못된 모드·혼합 설정은 거절한다. [호스트 변경 전후 동결·차이와 독립 검토](spec/1-plan/qa-prove.html)가 제품 Go 선행 조건이다.
+- **제품 구현 전 별도 승인:** 호스트의 공용 preset·검사기·회귀 시험에 선택 기능만 먼저 추가한다. `RC-01`은 수기 모드의 작업 전용 모듈에서만 이름 있는 불변 작업 상수 export를 허용한다. 일반 모듈·혼합 export·기본 export·가변 객체는 허용하지 않는다. 미지정 프로젝트의 기존 판정은 그대로이며 잘못된 모드·혼합 설정은 거절한다. [호스트 변경 전후 동결·차이와 독립 검토](spec/1-plan/qa-prove.html)가 제품 구현 선행 조건이다.
 - **024 전환:** frontmatter에 `tanstack_start_api_mode: manual`, `tanstack_start_generated_api_roots: []`, `tanstack_start_codegen_manifests: []`를 명시한다. 기존 세 preset과 스캔 범위를 유지한다. 우회·예외 등록은 금지한다.
 - 작업 파일은 `const LIST_TASKS = Object.freeze({ method: 'GET', path: '/api/v1/dashboard' });` 선언과 파일 끝 `export { LIST_TASKS };`를 분리한다. 파사드와 호출부가 직접 명명 import한다. `TS-03`은 비공개 `const OPERATION_POLICIES = [{ operation: LIST_TASKS, input: parseInput, accept: acceptTasks }] as const;`에 등록한 객체와 호출 메서드의 일치를 요구한다. loader와 `useGet`은 GET, `usePost`는 POST만 받는다. 조회 옵션 `enabled/select`와 RC-20 쓰기 옵션 `silentError/showLoading/invalidateKeys/successMessage`를 유지한다. `TS-04` 폼 규칙은 그대로다.
-- `TS-10`은 생성 비교 대신 등록 작업·실제 서버 HTTP 계약·소비자 시험·CI 연결과 폐기물 차단을 확인한다. 네이티브 개발 문서와 운영 차단, 기존 DTO·상태·키·주소를 유지한다. Web 16쌍·App 15쌍과 Showcase 업무 통신 0을 구분한다. GitHub 호스팅 러너에서도 **저장소 자체의 공통 차단 검사**와 실제 계약 시험을 필수 실행한다. 호스트 HWI 도구의 유무에 의존하지 않는다. `frontend-app/**` 단독 변경도 App 필수 작업(동결 설치·lint·tsc·시험)을 기동한다.
+- `TS-10`은 생성 비교 대신 등록 작업·실제 서버 HTTP 계약·소비자 시험·CI 연결과 폐기물 차단을 확인한다. 네이티브 개발 문서와 운영 차단, 상태·키·주소를 유지한다. Web 16쌍·App 15쌍과 Showcase 업무 통신 0을 구분한다. GitHub 호스팅 러너에서도 **저장소 자체의 공통 차단 검사**와 실제 계약 시험을 필수 실행한다. 호스트 HWI 도구의 유무에 의존하지 않는다. `frontend-app/**` 단독 변경도 App 필수 작업(동결 설치·lint·tsc·시험)을 기동한다.
 - [키·복원 계약](spec/5-screen-impl/web-runtime.html#web-query-keys): `src/lib/api/queryKey.ts` 한 곳에서 GET 작업과 선택적 query 또는 path로 키를 만든다. 실행 권한은 객체 참조로, 캐시는 직렬화 가능한 값의 구조로 대조한다. `Api` 메서드를 추가하지 않는다.
 - 024에서 Zod는 필요한 사용자 입력(기존 폼·URL 검색 조건·BFF `loginCredentials`)에만 쓴다. `TS-04`는 유지한다. Web·App 응답, 캐시 스냅샷, BFF 로그인·인가 결과는 Zod나 스키마 복제 없이 필요한 값만 직접 확인한다. 기존 거절·투영과 비정상 세션 응답 503을 유지한다.
 - 024 업무 코드의 Zod 식별자는 `z` 대신 `zod`다. Core와 Showcase의 중앙 schema 모듈은 각각 `import { z as zod } from 'zod'`, `import { z as zod } from 'zod/mini'`로 가져와 `export { zod };`로 내보낸다. App의 사용자 입력 코드는 `import { z as zod } from 'zod'`를 직접 사용한다. CSP용 `jitless` 설정·Showcase 경량판·검증 동작은 바꾸지 않는다.
 - **검증 오류 표시 변경:** Web 폼은 화면 밖의 입력 모듈을 `validators.onSubmit`에 연결하고 저장할 때 같은 규칙으로 `parse(value)`한다. `useValidation`에 이미 판정한 오류와 안내 문구, 선택한 필드 ref를 화면 순서대로 전달한다. 첫 실패만 공용 `ValidationHost`의 단일 확인창으로 안내하고 확인·Escape 후 해당 입력으로 돌아간다. 같은 오류를 인라인이나 토스트로 다시 알리지 않는다. 서버 오류·네트워크 알림은 기존 경로를 유지한다.
-- Go 필수 검사는 [024 QA](spec/1-plan/qa-prove.html)의 DB-OFF HTTP·소비자·설치·품질·빌드·양 모드 회귀와 독립 Check다. 아래 일반 절차와 달리 이 행에서는 DB·실화면·실기기·운영·원격 CI 실행을 허용하지 않는다. 영속화·화면·실기기 인수는 별도 승인 후 Prove다.
-- [변경 전후 대조와 증거 기준](spec/1-plan/qa-prove.html)을 따른다. 전체 검사는 Go 진입 전 승인 지문에 적용한다. 변경 후에는 사후 지문과 차이표를 별도 보존하고 정책 검증과 진입 검증을 구별한다. `--policy-only`를 승인으로 쓰거나 낡은 승인에 새 지문만 붙이지 않는다.
+- 구현 필수 검사는 [024 QA](spec/1-plan/qa-prove.html)의 DB-OFF HTTP·소비자·설치·품질·빌드·양 모드 회귀와 독립 리뷰다. 아래 일반 절차와 달리 이 행에서는 DB·실화면·실기기·운영·원격 CI 실행을 허용하지 않는다. 영속화·화면·실기기 인수는 별도 승인 후 전체 QA다.
+- [변경 전후 대조와 증거 기준](spec/1-plan/qa-prove.html)을 따른다. 전체 검사는 구현 시작 전 승인 지문에 적용한다. 변경 후에는 사후 지문과 차이표를 별도 보존하고 정책 검증과 진입 검증을 구별한다. 정책 검증 결과만을 승인으로 쓰거나 낡은 승인에 새 지문만 붙이지 않는다.
 
 ### V2.1 JSON 왕복 (2026-12-15 기획 이력)
 
-[JSON 왕복 기획 이력](spec/1-plan/roadmap-ops.html)과 [검증 규약](spec/1-plan/qa-prove.html)이 017~023의 범위와 조건이다. 다음은 **작성 목표**다. 현행 제품·CI·규칙을 바꾸거나 Go를 승인한 기록이 아니다.
+[JSON 왕복 기획 이력](spec/1-plan/roadmap-ops.html)과 [검증 규약](spec/1-plan/qa-prove.html)이 017~023의 범위와 조건이다. 다음은 **작성 목표**다. 현행 제품·CI·규칙을 바꾸거나 구현을 승인한 기록이 아니다.
 
 <a id="plain-json"></a>
 #### 사람이 읽는 일반 JSON 업무 코드
@@ -173,29 +163,29 @@ approval_required_for:
 |---|---|
 | 017~019 이력 | 017 R4 수기 26곳·88줄이 기준이다. 018 `attempt-20261215`는 `ready_for_prove`이지 제품 채택이 아니다. 019의 수기 스키마는 미채택이다. 당시 QA·판정은 동결한다. [과거 생성 전용 행](spec/1-plan/roadmap-ops.html)은 별도 사용자 허가가 없으면 BLOCKED다. |
 | 020 격리 비교 | 생성된 거래처나 과거 원장이 없는 새 Web 전용 사본에서 네 필드를 직접 작성한 뒤 `memoTxt`를 더한다. 기존 명세와 Web·App 생성 클라이언트는 동결한다. 신규 명부 작성·실행·검증에 재생성이 필요 없어야 한다. |
-| 021 제품 반영 후보 | `TRIP-GO-01~04` 전부 PASS, 독립 Check 통과, 전후 코드를 본 사용자의 명시적 채택과 아래 규칙 정합성이 필요하다. 기존 `create:page`·`create:crud`와 전용 지원물을 함께 폐기하고, 사본에 거래처와 창고를 직접 등록해 재현한다. 기존 API 생성물은 아직 바꾸지 않는다. |
-| 022 공동 전환 후보 | **Go 전** 인증·프로필 등 Web·Showcase·App의 모든 직접 SDK·생성 Zod 의존 제거로 범위를 넓히는 사용자 승인과 규칙 변경 승인이 필요하다. 비대시보드는 의존 제거에 필요한 소비 코드만 바꾸고 외부 동작은 보존한다. [대시보드 여섯 작업](spec/3-api-impl/dashboard.html)만 공개 변경한다. 마지막 소비자까지 옮긴 뒤 전용 명세·SDK 생성 도구와 산출물·CI를 같은 후보에서 폐기한다. |
-| 023 인수 | 깨끗한 사본에서 창고를 직접 작성하고 기존 업무까지 검증한다. 세 루트 지문을 유지하며 App 기능 추가·운영 전환은 제외한다. App에 Web preset을 적용하지 않는다. 022 Go의 실제 API·빌드와 공동 Prove의 Android·iOS **실기기**를 구분한다. 016 판정은 바꾸지 않는다. |
+| 021 제품 반영 후보 | `TRIP-GO-01~04` 전부 PASS, 독립 리뷰 통과, 전후 코드를 본 사용자의 명시적 채택과 아래 규칙 정합성이 필요하다. 기존 `create:page`·`create:crud`와 전용 지원물을 함께 폐기하고, 사본에 거래처와 창고를 직접 등록해 재현한다. 기존 API 생성물은 아직 바꾸지 않는다. |
+| 022 공동 전환 후보 | **구현 전** 인증·프로필 등 Web·Showcase·App의 모든 직접 SDK·생성 Zod 의존 제거로 범위를 넓히는 사용자 승인과 규칙 변경 승인이 필요하다. 비대시보드는 의존 제거에 필요한 소비 코드만 바꾸고 외부 동작은 보존한다. [대시보드 여섯 작업](spec/3-api-impl/dashboard.html)만 공개 변경한다. 마지막 소비자까지 옮긴 뒤 전용 명세·SDK 생성 도구와 산출물·CI를 같은 후보에서 폐기한다. |
+| 023 인수 | 깨끗한 사본에서 창고를 직접 작성하고 기존 업무까지 검증한다. 세 루트 지문을 유지하며 App 기능 추가·운영 전환은 제외한다. App에 Web preset을 적용하지 않는다. 022 구현의 실제 API·빌드와 공동 전체 QA의 Android·iOS **실기기**를 구분한다. 016 판정은 바꾸지 않는다. |
 
-**실험과 규칙 준수를 따로 판정한다.** 다음은 020 당시의 판정 조건으로, 현재 제품은 024 기준이다. 020 사본도 §6 검사를 실행한다. `TS-03`(loader·조회), `TS-04`(폼), `TS-10`(생성 계약) 및 Backend 검증 경계와 충돌하면 해당 경로·규칙·실제 결과를 남긴다. 읽기 시험은 계속할 수 있지만 **해결 전에는 020 Check 통과나 021 진입이 불가능하다.** 자동 검사가 발견하지 못한 수동 위반도 같다.
+**실험과 규칙 준수를 따로 판정한다.** 다음은 020 당시의 판정 조건으로, 현재 제품은 024 기준이다. 020 사본도 §6 검사를 실행한다. `TS-03`(loader·조회), `TS-04`(폼), `TS-10`(생성 계약) 및 Backend 검증 경계와 충돌하면 해당 경로·규칙·실제 결과를 남긴다. 읽기 시험은 계속할 수 있지만 **해결 전에는 020 리뷰 통과나 021 진입이 불가능하다.** 자동 검사가 발견하지 못한 수동 위반도 같다.
 
 충돌은 사용자 승인 후 preset·탐지기·프로필·어댑터·CI·문서의 적용 대상을 함께 맞추고 정상·위반 회귀와 독립 검토를 거쳐 해소한다. 승인된 전환 전까지 기존 CI와 차단 검사는 유지한다. 무시 경로·예외 추가, 누락된 검사의 PASS 처리, 일상 개발에 재생성 강제 모두 금지한다. DB 승인·신원, 시험망·기기가 필요한 행은 미확보 시 BLOCKED다.
 
 ### V2-016 앱 실행 범위 (2026-12-13 승인)
 
 - Web + Backend의 [V2-015 전체 11/11](spec/1-plan/qa-prove.html)이 [독립 재검토](../output/review/20261213-v2-015/prove.md)를 통과했다. 사용자 순차 승인으로 앱을 별도 16행에서 활성화한다. 2026-06 이연 및 아래 웹 전용 범위의 후속 단계이며 Web·Backend·계약 파일은 변경하지 않는다. 앱까지 포함해 3루트 지문을 고정한다.
-- [앱 실행 범위](spec/1-plan/app.html) · [App Prove](spec/1-plan/qa-prove.html) · [화면설계](spec/4-screen/app.html). 기존 세 preset은 Web·Backend용이다. App을 Web 게이트가 검사했다고 표시하지 않는다. SDK 호환, 앱 타입·린트(경고 0)·수기 API 계약 시험·회귀·3플랫폼 Expo export와 앱별 직접 검토를 적용한다. React Native App용 별도 자동 preset이 없는 상태에서 브라우저 CSS·SSR 규칙을 이식하지 않는다.
+- [앱 실행 범위](spec/1-plan/app.html) · [App QA](spec/1-plan/qa-prove.html) · [화면설계](spec/4-screen/app.html). 기존 세 preset은 Web·Backend용이다. App을 Web 게이트가 검사했다고 표시하지 않는다. SDK 호환, 앱 타입·린트(경고 0)·수기 API 계약 시험·회귀·3플랫폼 Expo export와 앱별 직접 검토를 적용한다. React Native App용 별도 자동 preset이 없는 상태에서 브라우저 CSS·SSR 규칙을 이식하지 않는다.
 - 도구·패키지 명령은 루트 `source ./env.sh` 후 `frontend-app`에서 [개발 가이드의 App 항목](spec/2-tech/dev-guide.html)을 따른다. 앱 전용 승인에 설치·잠금 갱신, FE-APP 검사기 추가와 화면 회귀가 포함된다. DB 사용에는 아래 V2-015 신원·사본 조건을 동일하게 적용한다. Expo Web 보조 검사는 전용 로컬 API 4101과 허용된 http://127.0.0.1:4100을 사용하며 Core와 포트를 중복 점유하지 않는다. 새 사본의 서버만 대상으로 한다. 실기기 또는 가상기기에서 수행하지 못한 전체 시나리오는 환경 BLOCKED다. 외부 공유·운영·VCS·SDK 이용약관 동의는 승인하지 않았다.
 
 ### V2-015 소비자 확장 (2026-12-13 승인)
 
 - V2-015에서는 루트 어댑터의 기본 범위에 도입용 env.sh·setup.sh·dev.sh·.gitignore, README, deploy, scripts/cli, CI를 더한다. 기본 8/9개 뷰의 정확한 신원을 유지하고 승인된 추가 기능은 그 집합과 별도로 빠짐없이 대조한다. 이 구체적인 적용 기준을 기본 범위·수량 표기보다 우선한다.
 - V2-015에서 DB를 쓰는 모든 명령은 아래 일반 DB 명령보다 이 조건을 우선한다. 원본에서 추적 파일 및 신규 소스만 별도 사용자 전용 캐시 사본으로 옮긴다(무시 파일·개인 설정·심볼릭 링크 제외, 경로·파일 해시 기록). 메인만 사본에서 setup.sh로 비어 있는 전용 데이터 디렉터리 D에 PG17 initdb를 실행해 생성 시점의 pg_controldata system identifier를 고정한다. 기존 PGDATA와 환경의 외부 접속 대상은 채택하지 않는다. 전용 loopback 포트 P≠5432와 소켓·D, 17 버전, 서버 식별자 일치, mywebtemplate_test, 분리된 DDL/DML 역할을 확인한 뒤에만 동작한다. 재기동·테스트·Alembic도 동일하다. BACKEND_CONFIG는 사본 전용으로 지정한다. conftest가 강제하는 사본 backend/config.test.ini도 신규 대상만 허용하며 원본 INI 사용 금지. 불일치·점유 시 중단한다. 종료는 정확히 이 인스턴스와 소유한 서비스만 대상으로 한다.
-- V2-015의 DX-PROVE-01~11 전부 PASS와 독립 검토 승인 후 별도 Set 행을 확정해야 Expo SDK 58로 전환한다. 과거 판정으로 이 조건을 충족하지 않는다.
+- V2-015의 DX-PROVE-01~11 전부 PASS와 독립 검토 승인 후 별도 계획 행을 확정해야 Expo SDK 58로 전환한다. 과거 판정으로 이 조건을 충족하지 않는다.
 
 - 아래의 기존 운영 도메인·제품명은 이 배포의 기본값이다. 신규 소비자는 비밀 없는 단일 설정으로 표시명 및 명시적으로 허용할 공개 호스트를 교체한다. Core ON·Showcase 상호 링크와 빌드·기동·검사·배포 템플릿은 동일 설정과 일치해야 한다. 자동 Host 추론은 금지하고 로컬·OFF·기존 운영의 동작을 보존한다.
 - 로컬 및 CI 기준은 Node 26.15.0 LTS와 pnpm 11.5.1이다. `./setup.sh`, `./dev.sh`와 소비자 실험은 새 전용 PostgreSQL 17 `mywebtemplate_test`에만 연결한다. 메인이 그 안에서 마이그레이션·시험 계정·브라우저 CRUD·정리를 승인받았다. 기존 클러스터와 운영, 원격 CI·VCS 변경은 제외한다.
-- [스타터 확장 기록](spec/1-plan/roadmap-ops.html)와 [QA](spec/1-plan/qa-prove.html)의 순차 배치를 따른다. 실험 사본은 배포 범위에 포함하지 않는다. 웹 Prove PASS 이후에만 승인된 Expo SDK 58 전환을 별도 인수 계약으로 활성화한다.
+- [스타터 확장 기록](spec/1-plan/roadmap-ops.html)와 [QA](spec/1-plan/qa-prove.html)의 순차 배치를 따른다. 실험 사본은 배포 범위에 포함하지 않는다. 웹 전체 QA PASS 이후에만 승인된 Expo SDK 58 전환을 별도 인수 계약으로 활성화한다.
 
 ## 2. Project Layout & Runtime Environment
 
@@ -212,7 +202,7 @@ approval_required_for:
 - Frontend web showcase app (separate host, required for this release): `frontend-web/apps/showcase/`
 - Backend root: `backend/`
 - Backend entrypoint: `backend/server.py`
-- Backend router/service/query/dto/internal roots: `backend/router/`, `backend/service/`, `backend/query/`, `backend/dto/`, `backend/internal/`
+- Backend router/service/query/internal roots: `backend/router/`, `backend/service/`, `backend/query/`, `backend/internal/`
 - HTTP contracts: `backend/tests/test_openapi_contract.py`와 `frontend-web/apps/web/tests/api/apiFacade.test.tsx`, App 소비자 시험
 - Hop Signature v1 shared test vectors: `docs/contracts/hop-signature-v1-vectors.json`
 - Frontend app root: `frontend-app/` (V2-016, Expo SDK 58)
@@ -226,7 +216,7 @@ approval_required_for:
 - Showcase ACME preflight: DNS·ACME challenge를 확인하고, 별도 사전 운영 승인 시 v1 서비스 중지 전 인증서만 먼저 발급하는 것을 권고한다: certbot certonly --cert-name showcase.hwiserver.duckdns.org -d showcase.hwiserver.duckdns.org (검증된 challenge 이용). 독립 lineage 고정, Core/API 기존 lineage의 --expand 금지. 사전 승인이 없으면 Stage 4 승인까지 보류한다. 어느 경우도 4010 프록시 공개나 DB 컷오버를 앞당기지 않는다.
 - **Disable v1 live services & take baseline backup before Stage 1 edits:** Before `FE-WEB-START-001` modifies `frontend-web/`, the main task runs `systemctl disable --now mywebtemplate-web.service mywebtemplate-api.service` so the active checkout cannot accidentally serve or reboot into half-migrated v1 services, verifies `ss -ltnp` has no listeners on `4000/4001/3000`, and captures an initial baseline `pg_dump` of live `mywebtemplate` (`chmod 600` + `pg_restore --list` integrity check).
 - **Stage 1–3 Non-Public Isolated Ports & Hosts (never proxied by nginx):**
-  - Core Web (`PUBLIC_ORIGIN` dev/PoC): `http://127.0.0.1:4100` (local HTTPS Prove proxy: `https://web.localhost:4443`, loopback-only local reverse proxy owned by main task with local self-signed CA trusted only by the isolated QA Chrome profile)
+  - Core Web (`PUBLIC_ORIGIN` dev/PoC): `http://127.0.0.1:4100` (local HTTPS QA proxy: `https://web.localhost:4443`, loopback-only local reverse proxy owned by main task with local self-signed CA trusted only by the isolated QA Chrome profile)
   - Public Backend API (`BACKEND_ORIGIN` dev/PoC): `http://127.0.0.1:4101` (bind `127.0.0.1` loopback only; never `0.0.0.0`; Stage 1 starts v1 backend explicitly via `BACKEND_CONFIG=config.test.ini uvicorn server:app --host 127.0.0.1 --port 4101`; `BE-PLATFORM-002` sets `config.test.ini` `[SERVER] port = 4101`)
   - Private Internal BFF Session Listener (`BFF_SESSION_STORE_ORIGIN` dev/PoC): `http://127.0.0.1:4102` (loopback-only; never exposed via nginx/public ASGI/OpenAPI)
   - Showcase App (`SHOWCASE_ORIGIN`): `http://showcase.localhost:4110` → Stage 4 `https://showcase.hwiserver.duckdns.org` (`127.0.0.1:4010`). N/A (static/client fixtures only; zero backend calls across all APP_ENV). Showcase는 Stage 3 로컬 ON, Stage 4 승인 컷오버에도 필수 ON이다. 모든 APP_ENV(dev/test/prod)의 SSR·브라우저는 정적/클라이언트 데모 픽스처만 사용한다. CRUD/form은 데모 내부 상태만 바꾸며 새로고침하면 초기화된다. Core BFF/공개 API/내부 세션/실DB 호출 0건(PII·쓰기 포함); SDK·실데이터 폴백 없음. Showcase에는 BACKEND_ORIGIN·DB·세션 키를 주입하지 않는다. Core 공개 랜딩에는 빌드 시 공개 설정 `VITE_SHOWCASE_URL`에서 읽은 Showcase 링크 하나만 둔다(자격·SID·쿼리·return URL 미첨부). 이 릴리스 ON은 로컬 `http://showcase.localhost:4110`, 운영 `https://showcase.hwiserver.duckdns.org`와 정확히 일치해야 하며 불일치/누락은 릴리스 실패다. 별도 소비자용 OFF 빌드는 미설정/빈 값으로 링크와 데모 라우트·rich 번들이 없는 Core 단독 빌드를 검증한다. 실행 중인 필수 Showcase를 끄는 검사가 아니다. Core/Showcase는 운영에서 same-site지만 다른 origin이다. host-only SID와 Core의 정확한 Origin 검증을 각각 유지한다.
@@ -235,8 +225,8 @@ approval_required_for:
   - Backend startup and Alembic refuse non-_test targets in every APP_ENV before connection. MYWEB_ALLOW_NON_TEST_DB=1 is restricted to approved production DB consumer units and the one-shot migrator unit in TC-PROVE-004; never set it globally or in Stage 1–3.
   - Redis/Valkey는 2026-12-08 사용자 결정으로 제거했다(스타터 템플릿의 외부 데몬 최소화). 멀티 워커 rate-limit(`T_RATE_LIMIT`), Hop Signature v1 일회성 nonce(`T_HOP_NONCE`), 멱등성(`T_REQUEST_IDEMPOTENCY`), refresh grace(`T_REFRESH_GRACE`), `__Host-sid` AEAD 암호화 세션·폐기 원장(`T_BFF_SESSION`, `T_BFF_SESSION_REVOCATION`)은 모두 PostgreSQL 17 단일 스토어(Alembic `0002_runtime_state_store`, `0003_bff_session_store`)로 원자적 공유하며, DB 장애 시 인메모리 우회 없이 `503` fail-closed로 응답한다. HMAC 버킷 키 태그는 환경별 `MYWEB_STATE_TAG_SECRET`을 사용한다. 장애 시험은 격리된 풀 고갈/연결 단절 주입으로만 수행하며 운영 PG 클러스터를 중단하지 않는다.
 - **Stage 4 Cutover & Production DB Policy (User Confirmed 2026-12-07):**
-  - Stage 4 (`FE-WEB-RELEASE-001`) executes final 3-way Prove (`native_screen`, `api` via local TLS `https://web.localhost:4443`, `db` on `mywebtemplate_test`) **before** any live exposure.
-  - Only after 3-way Prove PASS, independent `reviewer` PASS, and **explicit user cutover approval**, the main task executes `TC-PROVE-004`:
+  - Stage 4 (`FE-WEB-RELEASE-001`) executes final 3-way full QA (`native_screen`, `api` via local TLS `https://web.localhost:4443`, `db` on `mywebtemplate_test`) **before** any live exposure.
+  - Only after 3-way full QA PASS, independent `reviewer` PASS, and **explicit user cutover approval**, the main task executes `TC-PROVE-004`:
     1. Take a final pre-cutover `pg_dump` backup of live `mywebtemplate` DB (`chmod 600` + `pg_restore --list` integrity check) and back up existing v1 systemd units and nginx configs.
     2. Provision approved roles after checking the exact live DB identity and backup/restore viability; isolate the v1 schema and verify the v2 target is empty. In an approved, transient, DB-only systemd migrator environment set MYWEB_ALLOW_NON_TEST_DB=1 for Alembic and the fresh Argon2id seed only. Revoke/remove the migration environment after completion. myweb_app gets no DDL rights; never give Showcase DB credentials.
     3. Deploy v2 production systemd units; `mywebtemplate-web.service` 4000, `mywebtemplate-api.service` 4001, `mywebtemplate-session.service` 4002, `mywebtemplate-showcase.service` 4010: **4종 앱 서비스 모두 `127.0.0.1` loopback 바인드**(호스트 PostgreSQL 17 `5432` 및 nginx는 별도; Redis/Valkey 미사용). Core/API/Session의 권한별 운영 환경(APP_ENV=prod, backend non-test DB 승인, 서명/암호화 키)은 그 소비 서비스에만 제공한다. nginx에서 예약 헤더를 제거하고 세 제품 vhost·별도 dev/catch-all을 구분한다. DNS·ACME challenge를 확인하고, 별도 사전 운영 승인 시 v1 서비스 중지 전 인증서만 먼저 발급하는 것을 권고한다: certbot certonly --cert-name showcase.hwiserver.duckdns.org -d showcase.hwiserver.duckdns.org (검증된 challenge 이용). 독립 lineage 고정, Core/API 기존 lineage의 --expand 금지. 사전 승인이 없으면 Stage 4 승인까지 보류한다. 어느 경우도 4010 프록시 공개나 DB 컷오버를 앞당기지 않는다. 운영 공개는 Stage 4 명시 승인 뒤에만 한다. 확인된 A(게시한 AAAA 포함), 전용 nginx `server_name showcase.hwiserver.duckdns.org` → `127.0.0.1:4010`, 정확한 SAN·체인·만료·HTTP→HTTPS·갱신 타이머와 `certbot renew --cert-name showcase.hwiserver.duckdns.org --dry-run`을 확인한다. `nginx -t` 뒤 reload하며 유효한 인증서 전에는 challenge 외 앱 비공개. 80/443의 모든 사용 주소군에 별도 default_server catch-all(return 444;)을 둔다. HTTPS 기본 블록은 유효한 TLS 설정을 갖추고 미등록 Host/SNI를 Core/API/Showcase로 프록시하지 않는다(444는 HTTP 상태 본문이 아닌 연결 종료). Showcase vhost 제거/롤백 때도 이 차단을 유지한다. 기존 hwiserver-dev.duckdns.org → 127.0.0.1:3000 및 Core의 /dev 308 → https://hwiserver-dev.duckdns.org/, /dev/ 하위 308 → 같은 dev 호스트의 원래 request URI를 백업·분리한다. 기존 v1 설정은 백업한다. v2 전환에서는 dev vhost를 명시적으로 차단(444)하고 Core의 기존 308 Location을 /dev·/dev/·하위 경로와 쿼리에서 전후 대조한다. 외부 dev를 다시 열거나 3000/4100을 운영 폴백으로 쓰지 않는다.
@@ -300,7 +290,7 @@ approval_required_for:
 - API/BFF path lifecycle: `webCookieAuth.server.ts` was removed in `FE-WEB-AUTH-004`.
 - Approved server-boundary paths: frontend-web/apps/web/src/lib/theme.ts, frontend-web/apps/showcase/src/lib/theme.ts
 - Auth mode: bff-session (`__Host-sid` references the private BFF session store)
-- Public origin for CSRF middleware (`PUBLIC_ORIGIN`): local `http://127.0.0.1:4100`, local TLS Prove `https://web.localhost:4443`, production `https://hwiserver.duckdns.org`
+- Public origin for CSRF middleware (`PUBLIC_ORIGIN`): local `http://127.0.0.1:4100`, local TLS QA `https://web.localhost:4443`, production `https://hwiserver.duckdns.org`
 - Fixed backend origin (`BACKEND_ORIGIN`): local `http://127.0.0.1:4101`, production `http://127.0.0.1:4001`
 - Internal BFF session store origin (`BFF_SESSION_STORE_ORIGIN`): local `http://127.0.0.1:4102`, production `http://127.0.0.1:4002` (loopback-only private listener)
 - Separate showcase origin (`SHOWCASE_ORIGIN`): 격리 dev/test·로컬 PROD-mode는 `http://showcase.localhost:4110`, 운영은 `https://showcase.hwiserver.duckdns.org`로 고정하고 Core의 PUBLIC_ORIGIN이나 수신 Host에서 유추하지 않는다. Core `apps/web/src/start.ts`는 `createCsrfMiddleware({ origin: PUBLIC_ORIGIN })`, Showcase `apps/showcase/src/start.ts`는 `createCsrfMiddleware({ origin: SHOWCASE_ORIGIN })`를 요청 미들웨어로 명시 등록한다. 두 앱 각각 `createServerFn` 0개(deny-by-default, 같은 origin도 예외 없음). CSRF 등록은 함수 노출 허가가 아니다.
@@ -342,7 +332,6 @@ approval_required_for:
 - Service root: `backend/service`
 - Shared library root: `backend/lib`
 - Query root: `backend/query`
-- DTO root: `backend/dto` (기존 구현 조사용. 신규 업무 파일을 두는 위치가 아니다.)
 - Private internal listener root: `backend/internal` (excluded from public ASGI auto-registration and OpenAPI)
 - Test root: `backend/tests`
 - Generated/ignored paths: `backend/__pycache__`, `backend/logs`, `backend/.venv`
@@ -355,10 +344,10 @@ approval_required_for:
 - Layer template: `router / service / query` (비공개 BFF 세션 리스너는 `backend/internal`)
 - API version prefix: `/api/v1`
 - Request validation helper/schema pattern: 공통 요청 처리와 작업별 검증 → 검증된 일반 `dict`. [적용 대상](#plain-json)과 아래 §4를 따른다.
-- Request payload reader/helper names: `JsonPayloadRoute`
-- 현재 구현: `BE-PLATFORM-004`의 `backend/lib/JsonPayloadRoute.py`는 `JsonPayload` 하위 모델과 FastAPI의 Pydantic v2 바인딩을 사용한다. 위 이름은 검사기용 현행 경계 식별자다. 함수에서 이 이름을 참조해도 검증을 증명하지 않는다. DTO 없는 공통 처리기가 이미 있다는 뜻도 아니다.
+- Request payload reader/helper names: `readJsonObject`
+- 현재 구현: `BE-PLATFORM-010`의 `backend/lib/JsonPayloadRoute.py`. Router는 `readJsonObject` 바로 다음 줄에서 `checkKeys`로 키를 확인하고 `readText` 등으로 타입을 검사한 `dict`만 Service에 넘긴다. 이 이름을 참조했다는 사실만으로 필드 검증을 증명하지 않는다.
 - Response schema: 현재 공개 JSON 성공은 `{status:true, message, result, count?, requestId?}`, 실패는 `{status:false, code, message, requestId?, result?}`. `result`는 객체이며 오류에서는 명시된 경우만 허용한다. `204`에는 본문이 없다.
-- `requestId`: 기존 `backend/dto/Common.py`는 생략·null을 허용하며 `backend/lib/Response.py`는 요청 문맥이 있을 때만 값을 넣는다. 신규 표준 JSON API는 서버가 요청 ID를 부여하고 성공·실패 JSON 모두에 필수로 반환한다. 공개 명세 대상이면 OpenAPI에도 필수다. 기존 API에서 필수로 바꾸는 작업은 내부 DTO 제거가 아니라 공개 계약 변경이다.
+- `requestId`: `backend/lib/Response.py`는 요청 문맥이 있을 때만 값을 넣는다. 신규 표준 JSON API는 서버가 요청 ID를 부여하고 성공·실패 JSON 모두에 필수로 반환한다. 공개 명세 대상이면 OpenAPI에도 필수다. 기존 API에서 필수로 바꾸는 작업은 공개 계약 변경이다.
 - Success helper: `successResponse`
 - Error helper: `errorResponse` plus `ServiceError`
 - SQL style: PostgreSQL 17, `backend/query/*.sql` with `-- name: <key>`, named bind parameters, zero runtime DDL, Alembic migrations (`0001_v2_initial`, `0002_runtime_state_store`, `0003_bff_session_store`)
@@ -369,7 +358,7 @@ approval_required_for:
 
 **업무 하나를 위에서 아래로 읽을 수 있어야 한다. 같은 값에는 한 이름을, 같은 판단에는 한 책임자를 둔다.** [새 업무와 명시적 전환 대상](#plain-json)에 적용한다. 공용 `FASTAPI-BE-*`·`DB-NAME-*`의 프로젝트 선택 사항과 수동 판정을 여기서 정한다.
 
-[기존 HTTP 계약](spec/3-api-impl/index.html)과 FastAPI 네이티브 개발 문서 정책을 유지한다. 기존 API의 결함 수정이 공개 키 변경을 허가하지 않는다. 기존 DTO가 이 기준을 충족한 것으로 보지 않으며, 과거 검증 결과도 소급 변경하지 않는다. 공통 처리기가 아직 지원하지 않는 기능은 그 경계를 먼저 구현·검증한다. 개별 Router에 임시 파서를 만들거나 구 규격의 생성물을 그대로 채택하지 않는다.
+[기존 HTTP 계약](spec/3-api-impl/index.html)과 FastAPI 네이티브 개발 문서 정책을 유지한다. 기존 API의 결함 수정이 공개 키 변경을 허가하지 않는다. 과거 검증 결과를 소급 변경하지 않는다. 공통 처리기가 아직 지원하지 않는 기능은 그 경계를 먼저 구현·검증한다. 개별 Router에 임시 파서를 만들거나 구 규격의 생성물을 그대로 채택하지 않는다.
 
 새 공통 검증 함수를 도입할 때는 같은 변경에서 §3의 `Request payload reader/helper names`에 실제 함수명을 반영하고, 폐기된 이름은 뺀다. `FASTAPI-BE-048`에 따라 정상 호출과 직접 파싱 위반을 대조한다. 검증 함수와 직접 파싱을 섞은 경우는 자동 검출 여부와 무관하게 반려한다.
 
@@ -439,12 +428,12 @@ Design source policy:
 - If no prepared design exists, apply the v2 fallback in [4-screen 화면설계](spec/4-screen/index.html) (모던 클린, 자동(OS)·라이트·다크, 명시된 UI 상태); v1은 동작 참고이지 시각 정본이 아니다.
 - Visual QA must state whether it compared against a prepared design source or a no-design fallback.
 
-## 4. Default Stage Routing
+## 4. Workflow Roles
 
-- Ready / Set: primary codebase inventory via host scout route (`research` / `scout-cli`), architecture/contract drafting via `planner`, independent final Set review via `reviewer`, user decisions and final acceptance owned by the main task.
-- Go: one implementation writer (`coder` / OMP `task`) per checkout at a time; main task owns scope boundaries, service stop/disable, DB/VCS approvals, live cutover, and handback verification.
-- Check: independent read-only `reviewer` performs findings-first review of every implementation handback.
-- Prove: execute approved Set-authored QA scenarios (`native_screen` and live cutover owned directly by main task via `hwiserver-computer-use` on native `DISPLAY=:0` Chrome + `api` + `db` + `command`).
+- Plan: primary codebase inventory via host scout route (`research` / `scout-cli`), architecture/contract drafting via `planner`, plan review by main (gaps return to `planner`), user decisions and final acceptance owned by the main task.
+- Implement: one implementation writer (`coder` / OMP `task`) per checkout at a time; main task owns scope boundaries, service stop/disable, DB/VCS approvals, live cutover, and handback verification.
+- Review: independent read-only `reviewer` performs findings-first review of every implementation handback.
+- Full QA: execute approved QA scenarios (`native_screen` and live cutover owned directly by main task via `hwiserver-computer-use` on native `DISPLAY=:0` Chrome + `api` + `db` + `command`).
 
 Shared delegation boundary:
 
@@ -489,13 +478,13 @@ All commands run after `source ./env.sh` in the same shell.
 | backend-test-safe | `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run pytest` (before `BE-PLATFORM-002`: `pytest`) |
 | backend-test-db | `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1 uv run pytest` (explicit DB-mutation approval required) |
 
-GitHub-hosted `ubuntu-latest`는 호스트 전용 `~/.omp/agent/skills`를 포함하지 않는다. CI/runner의 공용 HWI 검사는 `hwi-rule-gate`만 수행하며, 그 환경에서 `hwi-rule-gate`는 `not_applicable_hosted_runner`이고 PASS가 아니다. hwiServer 로컬 Go/Check/Prove 또는 `HWI_REQUIRE_HOST_HARNESS=1`이 설정된 러너의 `hwi-rule-gate` 검사가 정본 차단 게이트다. 해당 러너에서는 `rule_gate.py`가 없으면 검사가 실패한다. 보관된 `validate_project_adapter.py`는 수동/로컬 전용이며 CI/runner 차단 게이트가 아니다.
+GitHub-hosted `ubuntu-latest`는 호스트 전용 `~/.omp/agent/skills`를 포함하지 않는다. CI/runner의 공용 HWI 검사는 `hwi-rule-gate`만 수행하며, 그 환경에서 `hwi-rule-gate`는 `not_applicable_hosted_runner`이고 PASS가 아니다. hwiServer 로컬 구현·리뷰·전체 QA 또는 `HWI_REQUIRE_HOST_HARNESS=1`이 설정된 러너의 `hwi-rule-gate` 검사가 정본 차단 게이트다. 해당 러너에서는 `rule_gate.py`가 없으면 검사가 실패한다.
 
 ## 7. Approval Policy
 
 Require explicit user approval before:
 
-- changing long-lived module contracts after this Ready-Set;
+- changing long-lived module contracts after plan approval;
 - changing profile policy;
 - creating or widening rule exceptions;
 - activating `frontend-app/**`;
@@ -509,13 +498,13 @@ Require explicit user approval before:
 - PASS: expected behavior observed with named evidence.
 - FAIL: product behavior diverges from module/unit/QA scenario.
 - BLOCKED: environment, credentials, fixture, dependency, or tooling prevents a product verdict.
-- NOT_RUN: required Go smoke without evidence blocks Go-Check; full-run-only rows block final Prove, not the preceding Go smoke.
+- NOT_RUN: a required smoke without evidence blocks unit completion; full-run-only rows block final QA, not the preceding smoke.
 - Portal dry-run verification and completion reports are planning evidence. They are not QA execution evidence.
-- Go-Check row closure requires a smoke execution matrix with every required row marked PASS, FAIL, or BLOCKED.
+- Unit completion requires a smoke execution matrix with every required row marked PASS, FAIL, or BLOCKED.
 
 Evidence roots:
 
-- QA · Prove 기준: `docs/spec/1-plan/qa-prove.html`
+- QA 기준: `docs/spec/1-plan/qa-prove.html`
 - Spec portal: `docs/spec/`
 - Raw runtime output: `output/`, `logs/`; historical output: `codex-state/`
 
@@ -525,15 +514,15 @@ Evidence roots:
 - Profile: `docs/hwi-work-profile.md`
 - Framework decision: `docs/spec/2-tech/decisions.html`
 - Frontend web · Backend · App specs: `docs/spec/`
-- QA · Prove 기준: `docs/spec/1-plan/qa-prove.html`
+- QA 기준: `docs/spec/1-plan/qa-prove.html`
 - Spec portal: `docs/spec/`
 
 ## 10. Exceptions / Open Profile Questions
 
 - Legacy Next.js v1 (`fcbccb0`) is archived at local annotated git tag `archive/v1-next` (remote push requires explicit VCS approval) and excluded from active v2 rewrite scope.
 - Stage 1 PoC (`FE-WEB-START-001`~`003`) is a mandatory hard gate: Stage 2 Backend v2 (`BE-PLATFORM-002`+) must not begin until `output/go-check/fe-web-start-003/poc-gate-verdict.json` records `all_passed: true` across all 7 gates (`G1`–`G7`) on a real production build.
-- Pre-Go rule-gate baseline (2026-12-07 기록, 2026-12-12 현재 기준으로 갱신): 당시 `fastapi-backend-rule-preset` + `db-naming-rule-preset` `--all`은 `blocked=0`에 v1 오류 26건(억제 35건)이었고 `BE-PLATFORM-002`(11건) → `BE-PLATFORM-003` → `BE-AUTH-004` → `BE-PLATFORM-004`에서 0/0/0으로 닫혔다. 당시 `tanstack-start-frontend-rule-preset`은 `frontend-web/apps/web` 부재만 보고했다. 두 서술 모두 **역사 기록**이며, 2026-12-12 현재 활성 정본은 `tanstack-start-rule-preset` + `fastapi-backend-rule-preset` + `db-naming-rule-preset` 세 preset의 `error=0, warning=0, blocked=0`이다.
-- Legacy v1 workflow/smoke skills (`myweb-pst-implement`, `myweb-qa-run-p0`, `myweb-deploy-smoke`) target v1 contracts (Next `initData/page/view`, `apiJSON`, `POST /api/v1/auth/login` returning `400|401|422`) and are excluded from active v2 stage routes.
+- Pre-implementation rule-gate baseline (2026-12-07 기록, 2026-12-12 현재 기준으로 갱신): 당시 `fastapi-backend-rule-preset` + `db-naming-rule-preset` `--all`은 `blocked=0`에 v1 오류 26건(억제 35건)이었고 `BE-PLATFORM-002`(11건) → `BE-PLATFORM-003` → `BE-AUTH-004` → `BE-PLATFORM-004`에서 0/0/0으로 닫혔다. 당시 `tanstack-start-frontend-rule-preset`은 `frontend-web/apps/web` 부재만 보고했다. 두 서술 모두 **역사 기록**이며, 2026-12-12 현재 활성 정본은 `tanstack-start-rule-preset` + `fastapi-backend-rule-preset` + `db-naming-rule-preset` 세 preset의 `error=0, warning=0, blocked=0`이다.
+- Legacy v1 workflow/smoke skills (`myweb-pst-implement`, `myweb-qa-run-p0`, `myweb-deploy-smoke`) target v1 contracts (Next `initData/page/view`, `apiJSON`, `POST /api/v1/auth/login` returning `400|401|422`) and are excluded from active v2 workflow.
 
 ## 11. Rule-Gate Exceptions
 
@@ -550,7 +539,7 @@ RC/TS 규칙의 승인된 예외만 `## React Common Rule Exceptions` 표에 둔
 | Exception ID | Preset | Rule ID | Check ID | Scope | Owner | Reason | Expiry | Evidence | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
-## 12. Ready / Set Interview Decisions (All Resolved 2026-12-07 / Superseded 2026-12-12)
+## 12. Planning Decisions (All Resolved 2026-12-07 / Superseded 2026-12-12)
 
 - Replacement strategy: **Option 1 (Clean Template Rewrite)** confirmed 2026-12-07.
 - Live v1 service handling: `systemctl disable --now mywebtemplate-web.service mywebtemplate-api.service` + baseline `pg_dump` before `FE-WEB-START-001`; Stage 1–3 run on isolated ports (`4100/4101/4102`, `showcase.localhost:4110`) and isolated DB (`mywebtemplate_test`). Confirmed 2026-12-07.
@@ -560,7 +549,7 @@ RC/TS 규칙의 승인된 예외만 `## React Common Rule Exceptions` 표에 둔
 - API runtime (**2026-12-12 신규 결정**): 공개 HTTP는 `GET`/`POST`만, loader preload는 `Api.loadData`, 조회·쓰기는 `Api.useGet`/`Api.usePost` 3-method facade 하나로 고정한다. 오류는 backend `{code,message,requestId}`를 BFF가 안전하게 투영하고 `QueryCache`/`MutationCache` 중앙 알람으로 한 번만 표시한다.
 - Visual tone & UX: v2 refreshed modern clean dashboard tone with Light + Dark mode toggle; `/` stays a public template landing page with Login/Dashboard CTAs (no forced auto-redirect). Confirmed 2026-12-07.
 - Showcase production rollout: V2-011 `http://showcase.localhost:4110` 및 승인된 Stage 4 `https://showcase.hwiserver.duckdns.org` → `127.0.0.1:4010` 필수. dev/test/prod 모두 static/client fixtures only · backend 0. 운영 SID 0은 별도로 실증한다.
-- Stage 4 live DB & cutover strategy: pre-cutover `pg_dump` backup → clean v2 Alembic initialization + fresh Argon2id demo account (no PBKDF2 migration; no v1 rollback path) → cut over `hwiserver.duckdns.org`, `hwiserver-api.duckdns.org`, and `showcase.hwiserver.duckdns.org` (4 app services: `4000/4001/4002/4010` + PostgreSQL 17; Redis/Valkey removed 2026-12-08) after 3-way Prove PASS and explicit user cutover approval (`TC-PROVE-004`). Confirmed 2026-12-07 / amended 2026-12-08.
-- Go-Check reporting cadence: V2-001~V2-013 매 Unit 완료 시 결과·검증 증거·독립 Check 판정·잔여 위험을 사용자에게 보고하고 확인한 뒤에만 다음 Unit으로 진행한다. 마지막 Unit도 최종 결과를 보고한다. 운영 컷오버는 별도 명시 승인이 필요하다.
+- Stage 4 live DB & cutover strategy: pre-cutover `pg_dump` backup → clean v2 Alembic initialization + fresh Argon2id demo account (no PBKDF2 migration; no v1 rollback path) → cut over `hwiserver.duckdns.org`, `hwiserver-api.duckdns.org`, and `showcase.hwiserver.duckdns.org` (4 app services: `4000/4001/4002/4010` + PostgreSQL 17; Redis/Valkey removed 2026-12-08) after 3-way full QA PASS and explicit user cutover approval (`TC-PROVE-004`). Confirmed 2026-12-07 / amended 2026-12-08.
+- Unit reporting cadence: V2-001~V2-013 매 Unit 완료 시 결과·검증 증거·독립 리뷰 판정·잔여 위험을 사용자에게 보고하고 확인한 뒤에만 다음 Unit으로 진행한다. 마지막 Unit도 최종 결과를 보고한다. 운영 컷오버는 별도 명시 승인이 필요하다.
 - Prepared design source for Web v2: none provided; fallback uses v2 refreshed modern clean dashboard Tailwind v4 tokens (Light + Dark mode) and user-approved specs.
 - App strategy: V2-016에서 Core 계약을 이식하고 모바일 번들과 기기별 인수를 구분한다.

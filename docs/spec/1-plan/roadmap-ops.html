@@ -17,7 +17,7 @@
           <h1>품질 · 남은 과제 · 운영 전환</h1>
           <p class="page-sub">
             연결 문서:
-            <a href="./qa-prove.html">QA·Prove 기준</a> ·
+            <a href="./qa-prove.html">QA 기준</a> ·
             <a href="./v2-029.html">V2-029</a> ·
             <a href="./v2-030.html">V2-030</a> ·
             <a href="./v2-031.html">V2-031</a> ·
@@ -34,27 +34,27 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th class="col-s">구간</th><th class="col-l">현행 상태 (2026-12-22)</th><th>Prove / 비고</th></tr>
+              <tr><th class="col-s">구간</th><th class="col-l">현행 상태 (2026-12-22)</th><th>전체 QA / 비고</th></tr>
             </thead>
             <tbody>
               <tr>
                 <td><strong>V2-001 ~ V2-013</strong></td>
-                <td>구현·독립 Check 완료, <strong>3-Way Prove PASS</strong>. 2026-12-09 라이브 운영 컷오버 완료(4개 서비스 가동, 덤프 0600, v1 스키마 <code>public_v1_archive</code> 보존).</td>
+                <td>구현·독립 리뷰 완료, <strong>3-Way QA PASS</strong>. 2026-12-09 라이브 운영 컷오버 완료(4개 서비스 가동, 덤프 0600, v1 스키마 <code>public_v1_archive</code> 보존).</td>
                 <td><code>TC-PROVE-001~004</code> PASS, <code>TC-RELEASE-001</code> PASS</td>
               </tr>
               <tr>
                 <td><strong>V2-014</strong></td>
-                <td>구현·Check 완료. 격리 Prove 9/9 PASS, <strong>미배포</strong>.</td>
+                <td>구현·리뷰 완료. 격리 전체 QA 9/9 PASS, <strong>미배포</strong>.</td>
                 <td><code>TC-RCTS-001~009</code> PASS</td>
               </tr>
               <tr>
                 <td><strong>V2-015</strong></td>
-                <td>구현·Check 완료. Prove 11/11 PASS.</td>
+                <td>구현·리뷰 완료. 전체 QA 11/11 PASS.</td>
                 <td><code>TC-DX-001~011</code> PASS</td>
               </tr>
               <tr>
                 <td><strong>V2-016</strong> (Expo App)</td>
-                <td>구현 완료·CI 차단 대상. Go 9/9 PASS. <code>APP-PROVE-01</code> PASS, <code>APP-PROVE-02~09</code> <strong>BLOCKED</strong>(Android/iOS 장치 없음, 04는 테스트 메일 승인 필요).</td>
+                <td>구현 완료·CI 차단 대상. 구현 검증 9/9 PASS. <code>APP-PROVE-01</code> PASS, <code>APP-PROVE-02~09</code> <strong>BLOCKED</strong>(Android/iOS 장치 없음, 04는 테스트 메일 승인 필요).</td>
                 <td>Expo Web 미리보기는 네이티브 증거 아님</td>
               </tr>
               <tr>
@@ -69,7 +69,7 @@
               </tr>
               <tr>
                 <td><strong>V2-019</strong></td>
-                <td>수기 JSON 경계 실험: Go PASS, <strong>미채택</strong>.</td>
+                <td>수기 JSON 경계 실험: 구현 검증 PASS, <strong>미채택</strong>.</td>
                 <td>수기 스키마 거절 기록</td>
               </tr>
               <tr>
@@ -83,25 +83,25 @@
                 <td>과거 조건은 권한이 아님</td>
               </tr>
               <tr>
-                <td><strong>V2-024 ~ V2-029</strong></td>
-                <td><strong>구현 완료, Go·Check PASS</strong>(로컬 <code>output/</code> 보고 기준). 실DB·브라우저·기기 <strong>Prove NOT_RUN</strong>.</td>
-                <td>V2-027은 배포 금지(드레인 전). V2-024~029 상세는 <a href="./qa-prove.html">QA·Prove</a> · <a href="./v2-029.html">V2-029 계약</a></td>
+                <td><strong>V2-024 ~ V2-030</strong></td>
+                <td><strong>구현 완료, 구현 검증·리뷰 PASS</strong>(로컬 <code>output/</code> 보고 기준). 실DB·브라우저·기기 <strong>전체 QA NOT_RUN</strong>.</td>
+                <td>V2-027은 배포 금지(드레인 전). V2-024~030 상세는 <a href="./qa-prove.html">QA 기준</a> · <a href="./v2-029.html">V2-029 계약</a> · <a href="./v2-030.html">V2-030 계약</a></td>
               </tr>
               <tr>
-                <td><strong>V2-030 ~ V2-031</strong></td>
-                <td><strong>미착수(pending)</strong>. 순서는 030 → 031이며 각 행은 이전 행의 Go·Check와 사용자 확인 후에 시작한다. V2-029는 구현·Go·Check PASS, Prove NOT_RUN.</td>
-                <td><a href="./v2-030.html">030 계약</a> · <a href="./v2-031.html">031 계약</a></td>
+                <td><strong>V2-031</strong></td>
+                <td><strong>미착수(pending)</strong>. 이전 행(V2-030)의 구현 검증·리뷰와 사용자 확인 후에 시작한다. V2-030은 구현 검증·리뷰 PASS, 전체 QA NOT_RUN.</td>
+                <td><a href="./v2-031.html">031 계약</a></td>
               </tr>
             </tbody>
           </table>
         </div>
         <div class="callout warn">
-          <strong>문서 드리프트 정정:</strong> 구 로드맵의 “V2-001~024 최종 실DB·브라우저 Prove 대기” 서술은 사실이 아니다. 001~015는 이미 Prove PASS(016은 기기 BLOCKED), 017~023은 실험 결과·미채택·미개시이며, 024~029만 Prove NOT_RUN이다.
+          <strong>문서 드리프트 정정:</strong> 구 로드맵의 “V2-001~024 최종 실DB·브라우저 전체 QA 대기” 서술은 사실이 아니다. 001~015는 이미 전체 QA PASS(016은 기기 BLOCKED), 017~023은 실험 결과·미채택·미개시이며, 024~030만 전체 QA NOT_RUN이다.
         </div>
       </section>
 
       <section class="spec-section">
-        <h2><span class="sec-num">2</span> V2-029 구현 현황 · 남은 구현 계획 (V2-030 ~ V2-031)</h2>
+        <h2><span class="sec-num">2</span> V2-029·030 구현 현황 · 남은 구현 계획 (V2-031)</h2>
         <div class="table-wrap">
           <table>
             <thead>
@@ -111,12 +111,12 @@
               <tr>
                 <td><strong>V2-029</strong> (완료)<br/>첫 오류 안내 간소화</td>
                 <td><code>FE-WEB-DASHBOARD-004</code>. 업무 추가/수정(<code>TaskEditor.tsx</code>)과 비밀번호 변경(<code>PasswordSettings.tsx</code>)의 반복적인 “이번 제출의 한 필드 메타 읽기”를 <code>getFieldError</code> 공유 유틸로 축소했다. 새 검증 엔진·화면별 구독·동적 순서 추론 금지.</td>
-                <td><strong>Go·Check PASS</strong>(Prove NOT_RUN). 순서·문구·ref·포커스 복원 100% 동일, <code>TC-FEEDBACK-001~005</code> Go PASS·Prove 대기. <a href="./v2-029.html">전체 계약</a></td>
+                <td><strong>구현 검증·리뷰 PASS</strong>(전체 QA NOT_RUN). 순서·문구·ref·포커스 복원 100% 동일, <code>TC-FEEDBACK-001~005</code> 구현 검증 PASS·전체 QA 대기. <a href="./v2-029.html">전체 계약</a></td>
               </tr>
               <tr>
-                <td><strong>V2-030</strong><br/>Backend DTO 제거</td>
-                <td><code>BE-PLATFORM-010</code>. <code>backend/dto/</code> 전체와 <code>response_model</code>을 제거하고 <code>readJsonObject</code> 공용 입력 경계로 전환. Web·App 코드 변경 없음.</td>
-                <td><code>TC-NODTO-001~006</code> Go/Prove. <a href="./v2-030.html">전체 계약</a></td>
+                <td><strong>V2-030</strong> (완료)<br/>Backend DTO 제거</td>
+                <td><code>BE-PLATFORM-010</code>. <code>backend/dto/</code> 전체와 <code>response_model</code>을 제거하고 <code>readJsonObject</code> 공용 입력 경계·명시 결과 dict·컬럼 검사기 v2.0.0으로 전환했다. Web·App 코드 변경 없음.</td>
+                <td><code>TC-NODTO-001~006</code> 구현 검증·리뷰 PASS(전체 QA <code>NOT_RUN</code>). <a href="./v2-030.html">전체 계약</a></td>
               </tr>
               <tr>
                 <td><strong>V2-031</strong><br/>비품 수기 작성</td>
@@ -131,7 +131,7 @@
       <section class="spec-section">
         <h2><span class="sec-num">3</span> V2-027 컬럼 전환 배포 제약 · 롤백</h2>
         <div class="callout warn">
-          <strong>운영 지시 아님 — 별도 승인한 격리 Prove의 리허설 조건:</strong> V2-027 코드는 구 클라이언트·대기 쓰기·24시간 멱등 원장이 모두 소진되기 전에는 배포하지 않는다. 혼합 배포(구/신 병행)는 허용되지 않는다.
+          <strong>운영 지시 아님 — 별도 승인한 격리 전체 QA의 리허설 조건:</strong> V2-027 코드는 구 클라이언트·대기 쓰기·24시간 멱등 원장이 모두 소진되기 전에는 배포하지 않는다. 혼합 배포(구/신 병행)는 허용되지 않는다.
         </div>
         <ol id="ops-deploy-rules" class="flow-steps">
           <li><strong>1 · 쓰기 차단</strong>모든 쓰기를 막고 진행 중 쓰기와 계정별 재시도가 끝나기를 기다린다. 구 탭·SSR 캐시·설치된 앱·대기 중인 제출이 모두 퇴거될 때까지 유지한다.</li>
@@ -139,7 +139,7 @@
           <li><strong>3 · 실패 시</strong>재개 전 실패면 이전 후보 전체를 함께 복원한다. 재개 후 실패면 다시 차단하고 같은 조건을 역순으로 충족한다.</li>
           <li><strong>4 · 금지 사항</strong>원장 삭제, scope 회전, 현재 행으로 응답 재구성, 새 키 자동 재시도, 단일 소비자 복귀, DB 덮어쓰기 금지. 미확인 소비자나 쓰기 결과가 하나라도 있으면 교체 금지.</li>
         </ol>
-        <p>남은 V2-027 Prove 행(<code>CUTOVER-PROVE-01~08</code>)과 판정은 <a href="./qa-prove.html">QA·Prove 기준</a>에 기록한다.</p>
+        <p>남은 V2-027 전체 QA 행(<code>CUTOVER-PROVE-01~08</code>)과 판정은 <a href="./qa-prove.html">QA 기준</a>에 기록한다.</p>
       </section>
 
       <section class="spec-section">
@@ -165,9 +165,9 @@
             </thead>
             <tbody>
               <tr><td>환경</td><td>5개 유닛 모두 <code>APP_ENV=prod</code> 정확히 필요(<code>production</code> 금지). JSON env 값은 작은따옴표로 감싼다. 단일 공개 설정은 <code>frontend-web/project.json</code>.</td></tr>
-              <tr><td>nginx</td><td>SNI 불일치: Core/API <code>421</code>, Showcase/dev/catch-all <code>444</code>. Core <code>/dev</code>, <code>/dev/…</code>는 dev 호스트로 <code>308</code>. API vhost는 <code>/internal/bff-session</code>을 <code>404</code>로 차단. 본문 상한 <code>20m</code>(Core·API, 앱 자체 상한 없음).</td></tr>
+              <tr><td>nginx</td><td>SNI 불일치: Core/API <code>421</code>, Showcase/dev/catch-all <code>444</code>. Core <code>/dev</code>, <code>/dev/…</code>는 dev 호스트로 <code>308</code>. API vhost는 <code>/internal/bff-session</code>을 <code>404</code>로 차단. 본문 상한 <code>20m</code>(Core·API). JSON 본문 작업(공개 19 + 내부 4)은 앱 <code>readJsonObject</code>에서 1 MiB(<code>1,048,576</code>B) 제한(<code>413 HTTP_413</code>)을 적용한다. 앱 전역 본문 크기 미들웨어와 <code>TrustedHost</code>는 없다.</td></tr>
               <tr><td>권한·비밀 분리</td><td>INI <code>0640 root:myweb</code>. Core/Showcase는 INI를 읽지 못한다. API/세션 INI는 <code>[DATABASE]</code>만 가지며 마이그레이터 자격을 절대 포함하지 않는다. DB 역할 <code>myweb_migrator</code>(DDL) / <code>myweb_app</code>(DML only, <code>alembic_version</code> 권한 0).</td></tr>
-              <tr><td>배포 절차</td><td>백업+검증 → 역할/스키마 → env → 마이그레이터 1회 → TLS → 기동. 운영 파이썬 <code>uv sync --locked --no-dev</code>. 런타임 산출물 디렉터리 0755, 파일 0644. Go 단계 배포 검사는 <code>render_deploy_qa.py --out</code>, <code>nginx -t</code>, <code>systemd-analyze verify</code>.</td></tr>
+              <tr><td>배포 절차</td><td>백업+검증 → 역할/스키마 → env → 마이그레이터 1회 → TLS → 기동. 운영 파이썬 <code>uv sync --locked --no-dev</code>. 런타임 산출물 디렉터리 0755, 파일 0644. 구현 단계 배포 검사는 <code>render_deploy_qa.py --out</code>, <code>nginx -t</code>, <code>systemd-analyze verify</code>.</td></tr>
               <tr><td>컷오버 기록</td><td>2026-12-09 완료: 덤프 0600(56개 항목), <code>public</code> → <code>public_v1_archive</code> 이름 변경, PUBLIC 권한 회수, 새 <code>public</code>은 마이그레이터 소유, v1 소유 역할 <code>myweb_owner</code> NOLOGIN. 아카이브·DB는 <code>myweb_owner</code> 소유이며 두 역할 모두 <code>search_path = public</code> 고정.</td></tr>
               <tr><td>복구·롤백</td><td>유일한 복구 수단은 <code>pg_dump</code> 백업 복원 + <code>archive/v1-next</code> 태그 + v1 유닛/nginx 백업이다. 인플레이스 다운그레이드·라이브 롤백은 없다. 이후 모든 배포는 새 릴리스 행과 명시 승인이 필요하다.</td></tr>
             </tbody>

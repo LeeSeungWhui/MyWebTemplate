@@ -94,7 +94,7 @@
               </tr>
               <tr>
                 <td>샘플 통계 키 유지</td>
-                <td>공개 샘플 API의 <code>DashboardStatsItem.status</code>는 대시보드 본체(<code>statCd</code>)와 분리된 샘플 계약으로 보존한다.</td>
+                <td>공개 샘플 API 통계 행의 <code>status</code> 키는 대시보드 본체(<code>statCd</code>)와 분리된 샘플 계약으로 보존한다. V2-030에서도 명시 키 dict로 유지한다(구현 검증·리뷰 PASS · 전체 QA NOT_RUN).</td>
                 <td>대시보드 컬럼 전환 작업이 샘플 통계 계약을 훼손하지 않도록 OpenAPI 계약 테스트에서 독립 검증.</td>
               </tr>
             </tbody>

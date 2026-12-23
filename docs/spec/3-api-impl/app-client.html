@@ -32,7 +32,7 @@
           <li><strong>서버 오류 문구 필터:</strong> 서버 <code>message</code>는 코드가 <code>AUTH|DASH|PROFILE|PROF|IDEMPOTENCY</code> 패턴이고, 한국어·180자 이하·안전 문자이고 비밀 유사 문자열이 없을 때만 노출한다. 그 외는 클라이언트 기본 문구로 대체한다.</li>
         </ul>
         <div class="callout warn">
-          <strong>보안·범위:</strong> App은 WebView가 아니며 쿠키·BFF·4002 세션 저장소를 쓰지 않는다. Web <code>Origin</code>을 보내지 않는다. 비밀번호 변경은 Core Web <code>https://.../dashboard/settings?tab=security</code>를 브라우저로 열며 자격증명 인계가 없다. 앱 Web 미리보기는 반드시 <code>http://127.0.0.1:4100</code>이며 Core dev 4100과 동시에 실행하지 않는다. 앱 번들·웹 미리보기는 네이티브 실기기 Prove 증거가 아니다.
+          <strong>보안·범위:</strong> App은 WebView가 아니며 쿠키·BFF·4002 세션 저장소를 쓰지 않는다. Web <code>Origin</code>을 보내지 않는다. 비밀번호 변경은 Core Web <code>https://.../dashboard/settings?tab=security</code>를 브라우저로 열며 자격증명 인계가 없다. 앱 Web 미리보기는 반드시 <code>http://127.0.0.1:4100</code>이며 Core dev 4100과 동시에 실행하지 않는다. 앱 번들·웹 미리보기는 네이티브 실기기 QA 증거가 아니다.
         </div>
       </section>
 
@@ -124,7 +124,7 @@
         <article class="info-box app-op" id="op-app-login" data-op="4 Session.login">
           <h3><code>4 · Session.login</code> — <span class="method-badge post">POST</span> <code>auth/app/login</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>input: <code>username, password, rememberMe</code>. success: 200, <code>accept()</code>(AuthAppTokenResult 검증).</td></tr>
+            <tr><th>contract</th><td>input: <code>username, password, rememberMe</code>. success: 200, <code>accept()</code>(<code>accessToken, refreshToken, tokenType, expiresIn, refreshExpiresIn</code> 키/타입 검증).</td></tr>
             <tr><th>api block</th><td><a href="./auth.html#ep-auth-app-login">ep-auth-app-login</a>. 공개. 401 + 레이트리밋.</td></tr>
             <tr><th>request</th><td>JSON, 15초. 네이티브 + rememberMe일 때만 refresh를 SecureStore에 저장.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App SCR-19 로그인 구현</a> · <a href="../4-screen/app.html#scr-19">SCR-19</a>.</td></tr>
@@ -169,7 +169,7 @@
           <h3><code>8 · Session.overview</code> — <span class="method-badge get">GET</span> <code>dashboard/stats</code></h3>
           <table><tbody>
             <tr><th>contract</th><td>input: 없음. success: 200, totals + <code>statusSummaryList[{statCd,count,amountSum}]</code> 검증. 보호.</td></tr>
-            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-stats">ep-dashboard-stats</a>. <code>DashboardStatusSummaryItem.statCd</code>.</td></tr>
+            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-stats">ep-dashboard-stats</a>. 통계 응답 <code>statusSummaryList[{statCd,count,amountSum}]</code>의 <code>statCd</code>.</td></tr>
             <tr><th>request</th><td>GET, 15초.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App Workspace 요약 wiring</a> · <a href="../4-screen/app.html#scr-23">SCR-23 요약</a>.</td></tr>
             <tr><th>edge</th><td>Workspace 요약 탭에서 stats+list를 함께 조회. 401은 refresh 재시도. 응답 키/타입 불일치 시 일반 오류.</td></tr>
@@ -235,7 +235,7 @@
           <h3><code>14 · Session.profile</code> — <span class="method-badge get">GET</span> <code>profile/me</code></h3>
           <table><tbody>
             <tr><th>contract</th><td>input: 없음. success: 200 <code>profile()</code> 검증. 보호.</td></tr>
-            <tr><th>api block</th><td><a href="./settings.html#ep-profile-me">ep-profile-me</a>. ProfileMeResult.</td></tr>
+            <tr><th>api block</th><td><a href="./settings.html#ep-profile-me">ep-profile-me</a>. 프로필 응답 <code>userNo, userId, userNm, userEml, roleCd, notifyEmail, notifySms, notifyPush</code>.</td></tr>
             <tr><th>request</th><td>GET, 15초.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 설정 wiring</a> · <a href="../4-screen/app.html#scr-26">SCR-26 설정</a>.</td></tr>
             <tr><th>edge</th><td>설정 화면이 처음 열릴 때 조회. 읽기 실패 시 “불러오지 못했습니다.”와 재시도. 프로필 이름/알림/테마 탭 표시.</td></tr>
@@ -280,7 +280,7 @@
             </tbody>
           </table>
         </div>
-        <p class="muted">비밀번호 변경은 App API 작업이 아니라 Core Web SCR-08의 보안 탭(<code>/dashboard/settings?tab=security</code>)이다. App ATS/cleartext·iOS/Android 기기 차이는 <a href="../1-plan/app.html">Expo 앱</a>·<a href="../1-plan/qa-prove.html">QA·Prove</a> 참조.</p>
+        <p class="muted">비밀번호 변경은 App API 작업이 아니라 Core Web SCR-08의 보안 탭(<code>/dashboard/settings?tab=security</code>)이다. App ATS/cleartext·iOS/Android 기기 차이는 <a href="../1-plan/app.html">Expo 앱</a>·<a href="../1-plan/qa-prove.html">QA 기준</a> 참조.</p>
       </section>
     </main>
   </div>

@@ -1,7 +1,6 @@
 """공통 응답 헬퍼의 직렬화 계약 회귀 테스트."""
 
 import pytest
-from pydantic import BaseModel
 
 from lib.RequestContext import resetRequestId, setRequestId
 from lib.Response import errorResponse, successResponse
@@ -28,15 +27,6 @@ def testSuccessResponseKeepsExplicitPaginationCount():
     assert "count" not in successResponse(result=result)
     with pytest.raises(TypeError, match="named result"):
         successResponse(result=result["itemList"])
-
-
-def testSuccessResponseKeepsSerializedBaseModelResult():
-    class ResultModel(BaseModel):
-        itemId: int
-
-    response = successResponse(result=ResultModel(itemId=7))
-
-    assert response["result"] == {"itemId": 7}
 
 
 def testErrorResponseIncludesRequiredCodeAndRequestId():

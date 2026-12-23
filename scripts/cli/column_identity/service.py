@@ -21,6 +21,7 @@ class Value:
     options: tuple[Value, ...] = ()
     codecs: tuple[str, ...] = ()
     access: ast.AST | None = None
+    many: bool = False
 
     def origins(self):
         return self.options or (self,)
@@ -65,12 +66,15 @@ def scalar(node):
     return Value('constant', '<constant>', node)
 
 
+SCALARS = {'str', 'int', 'float', 'bool', 'Annotated', 'Query'}
+READERS = {'readText', 'readInteger', 'readNumber', 'readFlag', 'readTextList'}
+
+
 class Flow:
     def __init__(self, audit, operation, trees, reviewed, current, protected):
         self.audit = audit
         self.op = operation
         self.paths = audit.owner['sources']
-        self.models = named(trees['dto'], ast.ClassDef)
         self.functions = named(trees['service'], (ast.FunctionDef, ast.AsyncFunctionDef))
         self.routes = named(trees['router'], (ast.FunctionDef, ast.AsyncFunctionDef))
         self.router = trees['router']
@@ -86,19 +90,20 @@ class Flow:
         self.field_roles = {}
         self.query_reads = set()
         self.optional = set()
-        self.group_models = {}
-        self.object_models = {}
+        self.accepted = {'body': {}, 'query': {}}
+        self.omittable = set()
         self.echoes = []
         self.bound = {}
         self.service_result = None
         self.service_module = Path(self.paths['service']).stem
         self.imports = {}
+        self.modules = {alias.asname or alias.name: (node.module, alias.name) for node in self.router.body
+                        if isinstance(node, ast.ImportFrom) and not node.level for alias in node.names}
         for node in self.router.body:
             if isinstance(node, (ast.ImportFrom, ast.Import)):
                 for alias in node.names:
                     self.imports[alias.asname or alias.name] = alias.name.rsplit('.', 1)[-1]
         self.role = 'router'
-        self.input_models = {}
         self.path_names = []
         self.response_site = None
         self.groups = set()
@@ -114,7 +119,7 @@ class Flow:
         if not edge:
             candidates = [e for e in self.operation_edges if not statement or e.statement == statement]
         elif edge.role in ('predicate', 'write') and not statement and stage not in (
-                'bind key', 'bind value', 'value guard', 'path token', 'model projection', 'authenticated owner'):
+                'bind key', 'bind value', 'value guard', 'path token', 'authenticated owner'):
             candidates = [e for e in self.operation_edges if e.column == edge.column and e.role == edge.role]
             if len(candidates) < 2:
                 candidates = ()
@@ -154,22 +159,20 @@ class Flow:
         env = {}
         defaults = dict(zip(reversed(route.args.args), reversed(route.args.defaults)))
         for arg in route.args.args:
-            names = list(type_names(arg.annotation))
-            dto = next((name for name in names if name in self.models), None)
+            names = set(type_names(arg.annotation))
             default = defaults.get(arg)
-            if dto:
-                kind = 'query' if 'Query' in names else 'body'
-                self.input_models[kind] = dto
-                env[arg.arg] = Value(kind, node=arg)
-            elif arg.arg in self.path_names:
+            marker = callable_name(default.func) if isinstance(default, ast.Call) else ''
+            if arg.arg in self.path_names:
                 env[arg.arg] = Value('path', arg.arg, arg)
-            elif (isinstance(default, ast.Call) and callable_name(default.func) == 'Depends') or 'Depends' in names:
+            elif marker == 'Depends' or 'Depends' in names:
                 env[arg.arg] = Value('auth', node=arg)
+            elif names <= SCALARS and marker in ('', 'Query'):
+                key = self.query_name(arg, default)
+                self.accepted['query'][key] = arg
+                env[arg.arg] = Value('query', key, arg)
             else:
                 env[arg.arg] = Value('argument', arg.arg, arg)
-        annotation = keyword(decorator, 'response_model')
-        response_type = next((n for n in type_names(annotation) if n in self.models), None)
-        fields = self.model_fields(response_type, response=True) if response_type else {}
+        self.body_keys(route)
         response = self.block(route.body, env)
         if not self.calls or self.calls[0] != op['service']:
             self.fail('route service', op['service'], self.calls[0] if self.calls else '<missing>', route)
@@ -177,61 +180,62 @@ class Flow:
             missing = self.reviewed[name]
             self.fail('query key', name, '<missing>', self.functions.get(op['service']),
                       next(iter(missing.edges), None), 'service', name)
-        self.check_models(response_type, fields, response, route)
+        self.groups = {key for key, value in response.fields.items() if value.many} if response else set()
+        self.check_inputs(route)
+        self.check_response(response, route)
 
-    def model_fields(self, name, seen=(), *, response=False, path=()):
-        if name in seen:
-            raise Unsupported('recursive DTO')
-        model = self.models[name]
-        fields = {}
-        for base in model.bases:
-            for inner in type_names(base):
-                if inner in self.models:
-                    fields.update(self.model_fields(inner, (*seen, name), response=response, path=path))
-        for declaration in model.body:
-            if not isinstance(declaration, ast.AnnAssign) or not isinstance(declaration.target, ast.Name):
+    @staticmethod
+    def query_name(arg, default):
+        """FastAPI publishes the alias of a query parameter instead of its Python name."""
+        for option in [n for root in (arg.annotation, default) if root is not None for n in ast.walk(root)]:
+            if not isinstance(option, ast.Call) or callable_name(option.func) != 'Query':
                 continue
-            key = declaration.target.id
-            types = set(type_names(declaration.annotation))
-            children = types & self.models.keys()
-            edge = next((e for e in self.operation_edges if e.expected == key and
-                         (e.role == 'projection' if response else e.role in ('predicate', 'write'))), None)
-            options = [n for n in ast.walk(declaration.annotation)
-                       if isinstance(n, ast.Call) and callable_name(n.func) == 'Field']
-            if isinstance(declaration.value, ast.Call):
-                options.append(declaration.value)
-            for option in options:
-                for alias in ('alias', 'validation_alias', 'serialization_alias'):
-                    alt = keyword(option, alias)
-                    if alt is not None:
-                        if literal(alt) is None:
-                            raise Unsupported('dynamic DTO alias')
-                        if literal(alt) != key:
-                            self.fail('DTO alias', key, literal(alt), alt, edge, 'dto')
-                excluded = keyword(option, 'exclude')
-                if excluded is not None:
-                    if not isinstance(excluded, ast.Constant) or not isinstance(excluded.value, bool):
-                        raise Unsupported('dynamic DTO exclusion')
-                    if excluded.value:
-                        self.fail('DTO exclusion', key, '<excluded>', excluded, edge, 'dto')
-            if not children:
-                fields[key] = declaration
-            elif response and types & {'list', 'List'}:
-                if len(children) != 1:
-                    raise Unsupported('ambiguous DTO row model')
-                child = next(iter(children))
-                self.groups.add(key)
-                self.group_models[key] = (declaration, self.model_fields(child, (*seen, name), response=True))
-            elif response:
-                if len(children) != 1:
-                    raise Unsupported('ambiguous DTO object model')
-                child_path = (*path, key)
-                child = self.model_fields(next(iter(children)), (*seen, name), response=True, path=child_path)
-                self.object_models[child_path] = (declaration, child)
-        return fields
+            for name in ('alias', 'validation_alias'):
+                alias = keyword(option, name)
+                if alias is not None:
+                    if literal(alias) is None:
+                        raise Unsupported('dynamic query alias')
+                    return literal(alias)
+        return arg.arg
+
+    def body_keys(self, route):
+        """One unconditional read, followed by one literal key check of that same object."""
+        for node in ast.walk(route):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr in {'body', 'form', 'json', 'stream'}):
+                raise Unsupported(f'{self.paths["router"]}:{node.lineno}: raw request body access')
+        found = {name: [n for n in ast.walk(route) if isinstance(n, ast.Call) and callable_name(n.func) == name]
+                 for name in ('readJsonObject', 'checkKeys')}
+        if not any(found.values()):
+            return
+        reads = [i for i, n in enumerate(route.body) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Await)
+                 and n.value.value in found['readJsonObject']]
+        checks = [i for i, n in enumerate(route.body) if isinstance(n, ast.Expr) and n.value in found['checkKeys']]
+        if (any(len(calls) != 1 for calls in found.values()) or len(reads) != 1 or checks != [reads[0] + 1]
+                or not all(self.shared(name) for name in found)):
+            raise Unsupported(f'{self.paths["router"]}:{route.lineno}: unresolved request keys')
+        target, call = route.body[reads[0]].targets, found['checkKeys'][0]
+        options = {k.arg: k.value for k in call.keywords}
+        if (len(target) != 1 or not isinstance(target[0], ast.Name) or len(call.args) != 1
+                or not isinstance(call.args[0], ast.Name) or call.args[0].id != target[0].id
+                or len(options) != len(call.keywords) or not options.keys() <= {'required', 'optional'}
+                or not all(isinstance(value, ast.Tuple) for value in options.values())):
+            raise Unsupported(f'{self.paths["router"]}:{call.lineno}: unresolved request keys')
+        for group, keys in options.items():
+            for item in keys.elts:
+                key = literal(item)
+                if not key or key in self.accepted['body']:
+                    raise Unsupported(f'{self.paths["router"]}:{item.lineno}: dynamic or duplicate request key')
+                self.accepted['body'][key] = item
+                if group == 'optional':
+                    self.omittable.add(key)
+
+    def shared(self, name):
+        """A local function with a boundary helper's name proves nothing about its input."""
+        return self.modules.get(name) == ('lib.JsonPayloadRoute', name) and name not in self.routes
 
     def check_echoes(self, response):
-        """Match query echoes by value lineage and nested DTO path, never by a row key."""
+        """Match query echoes by value lineage and nested object path, never by a row key."""
         links = {**self.inputs['query'], **self.links['query']}
         if not links:
             return
@@ -240,7 +244,7 @@ class Flow:
 
         def visit(record, path, layer):
             for key, value in record.fields.items():
-                if key in self.groups:
+                if value.many:
                     continue
                 site = record.sites[key]
                 if value.fields:
@@ -275,79 +279,64 @@ class Flow:
         if self.service_result:
             visit(self.service_result, (), 'service')
         visit(response, (), 'router')
-        for path, (_, fields) in self.object_models.items():
-            for key in fields:
-                edge = aliases.get(key)
-                if edge and not any(e.column == edge.column for e in exposed.get(path, {}).values()):
-                    self.fail('query echo key', edge.expected, '<missing>', self.routes[self.op['route']], edge, 'router')
-                    exposed.setdefault(path, {})[key] = edge
+        shown = {edge.column for edges in exposed.values() for edge in edges.values()}
+        for edge in aliases.values():
+            if edge.column not in shown:
+                self.fail('query echo key', edge.expected, '<missing>', self.routes[self.op['route']], edge, 'router')
         for path, edges in exposed.items():
-            site, fields = self.object_models.get(path, (self.routes[self.op['route']], {}))
-            # A single unmatched slot on each side of this nested object is
-            # identifiable. Do not guess a declaration across several gaps.
-            sent = returned.get(path, set())
-            extras = fields.keys() - sent
-            for key, edge in edges.items():
-                actual = key
-                if key not in fields:
-                    actual = next(iter(extras)) if sent - fields.keys() == {key} and len(extras) == 1 else '<missing>'
-                if actual != edge.expected or actual != key:
-                    self.fail('query echo model', edge.expected, actual if actual != edge.expected else '<missing>',
-                              fields.get(actual, site), edge, 'dto' if path in self.object_models else 'router')
             self.echoes.append({'path': path, 'keys': {key: e.expected for key, e in edges.items()},
-                                'controls': sorted(fields.keys() - edges.keys())})
+                                'controls': sorted(returned[path] - edges.keys())})
 
-    def check_models(self, response_type, response_fields, response, route):
-        for kind in ('body', 'query'):
-            dto = self.input_models.get(kind)
-            fields = self.model_fields(dto) if dto else {}
+    def check_inputs(self, route):
+        for kind, accepted in self.accepted.items():
             for key, edge in self.inputs[kind].items():
-                if key not in fields:
-                    self.fail(kind + ' model', key, '<missing>', self.models.get(dto, route), edge,
-                              'dto' if dto else 'router')
-            for key, node in fields.items():
+                if key not in accepted:
+                    self.fail(kind + ' keys', key, '<missing>', route, edge, 'router')
+            for key, node in accepted.items():
                 link = self.links[kind].get(key)
-                if kind == 'body' and isinstance(node.value, ast.Constant) and node.value.value is None:
+                if key in self.omittable:
                     self.optional.add(link.expected if link else key)
                 edge = link or next((e for e in self.operation_edges if e.expected == key), None)
                 if (kind == 'body' and key not in self.inputs[kind]) or (edge and edge.column in self.protected):
-                    self.fail(kind + ' exposure', '<not accepted>', key, node, edge, 'dto')
-        leaves = list(response.leaves()) if response else []
-        if response:
-            # A successful command can echo its path even when a SQL RETURNING
-            # projection also exists solely to establish success.
-            reads = {v.edge.column for _, v, _ in leaves if v.kind == 'read' and v.edge}
-            for key, value, site in leaves:
-                if value.kind != 'path':
-                    continue
-                edge = self.links['path'].get(value.key)
-                if not edge:
-                    self.fail('response value', key, '<unlinked>', site, self.projected.get(key), 'service')
-                    continue
-                if edge.column not in reads and self.op['method'] == 'POST':
-                    self.projected[edge.expected] = edge
-            if self.groups:
-                self.check_echoes(response)
-        # A sibling object with the same leaf keys does not satisfy a list row.
-        rows = {key for key, value in response.fields.items()
-                if any(leaf.kind == 'read' for _, leaf, _ in value.leaves())} if response else set()
-        shapes = [self.group_models.get(key, (self.models.get(response_type, route), {})) for key in sorted(rows)]
-        if not shapes:
-            shapes = [(self.models.get(response_type, route), response_fields)]
-        for site, expected_fields in shapes:
-            for key, edge in self.projected.items():
-                if key not in expected_fields:
-                    self.fail('response model', key, '<missing>', site, edge, 'dto' if response_type else 'router')
+                    self.fail(kind + ' exposure', '<not accepted>', key, node, edge, 'router')
+
+    def check_response(self, response, route):
         if response is None:
             self.fail('response', 'result', '<missing>', route)
             return
+        leaves = list(response.leaves())
+        # A successful command can echo its path even when a SQL RETURNING
+        # projection also exists solely to establish success.
+        reads = {v.edge.column for _, v, _ in leaves if v.kind == 'read' and v.edge}
+        for key, value, site in leaves:
+            if value.kind != 'path':
+                continue
+            edge = self.links['path'].get(value.key)
+            if not edge:
+                self.fail('response value', key, '<unlinked>', site, self.projected.get(key), 'service')
+                continue
+            if edge.column not in reads and self.op['method'] == 'POST':
+                self.projected[edge.expected] = edge
+        if self.groups:
+            self.check_echoes(response)
         if any(v.kind == 'opaque' for v in response.origins()) and self.projected:
             site = self.response_site or route
             raise Unsupported(f'{self.paths["service"]}:{site.lineno}: unresolved response projection')
-        if self.groups:
-            leaves = [leaf for group in sorted(rows) for leaf in response.fields[group].leaves()]
+        # Every list must hold complete rows; a sibling object with the same
+        # leaf keys is still checked for names but never completes a row.
+        lists = [response.fields[key] for key in sorted(self.groups)]
+        for record in lists or [response]:
+            for missing in self.projected.keys() - self.check_leaves(record):
+                edge = self.projected[missing]
+                self.fail('response key', missing, '<missing>', self.response_site or route, edge,
+                          'service' if self.response_site else 'router')
+        for value in response.fields.values() if lists else ():
+            if not value.many and any(leaf.kind == 'read' for _, leaf, _ in value.leaves()):
+                self.check_leaves(value)
+
+    def check_leaves(self, record):
         observed = set()
-        for key, val, node in leaves:
+        for key, val, node in record.leaves():
             if val.kind == 'opaque' and key in self.projected:
                 raise Unsupported(f'{self.paths["service"]}:{node.lineno}: unresolved returned value')
             if val.kind == 'read' and val.edge:
@@ -366,30 +355,7 @@ class Flow:
                 edge = self.projected[key]
                 actual = val.key if val.key and val.key != key else '<not projected>'
                 self.fail('response value', key, actual, node, edge, self.field_roles.get(node, 'service'))
-        for missing in self.projected.keys() - observed:
-            edge = self.projected[missing]
-            self.fail('response key', missing, '<missing>', self.response_site or route, edge,
-                      'service' if self.response_site else 'router')
-
-    def dump(self, call, env):
-        if not isinstance(call.func, ast.Attribute) or call.args:
-            raise Unsupported('unresolved model projection')
-        value = self.expr(call.func.value, env)
-        for option in call.keywords:
-            if option.arg in ('exclude_unset', 'exclude_none', 'exclude_defaults', 'by_alias'):
-                if not isinstance(option.value, ast.Constant) or not isinstance(option.value.value, bool):
-                    raise Unsupported('dynamic model serialization option')
-                continue
-            if option.arg not in ('include', 'exclude') or not isinstance(option.value, (ast.Set, ast.List, ast.Tuple)):
-                raise Unsupported('unsupported model projection')
-            keys = {literal(item) for item in option.value.elts}
-            if None in keys:
-                raise Unsupported('dynamic model projection')
-            for edge in self.operation_edges:
-                if edge.role == 'write' and edge.column in self.writable and (
-                        (edge.expected in keys) == (option.arg == 'exclude')):
-                    self.fail('model projection', edge.expected, '<excluded>', option, edge)
-        return value
+        return observed
 
     def query(self, call, env):
         name = literal(call.args[0]) if call.args else None
@@ -413,7 +379,7 @@ class Flow:
         values = self.expr(params, env) if params else Value()
         if any(v.kind == 'opaque' for v in values.origins()):
             raise Unsupported(f'{self.paths["service"]}:{call.lineno}: unresolved bind projection')
-        row = Value('row', node=call)
+        row = Value('row', node=call, many=callable_name(call.func) == 'fetchAllQuery')
         for edge in stmt.edges:
             source = next((e for e in original.edges if e.role == edge.role and e.column == edge.column), edge)
             if edge.role == 'projection':
@@ -518,6 +484,11 @@ class Flow:
         name = callable_name(call.func)
         if name in ('fetchAllQuery', 'fetchOneQuery', 'executeQuery'):
             return self.query(call, env)
+        if (name in ('update', 'setdefault', 'popitem', 'clear')
+                and isinstance(call.func, ast.Attribute)):
+            obj = self.expr(call.func.value, env)
+            if self.tracked_dict(obj):
+                raise Unsupported(f'{self.paths[self.role]}:{call.lineno}: tracked dictionary mutation')
         if name in ('get', 'pop') and isinstance(call.func, ast.Attribute):
             obj = self.expr(call.func.value, env)
             key = literal(call.args[0]) if call.args else None
@@ -534,8 +505,6 @@ class Flow:
                 if obj.kind in ('body', 'query') and fallback.kind != 'constant':
                     return self.alternatives(value, fallback, call)
             return value
-        if name == 'model_dump':
-            return self.dump(call, env)
         if name == 'successResponse':
             return self.expr(keyword(call, 'result') or (call.args[0] if call.args else None), env)
         if self.exception_mapper(call, env):
@@ -545,6 +514,13 @@ class Flow:
             if not action:
                 raise Unsupported('unresolved transactional callback')
             return self.expr(action.body, env)
+        if self.role == 'router' and self.shared(name):
+            if name == 'readJsonObject':
+                return Value('body', node=call)
+            if name == 'readOptional' and len(call.args) == 3 and not call.keywords:
+                return self.member(self.expr(call.args[0], env), literal(call.args[1]), call)
+            if name in READERS and len(call.args) == 1:
+                return self.expr(call.args[0], env)
         args = [self.expr(arg, env) for arg in call.args]
         kwargs = {k.arg: self.expr(k.value, env) for k in call.keywords}
         if name == 'dict':
@@ -610,6 +586,12 @@ class Flow:
         return value
 
     @staticmethod
+    def tracked_dict(value):
+        """Recognize an interpreted dictionary/record, including both branch alternatives."""
+        return (value.kind in ('object', 'partial', 'row', 'body') or bool(value.fields)
+                or any(Flow.tracked_dict(option) for option in value.options))
+
+    @staticmethod
     def unary_codec(fn):
         dependencies = {fn.args.args[0].arg}
 
@@ -628,7 +610,7 @@ class Flow:
         if right is None or right.kind == 'error':
             return left
         if left.fields or right.fields:
-            result = Value(left.kind if left.kind == right.kind else 'object', node=node)
+            result = Value(left.kind if left.kind == right.kind else 'object', node=node, many=left.many or right.many)
             absent = Value('absent', '<branch omitted>', node)
             for key in sorted(left.fields.keys() | right.fields.keys()):
                 a = left.fields.get(key, left if left.kind == 'opaque' else absent)
@@ -650,7 +632,7 @@ class Flow:
         objects = {}
 
         def clone(value):
-            if not value.fields and value.kind not in ('row', 'object', 'body', 'query'):
+            if not value.fields and value.kind not in ('row', 'object', 'partial', 'body'):
                 return value
             if id(value) not in objects:
                 copy = replace(value, sites=value.sites.copy(), fields={})
@@ -677,15 +659,16 @@ class Flow:
             if self.role == 'router' and obj is self.service_result and not value.fields:
                 return replace(value, access=node)
             return value
-        if obj.kind in ('query', 'body'):
-            if obj.kind == 'query':
-                self.query_reads.add(key)
-            return Value(obj.kind, key, node)
+        if obj.kind == 'body':
+            return Value('body', key, node)
         return Value('unknown', key, node)
 
     def expr(self, node, env):
         if isinstance(node, ast.Name):
-            return env.get(node.id, Value('unknown', node.id, node))
+            value = env.get(node.id, Value('unknown', node.id, node))
+            if value.kind == 'query':
+                self.query_reads.add(value.key)
+            return value
         if isinstance(node, ast.Await):
             return self.expr(node.value, env)
         if isinstance(node, ast.Call):
@@ -745,21 +728,25 @@ class Flow:
             return self.alternatives(yes, no, node)
         if isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.ops[0], ast.In):
             key = literal(node.left)
-            if key and self.expr(node.comparators[0], env).kind == 'body':
+            record = self.expr(node.comparators[0], env)
+            if key and record.kind == 'body':
                 return Value('presence', key, node)
+            if key and record.kind == 'partial' and key in record.fields:
+                return Value('presence', record.fields[key].key, node)
         if isinstance(node, ast.ListComp) and len(node.generators) == 1:
             loop = node.generators[0]
             if isinstance(loop.target, ast.Name):
-                value = self.expr(loop.iter, env)
-                return self.expr(node.elt, {**env, loop.target.id: value})
+                value = replace(self.expr(loop.iter, env), many=False)
+                return replace(self.expr(node.elt, {**env, loop.target.id: value}), many=True)
         if isinstance(node, ast.DictComp) and len(node.generators) == 1:
             loop = node.generators[0]
             if (isinstance(loop.iter, ast.Call) and isinstance(loop.iter.func, ast.Attribute)
-                    and loop.iter.func.attr == 'items' and isinstance(loop.target, ast.Tuple)
-                    and isinstance(node.key, ast.Name) and node.key.id == callable_name(loop.target.elts[0])
-                    and isinstance(node.value, ast.Call) and node.value.args and isinstance(node.value.args[0], ast.Name)
-                    and node.value.args[0].id == callable_name(loop.target.elts[1])):
-                return self.expr(loop.iter.func.value, env)
+                    and loop.iter.func.attr == 'items' and not loop.iter.args and isinstance(loop.target, ast.Tuple)
+                    and [callable_name(t) for t in loop.target.elts] == [callable_name(node.key), callable_name(node.value)]
+                    and len(loop.ifs) == 1 and ast.unparse(loop.ifs[0]) == f'{callable_name(node.value)} is not None'):
+                record = self.expr(loop.iter.func.value, env)
+                if record.kind == 'object':
+                    return replace(record, kind='partial', node=node)
             raise Unsupported('dynamic dictionary comprehension')
         if isinstance(node, (ast.BinOp, ast.NamedExpr, ast.Lambda, ast.GeneratorExp)):
             return Value('opaque', node=node)

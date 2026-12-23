@@ -20,7 +20,7 @@
             <a href="../3-api-impl/app-client.html">3. App API 클라이언트</a> ·
             <a href="../5-screen-impl/app-assets.html">5. App 자산</a> ·
             <a href="../5-screen-impl/app.html">5. App 구현설계</a> ·
-            <a href="../1-plan/qa-prove.html">QA·Prove</a>
+            <a href="../1-plan/qa-prove.html">QA 기준</a>
           </p>
         </div>
       </div>
@@ -31,7 +31,7 @@
           <strong>보존 기준:</strong> Expo SDK 58 + React Native 0.88 + React 19.3 네이티브 앱(<code>frontend-app/</code>, V2-016 구현). 커스텀 React Navigation native-stack이며 딥링크 설정이 없다. Bearer 세션만 사용하고 쿠키·BFF·내부 세션 리스너를 쓰지 않는다. Access는 메모리, Refresh는 네이티브 + ‘로그인 유지’일 때만 SecureStore에 저장한다. 15개 API 작업, 15초 타임아웃, 확정 401 시 단일 리프레시로 1회만 재시도하며 그 밖의 자동 쓰기 재시도는 없다.
         </div>
         <div class="callout warn">
-          <strong>캡처 한계:</strong> Expo Web 미리보기(<code>http://127.0.0.1:4100</code>)는 “웹 미리보기, 네이티브 증거 아님”으로 표기한다. 네이티브 동작은 Android/iOS 각각의 실기기 또는 승인된 에뮬레이터에서만 Prove한다. <code>APP-PROVE-01</code>만 PASS, <code>APP-PROVE-02~09</code>는 BLOCKED 상태다.
+          <strong>캡처 한계:</strong> Expo Web 미리보기(<code>http://127.0.0.1:4100</code>)는 “웹 미리보기, 네이티브 증거 아님”으로 표기한다. 네이티브 동작은 Android/iOS 각각의 실기기 또는 승인된 에뮬레이터에서만 전체 QA를 수행한다. <code>APP-PROVE-01</code>만 PASS, <code>APP-PROVE-02~09</code>는 BLOCKED 상태다.
         </div>
         <div class="table-wrap">
           <table>

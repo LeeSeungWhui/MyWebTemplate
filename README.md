@@ -7,7 +7,7 @@ MyWebTemplate v2는 웹 서비스의 로그인, 대시보드, 업무 목록과 U
 | `frontend-web/apps/web` | Core: TanStack Start, Vite 8, React 19.3 + React Compiler, Tailwind v4, `useState`/`useImmer`/`Zustand`, TypeScript 7 |
 | `frontend-web/apps/showcase` | 별도 호스트의 UI·CRUD 데모. 로컬 픽스처만 사용하며 Core 세션·API·DB와 연결하지 않음 |
 | `backend` | `uv`, Python 3.15(3.14 호환), FastAPI async, SQLAlchemy 2.1 + `asyncpg`, Alembic, PostgreSQL 17 단일 스토어 |
-| `frontend-app` | Expo SDK 58 앱. CI 품질·3플랫폼 번들 검사 대상, Android·iOS 실기기 Prove는 미완료 |
+| `frontend-app` | Expo SDK 58 앱. CI 품질·3플랫폼 번들 검사 대상, Android·iOS 실기기 QA는 미완료 |
 
 Next.js v1은 `archive/v1-next` 태그로 보존한다. v2는 Next.js, SQLite 또는 Redis에 의존하지 않는다.
 

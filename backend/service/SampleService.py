@@ -798,11 +798,12 @@ async def getSampleOverview() -> dict[str, Any]:
     await ensureBootstrap()
     db = DB.requireManager()
     row = await db.fetchOneQuery("sample.overview")
-    result = convertKeysToCamelCase(row or {})
-    result.setdefault("taskCount", 0)
-    result.setdefault("adminUserCount", 0)
-    result.setdefault("formSubmissionCount", 0)
-    return result
+    source = convertKeysToCamelCase(row or {})
+    return {
+        "taskCount": source.get("taskCount", 0),
+        "adminUserCount": source.get("adminUserCount", 0),
+        "formSubmissionCount": source.get("formSubmissionCount", 0),
+    }
 
 
 async def getSampleDashboard() -> dict[str, Any]:
@@ -1187,6 +1188,36 @@ async def updateSampleAdminUser(userId: Any, payload: dict[str, Any]) -> dict[st
     return toAdminUserModel(updatedRow)
 
 
+def toAdminSettingsModel(setting: dict[str, Any], permissionMap: dict[str, dict[str, bool]]) -> dict[str, Any]:
+    """
+    설명: 저장된 설정 JSON을 공개 키(설정 5개, 역할별 권한 5개)로 명시해 변환
+    실패 동작: 키 누락·추가는 값을 담지 않은 출력 오류(500)
+    갱신일: 2026-12-22
+    """
+    systemSetting = {
+        "siteName": setting["siteName"],
+        "adminEmail": setting["adminEmail"],
+        "maintenanceMode": setting["maintenanceMode"],
+        "sessionTimeout": setting["sessionTimeout"],
+        "maxUploadMb": setting["maxUploadMb"],
+    }
+    rolePermissionMap = {
+        role: {
+            "manageUser": permission["manageUser"],
+            "editContent": permission["editContent"],
+            "changeSetting": permission["changeSetting"],
+            "viewLog": permission["viewLog"],
+            "deleteData": permission["deleteData"],
+        }
+        for role, permission in permissionMap.items()
+    }
+    if len(setting) != len(systemSetting) or any(
+        len(permission) != len(rolePermissionMap[role]) for role, permission in permissionMap.items()
+    ):
+        raise ValueError("Invalid sample admin settings")
+    return {"systemSetting": systemSetting, "rolePermissionMap": rolePermissionMap}
+
+
 async def getSampleAdminSettings() -> dict[str, Any]:
     """
     설명: 공개 sample 관리자 설정/권한 맵 JSON 조회
@@ -1197,10 +1228,10 @@ async def getSampleAdminSettings() -> dict[str, Any]:
     db = DB.requireManager()
     systemRow = await db.fetchOneQuery("sample.configByKey", {"configKey": SAMPLE_CONFIG_KEY["ADMIN_SETTING"]})
     permissionRow = await db.fetchOneQuery("sample.configByKey", {"configKey": SAMPLE_CONFIG_KEY["ROLE_PERMISSION_MAP"]})
-    return {
-        "systemSetting": applyPublicAdminSetting(parseConfigRow(systemRow, readDefaultAdminSetting())),
-        "rolePermissionMap": parseConfigRow(permissionRow, readDefaultRolePermissionMap()),
-    }
+    return toAdminSettingsModel(
+        applyPublicAdminSetting(parseConfigRow(systemRow, readDefaultAdminSetting())),
+        parseConfigRow(permissionRow, readDefaultRolePermissionMap()),
+    )
 
 
 async def updateSampleAdminSettings(payload: dict[str, Any]) -> dict[str, Any]:

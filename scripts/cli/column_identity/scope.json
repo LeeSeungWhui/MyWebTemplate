@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "dialect": "postgresql",
   "owners": [
     {
@@ -10,7 +10,6 @@
         "sql": "backend/query/dashboard.sql",
         "service": "backend/service/DashboardService.py",
         "router": "backend/router/DashboardRouter.py",
-        "dto": "backend/dto/Dashboard.py",
         "web": [
           "frontend-web/apps/web/src/features/tasks",
           "frontend-web/apps/web/src/lib/api/index.ts",

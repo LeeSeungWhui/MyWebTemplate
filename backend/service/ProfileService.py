@@ -1,7 +1,7 @@
 """
 파일명: backend/service/ProfileService.py
 작성자: LSH
-갱신일: 2026-06-22
+갱신일: 2026-12-22
 설명: 프로필 조회/수정 서비스 로직
 """
 
@@ -61,17 +61,26 @@ def ensureUserId(user: Any) -> str:
     return userId.strip()
 
 
-def readNotifyState(source: dict[str, Any]) -> dict[str, bool]:
+def convertProfileRow(row: dict[str, Any]) -> dict[str, Any]:
     """
-    설명: DB 조회 행에서 알림설정 값을 bool 응답 모델로 변환
-    반환값: notifyEmail/notifySms/notifyPush 기본값이 보장된 dict
-    갱신일: 2026-06-22
+    설명: 조회한 프로필을 공개 키 8개로 명시해 변환
+    실패 동작: 열 누락·추가는 값을 담지 않은 출력 오류(500)
+    갱신일: 2026-12-22
     """
-    return {
-        "notifyEmail": bool(source.get("notifyEmail")),
-        "notifySms": bool(source.get("notifySms")),
-        "notifyPush": bool(source.get("notifyPush")),
+    source = convertKeysToCamelCase(row)
+    result = {
+        "userNo": source["userNo"],
+        "userId": source["userId"],
+        "userNm": source["userNm"],
+        "userEml": source["userEml"],
+        "roleCd": source["roleCd"],
+        "notifyEmail": bool(source["notifyEmail"]),
+        "notifySms": bool(source["notifySms"]),
+        "notifyPush": bool(source["notifyPush"]),
     }
+    if len(source) != len(result):
+        raise ValueError("Invalid profile row")
+    return result
 
 
 def buildProfileUpdatePayload(
@@ -109,9 +118,7 @@ async def getMyProfile(user: Any) -> dict[str, Any]:
     row = await db.fetchOneQuery("profile.me", {"userId": userId})
     if not row:
         raise ServiceError("AUTH_404_USER_NOT_FOUND")
-    result = convertKeysToCamelCase(row)
-    result.update(readNotifyState(result))
-    return result
+    return convertProfileRow(row)
 
 
 @transaction("main_db")
@@ -155,6 +162,4 @@ async def updateMyProfile(user: Any, payload: dict[str, Any]) -> dict[str, Any]:
     updated = await db.fetchOneQuery("profile.me", {"userId": userId})
     if not updated:
         raise ServiceError("AUTH_404_USER_NOT_FOUND")
-    result = convertKeysToCamelCase(updated)
-    result.update(readNotifyState(result))
-    return result
+    return convertProfileRow(updated)

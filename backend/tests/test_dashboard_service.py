@@ -72,3 +72,28 @@ def testCreateDataTemplateFailsClosedWhenInsertIdMissing(monkeypatch):
     assert createError.value.code == "DASH_500_CREATE_FAILED"
     queryNameList = [call[0] for call in fakeDb.fetchQueryCalls]
     assert "dashboard.findCreatedCandidate" not in queryNameList
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("statCd", "x"),
+    ("amt", float("nan")),
+    ("amt", float("inf")),
+    ("regDt", 1),
+    ("tagJson", [1]),
+])
+def testCheckDashboardItemRejectsInvalidValues(field, value):
+    from service.DashboardService import checkDashboardItem
+
+    item = {
+        "dataNo": 1,
+        "dataNm": "업무",
+        "dataDesc": "",
+        "statCd": "ready",
+        "amt": 1.5,
+        "tagJson": ["qa"],
+        "regDt": None,
+    }
+    item[field] = value
+    with pytest.raises(ValueError) as caught:
+        checkDashboardItem(item)
+    assert caught.value.args == ("Invalid dashboard item",)

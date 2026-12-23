@@ -36,7 +36,7 @@
           </table>
         </div>
         <div class="callout warn">
-          <strong>Web 규칙 프리셋은 App을 판정하지 않음.</strong> Expo SDK 58/RN 0.88, 별도 lockfile. App은 WebView가 아니고 3플랫폼 Expo export도 네이티브 실기기 Prove 증거가 아니다. 현재 <code>APP-PROVE-01</code>만 PASS이고 <code>APP-PROVE-02~09</code>는 Android/iOS 실기기·테스트 메일 승인 부재로 BLOCKED다(<a href="../1-plan/app.html">Expo 앱</a>, <a href="../1-plan/qa-prove.html">QA·Prove</a>).
+          <strong>Web 규칙 프리셋은 App을 판정하지 않음.</strong> Expo SDK 58/RN 0.88, 별도 lockfile. App은 WebView가 아니고 3플랫폼 Expo export도 네이티브 실기기 QA 증거가 아니다. 현재 <code>APP-PROVE-01</code>만 PASS이고 <code>APP-PROVE-02~09</code>는 Android/iOS 실기기·테스트 메일 승인 부재로 BLOCKED다(<a href="../1-plan/app.html">Expo 앱</a>, <a href="../1-plan/qa-prove.html">QA 기준</a>).
         </div>
       </section>
 
@@ -189,7 +189,7 @@
           <li><strong>로딩·피드백:</strong> <code>Loading</code> “불러오는 중…”, <code>ActionFeedback</code> “처리 중입니다…”, 재시도 “N초 후 시도/재시도”. 전역 토스트 큐 없음. 검증 실패는 Alert 하나, 서버/네트워크 Feedback과 분리. <code>useLoad</code>가 abort/revision을 관리해 늦은 응답 폐기.</li>
           <li><strong>전송·인증:</strong> 모든 요청 15초 타임아웃, <code>credentials: omit</code>, 응답 envelope/작업별 accept 수동 검증(응답 Zod 없음). 429 대기는 <code>method+path+guest email</code>, 로그아웃·reset 완료(<code>account:null</code>) 예외. 401만 single-flight refresh 1회 후 1회 재시도, 그 외 자동 재시도 없음. 오프라인 생성/수정 재시도는 같은 Idempotency 키.</li>
           <li><strong>저장·격리:</strong> access·초안·필터는 메모리, refresh는 네이티브+remember일 때만 <code>app.refresh.{target}.{api}</code> SecureStore, 테마는 <code>app.theme</code>(네이티브 SecureStore/웹 localStorage). 쿠키/BFF/4002/웹 세션 저장소를 쓰지 않는다. </li>
-          <li><strong>Prove 상태:</strong> <code>APP-PROVE-01</code> PASS(의존성 재설치·3플랫폼 export 번들, 네이티브 실기기 실행 증거 아님), <code>APP-PROVE-02~09</code> BLOCKED(Android/iOS·테스트 메일 미확보). 실기기 판정 전에는 네이티브 동작을 PASS로 보고하지 않는다. <a href="../1-plan/app.html">Expo 앱</a>·<a href="../1-plan/qa-prove.html">QA·Prove</a>.</li>
+          <li><strong>전체 QA 상태:</strong> <code>APP-PROVE-01</code> PASS(의존성 재설치·3플랫폼 export 번들, 네이티브 실기기 실행 증거 아님), <code>APP-PROVE-02~09</code> BLOCKED(Android/iOS·테스트 메일 미확보). 실기기 판정 전에는 네이티브 동작을 PASS로 보고하지 않는다. <a href="../1-plan/app.html">Expo 앱</a>·<a href="../1-plan/qa-prove.html">QA 기준</a>.</li>
         </ul>
       </section>
     </main>

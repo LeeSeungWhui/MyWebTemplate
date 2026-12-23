@@ -11,7 +11,7 @@ This file is a thin execution adapter for MyWebTemplate. It inherits the global 
 - Older CU/archive docs: `docs_old_legacy_cu_20260306/`
 - Frontend web code: `frontend-web/`
 - Backend code: `backend/`
-- Frontend app code: `frontend-app/` (V2-016 implemented; CI quality/3-platform bundle target; Android/iOS device Prove blocked)
+- Frontend app code: `frontend-app/` (V2-016 implemented; CI quality/3-platform bundle target; Android/iOS device QA blocked)
 - Automation scripts: `scripts/cli/`
 - Environment setup: `source ./env.sh`
 - Runtime/evidence outputs: `output/`, `logs/`; historical outputs: `codex-state/`
@@ -20,15 +20,15 @@ This file is a thin execution adapter for MyWebTemplate. It inherits the global 
 ## Active Scope
 
 - Default active code scope is `frontend-web/**`, `backend/**`, `frontend-app/**`, and their `docs/spec/` pages.
-- `frontend-app/**` is implemented under V2-016 and CI-blocking (quality, lint, typecheck, tests, 3-platform Expo bundle); Android/iOS real-device Prove remains BLOCKED. Expanding App feature scope requires explicit user request.
+- `frontend-app/**` is implemented under V2-016 and CI-blocking (quality, lint, typecheck, tests, 3-platform Expo bundle); Android/iOS real-device QA remains BLOCKED. Expanding App feature scope requires explicit user request.
 - Keep Web/Backend rule-gate and evidence separate from App; Web rule presets do not judge App.
 
 ## Execution Routing
 
-- Use the bundle model:
-  - `ready-set`: write/close planning docs before implementation.
-  - `go-check`: implement and review one set unit at a time.
-  - `prove`: run final evidence-backed QA only after the relevant Go-Check queue is complete.
+- Workflow: `planner` → `coder` → independent `reviewer`.
+  - Plan: update the affected `docs/spec/` pages before implementation.
+  - Implement one approved unit at a time: scoped tests, `hwi-rule-gate`, and smoke of changed runtime paths.
+  - Run full QA only after the relevant units are implemented and reviewed.
 - Before execution, follow OMP approval rules and the host approval boundaries in
   the global OMP instructions. The main task owns planning, scope, acceptance,
   final validation, and reporting. Delegation follows the global
@@ -89,7 +89,7 @@ If docs and code disagree, report the drift. Do not silently merge the two state
 - Active v2 Web contract (2026-12-16): rule preset `tanstack-start-rule-preset` (React Common Base v1.1 `RC-00`–`RC-29` + TanStack Start Extension v1.0 `TS-01`–`TS-10`). Public business HTTP is `GET`/`POST` only (`/{id}/update`, bodyless `/{id}/delete`). API runtime is the `Api.loadData`/`Api.useGet`/`Api.usePost` facade with central `QueryCache`/`MutationCache` `{code,message}` alarms and BFF safe error projection. Forms use the shared `@myweb/ui/form` `useAppForm` factory (+ Showcase `extendForm`) with Zod `parse()`. State is `useState`/`useImmer` plus SSR-isolated `Zustand` (`createStore` + Provider); Valtio `useEasyObjRef`/`useEasyListRef`/`bind` are removed. Styling is `rem`-only (1–2px hairline and DPR canvas geometry excepted) with `@theme` breakpoints 768/1280/1468px, and every component keeps the 7 section markers.
 - Active v2 Backend target: `uv`, Python 3.15 default (CI 3.14 compatibility matrix), FastAPI/Starlette latest security patch with `lifespan`, SQLAlchemy 2.1 async + `asyncpg` + Alembic (PostgreSQL 17 single store for rate-limit, hop nonce, idempotency, refresh grace, and AEAD BFF sessions; Redis/Valkey removed per 2026-12-08 decision), `pwdlib` Argon2id, PyJWT.
 - Legacy Next.js v1 is preserved at git tag `archive/v1-next`; no Next v1 coexistence or rollback path is maintained in v2.
-- V2-016 App is implemented and CI-blocking; Android/iOS real-device Prove remains BLOCKED, and expanding App scope still requires explicit user request.
+- V2-016 App is implemented and CI-blocking; Android/iOS real-device QA remains BLOCKED, and expanding App scope still requires explicit user request.
 
 ## TanStack Start & Build Policy
 
@@ -107,16 +107,16 @@ If docs and code disagree, report the drift. Do not silently merge the two state
 ## Browser / Design Evidence
 
 - UI/design work uses Figma first when a Figma URL or node-id is provided.
-- When no prepared design source exists, Set must record the fallback basis: current component library, neighboring route pattern, existing screen, or user-described intent.
+- When no prepared design source exists, the plan must record the fallback basis: current component library, neighboring route pattern, existing screen, or user-described intent.
 - Functional smoke can use Playwright.
 - Full browser QA uses hwiServer Computer Use (`mcp__hwiserver_computer_use__*`)
   against the real product route in the native `DISPLAY=:0` Chrome session.
-  Playwright remains focused-smoke support and is not substitute Prove evidence.
+  Playwright remains focused-smoke support and is not a substitute for full-QA evidence.
 
 ## Completion Criteria
 
 - Report the active profile, `docs/spec/` pages used, changed files, commands run, results, skipped checks, and remaining risks.
-- Keep Web + Backend evidence separate from App CI/device Prove evidence.
+- Keep Web + Backend evidence separate from App CI/device QA evidence.
 - Separate environment blockers from product failures.
 - Do not run production deploy/server operations, DB mutation, commit, stash, branch, or revert without explicit user approval. Named non-production dev operations in the current task use global standing authorization.
 - `git commit` and `svn commit` messages must be Korean unless the user specifies otherwise.

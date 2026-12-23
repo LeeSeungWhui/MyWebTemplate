@@ -62,7 +62,7 @@
                 <td>로컬 dev TLS</td>
                 <td><code>https://web.localhost:4443</code>, API/session <code>4101/4102</code>, Showcase <code>4110</code></td>
                 <td>개발자 로컬</td>
-                <td>Prove은 <code>DISPLAY=:0</code> native Chrome + <code>https://web.localhost:4443</code>. App Web 미리보기는 <code>http://127.0.0.1:4100</code>이며 Core dev 4100과 동시에 띄우지 않는다.</td>
+                <td>전체 QA는 <code>DISPLAY=:0</code> native Chrome + <code>https://web.localhost:4443</code>. App Web 미리보기는 <code>http://127.0.0.1:4100</code>이며 Core dev 4100과 동시에 띄우지 않는다.</td>
               </tr>
             </tbody>
           </table>
@@ -81,7 +81,7 @@
               <tr><td>Core <code>/dev</code></td><td>운영 Core에서 <code>/dev</code>, <code>/dev/...</code>는 dev 호스트(<code>308</code> 리다이렉트)로 보낸다. 프로덕션 문서·개발 경로 비노출.</td><td><code>10-mywebtemplate-web.conf</code></td></tr>
               <tr><td>API 내부 경로</td><td><code>/internal/bff-session</code> 공개 API vhost에서는 <code>404</code>; 내부 4002/4102에서만 접근 가능.</td><td><code>20-mywebtemplate-api.conf</code></td></tr>
               <tr><td><code>X-MyWeb-*</code></td><td>Core/API vhost가 외부 요청의 모든 <code>X-MyWeb-*</code> 헤더를 비우고, 신뢰 프록시가 설정한 loopback 헤더만 백엔드로 전달한다.</td><td><code>10-web.conf</code>, <code>20-api.conf</code></td></tr>
-              <tr><td>본문 상한</td><td>Core와 API에 <code>client_max_body_size 20m</code>. FastAPI 앱에는 본문 크기 제한과 TrustedHost 미들웨어가 없다.</td><td><code>10-web.conf:24</code>, <code>20-api.conf:18</code></td></tr>
+              <tr><td>본문 상한</td><td>Core와 API에 <code>client_max_body_size 20m</code>. JSON 본문 작업(공개 19 + 내부 4)은 앱 <code>readJsonObject</code>에서 1 MiB(<code>1,048,576</code>B) 제한(<code>413 HTTP_413</code>)을 적용한다. 앱 전역 본문 크기 미들웨어와 <code>TrustedHost</code>는 없다.</td><td><code>10-web.conf:24</code>, <code>20-api.conf:18</code></td></tr>
               <tr><td>Showcase 인증서</td><td>Showcase는 <strong>자체 인증서 계보</strong>를 사용한다. Core 인증서를 확장(certbot)하지 않는다. Showcase vhost는 보안 헤더를 추가하지 않고 앱의 CSP/HSTS에 맡긴다.</td><td><code>30-mywebtemplate-showcase.conf</code></td></tr>
               <tr><td>네트워크 경계</td><td>Core/Showcase cgroup IP는 루프백으로 제한한다. 외부 노출은 nginx만 담당.</td><td><code>deploy/README.md</code></td></tr>
               <tr><td>정적/보안 헤더</td><td>Core BFF가 요청별 CSP nonce, HSTS(https), nosniff, no-store를 생성한다. Showcase도 자체 CSP(nonce, <code>frame-ancestors 'none'</code>, <code>worker-src 'self'</code>)와 HSTS를 생성한다. API는 보안 헤더 일부만 제공(CSP/HSTS 없음).</td><td><code>securityHeaders.server.ts</code>, <code>Middleware.py</code></td></tr>
@@ -97,7 +97,7 @@
           <li><strong>백엔드 런타임:</strong> <code>Config.resolveRuntimeMode</code>는 <code>APP_ENV</code>·<code>ENV</code>·<code>SERVER.runtime</code>을 함께 읽고, 값이 없거나 하나라도 <code>DEV</code>/<code>TEST</code>/<code>CI</code> 밖이면 <code>PROD</code>로 판정한다(미상 값은 PROD). PROD는 PostgreSQL만 허용하고 <code>MYWEB_STATE_TAG_SECRET</code> ≥32바이트, Hop 키, BFF AEAD 키(32바이트, JWT secret과 상이), SMTP 설정(메일 사용 시)을 검증한다.</li>
           <li><strong>시크릿·설정 노출:</strong> INI 파일은 <code>0640 root:myweb</code>; Core/Showcase는 읽지 못한다. 런타임 artifact는 디렉터리 <code>0755</code>, 파일 <code>0644</code>. 배포 env 예시는 JSON/비밀값을 넣지 않는다. 값이 JSON이면 셸에서 작은따옴표로 감싼다.</li>
           <li><strong>문서·샘플:</strong> PROD에서 <code>/docs</code>, <code>/redoc</code>, <code>/openapi.json</code> 비활성. <code>MYWEB_ENABLE_SAMPLE_ROUTES=1</code>일 때만 <code>SampleReadOnlyRouter</code> 2개가 열리고 쓰기/PII는 0.</li>
-          <li><strong>배포 순서:</strong> 백업+검증 → 역할/스키마 → env → migrator 1회성 실행(<code>alembic upgrade head</code>, <code>alembic check</code>, 시드) → TLS 확인 → 서비스 기동. Go 단계 검증은 <code>render_deploy_qa.py --out</code>, <code>nginx -t</code>, <code>systemd-analyze verify</code>.</li>
+          <li><strong>배포 순서:</strong> 백업+검증 → 역할/스키마 → env → migrator 1회성 실행(<code>alembic upgrade head</code>, <code>alembic check</code>, 시드) → TLS 확인 → 서비스 기동. 구현 단계 검증은 <code>render_deploy_qa.py --out</code>, <code>nginx -t</code>, <code>systemd-analyze verify</code>.</li>
           <li><strong>Python/Node:</strong> 프로덕션은 <code>uv sync --locked --no-dev</code>, Node <strong>26.15.0</strong>/pnpm <strong>11.5.1</strong>. CI/TEST 환경 변수나 Nitro dev server 폴백을 운영에 들이지 않는다.</li>
         </ul>
         <div class="callout warn">
@@ -108,7 +108,7 @@
       <section class="spec-section" id="rollout-027">
         <h2><span class="sec-num">4</span> V2-027 롤아웃 드레인 제약 (오케스트레이션 리허설 조건)</h2>
         <div class="callout warn">
-          <strong>아래는 별도 승인된 격리 Prove/운영 전환의 리허설 조건이지 자동 운영 지시가 아니다.</strong> V2-027 컬럼 컷오버(<code>{dataId} → {dataNo}</code>, <code>statCd/amt/tagJson</code>)은 구버전·신버전 소비자가 공존하면 데이터 손실·409 오작동 위험이 있다. 혼합 배포는 금지한다.
+          <strong>아래는 별도 승인된 격리 전체 QA/운영 전환의 리허설 조건이지 자동 운영 지시가 아니다.</strong> V2-027 컬럼 컷오버(<code>{dataId} → {dataNo}</code>, <code>statCd/amt/tagJson</code>)은 구버전·신버전 소비자가 공존하면 데이터 손실·409 오작동 위험이 있다. 혼합 배포는 금지한다.
         </div>
         <ol class="flow-steps">
           <li><strong>쓰기 차단:</strong> 새 쓰기와 진행 중 쓰기(retry 포함)를 멈춘다. 이전 후보의 오래된 탭·설치된 App·SSR 캐시·예약 제출이 모두 퇴역할 때까지 기다린다.</li>
@@ -119,7 +119,7 @@
         <div class="callout warn">
           <strong>금지 목록:</strong> 원장(<code>t_request_idempotency</code>) 삭제, scope 회전, 현재 행으로 재생 응답 재구성, 새 키 자동 재시도, 단일 소비자만 롤백, DB 덮어쓰기. 미확인 소비자·쓰기 결과가 하나라도 있으면 교체하지 않는다. 하나라도 위반하면 FAIL이며 운영 전환을 진행하지 않는다.
         </div>
-        <p class="muted">근거: <code>BE-DASHBOARD-002</code> / <a href="../1-plan/roadmap-ops.html">로드맵 · 운영 전환</a>, <a href="../1-plan/qa-prove.html">QA · Prove 기준</a>의 CUTOVER-PROVE-01~08.</p>
+        <p class="muted">근거: <code>BE-DASHBOARD-002</code> / <a href="../1-plan/roadmap-ops.html">로드맵 · 운영 전환</a>, <a href="../1-plan/qa-prove.html">QA 기준</a>의 CUTOVER-PROVE-01~08.</p>
       </section>
 
       <section class="spec-section" id="recovery">

@@ -1,4 +1,4 @@
-"""Isolated v1 engine. Only sibling modules and the verified parser are importable."""
+"""Isolated v2 engine. Only sibling modules and the verified parser are importable."""
 from __future__ import annotations
 
 import ast
@@ -19,9 +19,9 @@ if __name__ == '__main__':
 from physical import IDENTIFIER, LINK, Unsupported, compare, schema, statements
 from service import Flow
 
-VERSION = '1.0.0'
+VERSION = '2.0.0'
 PHYSICAL = {'metadata', 'migration', 'sql'}
-SERVER = PHYSICAL | {'router', 'dto', 'service'}
+SERVER = PHYSICAL | {'router', 'service'}
 CLIENTS = {'web', 'rn'}
 DIGEST = re.compile('[0-9a-f]{64}')
 
@@ -297,7 +297,7 @@ class Audit:
             optional = set()
             echoes = []
             incomplete = True
-            if {'router', 'service', 'dto'} <= self.trees.keys():
+            if {'router', 'service'} <= self.trees.keys():
                 flow = None
                 try:
                     flow = Flow(self, operation, self.trees, frozen, sql, protected)

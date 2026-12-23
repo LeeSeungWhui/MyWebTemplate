@@ -135,13 +135,13 @@
             <tbody>
               <tr>
                 <td>TrustedHost / 본문 크기</td>
-                <td><strong>FastAPI 앱에는 <code>TrustedHostMiddleware</code>도 본문 크기 제한도 없다.</strong> nginx가 SNI 불일치를 421(API/Core) 또는 444(Showcase/dev)로 거부하고 <code>client_max_body_size 20m</code>를 적용한다.</td>
-                <td><code>backend/server.py:259-270</code>, nginx 설정</td>
+                <td><strong>FastAPI 앱에는 앱 전역 본문 크기 미들웨어와 <code>TrustedHostMiddleware</code>가 없다.</strong> nginx가 SNI 불일치를 421(API/Core) 또는 444(Showcase/dev)로 거부하고 <code>client_max_body_size 20m</code>를 적용한다. JSON 본문 작업(공개 19 + 내부 4)은 앱 <code>readJsonObject</code>에서 1 MiB(<code>1,048,576</code>B) 제한(<code>413 HTTP_413</code>)을 적용한다.</td>
+                <td><code>backend/server.py:221-269</code>, nginx 설정</td>
               </tr>
               <tr>
                 <td>CORS</td>
                 <td>정확한 origin 목록 + 선택적 regex. <code>*</code>·<code>null</code> origin·과도한 regex 거부. GET/POST만 허용, 모든 헤더 허용, 기본 credentials true. <code>Server.frontendHost</code>는 추가 허용 origin에만 쓰인다.</td>
-                <td><code>server.py:234-266</code></td>
+                <td><code>server.py:233-265</code></td>
               </tr>
               <tr>
                 <td>프록시 헤더</td>
@@ -151,7 +151,7 @@
               <tr>
                 <td>요청 ID</td>
                 <td>소문자 UUIDv4만 유지, 그 외는 새로 발급. <code>X-Request-Id</code> 응답 헤더와 로그·오류 봉투에 같은 값.</td>
-                <td><code>Middleware.py:53-60,288-301</code></td>
+                <td><code>Middleware.py:53-57,288-301</code></td>
               </tr>
               <tr>
                 <td>보안 헤더 (API)</td>
@@ -161,7 +161,7 @@
               <tr>
                 <td>문서 잠금</td>
                 <td>PROD에서는 <code>/docs</code>, <code>/redoc</code>, <code>/openapi.json</code> 비활성. 런타임 값이 미지정·미상이면 PROD로 간주한다.</td>
-                <td><code>server.py:220-230</code>, <code>Config.py:204-216</code></td>
+                <td><code>server.py:219-230</code>, <code>Config.py:204-216</code></td>
               </tr>
               <tr>
                 <td>Hop 헤더</td>
@@ -171,12 +171,12 @@
               <tr>
                 <td>Lifespan</td>
                 <td>기동 시 DB 타깃·정책 검증 → 상태 키·IP geo → 풀/쿼리 로드·워처·인증·메일 설정. 종료 시 access log drain → IP lookup 종료 → 풀/워처 종료. DB 연결 실패는 로그 후 기동 지속(준비도는 503).</td>
-                <td><code>server.py:133-211</code></td>
+                <td><code>server.py:132-210</code></td>
               </tr>
               <tr>
                 <td>CORS 문서/샘플</td>
                 <td>PROD는 샘플 라우터를 기본 비활성화하고 <code>MYWEB_ENABLE_SAMPLE_ROUTES=1</code>일 때 읽기 전용 2개만 연다. 트랜잭션 테스트 라우트는 <code>disable_transaction_routes</code>가 false면 PROD에서도 마운트될 수 있으므로 위험 항목으로 기록한다.</td>
-                <td><code>server.py:277-304</code></td>
+                <td><code>server.py:280-304</code></td>
               </tr>
             </tbody>
           </table>
@@ -189,7 +189,7 @@
           <li><strong>공개 업무 HTTP:</strong> <code>GET</code>/<code>POST</code>만 사용한다. 수정은 <code>POST /api/v1/{resource}/{id}/update</code>, 삭제는 본문 없는 <code>POST /api/v1/{resource}/{id}/delete</code>. 예외적으로 폐기된 공개 <code>PUT</code>/<code>DELETE</code>는 없다.</li>
           <li><strong>Web API 퍼사드:</strong> <code>Api.loadData</code>·<code>useGet</code>·<code>usePost</code> 3메서드만 공개한다. 화면은 <code>client</code>·<code>fetch</code>·<code>queryKey</code>·<code>method/url</code>을 직접 받지 않는다. 운영 상수는 <code>Object.freeze</code>, 정책 표 <code>OPERATION_POLICIES</code>는 비공개 상수다.</li>
           <li><strong>SSR:</strong> 로더는 <code>await Api.loadData</code> 후 <code>void</code> 반환. <code>QueryClient</code>는 라우터/요청별 생성한다. SSR에서는 상세·mutation·원시 오류를 직렬화하지 않고 승인된 성공 목록/요약/프로필/멤버십만 hydrate한다.</li>
-          <li><strong>Zod:</strong> 사용자 입력(폼·검색 스키마·BFF 로그인 DTO)에만 사용한다. HTTP 응답·SSR 스냅샷·BFF authorize 결과에는 사용하지 않는다. 웹은 <code>zod</code> + <code>jitless</code>(CSP), Showcase는 <code>zod/mini</code>.</li>
+          <li><strong>Zod:</strong> 사용자 입력(폼·검색 스키마·BFF 로그인 입력 스키마)에만 사용한다. HTTP 응답·SSR 스냅샷·BFF authorize 결과에는 사용하지 않는다. 웹은 <code>zod</code> + <code>jitless</code>(CSP), Showcase는 <code>zod/mini</code>.</li>
           <li><strong>문자열:</strong> 컬럼명은 물리명을 1회 camelCase로 변환한다(<code>DATA_NM → dataNm</code>, <code>AMT → amt</code>). 화면 라벨은 한국어를 유지하고 자동 번역하지 않는다.</li>
           <li><strong>상태:</strong> 스칼라 <code>useState</code>, 중첩 편집 <code>useImmer</code>, SSR 격리 상태는 Zustand <code>createStore</code> + Provider. Valtio는 제거됐다.</li>
           <li><strong>규칙 프리셋(평문 경로):</strong> <code>/home/hwi/.omp/agent/skills/hwi-rule-gate/references/tanstack-start-rule-preset.md</code>, <code>/home/hwi/.omp/agent/skills/hwi-rule-gate/references/fastapi-backend-rule-preset.md</code>, <code>/home/hwi/.omp/agent/skills/hwi-rule-gate/references/db-naming-rule-preset.md</code>. Web·Backend만 대상이며 Expo App에 Web 프리셋을 적용하지 않는다.</li>

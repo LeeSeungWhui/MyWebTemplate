@@ -57,46 +57,41 @@ async def update(userId, dataNo, payload):
 async def total(userId):
     return await db.fetchOneQuery("ledger.total", {"userId": userId})
 '''
-DTO = '''class LedgerInput(JsonPayload):
-    dataNm: str
-    amt: float | None = None
+ROUTER = '''from fastapi import APIRouter, Depends, Request
 
-class LedgerPatch(JsonPayload):
-    amt: float | None = None
+from lib.JsonPayloadRoute import checkKeys, readJsonObject, readNumber, readOptional, readText
+from lib.Response import successResponse
+from service import LedgerService
 
-class LedgerQuery(JsonPayload):
-    dataNm: str
+router = APIRouter(prefix="/api/v1/ledger")
 
-class LedgerItem(JsonPayload):
-    dataNo: int
-    amt: float
-    dataNm: str
+@router.get("")
+async def listing(dataNm: str, user=Depends(currentUser)):
+    return successResponse(result=await LedgerService.listing(user.username, dataNm))
 
-class LedgerList(JsonPayload):
-    rowList: list[LedgerItem]
-
-class LedgerTotal(JsonPayload):
-    amountSum: float
-'''
-ROUTER = '''router = APIRouter(prefix="/api/v1/ledger")
-
-@router.get("", response_model=LedgerList)
-async def listing(query: Annotated[LedgerQuery, Query()], user=Depends(currentUser)):
-    return successResponse(result=await LedgerService.listing(user.username, query.dataNm))
-
-@router.get("/{dataNo}", response_model=LedgerItem)
+@router.get("/{dataNo}")
 async def detail(dataNo: int, user=Depends(currentUser)):
     return successResponse(result=await LedgerService.detail(user.username, dataNo))
 
-@router.post("", response_model=LedgerItem)
-async def create(payload: LedgerInput, user=Depends(currentUser)):
-    return successResponse(result=await LedgerService.create(user.username, payload.model_dump()))
+@router.post("")
+async def create(request: Request, user=Depends(currentUser)):
+    payload = await readJsonObject(request)
+    checkKeys(payload, required=("dataNm",), optional=("amt",))
+    fields = {
+        "dataNm": readText(payload["dataNm"]),
+        "amt": readOptional(payload, "amt", readNumber),
+    }
+    return successResponse(result=await LedgerService.create(user.username, fields))
 
-@router.post("/{dataNo}/update", response_model=LedgerItem)
-async def update(dataNo: int, payload: LedgerPatch, user=Depends(currentUser)):
-    return successResponse(result=await LedgerService.update(user.username, dataNo, payload.model_dump(exclude_none=True)))
+@router.post("/{dataNo}/update")
+async def update(dataNo: int, request: Request, user=Depends(currentUser)):
+    payload = await readJsonObject(request)
+    checkKeys(payload, required=(), optional=("amt",))
+    changes = {"amt": readOptional(payload, "amt", readNumber)}
+    changes = {key: value for key, value in changes.items() if value is not None}
+    return successResponse(result=await LedgerService.update(user.username, dataNo, changes))
 
-@router.get("/total", response_model=LedgerTotal)
+@router.get("/total")
 async def total(user=Depends(currentUser)):
     return successResponse(result=await LedgerService.total(user.username))
 '''
@@ -178,12 +173,11 @@ function Screen({ session, fields, rows }) {
 '''
 OTHER = {
     'backend/query/other.sql': '-- name: other.read\nSELECT AMT AS "amt" FROM T_OTHER;\n',
-    'backend/dto/Other.py': 'class OtherItem(JsonPayload):\n    amt: float\n',
     'backend/service/OtherService.py': '''async def other():
     return await db.fetchOneQuery("other.read", {})
 ''',
     'backend/router/OtherRouter.py': '''router = APIRouter(prefix="/api/v1/other")
-@router.get("", response_model=OtherItem)
+@router.get("")
 async def other():
     return successResponse(result=await OtherService.other())
 ''',
@@ -197,11 +191,10 @@ function View() { const other = Api.useGet(OTHER); return <p>{other.data.amt}</p
 SCOPE = 'scripts/cli/column_identity/scope.json'
 SERVICE_FILE = 'backend/service/LedgerService.py'
 SQL_FILE = 'backend/query/ledger.sql'
-DTO_FILE = 'backend/dto/Ledger.py'
 ROUTER_FILE = 'backend/router/LedgerRouter.py'
 WEB_FILE = 'web/Editor.tsx'
 RN_FILE = 'native/Screen.tsx'
-SOURCES = {'backend/db/metadata.py': META, 'backend/db/initial.py': MIGRATION, SQL_FILE: SQL, DTO_FILE: DTO,
+SOURCES = {'backend/db/metadata.py': META, 'backend/db/initial.py': MIGRATION, SQL_FILE: SQL,
            SERVICE_FILE: SERVICE, ROUTER_FILE: ROUTER, WEB_FILE: WEB, RN_FILE: RN, **OTHER}
 PROFILE = '''---
 id: identity-example
@@ -216,7 +209,7 @@ column_identity_sha256: %s
 - Router root: `backend/router`
 - Service root: `backend/service`
 - Shared library root: `backend/lib`
-- Request payload reader/helper names: `JsonPayloadRoute`
+- Request payload reader/helper names: `readJsonObject`
 '''
 
 
@@ -234,7 +227,7 @@ def materialize(root):
     common = {'metadata': 'backend/db/metadata.py', 'migration': 'backend/db/initial.py'}
     first: dict = {
         'table': 'T_LEDGER',
-        'sources': {**common, 'sql': SQL_FILE, 'router': ROUTER_FILE, 'dto': DTO_FILE, 'service': SERVICE_FILE,
+        'sources': {**common, 'sql': SQL_FILE, 'router': ROUTER_FILE, 'service': SERVICE_FILE,
                     'web': ['web'], 'rn': ['native']},
         'operations': [{'route': name, 'service': name, 'method': method, 'path': '/api/v1/ledger' + path,
                         'statements': ['ledger.' + sql], 'web': sql.upper(), 'rn': name}
@@ -245,7 +238,7 @@ def materialize(root):
     second: dict = {
         'table': 'T_OTHER',
         'sources': {**common, 'sql': 'backend/query/other.sql', 'web': ['other'],
-                    'router': 'backend/router/OtherRouter.py', 'dto': 'backend/dto/Other.py',
+                    'router': 'backend/router/OtherRouter.py',
                     'service': 'backend/service/OtherService.py'},
         'operations': [{'route': 'other', 'service': 'other', 'method': 'GET', 'path': '/api/v1/other',
                         'statements': ['other.read'], 'web': 'OTHER'}],
@@ -257,7 +250,7 @@ def materialize(root):
             name = 'authority/' + Path(source).name + '.source'
             refs[role] = [name, put(root, Path(SCOPE).parent / name, SOURCES[source])]
         owner['authority'] = refs
-    digest = put(root, SCOPE, json.dumps({'version': '1.0.0', 'dialect': 'postgresql', 'owners': [first, second]}, indent=2))
+    digest = put(root, SCOPE, json.dumps({'version': '2.0.0', 'dialect': 'postgresql', 'owners': [first, second]}, indent=2))
     put(root, 'docs/hwi-work-profile.md', PROFILE % digest)
     return digest
 
@@ -280,13 +273,18 @@ CASES = [
     ('02-control', SERVICE_FILE, '"amt" in payload', '"dataNm" in payload', 'FASTAPI-BE-046', 19),
     ('02-output', SERVICE_FILE, '"amt": row["amt"]', '"price": row["amt"]', 'FASTAPI-BE-046', 2),
     ('02-wrong-result', SERVICE_FILE, '"amt": row["amt"]', '"amt": row["dataNm"]', 'FASTAPI-BE-046', 2),
-    ('02-input-model', DTO_FILE, 'amt: float | None', 'price: float | None', 'FASTAPI-BE-046', 1),
-    ('02-input-owner', DTO_FILE, 'dataNm: str', 'dataNm: str\n    userId: str', 'FASTAPI-BE-046', 3),
-    ('02-read-only', DTO_FILE, 'dataNm: str', 'dataNm: str\n    dataNo: int', 'FASTAPI-BE-046', 3),
-    ('02-response-model', DTO_FILE, '    amt: float\n', '    price: float\n', 'FASTAPI-BE-046', 11),
+    ('02-input-keys', ROUTER_FILE, 'optional=("amt",)', 'optional=("price",)', 'FASTAPI-BE-046', 20),
+    ('02-input-owner', ROUTER_FILE, 'required=("dataNm",)', 'required=("dataNm", "userId")', 'FASTAPI-BE-046', 20),
+    ('02-read-only', ROUTER_FILE, 'required=("dataNm",)', 'required=("dataNm", "dataNo")', 'FASTAPI-BE-046', 20),
+    ('02-input-omitted', ROUTER_FILE, 'optional=("amt",)', 'optional=()', 'FASTAPI-BE-046', 18),
+    ('02-query-key', ROUTER_FILE, 'dataNm: str', 'label: str', 'FASTAPI-BE-046', 10),
+    ('02-query-alias', ROUTER_FILE, 'dataNm: str', 'dataNm: str = Query(alias="label")', 'FASTAPI-BE-046', 10),
+    ('02-query-annotated-alias', ROUTER_FILE, 'dataNm: str', 'dataNm: Annotated[str, Query(alias="label")]', 'FASTAPI-BE-046', 10),
+    ('02-query-owner', ROUTER_FILE, 'dataNm: str', 'dataNm: str, userId: str | None = None', 'FASTAPI-BE-046', 10),
+    ('02-response-omitted', SERVICE_FILE, '"amt": row["amt"], ', '', 'FASTAPI-BE-046', 6),
     ('02-query', SERVICE_FILE, '"ledger.detail"', '"ledger.list"', 'FASTAPI-BE-046', 9),
     ('02-auth', SERVICE_FILE, '"userId": userId, "amt"', '"userId": payload["userId"], "amt"', 'FASTAPI-BE-046', 13),
-    ('02-route', ROUTER_FILE, 'LedgerService.detail', 'LedgerService.listing', 'FASTAPI-BE-046', 9),
+    ('02-route', ROUTER_FILE, 'LedgerService.detail', 'LedgerService.listing', 'FASTAPI-BE-046', 15),
     ('03-web-request', WEB_FILE, 'amt: request.body.amt', 'price: request.body.amt', 'DB-NAME-006', 13),
     ('03-web-value', WEB_FILE, 'amt: request.body.amt', 'amt: request.body.dataNm', 'DB-NAME-006', 13),
     ('03-web-name', WEB_FILE, 'name="amt"', 'name="price"', 'DB-NAME-006', 34),
@@ -302,8 +300,7 @@ CASES = [
     ('03-rn-submit', RN_FILE, 'session.create({ amt: fields.amt', 'session.create({ amt: fields.dataNm', 'DB-NAME-006', 33),
     ('02-case-inverted', SQL_FILE, 'CASE WHEN :setAmt', 'CASE FALSE WHEN :setAmt', 'DB-NAME-006', 13),
     ('02-case-else', SQL_FILE, 'ELSE AMT END', 'ELSE DATA_NM END', 'DB-NAME-006', 13),
-    ('02-dump-exclude', ROUTER_FILE, 'payload.model_dump()', 'payload.model_dump(exclude={"amt"})', 'FASTAPI-BE-046', 13),
-    ('02-wrong-module', ROUTER_FILE, 'LedgerService.detail', 'OtherService.detail', 'FASTAPI-BE-046', 9),
+    ('02-wrong-module', ROUTER_FILE, 'LedgerService.detail', 'OtherService.detail', 'FASTAPI-BE-046', 15),
     ('02-guard-and', SERVICE_FILE, '"amt" in payload', '"amt" in payload and False', 'FASTAPI-BE-046', 19),
     ('02-conditional-input', SERVICE_FILE, 'payload.get("amt")', 'payload.get("amt") if ready else payload["dataNm"]',
      'FASTAPI-BE-046', 13),
@@ -312,11 +309,9 @@ CASES = [
     ('02-conditional-record', SERVICE_FILE, '    return {"amt": row["amt"]',
      ('    if ready: return {"amt": row["dataNm"], "dataNm": row["dataNm"], "dataNo": row["dataNo"]}\n'
       '    return {"amt": row["amt"]'), 'FASTAPI-BE-046', 3),
-    ('02-annotated-alias', DTO_FILE, 'amt: float | None', 'amt: Annotated[float, Field(alias="price")] | None',
-     'FASTAPI-BE-046', 3),
-    ('02-excluded', DTO_FILE, 'amt: float | None = None', 'amt: float | None = Field(exclude=True)', 'FASTAPI-BE-046', 3),
-    ('02-decoy-model', DTO_FILE, 'rowList: list[LedgerItem]', 'rowList: list[LedgerTotal]\n    footer: LedgerItem',
-     'FASTAPI-BE-046', 17),
+    ('02-decoy-row', SERVICE_FILE, '{"rowList": [project(row) for row in rows]}',
+     '{"rowList": [{"dataNm": row["dataNm"], "dataNo": row["dataNo"]} for row in rows], "footer": project(rows)}',
+     'FASTAPI-BE-046', 6),
     ('03-web-wrong-group', WEB_FILE, 'amt: request.body.amt', 'amt: request.query.amt', 'DB-NAME-006', 13),
     ('03-web-discard', WEB_FILE, 'return { amt, dataNm, dataNo };', 'return {};', 'DB-NAME-006', 8),
     ('03-web-constant', WEB_FILE, 'return { amt, dataNm, dataNo };', 'return { amt: 0, dataNm, dataNo };', 'DB-NAME-006', 8),
@@ -339,6 +334,16 @@ CASES = [
 ]
 
 
+# A router field that loses its column is reported where the service binds it.
+LINKED = [
+    ('02-read-key', 'readOptional(payload, "amt"', 'readOptional(payload, "price"', 13),
+    ('02-read-swap', 'readText(payload["dataNm"])', 'readText(payload["amt"])', 13),
+    ('02-field-key', '"amt": readOptional', '"price": readOptional', 13),
+    ('02-field-omitted', '        "amt": readOptional(payload, "amt", readNumber),\n', '', 13),
+    ('02-kept-null', '    changes = {key: value for key, value in changes.items() if value is not None}\n', '', 19),
+]
+
+
 CONTROLS = [
     ('01-comment', SQL_FILE, 'USER_ID = :userId;', 'USER_ID = :userId; -- harmless comment', 'pass'),
     ('01-many', SQL_FILE, 'USER_ID = :userId;', 'USER_ID = :userId; SELECT 1;', 'blocked'),
@@ -356,7 +361,38 @@ CONTROLS = [
      'add.mutateAsync(transform(value))', 'blocked'),
     ('04-dynamic-get', WEB_FILE, 'Api.useGet(LIST, { query: { dataNm } })', 'Api.useGet(LIST, derive())', 'blocked'),
     ('04-dynamic-dispatch', WEB_FILE, 'Api.usePost(CREATE)', 'Api.usePost(DYNAMIC())', 'blocked'),
-    ('04-dynamic-dump', ROUTER_FILE, 'payload.model_dump()', 'payload.model_dump(exclude=hidden)', 'blocked'),
+    ('02-query-options', ROUTER_FILE, 'dataNm: str', 'dataNm: Annotated[str | None, Query(max_length=9)] = None', 'pass'),
+    ('02-local-reader', ROUTER_FILE, 'payload, "amt", readNumber', 'payload, "amt", readAmount', 'pass'),
+    ('04-no-keys', ROUTER_FILE, '    checkKeys(payload, required=("dataNm",), optional=("amt",))\n', '', 'blocked'),
+    ('04-dynamic-keys', ROUTER_FILE, 'optional=("amt",)', 'optional=hidden', 'blocked'),
+    ('04-spread-keys', ROUTER_FILE, 'optional=("amt",)', 'optional=(*hidden,)', 'blocked'),
+    ('04-duplicate-key', ROUTER_FILE, 'optional=("amt",)', 'optional=("dataNm", "amt")', 'blocked'),
+    ('04-other-keys', ROUTER_FILE, 'checkKeys(payload,', 'checkKeys(other,', 'blocked'),
+    ('04-late-keys', ROUTER_FILE, '    checkKeys(payload, required=("dataNm",)',
+     '    payload.pop("dataNo", None)\n    checkKeys(payload, required=("dataNm",)', 'blocked'),
+    ('04-branch-keys', ROUTER_FILE, '    checkKeys(payload,', '    if ready: checkKeys(payload,', 'blocked'),
+    ('04-second-read', ROUTER_FILE, '    fields = {', '    payload = await readJsonObject(request)\n    fields = {', 'blocked'),
+    ('04-raw-body', ROUTER_FILE, 'await readJsonObject(request)', 'await request.json()', 'blocked'),
+    ('04-raw-body-mixed', ROUTER_FILE,
+     '    payload = await readJsonObject(request)\n    checkKeys(payload, required=("dataNm",), optional=("amt",))\n',
+     '    payload = await readJsonObject(request)\n    checkKeys(payload, required=("dataNm",), optional=("amt",))\n'
+     '    rawBody = await request.json()\n', 'blocked'),
+    ('04-dict-update', ROUTER_FILE,
+     '        "amt": readOptional(payload, "amt", readNumber),\n    }\n',
+     '        "amt": readOptional(payload, "amt", readNumber),\n    }\n    fields.update({"amt": 0})\n', 'blocked'),
+    ('04-dict-update-service', SERVICE_FILE,
+     'async def create(userId, payload):\n    return project(await db.fetchOneQuery("ledger.create", {\n'
+     '        "userId": userId, "amt": payload.get("amt"), "dataNm": payload["dataNm"],\n    }))\n',
+     'async def create(userId, payload):\n    insertPayload = {\n'
+     '        "userId": userId, "amt": payload.get("amt"), "dataNm": payload["dataNm"],\n    }\n'
+     '    insertPayload.update({"amt": 0})\n'
+     '    return project(await db.fetchOneQuery("ledger.create", insertPayload))\n', 'blocked'),
+    ('04-model-body', ROUTER_FILE, 'create(user.username, fields)', 'create(user.username, model.model_dump())', 'blocked'),
+    ('04-foreign-reader', ROUTER_FILE, 'readOptional, readText\n', 'readOptional\nfrom inputs import readText\n', 'blocked'),
+    ('04-shadowed-reader', ROUTER_FILE, 'router = APIRouter', 'def readText(value): return other\n\nrouter = APIRouter', 'blocked'),
+    ('04-dynamic-read', ROUTER_FILE, 'readOptional(payload, "amt",', 'readOptional(payload, name,', 'blocked'),
+    ('04-truthy-filter', ROUTER_FILE, 'if value is not None}', 'if value}', 'blocked'),
+    ('04-dynamic-alias', ROUTER_FILE, 'dataNm: str', 'dataNm: str = Query(alias=name)', 'blocked'),
     ('04-opaque-web-body', WEB_FILE, '{ amt: request.body.amt, dataNm: request.body.dataNm }',
      'derive(request.body)', 'blocked'),
     ('04-opaque-web-field', WEB_FILE, 'amt: request.body.amt', 'amt: ready ? request.body.amt : derive(request.body)', 'blocked'),
@@ -389,7 +425,7 @@ CONTROLS = [
 
 def downstream_rename():
     import re
-    for name in (SQL_FILE, SERVICE_FILE, DTO_FILE, WEB_FILE, RN_FILE):
+    for name in (SQL_FILE, SERVICE_FILE, ROUTER_FILE, WEB_FILE, RN_FILE):
         yield name, re.sub(r'\bamt\b', 'price', SOURCES[name]).replace('setAmt', 'setPrice')
 
 
@@ -399,8 +435,8 @@ def downstream_delete():
     yield SQL_FILE, (sql.replace('L.AMT AS "amt", ', '').replace('COALESCE(AMT, 0) AS "amt", ', '')
                      .replace('AMT AS "amt", ', '').replace('AMT, ', '').replace(':amt, ', '')
                      .replace('SUM(AMT)', 'COUNT(*)'))
-    yield DTO_FILE, (DTO.replace('    amt: float | None = None\n', '').replace('    amt: float\n', '')
-                     .replace('class LedgerPatch(JsonPayload):', 'class LedgerPatch(JsonPayload):\n    pass'))
+    yield ROUTER_FILE, (ROUTER.replace('        "amt": readOptional(payload, "amt", readNumber),\n', '')
+                        .replace('"amt": readOptional(payload, "amt", readNumber)', '').replace('("amt",)', '()'))
     yield SERVICE_FILE, (SERVICE.replace('"amt": row["amt"], ', '').replace('"amt": payload.get("amt"), ', '')
                          .replace('        "setAmt": "amt" in payload, "amt": payload.get("amt"),\n', ''))
     yield WEB_FILE, (WEB.replace('amt: request.body.amt, ', '').replace('amt: request.body.amt', '')
@@ -474,11 +510,9 @@ def return_cases(run):
         .replace('"dataNm": dataNm}', '"dataNm": normalized}', 1)
         .replace('for row in rows]}', 'for row in rows], "dataNm": normalized}')
         + '\ndef normalize(value): return value.strip()\n',
-        ROUTER_FILE: ROUTER.replace('return successResponse(result=await LedgerService.listing(user.username, query.dataNm))',
-            'result = await LedgerService.listing(user.username, query.dataNm)\n'
+        ROUTER_FILE: ROUTER.replace('return successResponse(result=await LedgerService.listing(user.username, dataNm))',
+            'result = await LedgerService.listing(user.username, dataNm)\n'
             '    return successResponse(result={"rowList": result["rowList"], "meta": {"dataNm": result["dataNm"]}})'),
-        DTO_FILE: DTO.replace('class LedgerList(JsonPayload):', 'class Page(JsonPayload):\n    dataNm: str\n'
-                              '\nclass LedgerList(JsonPayload):\n    meta: Page'),
         WEB_FILE: WEB.replace('({ rowList: reply', '({ meta: { dataNm: reply.result.meta.dataNm }, rowList: reply')
         .replace('<p>{detail.data.amt}', '<p>{rows.data.meta.dataNm}</p><p>{detail.data.amt}'),
         RN_FILE: RN.replace('return { rowList: result', 'if (result.meta.dataNm !== filters.dataNm) throw Error();\n'
@@ -490,8 +524,7 @@ def return_cases(run):
          'rows],', 'query echo value', '<wrong origin>'),
         ('service', SERVICE_FILE, 'rows], "dataNm"', 'rows], "label"', 'rows],', 'query echo key', 'label'),
         ('router', ROUTER_FILE, '"meta": {"dataNm"', '"meta": {"label"', '"meta":', 'query echo key', 'label'),
-        ('dto', DTO_FILE, 'Page(JsonPayload):\n    dataNm:', 'Page(JsonPayload):\n    label:',
-         'label:', 'query echo model', 'label'),
+        ('omitted', ROUTER_FILE, ', "meta": {"dataNm": result["dataNm"]}', '', 'async def listing', 'query echo key', '<missing>'),
         ('web', WEB_FILE, 'meta.dataNm', 'meta.label', 'meta.label', 'web response echo', 'label'),
         ('view', WEB_FILE, 'rows.data.meta.dataNm', 'rows.data.meta.label', 'meta.label', 'web displayed echo', 'label'),
         ('rn', RN_FILE, 'result.meta.dataNm !==', 'result.meta.label !==', 'meta.label', 'rn response echo', 'label'),
@@ -614,9 +647,12 @@ def failure(error):
         inspect=lambda rows: not any(r['actual'] in ('rowList', 'dataNm') for r in rows))
 
     legacy = SERVICE.replace('payload.get("amt")', 'payload.get("price")', 1).replace('payload["dataNm"]', 'payload["label"]')
+    inputs = ROUTER.replace('required=("dataNm",), optional=("amt",)', 'required=("label",), optional=("price",)')
+    inputs = inputs.replace('"dataNm": readText(payload["dataNm"])', '"label": readText(payload["label"])')
+    inputs = inputs.replace('"amt": readOptional(payload, "amt"', '"price": readOptional(payload, "price"', 1)
     form = WEB.replace('amt: initial.amt, dataNm: initial.dataNm', 'price: initial.price, label: initial.label')
     form = form.replace('name="amt"', 'name="price"').replace('name="dataNm"', 'name="caption"')
-    run('03-linked-sibling', [(SERVICE_FILE, legacy), (WEB_FILE, form)], inspect=lambda rows:
+    run('03-linked-sibling', [(SERVICE_FILE, legacy), (ROUTER_FILE, inputs), (WEB_FILE, form)], inspect=lambda rows:
         sorted((r['actual'], r['expected'], r['column']) for r in rows if r['stage'] == 'web form name'
                and r['operation'] == 'create' and r['actual'] != '<missing>') ==
         [('caption', 'dataNm', 'DATA_NM'), ('price', 'amt', 'AMT')])
@@ -675,7 +711,7 @@ def failure(error):
         run(f'03-{kind}-spread-map', [(path, mapped)], inspect=lambda rows:
             len(rows) == 1 and rows[0]['operation'] == 'listing' and rows[0]['actual'] == 'price')
 
-    joined = echoes[ROUTER_FILE].replace('"dataNm": result["dataNm"]', '"label": result["dataNm"] or query.dataNm')
+    joined = echoes[ROUTER_FILE].replace('"dataNm": result["dataNm"]', '"label": result["dataNm"] or dataNm')
     run('02-echo-key-once', list({**echoes, ROUTER_FILE: joined}.items()), inspect=lambda rows:
         [(r['stage'], r['actual']) for r in rows if r['file'] == ROUTER_FILE and r['stage'].startswith('query echo')] ==
         [('query echo key', 'label'), ('query echo value', '<wrong origin>')])
@@ -765,8 +801,8 @@ def exercise(engine, parser, root, request):
             work = Path(directory)
             digest = materialize(work)
             before = {p: engine.sha((work / p).read_bytes()) for p in SOURCES}
-            if digest != '8ed5aaa0ea3618e1b44f8c9ec3249835878ccedb4230856d7f628cc8536b7728' or (
-                    engine.fingerprint(before) != '6414a265b4bcad2ac5b99d2882728832e8d1e340c0cde06b237d2ab8429119c6'):
+            if digest != '6988c75bfbe3899f66f040466abda138eeb54120d24df1fc9a17f94b8b52ff94' or (
+                    engine.fingerprint(before) != '567938be9b66a41b1a5b096d6853af09ba9d441136817d89449eb57c8bf5d42d'):
                 report['blocked'].append('normal control digest mismatch')
                 return
             for name, new in updates:
@@ -827,6 +863,11 @@ def exercise(engine, parser, root, request):
             report['blocked'].append(label + ': mutation input missing')
             continue
         run(label, [(name, SOURCES[name].replace(old, new, 1))], expected=(rule, name, line))
+    for label, old, new, line in LINKED:
+        if ROUTER.count(old) == 0:
+            report['blocked'].append(label + ': mutation input missing')
+            continue
+        run(label, [(ROUTER_FILE, ROUTER.replace(old, new, 1))], expected=('FASTAPI-BE-046', SERVICE_FILE, line))
     for label, name, old, new, status in CONTROLS:
         if old not in SOURCES[name]:
             report['blocked'].append(label + ': control input missing')
@@ -877,6 +918,17 @@ def exercise(engine, parser, root, request):
     run('04-ambiguous', [(SQL_FILE, SQL.replace('L.AMT AS', 'L.AMT + L.DATA_NO AS'))], status='blocked')
     run('04-invalid-scope', [(SCOPE, '{}')], status='blocked')
     run('04-missing-parser', status='blocked', missing_parser=True)
+    # The pinned digest would hide these behind a mismatch, so ask the validator.
+    for label, change in [('04-dto-role', lambda s: s['owners'][0]['sources'].update(dto='backend/dto/Ledger.py')),
+                          ('04-old-version', lambda s: s.update(version='1.0.0'))]:
+        settings = json.loads((root / request['scope']).read_text(encoding='utf-8'))
+        change(settings)
+        try:
+            engine.validate(settings)
+        except ValueError:
+            cases.append({'name': label, 'status': 'blocked', 'findings': 0, 'changed': [], 'matched': True})
+        else:
+            report['blocked'].append(label + ': retired scope accepted')
     return_cases(run)
     report['status'] = 'blocked' if report['blocked'] else 'pass'
     return report

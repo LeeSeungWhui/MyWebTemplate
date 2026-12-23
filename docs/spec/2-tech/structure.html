@@ -85,7 +85,6 @@
 ├─ router/             HTTP 경로 · 인증 · 입력 · 응답 봉투
 ├─ service/            업무 규칙 · 소유자 조건 · 트랜잭션
 ├─ query/              이름 붙은 SQL (.sql 9개 · 쿼리 90개)
-├─ dto/                요청 · 응답 모양 (Pydantic) · V2-030 폐기 예정
 ├─ lib/                공통 모듈 23개
 ├─ internal/           BFF 전용 세션 리스너 (별도 프로세스)
 ├─ db/                 metadata · 대상 DB 보호 · 테스트 초기화
@@ -93,12 +92,12 @@
 └─ tests/              계약 · 서비스 · PG17 통합 테스트</code></pre>
         <ol class="flow-steps">
           <li><strong><code>server.py</code></strong> 라우터 자동 탐색 →</li>
-          <li><strong><code>router</code></strong> 인증·DTO 검증 →</li>
+          <li><strong><code>router</code></strong> 인증·공용 입력 검증(<code>readJsonObject</code>·<code>checkKeys</code>·typed readers) →</li>
           <li><strong><code>service</code></strong> 업무 판단 →</li>
           <li><strong><code>query</code></strong> <code>Database</code>가 이름으로 SQL 실행 →</li>
           <li><strong>응답</strong> <code>router</code>가 공통 봉투로 반환.</li>
         </ol>
-        <p class="muted"><code>service/</code>는 <code>dto/</code>·FastAPI·<code>router/</code>를 import하지 않는다. 이 방향은 리뷰와 규칙으로 지킨다(규칙 게이트가 import 방향을 자동 차단하는 것은 아니다).</p>
+        <p class="muted"><code>service/</code>는 FastAPI·<code>router/</code>를 import하지 않는다. 이 방향은 리뷰와 규칙으로 지킨다(규칙 게이트가 import 방향을 자동 차단하는 것은 아니다). V2-030에서 <code>dto/</code>를 제거했다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -107,15 +106,15 @@
             <tbody>
               <tr>
                 <td><code>router/</code></td>
-                <td>HTTP 경로·인증·DTO 검증·응답 봉투</td>
-                <td><code>service</code>, <code>dto</code>, <code>lib</code> (예외: <code>SampleRouter</code>가 <code>AuthRouter</code> Origin 검사 공유)</td>
+                <td>HTTP 경로·인증·공용 입력 검증·응답 봉투</td>
+                <td><code>service</code>, <code>lib</code> (예외: <code>SampleRouter</code>가 <code>AuthRouter</code> Origin 검사 공유)</td>
                 <td>SQL 실행, 업무 판단</td>
               </tr>
               <tr>
                 <td><code>service/</code></td>
                 <td>업무 규칙·소유자 조건·트랜잭션</td>
                 <td><code>lib</code>, 이름 붙은 <code>query</code></td>
-                <td><code>dto</code>·FastAPI·<code>router</code> import</td>
+                <td>FastAPI·<code>router</code> import</td>
               </tr>
               <tr>
                 <td><code>query/</code></td>
@@ -124,21 +123,15 @@
                 <td>문자열로 조립한 SQL, 소유자 조건 누락</td>
               </tr>
               <tr>
-                <td><code>dto/</code> <span class="tag">V2-030 폐기 예정</span></td>
-                <td>요청·응답 스키마(Pydantic)</td>
-                <td><code>dto</code></td>
-                <td>업무 로직</td>
-              </tr>
-              <tr>
                 <td><code>lib/</code></td>
                 <td>DB·인증·보안·로깅 등 공통 모듈 23개</td>
-                <td><code>lib</code> (<code>dto</code>는 <code>JsonPayloadRoute</code>만)</td>
+                <td><code>lib</code></td>
                 <td><code>service</code>·<code>router</code>·<code>internal</code> import</td>
               </tr>
               <tr>
                 <td><code>internal/</code></td>
                 <td>BFF 전용 세션 리스너</td>
-                <td><code>AuthService</code>, <code>lib</code>, <code>dto</code></td>
+                <td><code>AuthService</code>, <code>lib</code></td>
                 <td>공개 앱(<code>server.py</code>)에 등록</td>
               </tr>
               <tr>
@@ -151,12 +144,12 @@
           </table>
         </div>
         <div class="callout info">
-          <strong>목표 구조 (V2-030 이후, 현재 아님):</strong> <code>router</code>가 <code>lib/JsonPayloadRoute.py</code>의 <code>readJsonObject</code>로 입력을 검사하고 <code>service → query</code>를 거친 명시적 dict를 공통 봉투로 반환한다. <code>dto/</code>는 없다. 상세: <a href="../1-plan/v2-030.html">V2-030</a> · <a href="./decisions.html#dto-removal">DTO 제거 결정</a>.
+          <strong>V2-030 적용 완료:</strong> <code>router</code>가 <code>lib/JsonPayloadRoute.py</code>의 <code>readJsonObject</code>·<code>checkKeys</code>·<code>readText</code>/<code>readInteger</code>/<code>readNumber</code>/<code>readFlag</code>/<code>readTextList</code>/<code>readOptional</code>로 입력을 검사하고 <code>service → query</code>를 거친 명시적 dict를 공통 봉투로 반환한다. <code>backend/dto/</code>는 제거됐다(구현 검증·리뷰 PASS, 전체 QA NOT_RUN). 상세: <a href="../1-plan/v2-030.html">V2-030</a> · <a href="./decisions.html#dto-removal">DTO 제거 결정</a>.
         </div>
         <ul>
           <li>세션·레이트리밋·멱등성처럼 상태를 다루는 <code>lib</code> 모듈도 이름 붙은 쿼리를 실행한다.</li>
           <li>대시보드 쓰기는 응답 검증과 직렬화가 끝난 뒤 커밋한다(<code>dashboardWriteScope</code>).</li>
-          <li>새 라우터는 <code>router/</code>에 두면 등록된다. 샘플·트랜잭션 라우터만 실행 모드에 따라 빠진다(<code>backend/server.py:277-304</code>).</li>
+          <li>새 라우터는 <code>router/</code>에 두면 등록된다. 샘플·트랜잭션 라우터만 실행 모드에 따라 빠진다(<code>backend/server.py:280-304</code>).</li>
         </ul>
         <p class="muted">관련: <a href="./shared-backend.html#module-index">공통 함수 카탈로그</a> · <a href="./database.html#queries">DB / ERD · 명명 쿼리</a> · <a href="./security-session.html#bff-session">보안 · 세션 · BFF 세션</a> · <a href="./dev-guide.html#add-domain">비즈니스 도메인 추가 가이드</a> · <a href="../3-api-impl/index.html#wiring-rules">와이어링 규칙</a>.</p>
       </section>

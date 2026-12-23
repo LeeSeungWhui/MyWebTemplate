@@ -33,7 +33,7 @@ Core와 API가 동일 SAN 인증서를 공유하면 HTTP/2 클라이언트가 �
 
 ## 운영 적용 체크리스트 (승인된 TC-PROVE-004에서만)
 
-1. `TC-PROVE-001~003` PASS, 독립 Check PASS, 명시적 운영 컷오버 승인을 확인한다. 기존 v1 nginx/systemd를 백업하고, 운영 승인 절차에 따라 v1 앱을 중지해 DB 쓰기가 더는 없는 상태에서 최종 `pg_dump`를 받는다. 덤프는 권한 `0600`으로 분리 보관하고 `pg_restore --list`로 검증한 뒤에만 다음 단계로 간다.
+1. `TC-PROVE-001~003` PASS, 독립 리뷰 PASS, 명시적 운영 컷오버 승인을 확인한다. 기존 v1 nginx/systemd를 백업하고, 운영 승인 절차에 따라 v1 앱을 중지해 DB 쓰기가 더는 없는 상태에서 최종 `pg_dump`를 받는다. 덤프는 권한 `0600`으로 분리 보관하고 `pg_restore --list`로 검증한 뒤에만 다음 단계로 간다.
 2. **백업 검증 이후에만** 관리 세션이 PG 17의 `mywebtemplate`에 연결됐는지 `SELECT current_database(), current_user;`로 확인한다. 로그인 역할 `myweb_migrator`와 `myweb_app`은 미리 준비하되, app 역할은 migrator 역할·DB/스키마 소유권을 상속받지 않게 한다. 보존 스키마 이름(`public_v1_archive` 예시)이 사용 중이 아닌지 확인하고, 승인된 운영 세션에서 아래를 적용한다. v1 객체는 삭제하지 않으며, 새 `public`이 비어 있고 `myweb_migrator` 소유인지 확인한다.
 
    ```sql
@@ -93,6 +93,6 @@ Core와 API가 동일 SAN 인증서를 공유하면 HTTP/2 클라이언트가 �
    Core·Showcase unit의 `ExecStart`는 `NITRO_HOST`/`NITRO_PORT` env 예시가 비었거나 잘못돼도 각각 `127.0.0.1:4000`/`127.0.0.1:4010`을 덮어써서 고정한다. 두 unit은 `IPAddressDeny=any`와 `IPAddressAllow=localhost`로 cgroup의 IP 송수신도 loopback에 제한한다. API는 `4001`, 세션 전용 런처는 운영 모드에서 `4002`로 고정된다. 세션 env의 호스트/포트는 이 고정 계약을 나타내며 포트를 덮어쓰지 않는다.
 5. 별도 OS 계정으로 `mywebtemplate-migrator.service`를 한 번만 실행한다. 그 전용 INI에 `[DATABASE_MIGRATOR]`의 `myweb_migrator` DDL 자격과 seed용 `[DATABASE]`의 `myweb_app` DML 자격을 분리한다. Alembic과 seed 접근은 해당 실행에만 허용한다. seed에는 명시적인 별도 데모 암호가 필요하며 내장 테스트 암호는 거부된다. 성공 후 migrator env·INI 접근을 회수하고 unit을 자동 시작 대상에 넣지 않는다.
 6. A와 게시된 AAAA 레코드, ACME challenge 및 TLS 파일 권한을 확인한다. Showcase 인증서는 `showcase.hwiserver.duckdns.org` 전용 certbot lineage(기존 Core/API lineage에 확장 금지)를 사용한다. 세 제품 호스트의 SAN·체인·만료·갱신을 확인하고 별도 승인 없이 인증서를 먼저 발급하지 않는다. 유효한 TLS 이전에는 challenge 외 앱을 공개하지 않는다. 기존 사이트 및 default 선언과의 충돌을 제거한 뒤 `nginx -t`, `systemd-analyze verify` 통과 뒤에만 적용한다.
-7. 운영 승인 후에만 적용·기동하고 네 앱의 loopback 바인딩을 확인한다. API health/ready, 공개 내부 경로 `404`, 외부 서명 헤더 제거, Core/API의 SNI 불일치 `421`, catch-all/dev 및 Showcase의 SNI 불일치 `444`, Core `/dev`와 `/dev/…`의 `308`, 독립 Showcase HTTPS·갱신 dry-run, Core 인증과 Showcase 격리를 [Prove 기준](../docs/spec/1-plan/qa-prove.html)의 운영 행대로 기록한다. 미승인이나 실패 시 공개를 멈춘다. 복구는 사전 DB/호스트 설정 백업과 보존된 v1 태그로만 한다.
+7. 운영 승인 후에만 적용·기동하고 네 앱의 loopback 바인딩을 확인한다. API health/ready, 공개 내부 경로 `404`, 외부 서명 헤더 제거, Core/API의 SNI 불일치 `421`, catch-all/dev 및 Showcase의 SNI 불일치 `444`, Core `/dev`와 `/dev/…`의 `308`, 독립 Showcase HTTPS·갱신 dry-run, Core 인증과 Showcase 격리를 [QA 기준](../docs/spec/1-plan/qa-prove.html)의 운영 행대로 기록한다. 미승인이나 실패 시 공개를 멈춘다. 복구는 사전 DB/호스트 설정 백업과 보존된 v1 태그로만 한다.
 
-Go 단계에서는 `scripts/cli/render_deploy_qa.py --out "$DEPLOY_QA_ROOT"`로 빈 격리 경로에만 렌더링하고, `nginx -t -p "$DEPLOY_QA_ROOT/" -c nginx.conf`와 `systemd-analyze verify "$DEPLOY_QA_ROOT"/units/*.service`만 수행한다. `nginx -t`의 임시 bind도 운영 주소를 건드리지 않도록 QA 렌더에서만 IPv4/IPv6 listen 주소·포트를 비특권 loopback으로 바꾸고 `ssl`, `http2`, `default_server` 옵션은 유지한다. 이 렌더링은 운영 설정 설치, 기동, 인증서 발급 또는 컷오버 증거가 아니다.
+구현 단계에서는 `scripts/cli/render_deploy_qa.py --out "$DEPLOY_QA_ROOT"`로 빈 격리 경로에만 렌더링하고, `nginx -t -p "$DEPLOY_QA_ROOT/" -c nginx.conf`와 `systemd-analyze verify "$DEPLOY_QA_ROOT"/units/*.service`만 수행한다. `nginx -t`의 임시 bind도 운영 주소를 건드리지 않도록 QA 렌더에서만 IPv4/IPv6 listen 주소·포트를 비특권 loopback으로 바꾸고 `ssl`, `http2`, `default_server` 옵션은 유지한다. 이 렌더링은 운영 설정 설치, 기동, 인증서 발급 또는 컷오버 증거가 아니다.

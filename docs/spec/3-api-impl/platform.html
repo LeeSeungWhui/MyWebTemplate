@@ -28,8 +28,8 @@
           <h3><span class="method-badge get">GET</span> <code>/healthz</code></h3>
           <table>
             <tbody>
-              <tr><th>contract</th><td>auth: 없음(공개). rate/idem: 없음. input: 없음. success: <code>200 HealthzResult</code> (<code>ok, version, gitSha, startedAt, uptimeSeconds</code>). errors: <code>G</code>, <code>405</code>.</td></tr>
-              <tr><th>wire</th><td><code>CommonRouter.py:21</code> → <code>CommonService.py:52</code> → DB/telemetry 없음(<code>APP_VERSION</code>·<code>GIT_SHA</code>·시작 시각/가동 시간은 프로세스 값). service 내부에서 <code>healthz</code> 응답을 만든다.</td></tr>
+              <tr><th>contract</th><td>auth: 없음(공개). rate/idem: 없음. input: 없음. success: <code>200</code> <code>result {ok, version, gitSha, startedAt, uptimeSeconds}</code>. 반환 주석이 없어 암묵 응답 모델이 없다. errors: <code>G</code>, <code>405</code>.</td></tr>
+              <tr><th>wire</th><td><code>CommonRouter.py:18</code> → <code>CommonService.py:52</code> → DB/telemetry 없음(<code>APP_VERSION</code>·<code>GIT_SHA</code>·시작 시각/가동 시간은 프로세스 값). service 내부에서 <code>healthz</code> 응답을 만든다.</td></tr>
               <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-response">Response</a>, <a href="../2-tech/shared-backend.html#mod-i18n">I18n</a>, <a href="../2-tech/shared-backend.html#mod-config">Config</a>. 호출 서비스 기준 <code>CommonService:52</code>.</td></tr>
               <tr><th>consumer</th><td>없음 (Web/App 화면 호출 없음; 운영 헬스 프로브).</td></tr>
               <tr><th>edge</th><td>DB가 내려가도 프로세스 생존 시 200을 반환한다. <code>version</code>/<code>gitSha</code>는 빌드 환경값이며 없으면 기본값. 응답 봉투 포함.</td></tr>
@@ -41,8 +41,8 @@
           <h3><span class="method-badge get">GET</span> <code>/readyz</code></h3>
           <table>
             <tbody>
-              <tr><th>contract</th><td>auth: 공개. input: 없음. success: <code>200 ReadyzResult</code> (<code>ok, db?, dbTimeoutMs?, dbTargets?, dbLatencyMs?</code>). errors: <code>G</code>, <code>503 OBS_503_NOT_READY</code> with <code>result</code>.</td></tr>
-              <tr><th>wire</th><td><code>CommonRouter.py:33</code> → <code>CommonService.py:68</code> → 환경변수 <code>MAINTENANCE_MODE</code> 검사(켜지면 503) → <code>requireRuntimeStateConfiguration(manager.dialectName)</code> → <code>common.ping</code>(<code>manager.fetchOneQuery</code>, timeout <code>READYZ_TIMEOUT_MS</code> 기본 300ms). <code>runtimeState.now</code> 미호출. 읽는 테이블: <code>t_user</code>.</td></tr>
+              <tr><th>contract</th><td>auth: 공개. input: 없음. success: <code>200</code> <code>result {ok, db?, dbTimeoutMs?, dbTargets?, dbLatencyMs?}</code>. 반환 주석이 없어 암묵 응답 모델이 없다. errors: <code>G</code>, <code>503 OBS_503_NOT_READY</code> with <code>result</code>.</td></tr>
+              <tr><th>wire</th><td><code>CommonRouter.py:30</code> → <code>CommonService.py:68</code> → 환경변수 <code>MAINTENANCE_MODE</code> 검사(켜지면 503) → <code>requireRuntimeStateConfiguration(manager.dialectName)</code> → <code>common.ping</code>(<code>manager.fetchOneQuery</code>, timeout <code>READYZ_TIMEOUT_MS</code> 기본 300ms). <code>runtimeState.now</code> 미호출. 읽는 테이블: <code>t_user</code>.</td></tr>
               <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>, <a href="../2-tech/shared-backend.html#mod-service-error">ServiceError</a>(<code>OBS_503_NOT_READY</code>), <a href="../2-tech/shared-backend.html#mod-runtime-state">RuntimeState</a>.</td></tr>
               <tr><th>consumer</th><td>없음 (운영/로컬 헬스 체크; App은 서버 기동/DB를 직접 시작하지 않는다).</td></tr>
               <tr><th>edge</th><td>DB 미준비·타임아웃·유지보수 모드에서 503 <code>OBS_503_NOT_READY</code>(안전 봉투). <code>/healthz</code>와 달리 DB를 실제로 확인한다. App Web Preview은 로컬 API <code>4101</code>의 <code>/readyz</code>가 응답하는지 확인한다.</td></tr>
@@ -54,8 +54,8 @@
           <h3><span class="method-badge post">POST</span> <code>/api/v1/transaction/test/single</code></h3>
           <table>
             <tbody>
-              <tr><th>contract</th><td>auth: <code>A</code> Bearer. rate/idem: 없음. input: 본문 없음/무시. success: <code>200 {inserted}</code> (<code>TransactionInsertResult</code>). errors: <code>G</code>, <code>A</code>, <code>D</code>, <code>500</code>.</td></tr>
-              <tr><th>wire</th><td><code>TransactionRouter.py:31</code> → <code>getCurrentUser</code> → <code>TransactionService.py:31</code> → <code>@transaction</code> → <code>transaction.pingTestTable</code>, <code>transaction.insertValue</code> → <code>t_test_transaction</code> r/w.</td></tr>
+              <tr><th>contract</th><td>auth: <code>A</code> Bearer. rate/idem: 없음. input: 본문 없음/무시. success: <code>200 {inserted}</code>. errors: <code>G</code>, <code>A</code>, <code>D</code>, <code>500</code>.</td></tr>
+              <tr><th>wire</th><td><code>TransactionRouter.py:28</code> → <code>getCurrentUser</code> → <code>TransactionService.py:31</code> → <code>@transaction</code> → <code>transaction.pingTestTable</code>, <code>transaction.insertValue</code> → <code>t_test_transaction</code> r/w.</td></tr>
               <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>(getCurrentUser), <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>.</td></tr>
               <tr><th>consumer</th><td>없음 (UI 없음; 개발/트랜잭션 회귀 테스트 전용).</td></tr>
               <tr><th>edge</th><td><code>SERVER.disable_transaction_routes=true</code>이면 마운트되지 않는다. config.test.ini는 false라 테스트 설정 40개에 포함된다. PROD에서 강제 비활성화되지 않으므로 운영 INI에서 false이면 PROD에도 마운트될 수 있다(위험). 응답에는 <code>Cache-Control: no-store</code>를 명시하지 않는다.</td></tr>
@@ -67,8 +67,8 @@
           <h3><span class="method-badge post">POST</span> <code>/api/v1/transaction/test/unique-violation</code></h3>
           <table>
             <tbody>
-              <tr><th>contract</th><td>auth: <code>A</code>. rate/idem: 없음. input: 없음. success: OpenAPI상 200 <code>{ok:true}</code> (<code>TransactionUniqueResult</code>)이나 실제 정상 경로에서는 항상 유니크 위반이 발생한다. errors: <code>G</code>, <code>A</code>, <code>409 TX_409_UNIQUE</code>, <code>500 TX_500_INTERNAL</code>.</td></tr>
-              <tr><th>wire</th><td><code>TransactionRouter.py:43</code> → <code>getCurrentUser</code> → <code>TransactionService.py:47</code> → <code>@transaction</code> rollback → <code>transaction.pingTestTable</code>, <code>transaction.insertValue</code>×2 → <code>t_test_transaction</code> r/w.</td></tr>
+              <tr><th>contract</th><td>auth: <code>A</code>. rate/idem: 없음. input: 없음. success: OpenAPI상 200 <code>{ok:true}</code>이나 실제 정상 경로에서는 항상 유니크 위반이 발생한다. errors: <code>G</code>, <code>A</code>, <code>409 TX_409_UNIQUE</code>, <code>500 TX_500_INTERNAL</code>.</td></tr>
+              <tr><th>wire</th><td><code>TransactionRouter.py:39</code> → <code>getCurrentUser</code> → <code>TransactionService.py:47</code> → <code>@transaction</code> rollback → <code>transaction.pingTestTable</code>, <code>transaction.insertValue</code>×2 → <code>t_test_transaction</code> r/w.</td></tr>
               <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-service-error">ServiceError</a>(<code>TX_409_UNIQUE</code>/<code>TX_500_INTERNAL</code>).</td></tr>
               <tr><th>consumer</th><td>없음 (UI 없음; 개발 회귀 테스트 전용).</td></tr>
               <tr><th>edge</th><td>DB가 내려가도 라우터 서비스 코드가 <code>TX_500_INTERNAL</code>(500)로 변환하는 경로가 있다(인벤토리 관찰). <code>disable_transaction_routes</code> 규칙은 T1과 동일. 요청은 롤백되어 <code>t_test_transaction</code>에 행이 남지 않는다.</td></tr>

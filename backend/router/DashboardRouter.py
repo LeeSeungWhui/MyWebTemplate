@@ -1,31 +1,29 @@
 """
 파일명: backend/router/DashboardRouter.py
 작성자: LSH
-갱신일: 2026-12-16
+갱신일: 2026-12-22
 설명: 대시보드용 T_DATA 목록/상세/CRUD/집계 API. 토큰 인증 후 서비스 계층을 통해 처리
 """
 
 from contextlib import AsyncExitStack
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import JSONResponse
 
-from dto.Common import apiResponses
-from dto.Dashboard import (
-    DashboardDeleteResponse,
-    DashboardItemResponse,
-    DashboardListQuery,
-    DashboardListResponse,
-    DashboardPatchRequest,
-    DashboardStatsResponse,
-    DashboardWriteRequest,
-)
-
 from lib.Auth import getCurrentUser
-from lib.JsonPayloadRoute import JsonPayloadRoute, requireEmptyRequest
+from lib.JsonPayloadRoute import (
+    JsonPayloadRoute,
+    checkKeys,
+    readJsonObject,
+    readNumber,
+    readOptional,
+    readText,
+    readTextList,
+    requireEmptyRequest,
+)
 from lib.RequestContext import getRequestId
-from lib.Response import successResponse
+from lib.Response import apiResponses, successResponse
 from lib.ServiceError import ServiceError, buildMappedErrorResponse
 from service import DashboardService
 
@@ -59,14 +57,23 @@ def requireDataNo(dataNo: int) -> None:
         raise ServiceError("DASH_404_NOT_FOUND")
 
 
+def readTags(value: object) -> str | list[str]:
+    """설명: 태그 입력은 문자열 또는 문자열 목록만 허용. 갱신일: 2026-12-22"""
+    return readTextList(value) if isinstance(value, list) else readText(value)
+
+
 def checkWriteResponse(
     body: dict[str, Any], result: dict[str, Any], message: str, dataNo: int,
 ) -> None:
     """
-    설명: 쓰기 및 완료 재생의 봉투와 대상 번호를 직렬화 전에 대조
-    처리 규칙: 결과 구조와 타입은 이어지는 FastAPI 응답 모델이 검증하며 실패 시 함께 롤백
-    갱신일: 2026-12-16
+    설명: 쓰기 및 완료 재생의 결과·봉투·대상 번호를 직렬화 전에 대조
+    처리 규칙: 위반은 값 없는 ValueError로 끝내 업무와 원장을 함께 롤백
+    갱신일: 2026-12-22
     """
+    if message != "deleted":
+        DashboardService.checkDashboardItem(result)
+    elif result.keys() != {"dataNo"}:
+        raise ValueError("Invalid dashboard delete result")
     returnedDataNo = DashboardService.parseDataNo(result["dataNo"])
     if (
         body.keys() != {"status", "message", "result", "requestId"}
@@ -81,12 +88,15 @@ def checkWriteResponse(
         raise ValueError("Invalid dashboard write response")
 
 
-@router.get("", response_model=DashboardListResponse, response_model_exclude_unset=True,
-            responses=apiResponses(401, 422, 503))
+@router.get("", responses=apiResponses(401, 422, 503))
 async def listDataTemplates(
     request: Request,
     response: Response,
-    query: Annotated[DashboardListQuery, Query()],
+    q: str | None = None,
+    statCd: str | None = None,
+    page: int | None = None,
+    size: int | None = None,
+    sort: str | None = None,
     user=Depends(getCurrentUser),
 ):
     """
@@ -102,11 +112,11 @@ async def listDataTemplates(
             DashboardService.normalizeSort(rawSort)
         result = await DashboardService.listDataTemplates(
             userId=user.username,
-            q=query.q,
-            statCd=query.statCd,
-            page=query.page,
-            size=query.size,
-            sort=query.sort,
+            q=q,
+            statCd=statCd,
+            page=page,
+            size=size,
+            sort=sort,
         )
         response.headers["Cache-Control"] = "no-store"
         return successResponse(
@@ -127,8 +137,7 @@ async def listDataTemplates(
         return handleDashboardError(exc)
 
 
-@router.get("/stats", response_model=DashboardStatsResponse, response_model_exclude_unset=True,
-            responses=apiResponses(401, 503))
+@router.get("/stats", responses=apiResponses(401, 503))
 async def dataTemplateStats(response: Response, user=Depends(getCurrentUser)):
     """
     설명: 상태별 집계 서비스 결과를 successResponse로 노출하는 통계 조회 엔드포인트
@@ -143,8 +152,7 @@ async def dataTemplateStats(response: Response, user=Depends(getCurrentUser)):
         return handleDashboardError(exc)
 
 
-@router.get("/{dataNo}", response_model=DashboardItemResponse, response_model_exclude_unset=True,
-            responses=apiResponses(401, 404, 422, 503))
+@router.get("/{dataNo}", responses=apiResponses(401, 404, 422, 503))
 async def getDataTemplateDetail(dataNo: int, response: Response, user=Depends(getCurrentUser)):
     """
     설명: 단건 상세 서비스 결과를 successResponse로 감싸 반환하는 조회 엔드포인트
@@ -160,10 +168,9 @@ async def getDataTemplateDetail(dataNo: int, response: Response, user=Depends(ge
         return handleDashboardError(exc)
 
 
-@router.post("", status_code=201, response_model=DashboardItemResponse, response_model_exclude_unset=True,
-             responses=apiResponses(400, 401, 409, 422, 500, 503, status=201))
+@router.post("", status_code=201, responses=apiResponses(400, 401, 409, 413, 422, 500, 503, status=201))
 async def createDataTemplate(
-    payload: DashboardWriteRequest, response: Response, scope: WriteScope,
+    request: Request, response: Response, scope: WriteScope,
     idempotencyKey: str | None = Header(default=None, alias="Idempotency-Key"),
     user=Depends(getCurrentUser),
 ):
@@ -172,8 +179,17 @@ async def createDataTemplate(
     반환값: 생성된 엔티티를 포함한 201(successResponse, message=created)
     갱신일: 2026-02-22
     """
+    payload = await readJsonObject(request)
+    checkKeys(payload, required=("dataNm", "statCd"), optional=("dataDesc", "amt", "tagJson"))
+    fields = {
+        "dataNm": readText(payload["dataNm"]),
+        "statCd": readText(payload["statCd"]),
+        "dataDesc": readOptional(payload, "dataDesc", readText),
+        "amt": readOptional(payload, "amt", readNumber),
+        "tagJson": readOptional(payload, "tagJson", readTags),
+    }
     result = await DashboardService.createDataTemplate(
-        payload.model_dump(), userId=user.username, idempotencyKey=idempotencyKey, scope=scope,
+        fields, userId=user.username, idempotencyKey=idempotencyKey, scope=scope,
     )
     dataNo = result["dataNo"]
     body = successResponse(result=result, message="created")
@@ -182,11 +198,10 @@ async def createDataTemplate(
     return body
 
 
-@router.post("/{dataNo}/update", response_model=DashboardItemResponse, response_model_exclude_unset=True,
-             responses=apiResponses(400, 401, 404, 422, 503),
+@router.post("/{dataNo}/update", responses=apiResponses(400, 401, 404, 413, 422, 503),
              operation_id="updateDataTemplate_api_v1_dashboard__dataNo__update_post")
 async def updateDataTemplate(
-    dataNo: int, payload: DashboardPatchRequest, response: Response, scope: WriteScope,
+    dataNo: int, request: Request, response: Response, scope: WriteScope,
     user=Depends(getCurrentUser),
 ):
     """
@@ -194,8 +209,17 @@ async def updateDataTemplate(
     반환값: 수정 완료 엔티티를 포함한 successResponse(message=updated)
     갱신일: 2026-12-12
     """
+    payload = await readJsonObject(request)
+    checkKeys(payload, required=(), optional=("dataNm", "statCd", "dataDesc", "amt", "tagJson"))
+    fields = {
+        "dataNm": readOptional(payload, "dataNm", readText),
+        "statCd": readOptional(payload, "statCd", readText),
+        "dataDesc": readOptional(payload, "dataDesc", readText),
+        "amt": readOptional(payload, "amt", readNumber),
+        "tagJson": readOptional(payload, "tagJson", readTags),
+    }
     requireDataNo(dataNo)
-    changes = payload.model_dump(exclude_none=True)
+    changes = {key: value for key, value in fields.items() if value is not None}
     if not changes:
         raise ServiceError("DASH_422_INVALID_INPUT")
     result = await DashboardService.updateDataTemplate(dataNo, changes, userId=user.username, scope=scope)
@@ -205,8 +229,7 @@ async def updateDataTemplate(
     return body
 
 
-@router.post("/{dataNo}/delete", response_model=DashboardDeleteResponse, response_model_exclude_unset=True,
-             responses=apiResponses(401, 404, 415, 422, 503),
+@router.post("/{dataNo}/delete", responses=apiResponses(401, 404, 415, 422, 503),
              operation_id="deleteDataTemplate_api_v1_dashboard__dataNo__delete_post")
 async def deleteDataTemplate(
     dataNo: int, response: Response, scope: WriteScope, user=Depends(getCurrentUser),

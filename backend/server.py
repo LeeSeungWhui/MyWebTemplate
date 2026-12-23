@@ -1,7 +1,7 @@
 """
 파일명: backend/server.py
 작성자: LSH
-갱신일: 2026-12-13
+갱신일: 2026-12-22
 설명: FastAPI 서버 기동, DB/CORS/라우터 전체 초기화 담당
 """
 
@@ -18,14 +18,13 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError, ResponseValidationError
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import router
 from lib import Database as DB
-from dto.Common import RequestValidationResult, ValidationIssue
 from lib.Config import (
     configureAuth,
     getConfig,
@@ -338,27 +337,6 @@ async def globalExceptionHandler(request: Request, exc: Exception):
     return internalErrorResponse(request)
 
 
-@app.exception_handler(ResponseValidationError)
-async def responseValidationExceptionHandler(request: Request, exc: ResponseValidationError):
-    """Log schema-owned locations and error types, not validator input or a traceback."""
-    envelopeFields = ("status", "message", "result", "count", "code", "requestId")
-    issues = []
-    for issue in exc.errors():
-        location = issue["loc"]
-        # Nested locations can contain dynamic object keys and therefore values from the response.
-        field = location[1] if len(location) > 1 and location[0] == "response" else None
-        issues.append({
-            "loc": ["response", field] if field in envelopeFields else ["response"],
-            "type": issue["type"],
-        })
-    logger.error(json.dumps({
-        "msg": "response_validation_failed",
-        "requestId": getattr(request.state, "requestId", None),
-        "errors": issues,
-    }, ensure_ascii=False))
-    return internalErrorResponse(request)
-
-
 PUBLIC_STATUS_CODES = {
     401: "AUTH_401_UNAUTHORIZED",
     403: "AUTH_403_FORBIDDEN",
@@ -422,12 +400,12 @@ def internalErrorResponse(request: Request):
     )
 
 
-def sanitizeValidationErrors(errors: Sequence[dict]) -> list[ValidationIssue]:
+def sanitizeValidationErrors(errors: Sequence[dict]) -> list[dict[str, Any]]:
     """Expose only structural diagnostics; body field names can be input too."""
     return [
-        ValidationIssue(loc=["body"], msg="Invalid request body", type=error["type"])
+        {"loc": ["body"], "msg": "Invalid request body", "type": error["type"]}
         if error["loc"] and error["loc"][0] == "body"
-        else ValidationIssue(loc=list(error["loc"]), msg=error["msg"], type=error["type"])
+        else {"loc": list(error["loc"]), "msg": error["msg"], "type": error["type"]}
         for error in errors
     ]
 
@@ -442,10 +420,7 @@ async def requestValidationExceptionHandler(request: Request, exc: RequestValida
     """
     content = errorResponse(
         message="요청 형식이 올바르지 않습니다",
-        result=RequestValidationResult(
-            path=request.url.path,
-            detail=sanitizeValidationErrors(exc.errors()),
-        ),
+        result={"path": request.url.path, "detail": sanitizeValidationErrors(exc.errors())},
         code="VALID_422_REQUEST",
     )
     return errorJsonResponse(request, 422, content)

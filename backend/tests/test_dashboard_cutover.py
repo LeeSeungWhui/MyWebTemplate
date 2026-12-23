@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
-from fastapi import routing
+from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
 from lib import Database as DB, Idempotency
@@ -164,12 +164,12 @@ def store(monkeypatch):
 def client(store, monkeypatch):
     from server import app
 
-    serialize = routing.ModelField.serialize_json
+    render = JSONResponse.render
 
-    def recordBytes(field, value, **kwargs):
-        encoded = serialize(field, value, **kwargs)
-        assert isinstance(encoded, bytes)
-        store.events.append("bytes")
+    def recordBytes(response, content):
+        encoded = render(response, content)
+        if content["status"] is True:
+            store.events.append("bytes")
         return encoded
 
     async def observedApp(scope, receive, send):
@@ -180,7 +180,7 @@ def client(store, monkeypatch):
 
         await app(scope, receive, recordSend)
 
-    monkeypatch.setattr(routing.ModelField, "serialize_json", recordBytes)
+    monkeypatch.setattr(JSONResponse, "render", recordBytes)
     api = TestClient(observedApp, raise_server_exceptions=False)
     try:
         yield api
@@ -440,13 +440,17 @@ def testWriteFailuresRollbackBeforeSendAndRetry(client, store, monkeypatch, oper
             body["message"] = "private-value"
         return body
 
-    def failSerialization(*args, **kwargs):
+    render = JSONResponse.render
+
+    def failSerialization(response, content):
+        if content["status"] is not True:
+            return render(response, content)
         store.events.append("serializer failed")
         raise ValueError("private-value")
 
     with monkeypatch.context() as patch:
         if fault == "serialize":
-            patch.setattr(routing.ModelField, "serialize_json", failSerialization)
+            patch.setattr(JSONResponse, "render", failSerialization)
         else:
             patch.setattr(DashboardRouter, "successResponse", corrupt)
         failed = writeRequest(client, operation)

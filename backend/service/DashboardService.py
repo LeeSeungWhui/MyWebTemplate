@@ -1,7 +1,7 @@
 """
 파일명: backend/service/DashboardService.py
 작성자: LSH
-갱신일: 2026-12-16
+갱신일: 2026-12-22
 설명: 대시보드 업무(T_DATA) 목록/상세/CRUD/집계 서비스 로직
 """
 
@@ -130,11 +130,33 @@ def normalizeDashboardJsonValue(value: Any) -> Any:
     return value
 
 
+def checkDashboardItem(item: Dict[str, Any]) -> None:
+    """
+    설명: 공개할 업무 한 건의 정확한 키·타입·상태값·유한 금액을 커밋 전에 검사
+    실패 동작: 값을 담지 않은 ValueError. 입력 오류로 바꾸면 커밋되므로 InvalidJsonBody를 쓰지 않는다
+    갱신일: 2026-12-22
+    """
+    if item.keys() != {"dataNo", "dataNm", "dataDesc", "statCd", "amt", "tagJson", "regDt"}:
+        raise ValueError("Invalid dashboard item keys")
+    tagJson = item["tagJson"]
+    if (
+        parseDataNo(item["dataNo"]) is None
+        or not all(isinstance(item[key], str) for key in ("dataNm", "dataDesc", "statCd"))
+        or item["statCd"] not in ALLOWED_STATUS
+        or type(item["amt"]) not in (int, float)
+        or not math.isfinite(item["amt"])
+        or not isinstance(tagJson, (str, list))
+        or not all(isinstance(tag, str) for tag in tagJson)
+        or not isinstance(item["regDt"], str | None)
+    ):
+        raise ValueError("Invalid dashboard item")
+
+
 def convertDashboardRow(row: Dict[str, Any]) -> Dict[str, Any]:
     """
     설명: 조회한 업무의 명시적인 NULL만 기존 응답 표현으로 변환
-    반환값: 공개 열만 포함한 dict. 필수 열 누락·추가와 잘못된 번호는 출력 오류
-    갱신일: 2026-12-16
+    반환값: 공개 열만 포함한 dict. 필수 열 누락·추가와 잘못된 값은 출력 오류
+    갱신일: 2026-12-22
     """
     dataDesc = row["dataDesc"]
     amt = row["amt"]
@@ -148,8 +170,9 @@ def convertDashboardRow(row: Dict[str, Any]) -> Dict[str, Any]:
         "tagJson": "[]" if tagJson is None else tagJson,
         "regDt": normalizeDashboardJsonValue(row["regDt"]),
     }
-    if len(row) != len(result) or parseDataNo(result["dataNo"]) is None:
+    if len(row) != len(result):
         raise ValueError("Invalid dashboard row")
+    checkDashboardItem(result)
     return result
 
 
@@ -485,8 +508,14 @@ async def dataTemplateStats(userId: str) -> Dict[str, Any]:
     db = DB.requireManager()
     ownerUserId = normalizeUserId(userId)
     rows = await db.fetchAllQuery("dashboard.statusSummary", {"userId": ownerUserId})
+    if any(len(row) != 3 or row["statCd"] not in ALLOWED_STATUS for row in rows):
+        raise ValueError("Invalid dashboard summary")
     statusSummaryList = [
-        {key: normalizeDashboardJsonValue(value) for key, value in row.items()}
+        {
+            "statCd": row["statCd"],
+            "count": row["count"],
+            "amountSum": normalizeDashboardJsonValue(row["amountSum"]),
+        }
         for row in rows
     ]
     totalCount = sum(row["count"] for row in statusSummaryList)

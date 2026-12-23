@@ -130,7 +130,7 @@
         <article class="info-box web-op" id="op-web-get-profile" data-op="GET_PROFILE">
           <h3><span class="method-badge get">GET</span> <code>GET_PROFILE</code> — <code>GET /api/bff/api/v1/profile/me</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>input: <code>parseEmpty</code>; accept: <code>acceptProfile</code> (ProfileMeResult 필드 검사). 보호 작업.</td></tr>
+            <tr><th>contract</th><td>input: <code>parseEmpty</code>; accept: <code>acceptProfile</code> (프로필 8키 <code>result {userNo,userId,userNm,userEml,roleCd,notifyEmail,notifySms,notifyPush}</code> 검사). 보호 작업.</td></tr>
             <tr><th>upstream</th><td><a href="./settings.html#ep-profile-me">ep-profile-me</a> (<code>GET /api/v1/profile/me</code>).</td></tr>
             <tr><th>request</th><td>GET, query 없음, Origin 생략 허용. authorize는 매 요청.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-05-settings.html">SCR-08 설정 구현</a> · <a href="../4-screen/scr-05-settings.html#scr-08">4-screen SCR-08</a>. App 대응: <a href="./app-client.html#op-app-profile">14 Session.profile</a> → <a href="../4-screen/app.html#scr-26">SCR-26</a>.</td></tr>

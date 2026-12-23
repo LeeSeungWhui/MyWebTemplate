@@ -1,21 +1,19 @@
 """
 파일명: backend/router/ProfileRouter.py
 작성자: LSH
-갱신일: 2026-03-12
+갱신일: 2026-12-22
 설명: /api/v1/profile/me 조회/수정 API 라우터
 """
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 
-from dto.Common import apiResponses
-from dto.Profile import ProfileMeResponse, ProfileUpdateRequest
-
 from lib.Auth import getCurrentUser
-from lib.JsonPayloadRoute import JsonPayloadRoute
-from lib.Response import successResponse
+from lib.JsonPayloadRoute import JsonPayloadRoute, checkKeys, readFlag, readJsonObject, readOptional, readText
+from lib.Response import apiResponses, successResponse
 from lib.ServiceError import buildMappedErrorResponse
 from service import ProfileService
+
 
 class ProfilePayloadRoute(JsonPayloadRoute):
     bodyErrorCode = "AUTH_422_INVALID_INPUT"
@@ -39,8 +37,7 @@ def handleProfileError(exc: Exception) -> JSONResponse:
     raise exc
 
 
-@router.get("/me", response_model=ProfileMeResponse, response_model_exclude_unset=True,
-            responses=apiResponses(401, 404, 503))
+@router.get("/me", responses=apiResponses(401, 404, 503))
 async def getMyProfile(response: Response, user=Depends(getCurrentUser)):
     """
     설명: 인증 사용자 프로필을 조회. 호출 맥락의 제약을 기준으로 동작 기준 확정
@@ -56,18 +53,26 @@ async def getMyProfile(response: Response, user=Depends(getCurrentUser)):
         return handleProfileError(exc)
 
 
-@meRouter.post("/update", response_model=ProfileMeResponse, response_model_exclude_unset=True,
-               responses=apiResponses(400, 401, 404, 422, 503),
+@meRouter.post("/update", responses=apiResponses(400, 401, 404, 413, 422, 503),
                operation_id="updateMyProfile_api_v1_profile_me_update_post")
-async def updateMyProfile(payload: ProfileUpdateRequest, response: Response, user=Depends(getCurrentUser)):
+async def updateMyProfile(request: Request, response: Response, user=Depends(getCurrentUser)):
     """
     설명: 인증 사용자 프로필 수정
     처리 규칙: None 필드는 제외한 payload만 서비스로 전달
     실패 동작: 서비스 예외는 handleProfileError에서 공통 에러 응답으로 변환
-    갱신일: 2026-02-22
+    갱신일: 2026-12-22
     """
+    payload = await readJsonObject(request)
+    checkKeys(payload, required=(), optional=("userNm", "notifyEmail", "notifySms", "notifyPush"))
+    fields = {
+        "userNm": readOptional(payload, "userNm", readText),
+        "notifyEmail": readOptional(payload, "notifyEmail", readFlag),
+        "notifySms": readOptional(payload, "notifySms", readFlag),
+        "notifyPush": readOptional(payload, "notifyPush", readFlag),
+    }
+    changes = {key: value for key, value in fields.items() if value is not None}
     try:
-        result = await ProfileService.updateMyProfile(user, payload.model_dump(exclude_none=True))
+        result = await ProfileService.updateMyProfile(user, changes)
         response.headers["Cache-Control"] = "no-store"
         return successResponse(result=result, message="updated")
     except Exception as exc:

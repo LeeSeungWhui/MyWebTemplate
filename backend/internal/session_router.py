@@ -1,6 +1,7 @@
 """Private ASGI app; run from backend with `python -m internal.session_router`."""
 
 import argparse
+import re
 from collections.abc import Mapping
 from configparser import ConfigParser
 from contextlib import asynccontextmanager
@@ -15,12 +16,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
-from dto.BffSession import BffAuthorizeResult, BffLoginRequest, BffLoginResult, BffSessionRequest
-from dto.Common import SuccessResponse
 from lib import Database as DB
 from lib.BffSessionStore import BffSessionStore, SessionKeys, databaseNow
 from lib.Config import configureAuth, getConfig, getDatabasePoolSettings, getDatabaseTargets, resolvePath, resolveRuntimeMode
-from lib.JsonPayloadRoute import JsonPayloadRoute
+from lib.JsonPayloadRoute import InvalidJsonBody, JsonPayloadRoute, checkKeys, readFlag, readJsonObject, readText
 from lib.Logger import logger
 from lib.Middleware import resolveRequestId
 from lib.RateLimit import finalizeRateLimitReservation, reserveRateLimit
@@ -34,11 +33,13 @@ from service import AuthService
 
 LOOPBACK_HOST = "127.0.0.1"
 PRIVATE_PREFIX = "/internal/bff-session"
+SID_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
 PRIVATE_STATUS_CODES = {404: "HTTP_404_NOT_FOUND", 405: "HTTP_405_METHOD_NOT_ALLOWED", 500: "HTTP_500_INTERNAL"}
 PRIVATE_STATUS_MESSAGES = {
     400: "요청이 올바르지 않습니다",
     404: "요청한 리소스를 찾을 수 없습니다",
     405: "허용되지 않은 요청 방식입니다",
+    413: "요청 본문이 너무 큽니다",
     422: "잘못된 입력입니다",
     500: "서버 오류가 발생했습니다",
     503: "서비스를 일시적으로 사용할 수 없습니다",
@@ -120,7 +121,7 @@ router = APIRouter(prefix=PRIVATE_PREFIX, route_class=SessionPayloadRoute)
 
 @app.middleware("http")
 async def enforcePrivateHop(request: Request, call_next: RequestResponseEndpoint) -> Response:
-    """Authenticate the signed audience and consume its nonce before parsing a DTO."""
+    """Authenticate the signed audience and consume its nonce before reading the body."""
     requestId = resolveRequestId(request.headers.get("x-request-id"))
     context = setRequestId(requestId)
     try:
@@ -164,67 +165,87 @@ async def privateValidationError(request: Request, exc: RequestValidationError) 
     return privateError(422, "AUTH_422_INVALID_INPUT", "잘못된 입력입니다")
 
 
-@router.post("/login", response_model=SuccessResponse[BffLoginResult], response_model_exclude_unset=True)
-async def login(payload: BffLoginRequest, request: Request):
+async def readSid(request: Request) -> str:
+    """Accept only an opaque 32-byte SID encoded as unpadded base64url."""
+    payload = await readJsonObject(request)
+    checkKeys(payload, required=("sid",))
+    sid = readText(payload["sid"])
+    if SID_PATTERN.fullmatch(sid) is None:
+        raise InvalidJsonBody
+    return sid
+
+
+@router.post("/login")
+async def login(request: Request):
     """Reserve PostgreSQL IP/account slots before verifying a password and allocating a SID."""
-    username = AuthService.normalizeLoginUsername(payload.username)
+    payload = await readJsonObject(request)
+    checkKeys(payload, required=("username", "password"), optional=("rememberMe",))
+    rememberMe = readFlag(payload.get("rememberMe", False))
+    credentials = {
+        "username": readText(payload["username"], minLength=3, maxLength=254),
+        "password": readText(payload["password"], minLength=8, maxLength=4096),
+    }
+    username = AuthService.normalizeLoginUsername(credentials["username"])
     limited, reservation = await reserveRateLimit(request, username, namespace="auth.login")
     if limited is not None:
         return limited
     keep = False
     try:
-        user, userId = await AuthService.authenticateUser(payload.model_dump())
+        user, userId = await AuthService.authenticateUser(credentials)
         if user is None or userId is None:
             keep = True
             AuthService.auditLog("auth.login", username, False, {"reason": "invalid_credentials"})
             return unauthorized()
         store: BffSessionStore = request.app.state.sessionStore
-        session = await store.create(userId, AuthService.normalizeAuthVersion(user.get("authVersion")), payload.rememberMe)
+        session = await store.create(userId, AuthService.normalizeAuthVersion(user.get("authVersion")), rememberMe)
         if session is None:
             return unauthorized()
         sid, expiresIn = session
-        AuthService.auditLog("auth.login", userId, True, {"remember": payload.rememberMe})
-        return successResponse(result=BffLoginResult(sid=sid, expiresIn=expiresIn))
+        AuthService.auditLog("auth.login", userId, True, {"remember": rememberMe})
+        return successResponse(result={"sid": sid, "expiresIn": expiresIn})
     finally:
         await finalizeRateLimitReservation(reservation, keep=keep)
 
 
-@router.post("/authorize", response_model=SuccessResponse[BffAuthorizeResult], response_model_exclude_unset=True)
-async def authorize(payload: BffSessionRequest, request: Request):
+@router.post("/authorize")
+async def authorize(request: Request):
     """Return a short Bearer without disclosing refresh credentials."""
+    sid = await readSid(request)
     store: BffSessionStore = request.app.state.sessionStore
-    result = await store.authorize(payload.sid)
+    result = await store.authorize(sid)
     if result is None:
         return unauthorized()
     accessToken, expiresIn = result
-    return successResponse(result=BffAuthorizeResult(accessToken=accessToken, expiresIn=expiresIn))
+    return successResponse(result={"accessToken": accessToken, "tokenType": "bearer", "expiresIn": expiresIn})
 
 
 @router.post("/logout", status_code=204, response_class=Response)
-async def logout(payload: BffSessionRequest, request: Request) -> Response:
+async def logout(request: Request) -> Response:
     """Revoke one session, including an idempotent retry of a completed logout."""
+    sid = await readSid(request)
     store: BffSessionStore = request.app.state.sessionStore
-    await store.logout(payload.sid)
+    await store.logout(sid)
     return Response(status_code=204)
 
 
 @router.post("/revoke-all", status_code=204, response_class=Response)
-async def revokeAll(payload: BffSessionRequest, request: Request) -> Response:
+async def revokeAll(request: Request) -> Response:
     """Require a live session and revoke all sessions belonging to its account."""
+    sid = await readSid(request)
     store: BffSessionStore = request.app.state.sessionStore
-    if not await store.revokeAll(payload.sid):
+    if not await store.revokeAll(sid):
         return unauthorized()
     return Response(status_code=204)
 
 
 @app.get("/healthz")
-async def healthz() -> dict:
+async def healthz():
     """Report listener liveness separately from PostgreSQL readiness."""
     return successResponse(result={"status": "up"})
 
 
 @app.get("/readyz")
-async def readyz(request: Request) -> dict:
+async def readyz(request: Request):
     """Require a usable signing keyring before probing the session pool."""
     requireHopKeyring()
     store: BffSessionStore = request.app.state.sessionStore
