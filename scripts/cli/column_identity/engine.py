@@ -62,8 +62,13 @@ def checked(root, path):
 
 def sources(owner):
     for role, paths in owner['sources'].items():
-        for name in paths if role in CLIENTS else [paths]:
+        for name in paths if isinstance(paths, list) else [paths]:
             yield role, name
+
+
+def pins(ref):
+    """One [file, sha256] pin, or the ordered pins of several migrations."""
+    return ref if isinstance(ref, list) and ref and all(isinstance(pin, list) for pin in ref) else [ref]
 
 
 def validate(data):
@@ -82,6 +87,8 @@ def validate(data):
         require(isinstance(roots, dict) and SERVER <= roots.keys() <= SERVER | CLIENTS, 'invalid source roles')
         clients = CLIENTS & roots.keys()
         require(clients and all(isinstance(roots[c], list) and roots[c] for c in clients), 'missing consumers')
+        require(all(isinstance(roots[r], str) or r == 'migration' and isinstance(roots[r], list) and roots[r]
+                    for r in SERVER), 'invalid server source')
         seen = set()
         for role, name in sources(owner):
             require(valid_path(name) and name not in seen, 'invalid or duplicate source root')
@@ -89,7 +96,10 @@ def validate(data):
             if role in SERVER:
                 require(name.endswith('.sql' if role == 'sql' else '.py'), 'invalid server source')
         require(isinstance(refs, dict) and refs.keys() == PHYSICAL, 'incomplete authority')
-        for role, ref in refs.items():
+        require(all(r == 'migration' or pins(ref) == [ref] for r, ref in refs.items())
+                and len(pins(refs['migration'])) == sum(role == 'migration' for role, _ in sources(owner)),
+                'migrations and source pins differ')
+        for role, ref in ((r, pin) for r, value in refs.items() for pin in pins(value)):
             require(isinstance(ref, list) and len(ref) == 2 and valid_path(ref[0]) and ref[0].startswith('authority/')
                     and ref[0].endswith('.sql.source' if role == 'sql' else '.py.source')
                     and isinstance(ref[1], str) and DIGEST.fullmatch(ref[1]), 'invalid source pin')
@@ -202,22 +212,24 @@ class Audit:
 
     def authority(self):
         data = {}
-        for role, (relative, digest) in self.owner['authority'].items():
+        for role, (relative, digest) in ((r, pin) for r, ref in self.owner['authority'].items() for pin in pins(ref)):
             name = str(self.scope / relative)
             path = checked(self.root, name)
             require(path.is_file(), f'{name}: missing authority')
             raw = path.read_bytes()
             require(sha(raw) == digest, f'{name}: authority digest mismatch')
+            require(name not in self.snapshots, 'duplicate source pin')
             self.snapshots[name] = digest
-            data[role] = raw.decode('utf-8')
-        columns = schema(ast.parse(data['metadata']), self.table, 'metadata')
-        migration = schema(ast.parse(data['migration']), self.table, 'migration')
-        require(columns.keys() == migration.keys(), 'metadata and migration disagree')
-        original = statements(data['sql'], self.authority_sql, self.table, columns)
+            data.setdefault(role, []).append((name, raw.decode('utf-8')))
+        reviewed = {role: schema([(name, ast.parse(text)) for name, text in data[role]], self.table, role)
+                    for role in ('metadata', 'migration')}
+        columns = reviewed['metadata'][0]
+        require(columns.keys() == reviewed['migration'][0].keys(), 'metadata and migration disagree')
+        original = statements(data['sql'][0][1], self.authority_sql, self.table, columns)
         require({k for op in self.owner['operations'] for k in op['statements']} == original.keys(),
                 'operation and statement inventory differ')
         require(any(stmt.edges for stmt in original.values()), 'no physical values inspected')
-        return columns, original
+        return reviewed, original
 
     def read(self):
         for role, name in sources(self.owner):
@@ -243,6 +255,8 @@ class Audit:
                         self.clients.setdefault(role, {})[relative] = text
                     elif role == 'sql':
                         self.inputs[role] = text
+                    elif role in ('metadata', 'migration'):
+                        self.trees.setdefault(role, []).append((relative, ast.parse(text, filename=relative)))
                     else:
                         self.trees[role] = ast.parse(text, filename=relative)
                 except SyntaxError as exc:
@@ -251,15 +265,23 @@ class Audit:
                     self.block(relative, 1, 'unreadable source')
 
     def analyze(self, parser):
-        columns, frozen = self.authority()
+        reviewed, frozen = self.authority()
+        columns = reviewed['metadata'][0]
         self.read()
         paths = self.owner['sources']
-        for role in ('metadata', 'migration'):
-            if role in self.trees:
-                actual = schema(self.trees[role], self.table, role)
-                for col in columns.keys() - actual.keys():
-                    self.error(LINK, role, col, '<missing>', paths[role], 1,
-                               origin=f'{self.scope / self.owner["authority"]["metadata"][0]}:{columns[col]}')
+        for role, (known, order) in reviewed.items():
+            files = self.trees.get(role, [])
+            if len(files) != len(order):
+                continue  # An unreadable file is already blocked.
+            actual, anchors = schema(files, self.table, role)
+            at = {(list(order).index(file), col) for col, (file, _) in known.items()}
+            names = [name for name, _ in files]
+            now = {(names.index(file), col) for col, (file, _) in actual.items()}
+            for index, col in at - now:
+                self.error(LINK, role, col, '<missing>', names[index], anchors[names[index]],
+                           origin='{}:{}'.format(*known[col]))
+            for _, col in now - at:
+                self.error(LINK, role, '<not reviewed>', col, *actual[col])
         if 'sql' not in self.inputs:
             return
         sql = statements(self.inputs['sql'], paths['sql'], self.table, columns)

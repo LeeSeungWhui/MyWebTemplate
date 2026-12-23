@@ -176,7 +176,7 @@
           <li><strong>인증 우선:</strong> Bearer 보호 작업은 깨진 JSON이나 삭제 본문이 있어도 인증 401을 먼저 반환한다.</li>
           <li><strong>입력 경계:</strong> 경로·쿼리 타입 오류는 <code>V</code> 422; 본문 JSON/도메인 검증은 <code>J(code)</code> 422; 1 MiB 초과는 413 <code>HTTP_413</code>; 본문 있는 삭제는 415. API는 모르는 목록 쿼리 키를 무시하지만 BFF는 400으로 거절한다(사용자 승인 비대칭). 공개 JSON 본문 19개 작업과 내부 세션 쓰기 4개 모두 본문 상한을 적용한다.</li>
           <li><strong>DB/응답:</strong> 모든 인증 요청은 <code>t_user</code>에서 <code>auth_version</code>을 읽고, 인증 요청은 백그라운드 <code>t_user_log</code>를 기록한다(로그 태스크 cap 100).</li>
-          <li><strong>소유자 바인딩:</strong> 업무·프로필·비품(예정) 쿼리는 인증 사용자 ID를 조건에 포함하며, 다른 사용자의 리소스는 존재 여부와 무관하게 404 또는 403 정책을 따른다.</li>
+          <li><strong>소유자 바인딩:</strong> 업무·프로필·비품(V2-031 독립 사본 전용) 쿼리는 인증 사용자 ID를 조건에 포함하며, 다른 사용자의 리소스는 존재 여부와 무관하게 404 또는 403 정책을 따른다.</li>
           <li><strong>표기 원칙:</strong> 이 문서는 구현 코드를 복사하지 않고 계약·트랜잭션 경계·호출 순서·앵커만 기록한다. 공통 모듈 앵커는 <a href="../2-tech/shared-backend.html">백엔드 공통 함수 카탈로그</a>에 있다.</li>
         </ul>
       </section>

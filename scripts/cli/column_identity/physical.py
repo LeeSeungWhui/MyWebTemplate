@@ -15,6 +15,15 @@ PROJECTION = 'DB-NAME-005'
 LINK = 'DB-NAME-006'
 API = 'FASTAPI-BE-046'
 IDENTIFIER = re.compile(r'[a-zA-Z][a-zA-Z0-9_]*')
+# Index, constraint and comment calls cannot change which columns a table has.
+TABLE_CALLS = {'add_column', 'alter_column', 'batch_alter_table', 'create_table', 'drop_column', 'drop_table',
+               'invoke', 'rename_table'}
+TABLE_ARGUMENT_CALLS = {'Column', 'PrimaryKeyConstraint', 'UniqueConstraint', 'CheckConstraint',
+                        'ForeignKeyConstraint', 'Index'}
+EXECUTE_CALLS = {'execute', 'exec_driver_sql'}
+SQL_COMMENT = re.compile(r'/\*.*?\*/|--[^\n]*', re.DOTALL)
+RAW_DDL = re.compile(r'\b(?:alter|create|drop)\s+(?:(?:foreign|global|local|temp|temporary|unlogged)\s+)*table\b',
+                     re.IGNORECASE)
 HEADER = re.compile(r'^[ \t]*--[ \t]+name:[ \t]*([A-Za-z_]\w*(?:\.\w+)*)[ \t]*$', re.MULTILINE)
 
 
@@ -43,24 +52,124 @@ def literal(node):
     return None
 
 
-def schema(tree, table, role):
-    """SQLAlchemy/Alembic use lowercase unquoted and preserve mixed case."""
-    constructors = {'metadata': 'Table', 'migration': 'create_table'}
-    matches = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and n.args
-               and callable_name(n.func) == constructors[role] and literal(n.args[0]) == table]
-    if len(matches) != 1:
-        raise Unsupported(f'{role}: missing or ambiguous table')
-    columns = {}
-    for node in matches[0].args[1:]:
-        if not isinstance(node, ast.Call) or callable_name(node.func) != 'Column':
+def literal_text(node):
+    text = literal(node)
+    if text is not None:
+        return text
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = literal_text(node.left), literal_text(node.right)
+        if left is not None and right is not None:
+            return left + right
+    if isinstance(node, ast.JoinedStr):
+        parts = [literal(value) for value in node.values]
+        if all(part is not None for part in parts):
+            return ''.join(parts)
+    return None
+
+
+def sql_argument(node):
+    if literal(node) is not None:
+        return True
+    return (isinstance(node, ast.Call) and callable_name(node.func) == 'text' and len(node.args) == 1
+            and not node.keywords and literal(node.args[0]) is not None)
+
+
+def table_arguments(file, call, nodes, adding=False):
+    fields = []
+    for node in nodes:
+        if not isinstance(node, ast.Call) or callable_name(node.func) not in TABLE_ARGUMENT_CALLS:
+            raise Unsupported(f'{file}:{call.lineno}: unresolved column')
+        if callable_name(node.func) == 'Column':
+            fields.append(node)
+    if adding and not len(nodes) == len(fields) == 1:
+        raise Unsupported(f'{file}:{call.lineno}: unresolved column')
+    return fields
+
+
+def table_calls(file, tree, table):
+    """Return the ordered table calls of one upgrade(). Refuse a change that cannot be replayed."""
+    upgrades = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'upgrade']
+    if len(upgrades) != 1:
+        raise Unsupported(f'{file}:1: expected one upgrade function')
+    upgrade = upgrades[0]
+    if (any(isinstance(n, ast.Return) for n in ast.walk(upgrade))
+            or any(isinstance(n, ast.Raise) for n in upgrade.body)):
+        raise Unsupported(f'{file}:{upgrade.lineno}: upgrade can stop early')
+    if any(isinstance(n, ast.Call) and callable_name(n.func) == 'append_column' for n in ast.walk(tree)):
+        node = next(n for n in ast.walk(tree) if isinstance(n, ast.Call) and callable_name(n.func) == 'append_column')
+        raise Unsupported(f'{file}:{node.lineno}: append column')
+    steps = [n.value for n in upgrade.body if isinstance(n, (ast.Expr, ast.Assign)) and isinstance(n.value, ast.Call)]
+    # downgrade() does not describe the current table. Any other code may run during an upgrade.
+    nodes = [n for part in tree.body if getattr(part, 'name', '') != 'downgrade' for n in ast.walk(part)]
+    notes = [n.value for n in nodes if isinstance(n, ast.Expr)]
+    for node in nodes:
+        text = literal_text(node)
+        if text and (RAW_DDL.search(text) or RAW_DDL.search(SQL_COMMENT.sub(' ', text))) and not any(node is note for note in notes):
+            raise Unsupported(f'{file}:{node.lineno}: raw table DDL')
+        if not isinstance(node, ast.Call):
             continue
-        key = literal(node.args[0]) if node.args else None
-        if not key or not IDENTIFIER.fullmatch(key) or key in columns:
-            raise Unsupported(f'{role}:{node.lineno}: dynamic or duplicate column')
-        columns[key] = node.lineno
+        name = callable_name(node.func)
+        if name in EXECUTE_CALLS:
+            if not node.args or not sql_argument(node.args[0]):
+                raise Unsupported(f'{file}:{node.lineno}: dynamic SQL execution')
+            continue
+        if name not in TABLE_CALLS:
+            continue
+        target = literal(node.args[0]) if node.args else None
+        if target is None:
+            raise Unsupported(f'{file}:{node.lineno}: dynamic migration table')
+        if name == 'create_table':
+            table_arguments(file, node, node.args[1:])
+        if target == table and (name not in ('create_table', 'add_column') or node.keywords
+                                or not any(node is step for step in steps)):
+            raise Unsupported(f'{file}:{node.lineno}: unsupported table change')
+    return upgrade, [n for n in steps if callable_name(n.func) in TABLE_CALLS and literal(n.args[0]) == table]
+
+
+def schema(files, table, role):
+    """Read one metadata Table, or replay create_table and later add_column calls in file order.
+
+    SQLAlchemy/Alembic use lowercase unquoted and preserve mixed case. Returns every column's
+    location, and for each file the line that reports a column missing from it.
+    """
+    columns, anchors, created = {}, {}, False
+    for file, tree in files:
+        if role == 'migration':
+            anchor, calls = table_calls(file, tree, table)
+            anchors[file] = anchor.lineno
+        else:
+            if any(isinstance(n, ast.Call) and callable_name(n.func) == 'append_column' for n in ast.walk(tree)):
+                node = next(n for n in ast.walk(tree) if isinstance(n, ast.Call) and callable_name(n.func) == 'append_column')
+                raise Unsupported(f'{file}:{node.lineno}: append column')
+            calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and n.args
+                     and callable_name(n.func) == 'Table']
+            for call in calls:
+                if len(call.args) < 2 or not isinstance(call.args[1], (ast.Name, ast.Attribute)):
+                    raise Unsupported(f'{file}:{call.lineno}: unresolved column')
+                table_arguments(file, call, call.args[2:])
+            calls = [call for call in calls if literal(call.args[0]) == table]
+        for call in calls:
+            adding = callable_name(call.func) == 'add_column'
+            if adding != created:
+                raise Unsupported(f'{file}:{call.lineno}: missing or ambiguous table')
+            nodes = call.args[1:]
+            if role == 'migration':
+                fields = table_arguments(file, call, nodes, adding=adding)
+            else:
+                fields = [n for n in nodes if isinstance(n, ast.Call) and callable_name(n.func) == 'Column']
+            for node in fields:
+                key = literal(node.args[0]) if node.args else None
+                if not key or not IDENTIFIER.fullmatch(key) or key in columns:
+                    raise Unsupported(f'{file}:{node.lineno}: dynamic or duplicate column')
+                columns[key] = file, node.lineno
+            if not adding:
+                created = True
+                anchors[file] = call.lineno
+    if not created:
+        raise Unsupported(f'{role}: missing or ambiguous table')
     if not columns or len({camel(c) for c in columns}) != len(columns):
         raise Unsupported(f'{role}: empty or ambiguous physical columns')
-    return columns
+    return columns, anchors
 
 
 @dataclass(frozen=True)

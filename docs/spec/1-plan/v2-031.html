@@ -16,7 +16,7 @@
         <div>
           <h1>V2-031 · 독립 사본 비품 관리 수기 작성과 메모 추가</h1>
           <p class="page-sub">
-            단위 <code>FE-WEB-START-012</code> · 상태 <strong>pending (미착수)</strong>.
+            단위 <code>FE-WEB-START-012</code> · 상태 <strong>구현 검증·리뷰 PASS (독립 사본, 전체 QA NOT_RUN)</strong>.
             연결: <a href="./v2-029.html">V2-029</a> ·
             <a href="./v2-030.html">V2-030</a> ·
             <a href="../2-tech/shared-backend.html">공통 함수</a> ·
@@ -25,7 +25,7 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="draft">미착수 · 031</span>
+        <span class="status-badge" data-status="review">구현 검증·리뷰 PASS (독립 사본, 전체 QA NOT_RUN)</span>
       </div>
 
       <section class="spec-section">
@@ -265,6 +265,16 @@
               <tr>
                 <td>증거 경로</td>
                 <td><code>output/go-check/fe-web-start-012/</code>, <code>output/review/</code>, <code>output/prove/&lt;실행일&gt;-v2-031/</code>.</td>
+              </tr>
+              <tr>
+                <td>실측 비용 분리 (독립 사본)</td>
+                <td>
+                  <strong>Base <code>cadb5a1</code> → Phase A <code>d6dc2f5</code>:</strong> 50파일 <code>+6,332/-34</code>(제품 BE 4 <code>+807</code>, 공유 BE 2 <code>+28</code>, 제품 Web 19 <code>+1,787</code>, 공유 Web 10 <code>+245/-31</code>, 테스트 10 <code>+3,042/-2</code>, 게이트 5 <code>+423/-1</code>); 메모 흔적 0.<br/>
+                  <strong>별도 공용 도구 패치 (<code>d6dc2f5</code> → <code>af48a1d</code>, 사용자 승인 후 분리):</strong> 컬럼 검사기 다중 마이그레이션(<code>op.add_column</code>) 지원 4파일 <code>+326/-42</code> (<code>RELEASE 6447a177…5e83</code>, 자체 테스트 <code>378/378</code>, 호스트 9/9 동기화) — 필드 추가 비용과 분리 기록.<br/>
+                  <strong>Tooling <code>af48a1d</code> → Phase B <code>33be56a</code>:</strong> 22파일 <code>+1,080/-61</code>(제품 BE 4 <code>+102/-9</code>, 공유 BE 1 <code>+2</code>, 제품 Web 6 <code>+64/-10</code>, <strong>공유 Web 0파일</strong>, 테스트 6 <code>+826/-37</code>, 게이트 5 <code>+86/-5</code>).<br/>
+                  <strong>후속 마감 (<code>33be56a</code> → <code>cf37673</code>):</strong> Phase A 유래 <code>-view.tsx</code> 레이아웃 P1 + <code>test_asset_api.py</code> P2 마감 2파일 <code>+82/-44</code>.<br/>
+                  원본 제품 코드 불변(비품 도메인 0건). 로컬 보고서: <code>output/go-check/fe-web-start-012/check-report.md</code>, <code>output/go-check/fe-web-start-012/cost-summary.json</code>, <code>output/review/20261223-v2-031-fe-web-start-012-review.md</code>. 전체 QA(<code>ASSET-PROVE-01~07</code>: 승인된 격리 PG17 <code>test_asset_api.py</code> 실행, 인증 <code>:0</code> 브라우저, 호스티드 CI) <strong>NOT_RUN</strong>.
+                </td>
               </tr>
               <tr>
                 <td>정지 조건</td>

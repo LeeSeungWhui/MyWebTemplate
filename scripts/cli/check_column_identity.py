@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 CORE = Path(__file__).resolve().parent / 'column_identity'
-RELEASE = '5cd8aa733eef76c582464bfa01bf4b155f38d9fe57af3e78833e8e9517be2523'
+RELEASE = '6447a177545b9c20083414fd5e4ad3d2c534f572735c171780d77633dfae5e83'
 FILES = ('consumers.cjs', 'corpus.py', 'engine.py', 'package-lock.json', 'package.json', 'physical.py',
          'requirements.txt', 'service.py')
 SQLGLOT = 'b5de6a833b62bb4ea7527ccf4313c3197b398bf17dd336b044f3930e845777fe'

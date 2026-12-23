@@ -325,7 +325,7 @@
 
       <section class="spec-section">
         <h2><span class="sec-num">8</span> 미완료 전체 QA 행 · 실행 단계</h2>
-        <p class="muted">구현·리뷰가 끝난 V2-024~030의 열린 전체 QA 행과 미착수 031의 계획 전체 QA 행은 모두 현재 <code>NOT_RUN</code>이다. 아래 표는 각 행을 바로 실행할 수 있도록 단계와 기대 결과를 함께 둔다. 구현 검증 PASS·이전 행 결과를 전체 QA PASS로 복사하지 않는다.</p>
+        <p class="muted">구현 검증·리뷰 PASS인 V2-024~031의 열린 전체 QA 행은 모두 현재 <code>NOT_RUN</code>이다. 아래 표는 각 행을 바로 실행할 수 있도록 단계와 기대 결과를 함께 둔다. 구현 검증 PASS·이전 행 결과를 전체 QA PASS로 복사하지 않는다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -337,8 +337,8 @@
               <tr><td>V2-015</td><td>전체 QA 11/11 PASS. <code>TC-DX-001~011</code> PASS.</td></tr>
               <tr><td>V2-016 App</td><td>구현 검증 9/9 PASS. <code>APP-PROVE-01</code> PASS(의존성 재설치·3플랫폼 export 번들, 네이티브 실기기 실행 증거 아님), <code>APP-PROVE-02~09</code> <strong>BLOCKED</strong>(Android/iOS 장치 없음, 04는 테스트 메일 승인 필요).</td></tr>
               <tr><td>V2-017~023</td><td>017 기준선 기록, 018 2 PASS / 2 BLOCKED(미채택), 019 구현 검증 PASS(미채택), 020 FAIL(02, 04, 미채택), 021~023 미개시. 재계획과 사용자 확인 전 재사용 금지.</td></tr>
-              <tr><td>V2-024~030</td><td>구현 검증·리뷰 PASS(로컬 <code>output/</code> 보고 기준). 전체 QA <strong>NOT_RUN</strong>; 아래 상세 실행표 참조. V2-027은 드레인 조건 전 배포 금지. V2-029는 <code>FEEDBACK-PROVE-01~05</code>, V2-030은 <code>NODTO-PROVE-01~06</code> 전체 QA <strong>NOT_RUN</strong>.</td></tr>
-              <tr><td>V2-031</td><td>미착수. <code>ASSET-PROVE-01~07</code> 계획 행 <strong>NOT_RUN</strong>; 아래 실행표 참조.</td></tr>
+              <tr><td>V2-024~031</td><td>구현 검증·리뷰 PASS(로컬 <code>output/</code> 보고 기준). 전체 QA <strong>NOT_RUN</strong>; 아래 상세 실행표 참조. V2-027은 드레인 조건 전 배포 금지. V2-029는 <code>FEEDBACK-PROVE-01~05</code>, V2-030은 <code>NODTO-PROVE-01~06</code>, V2-031은 <code>ASSET-PROVE-01~07</code> 전체 QA <strong>NOT_RUN</strong>.</td></tr>
+              <tr><td>V2-031</td><td>구현 검증·리뷰 PASS (독립 사본, 로컬 <code>output/</code> 보고 기준; 전체 QA <code>NOT_RUN</code>). <code>ASSET-PROVE-01~07</code> 전체 QA 행 <strong>NOT_RUN</strong>; 아래 실행표 참조.</td></tr>
               <tr><td><code>TC-RESET-004</code></td><td>실제 비밀번호 재설정 메일 전송 미검증 — <code>SKIPPED_BY_USER_SCOPE_DECISION</code>(사용자 승인 제외). 외부 메일 제공자·계정 승인 전까지 유지.</td></tr>
               <tr><td>구 조건부 행</td><td><code>BASE-PROVE-02</code>, <code>JSON-PROVE-01</code>은 아카이브·명시 승인 없으면 BLOCKED였다(폐기 실험 기록).</td></tr>
             </tbody>
@@ -377,7 +377,7 @@
               <tr><td><code>IDENTITY-PROVE-04</code><br/>AC-04</td><td><code>command</code></td><td>실제 이전/현재 파일 명부로 삭제·이동만 있는 변경을 재현하고 영향 작업 집합을 전체와 대조한다. 한 루트 구문 오류와 다른 루트의 위반을 동시에 넣어 이미 발견한 오류가 남는지 확인한다.</td><td>삭제·이동 영향 작업 일치, 구문 오류에서도 발견 오류 보존, <code>not_run</code>은 정상 무변경에만 사용.</td></tr>
               <tr><td><code>IDENTITY-PROVE-05</code><br/>AC-05</td><td><code>command</code></td><td><strong>승인된 호스팅 러너</strong>에서 BE·Web·App·잠금·분석기·workflow 단독 변경별 필수 자체 시험과 음성 대조의 실패 전파를 확인한다. 실행 이력·작업 의존성·핀을 호스트 결과와 맞춘다.</td><td>호스팅 러너가 승인·제공된 경우에만 PASS(원격 근거 부재·러너 미승인은 <strong>BLOCKED</strong>). 단독 변경별 필수 작업·실패 전파·호스트 핀 일치.</td></tr>
               <tr><td><code>IDENTITY-PROVE-06</code><br/>AC-06</td><td><code>command</code></td><td>최종 검사기로 동결 024와 공동 전환 후보를 별도 분석한다. 전자는 계속 FAIL인지 확인하고 후자 적합성은 027의 별도 제품 원장으로 대조한다.</td><td>024 제품 FAIL 유지, 후보 판정은 027 원장과 분리, 다른 지문·미실행을 자체 시험으로 합치지 않음.</td></tr>
-              <tr><td><strong>명령 · 픽스처</strong></td><td><code>command</code></td><td><code>TMPDIR=$HOME/.cache python3 -B scripts/cli/check_column_identity.py . --self-test</code>, <code>--all</code>, <code>--changed</code>(삭제·이동 포함 변경 픽스처), 호스트 <code>rule_gate.py --profile docs/hwi-work-profile.md --column-identity --all/--changed --fail-on-warn</code>.</td><td>자체 시험 전 케이스 일치(현행 324/324), <code>--changed</code>/<code>--all</code> 패리티 일치, 구문 오류 동시 주입 시 기존 발견 보존.</td></tr>
+              <tr><td><strong>명령 · 픽스처</strong></td><td><code>command</code></td><td><code>TMPDIR=$HOME/.cache python3 -B scripts/cli/check_column_identity.py . --self-test</code>, <code>--all</code>, <code>--changed</code>(삭제·이동 포함 변경 픽스처), 호스트 <code>rule_gate.py --profile docs/hwi-work-profile.md --column-identity --all/--changed --fail-on-warn</code>.</td><td>자체 시험 전 케이스 일치(현행 378/378), <code>--changed</code>/<code>--all</code> 패리티 일치, 구문 오류 동시 주입 시 기존 발견 보존.</td></tr>
             </tbody>
           </table>
         </div>
@@ -433,7 +433,7 @@
           </table>
         </div>
 
-        <h3>V2-029 FEEDBACK · V2-030 NODTO(구현 검증·리뷰 PASS, 전체 QA NOT_RUN) · V2-031 ASSET(미착수, 전체 QA NOT_RUN) 계획 전체 QA 행</h3>
+        <h3>V2-029 FEEDBACK · V2-030 NODTO(구현 검증·리뷰 PASS, 전체 QA NOT_RUN) · V2-031 ASSET(독립 사본, 구현 검증·리뷰 PASS, 전체 QA NOT_RUN) 전체 QA 행</h3>
         <div class="table-wrap">
           <table>
             <thead>

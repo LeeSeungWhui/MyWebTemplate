@@ -1,6 +1,7 @@
 """Reviewed small owner, independent source locations and single-change controls."""
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import tempfile
@@ -33,6 +34,16 @@ MIGRATION = '''def upgrade():
                     sa.Column("data_nm", sa.Text), sa.Column("data_no", sa.Integer))
     op.create_table("t_other", sa.Column("amt", sa.Numeric))
 '''
+# The same table, created without its amount and completed by a second revision.
+ADDED = '''def upgrade():
+    op.add_column("t_ledger", sa.Column("amt", sa.Numeric))
+
+def downgrade():
+    op.drop_column("t_ledger", "amt")
+'''
+BASE_FILE = 'backend/db/initial.py'
+ADDED_FILE = 'backend/db/amount.py'
+ORDERED = {BASE_FILE: MIGRATION.replace(' sa.Column("amt", sa.Numeric),', '', 1), ADDED_FILE: ADDED}
 SERVICE = '''def project(row):
     return {"amt": row["amt"], "dataNm": row["dataNm"], "dataNo": row["dataNo"]}
 
@@ -220,8 +231,9 @@ def put(root, name, text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def materialize(root):
-    for name, text in SOURCES.items():
+def materialize(root, ordered=False):
+    files = {**SOURCES, **ORDERED} if ordered else SOURCES
+    for name, text in files.items():
         put(root, name, text)
     (root / 'backend/lib').mkdir(exist_ok=True)
     common = {'metadata': 'backend/db/metadata.py', 'migration': 'backend/db/initial.py'}
@@ -243,12 +255,17 @@ def materialize(root):
         'operations': [{'route': 'other', 'service': 'other', 'method': 'GET', 'path': '/api/v1/other',
                         'statements': ['other.read'], 'web': 'OTHER'}],
     }
+    if ordered:
+        first['sources']['migration'] = [*ORDERED]
     for owner in (first, second):
         refs = {}
         for role in ('metadata', 'migration', 'sql'):
             source = owner['sources'][role]
-            name = 'authority/' + Path(source).name + '.source'
-            refs[role] = [name, put(root, Path(SCOPE).parent / name, SOURCES[source])]
+            pins = []
+            for path in source if isinstance(source, list) else [source]:
+                name = 'authority/' + Path(path).name + '.source'
+                pins.append([name, put(root, Path(SCOPE).parent / name, files[path])])
+            refs[role] = pins if isinstance(source, list) else pins[0]
         owner['authority'] = refs
     digest = put(root, SCOPE, json.dumps({'version': '2.0.0', 'dialect': 'postgresql', 'owners': [first, second]}, indent=2))
     put(root, 'docs/hwi-work-profile.md', PROFILE % digest)
@@ -421,6 +438,127 @@ CONTROLS = [
     ('02-opaque-unlinked', SERVICE_FILE, '    return {"amt": row["amt"]',
      '    trace = row[debug()]\n    return {"amt": row["amt"]', 'pass'),
 ]
+
+
+ADD = '    op.add_column("t_ledger", sa.Column("amt", sa.Numeric))\n'
+# Each change makes the ordered revisions unprovable. The location names the reviewed construct.
+REFUSED = [
+    ('add-first', BASE_FILE, 'def upgrade():\n', 'def upgrade():\n' + ADD, ':2: missing or ambiguous table'),
+    ('create-twice', ADDED_FILE, 'add_column', 'create_table', ':2: missing or ambiguous table'),
+    ('create-guarded', ADDED_FILE, ADD, ADD.replace('add_column', 'create_table').replace('))', '), if_not_exists=True)'),
+     ':2: unsupported table change'),
+    ('known-column', ADDED_FILE, '"amt"', '"data_nm"', ':2: dynamic or duplicate column'),
+    ('add-twice', ADDED_FILE, ADD, ADD * 2, ':3: dynamic or duplicate column'),
+    ('drop-column', ADDED_FILE, ADD, ADD + '    op.drop_column("t_ledger", "data_nm")\n', ':3: unsupported table change'),
+    ('alter-column', ADDED_FILE, ADD, ADD + '    op.alter_column("t_ledger", "data_nm", new_column_name="label")\n',
+     ':3: unsupported table change'),
+    ('drop-table', ADDED_FILE, ADD, ADD + '    op.drop_table("t_ledger")\n', ':3: unsupported table change'),
+    ('rename-table', ADDED_FILE, ADD, ADD + '    op.rename_table("t_ledger", "t_book")\n', ':3: unsupported table change'),
+    ('batch', ADDED_FILE, '    op.add_column("t_ledger", ',
+     '    with op.batch_alter_table("t_ledger") as batch: batch.add_column(', ':2: unsupported table change'),
+    ('raw-sql', ADDED_FILE, ADD, ADD + '    op.execute("ALTER TABLE t_ledger DROP COLUMN data_nm")\n', ':3: raw table DDL'),
+    ('dynamic-table', ADDED_FILE, '"t_ledger"', 'TABLE', ':2: dynamic migration table'),
+    ('dynamic-column', ADDED_FILE, '"amt"', 'NAME', ':2: dynamic or duplicate column'),
+    ('malformed-column', ADDED_FILE, 'sa.Column("amt", sa.Numeric)', 'amount', ':2: unresolved column'),
+    ('branch', ADDED_FILE, '    op.', '    if ready: op.', ':2: unsupported table change'),
+    ('helper', ADDED_FILE, ADD, '    add()\n\ndef add():\n' + ADD, ':5: unsupported table change'),
+    ('spread-columns', BASE_FILE, 'sa.Column("user_id", sa.Text)', '*shared', ':2: unresolved column'),
+    ('early-raise', ADDED_FILE, ADD, '    raise Error\n' + ADD, ':1: upgrade can stop early'),
+    ('early-return', ADDED_FILE, ADD, '    if done: return\n' + ADD, ':1: upgrade can stop early'),
+    ('no-upgrade', ADDED_FILE, 'def upgrade', 'def apply', ':1: expected one upgrade function'),
+    ('two-upgrades', ADDED_FILE, 'def downgrade', 'def upgrade', ':1: expected one upgrade function'),
+    ('alias-column-add', ADDED_FILE, 'sa.Column("amt", sa.Numeric)', 'Col("amt", sa.Numeric)', ':2: unresolved column'),
+    ('unknown-arg-add', ADDED_FILE, 'sa.Column("amt", sa.Numeric)', 'sa.Column("amt", sa.Numeric), extra', ':2: unresolved column'),
+    ('star-arg-add', ADDED_FILE, 'sa.Column("amt", sa.Numeric)', '*stamps', ':2: unresolved column'),
+    ('append-column', ADDED_FILE, ADD, ADD + '    t.append_column(Column("stamp", Text))\n', ':3: append column'),
+    ('alias-column-create', BASE_FILE, 'sa.Column("user_id", sa.Text)', 'Col("user_id", sa.Text)', ':2: unresolved column'),
+    ('unknown-arg-create', BASE_FILE, 'sa.Column("user_id", sa.Text)', 'extra', ':2: unresolved column'),
+    ('star-arg-create', BASE_FILE, 'sa.Column("user_id", sa.Text)', '*stamps', ':2: unresolved column'),
+    ('execute-file', ADDED_FILE, ADD, ADD + '    op.execute(Path("drop.sql").read_text())\n', ':3: dynamic SQL execution'),
+    ('execute-variable', ADDED_FILE, ADD, ADD + '    op.execute(SQL)\n', ':3: dynamic SQL execution'),
+    ('raw-sql-concat', ADDED_FILE, ADD, ADD + '    op.execute("ALTER " + "TABLE t_ledger DROP COLUMN data_nm")\n',
+     ':3: dynamic SQL execution'),
+    ('raw-sql-comment', ADDED_FILE, ADD, ADD + '    op.execute("ALTER /* x */ TABLE t_ledger DROP COLUMN data_nm")\n',
+     ':3: raw table DDL'),
+    ('raw-sql-comment-text', ADDED_FILE, ADD,
+     ADD + '    op.execute(sa.text("ALTER /* x */ TABLE t_ledger DROP COLUMN data_nm"))\n', ':3: raw table DDL'),
+]
+
+REFUSED_METADATA = [
+    ('unknown-arg', 'Column("amt", Numeric)', 'extra', ':1: unresolved column'),
+    ('alias-column', 'Column("amt", Numeric)', 'Col("amt", Numeric)', ':1: unresolved column'),
+    ('star-arg', 'Column("amt", Numeric)', '*stamps', ':1: unresolved column'),
+    ('append-column', 'other = Table("t_other", metadata, Column("amt", Numeric))',
+     'other = Table("t_other", metadata, Column("amt", Numeric))\nledger.append_column(Column("stamp", Text))',
+     ':4: append column'),
+]
+
+
+def ordered_cases(engine, report, run):
+    """Two revisions of one table: complete, drifted by one column, or not provable at all."""
+    source = 'scripts/cli/column_identity/authority/{}.source:2'
+
+    def rows(*expected):
+        return lambda found: sorted((r['rule_id'], r['stage'], r['file'], r['line'], r['expected'], r['actual'], r['origin'])
+                                    for r in found) == sorted(('DB-NAME-006', *row) for row in expected)
+
+    missing = ('migration', ADDED_FILE, 1, 'amt', '<missing>', source.format('amount.py'))
+    run('01-ordered', ordered=True, status='pass')
+    run('02-ordered-rename', [(ADDED_FILE, ADDED.replace('"amt"', '"price"', 1))], ordered=True, changed=True,
+        inspect=rows(missing, ('migration', ADDED_FILE, 2, '<not reviewed>', 'price', None)))
+    run('02-ordered-omitted', [(ADDED_FILE, ADDED.replace(ADD, '    pass\n'))], ordered=True, inspect=rows(missing))
+    run('02-ordered-downgrade-only', [(ADDED_FILE, 'def upgrade():\n    pass\n\ndef downgrade():\n' + ADD)], ordered=True,
+        inspect=rows(missing))
+    run('02-ordered-extra', [(ADDED_FILE, ADDED.replace(ADD, ADD + ADD.replace('"amt"', '"price"')))], ordered=True,
+        inspect=rows(('migration', ADDED_FILE, 3, '<not reviewed>', 'price', None)))
+    run('02-ordered-base', [(BASE_FILE, ORDERED[BASE_FILE].replace('sa.Column("data_nm", sa.Text), ', ''))], ordered=True,
+        inspect=rows(('migration', BASE_FILE, 2, 'data_nm', '<missing>', 'scripts/cli/column_identity/authority/initial.py.source:3')))
+    run('02-ordered-move-amt', [
+        (BASE_FILE, MIGRATION),
+        (ADDED_FILE, ADDED.replace(ADD, '    pass\n')),
+    ], ordered=True, changed=True, inspect=rows(
+        ('migration', ADDED_FILE, 1, 'amt', '<missing>', source.format('amount.py')),
+        ('migration', BASE_FILE, 2, '<not reviewed>', 'amt', None),
+    ))
+    run('02-ordered-move-data-nm', [
+        (BASE_FILE, ORDERED[BASE_FILE].replace('sa.Column("data_nm", sa.Text), ', '')),
+        (ADDED_FILE, ADDED.replace(ADD, ADD + '    op.add_column("t_ledger", sa.Column("data_nm", sa.Text))\n')),
+    ], ordered=True, changed=True, inspect=rows(
+        ('migration', BASE_FILE, 2, 'data_nm', '<missing>', 'scripts/cli/column_identity/authority/initial.py.source:3'),
+        ('migration', ADDED_FILE, 3, '<not reviewed>', 'data_nm', None),
+    ))
+    run('02-metadata-rename', [('backend/db/metadata.py', META.replace('"data_nm"', '"label"'))], inspect=rows(
+        ('metadata', 'backend/db/metadata.py', 1, 'data_nm', '<missing>', source.format('metadata.py')),
+        ('metadata', 'backend/db/metadata.py', 2, '<not reviewed>', 'label', None)))
+    run('04-ordered-changed', [(ADDED_FILE, ADDED + '# reviewed again\n')], ordered=True, status='pass', changed=True)
+    run('04-ordered-deleted', [(ADDED_FILE, None)], ordered=True, status='blocked', changed=True,
+        one_block=ADDED_FILE + ':1: missing or empty required source')
+    run('04-ordered-drop', [(ADDED_FILE, ADDED.replace(ADD, ADD + '    op.drop_column("t_ledger", "data_nm")\n'))],
+        ordered=True, status='blocked', one_block=ADDED_FILE + ':3: unsupported table change')
+    for label, name, old, new, reason in REFUSED:
+        files = {**ORDERED, name: ORDERED[name].replace(old, new, 1)}
+        try:
+            engine.schema([(path, ast.parse(text)) for path, text in files.items()], 't_ledger', 'migration')
+        except engine.Unsupported as exc:
+            matched = str(exc) == name + reason
+        else:
+            matched = False
+        report['cases'].append({'name': '04-ordered-' + label, 'status': 'blocked', 'findings': 0, 'changed': [name],
+                                'matched': matched})
+        if not matched:
+            report['blocked'].append(f'04-ordered-{label}: expected refusal not observed')
+    for label, old, new, reason in REFUSED_METADATA:
+        files = {'backend/db/metadata.py': META.replace(old, new, 1)}
+        try:
+            engine.schema([(path, ast.parse(text)) for path, text in files.items()], 't_ledger', 'metadata')
+        except engine.Unsupported as exc:
+            matched = str(exc) == 'backend/db/metadata.py' + reason
+        else:
+            matched = False
+        report['cases'].append({'name': '04-ordered-metadata-' + label, 'status': 'blocked', 'findings': 0,
+                                'changed': ['backend/db/metadata.py'], 'matched': matched})
+        if not matched:
+            report['blocked'].append(f'04-ordered-metadata-{label}: expected refusal not observed')
 
 
 def downstream_rename():
@@ -796,13 +934,16 @@ def exercise(engine, parser, root, request):
         return report
 
     def run(label, updates=(), *, status='fail', expected=None, changed=False, missing_parser=False,
-            require_hits=(), forbidden=(), repeated=None, inspect=None, one_block=None):
+            require_hits=(), forbidden=(), repeated=None, inspect=None, one_block=None, ordered=False):
         with tempfile.TemporaryDirectory(prefix='identity-') as directory:
             work = Path(directory)
-            digest = materialize(work)
-            before = {p: engine.sha((work / p).read_bytes()) for p in SOURCES}
-            if digest != '6988c75bfbe3899f66f040466abda138eeb54120d24df1fc9a17f94b8b52ff94' or (
-                    engine.fingerprint(before) != '567938be9b66a41b1a5b096d6853af09ba9d441136817d89449eb57c8bf5d42d'):
+            digest = materialize(work, ordered)
+            before = {p: engine.sha((work / p).read_bytes()) for p in {**SOURCES, **(ORDERED if ordered else {})}}
+            if (digest, engine.fingerprint(before)) != (
+                    ('d1cd28e606e442368275639a28c45c43b302e07bf0cb11b2dde34fce7d15d1c4',
+                     'b698906a0deaa7982c47371e9f6c673d8d1881ed82f3aa98a53ffd95177a1899') if ordered else
+                    ('6988c75bfbe3899f66f040466abda138eeb54120d24df1fc9a17f94b8b52ff94',
+                     '567938be9b66a41b1a5b096d6853af09ba9d441136817d89449eb57c8bf5d42d')):
                 report['blocked'].append('normal control digest mismatch')
                 return
             for name, new in updates:
@@ -848,6 +989,8 @@ def exercise(engine, parser, root, request):
                 valid &= subset['status'] == status and subset['findings'] == result['findings']
                 if label in ('04-shared', '04-move'):
                     valid &= len(subset['owners']) == 2
+                if label == '04-ordered-changed':
+                    valid &= [o['table'] for o in subset['owners']] == ['T_LEDGER'] and ADDED_FILE in subset['files']
             if label == '04-no-changes':
                 valid &= engine.scan(work, SCOPE, digest, parser, 'changed', changed=delta)['status'] == 'not_run'
             cases.append({'name': label, 'status': result['status'], 'findings': len(result['findings']),
@@ -920,7 +1063,16 @@ def exercise(engine, parser, root, request):
     run('04-missing-parser', status='blocked', missing_parser=True)
     # The pinned digest would hide these behind a mismatch, so ask the validator.
     for label, change in [('04-dto-role', lambda s: s['owners'][0]['sources'].update(dto='backend/dto/Ledger.py')),
-                          ('04-old-version', lambda s: s.update(version='1.0.0'))]:
+                          ('04-old-version', lambda s: s.update(version='1.0.0')),
+                          ('04-no-migration', lambda s: s['owners'][0]['sources'].update(migration=[])),
+                          ('04-repeated-migration', lambda s: s['owners'][0]['sources'].update(
+                              migration=['backend/db/initial.py'] * 2)),
+                          ('04-unpinned-migration', lambda s: s['owners'][0]['sources'].update(
+                              migration=['backend/db/initial.py', 'backend/db/amount.py', 'backend/db/label.py'])),
+                          ('04-metadata-list', lambda s: s['owners'][0]['sources'].update(
+                              metadata=[s['owners'][0]['sources']['metadata']])),
+                          ('04-metadata-pins', lambda s: s['owners'][0]['authority'].update(
+                              metadata=[s['owners'][0]['authority']['metadata']]))]:
         settings = json.loads((root / request['scope']).read_text(encoding='utf-8'))
         change(settings)
         try:
@@ -929,6 +1081,7 @@ def exercise(engine, parser, root, request):
             cases.append({'name': label, 'status': 'blocked', 'findings': 0, 'changed': [], 'matched': True})
         else:
             report['blocked'].append(label + ': retired scope accepted')
+    ordered_cases(engine, report, run)
     return_cases(run)
     report['status'] = 'blocked' if report['blocked'] else 'pass'
     return report

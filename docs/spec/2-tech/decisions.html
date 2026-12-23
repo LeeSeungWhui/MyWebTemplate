@@ -197,7 +197,7 @@
         <ul>
           <li><strong>Showcase 분리 호스트:</strong> 쿠키는 포트로 격리되지 않으므로 RFC 6265 §8.5에 따라 별도 호스트·별도 빌드·별도 인증서 계보를 사용한다. Showcase는 정적 픽스처만 쓰고 API 호출 0건이다.</li>
           <li><strong>수기 API 경계:</strong> 공개 40개 작업은 FastAPI 네이티브 계약으로 고정, 프론트는 수기 API 퍼사드/상수, 백엔드는 Router→Service→named SQL. 새 DTO와 응답 Zod를 만들지 않는다. 기존 Pydantic DTO는 <a href="#dto-removal">V2-030에서 제거 완료했다</a>.</li>
-          <li><strong>DB 컬럼 식별:</strong> 물리 컬럼명은 1회 camelCase로 변환하며 자동 별칭·예외 레지스트리·번역을 두지 않는다. 컬럼 소유권/검사 결과는 진단이 아니라 차단 게이트다(<code>check_column_identity.py</code>).</li>
+          <li><strong>DB 컬럼 식별:</strong> 물리 컬럼명은 1회 camelCase로 변환하며 자동 별칭·예외 레지스트리·번역을 두지 않는다. 컬럼 소유권/검사 결과는 진단이 아니라 차단 게이트다(<code>check_column_identity.py</code>). 2026-12-23 사용자 승인으로 순서가 있는 여러 마이그레이션을 지원한다. 범위 형식은 2.0.0 그대로이며 현재 <code>RELEASE</code>는 <code>6447a177…5e83</code>이다.</li>
           <li><strong>App 경계:</strong> Expo 앱은 Web 프리셋으로 판정하지 않는다. Web과 App은 설치·배포 단위·인증 채널·세션 저장소가 분리되어 있다. 자세한 내용은 <a href="../1-plan/app.html">Expo 앱</a>.</li>
           <li><strong>복구 원칙:</strong> 운영 데이터 백업 복원 + <code>archive/v1-next</code> 태그 외의 자동 in-place 다운그레이드·혼합 배포는 허용하지 않는다. 배포 순서는 <a href="./ops-deploy.html">운영 · 배포 토폴로지</a>.</li>
         </ul>
@@ -215,7 +215,7 @@
               <tr><td>대체</td><td>V2-024의 “기존 Pydantic DTO는 유지한다”와 구 V2-030 비교 실험을 대체하고, 공용 입력 경계 + 명시 결과 dict로 전환했다.</td></tr>
               <tr><td>이유</td><td>사용자 결정이며 업무 코드를 라우터에서 SQL까지 한 흐름으로 읽게 한다.</td></tr>
               <tr><td>비용</td><td><code>/docs</code> 요청·응답 스키마가 사라진다. 계약 정본은 <a href="../3-api-impl/index.html">3-api-impl</a>과 HTTP 시험이 된다.</td></tr>
-              <tr><td>상태</td><td>구현 검증·리뷰 PASS · 전체 QA NOT_RUN. <code>backend/dto/</code> 8파일·89클래스·613줄 삭제, <code>response_model=</code> 0건, 컬럼 검사기 v2.0.0(<code>RELEASE</code> <code>5cd8aa73…2523</code>) 저장소·호스트 바이트 일치, <code>FASTAPI-BE-011</code>은 라우터의 직접·혼합 raw 본문 읽기를 모두 거부한다. 상세: <a href="../1-plan/v2-030.html">V2-030</a>.</td></tr>
+              <tr><td>상태</td><td>구현 검증·리뷰 PASS · 전체 QA NOT_RUN. <code>backend/dto/</code> 8파일·89클래스·613줄 삭제, <code>response_model=</code> 0건, 컬럼 검사기 v2.0.0(당시 <code>RELEASE</code> <code>5cd8aa73…2523</code>) 저장소·호스트 바이트 일치, <code>FASTAPI-BE-011</code>은 라우터의 직접·혼합 raw 본문 읽기를 모두 거부한다. 상세: <a href="../1-plan/v2-030.html">V2-030</a>.</td></tr>
             </tbody>
           </table>
         </div>
