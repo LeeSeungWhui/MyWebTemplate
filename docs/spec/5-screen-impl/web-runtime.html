@@ -74,7 +74,7 @@
         <ul>
           <li><code>queryKey.ts:35-43</code>: 키는 <code>[operationObject]</code>, <code>[LIST_TASKS, {query}]</code>, 또는 <code>[GET_TASK, {path:{dataNo}}]</code> 형태다. <code>readTaskQuery</code>는 <code>undefined</code> 키를 생략하고 정렬을 trim·lowercase하며 폐기 <code>status</code>/<code>title_*</code> 정렬을 거부한다.</li>
           <li>예외 키 1개: <code>['dashboard-load-issue']</code> (<code>protectedIssueKey.ts:8</code>) — 대시보드 로더 실패를 pending 없이 ProtectedError로 전달.</li>
-          <li><strong>업무 쓰기 후 무효화:</strong> <code>refreshTaskQueries</code>(<code>features/tasks/taskQueries.ts:19-33</code>)가 모든 <code>LIST_TASKS</code> 키, exact <code>GET_STATS</code>, 선택적으로 exact <code>GET_TASK</code> 키를 무효화한다. 프로필 저장은 <code>GET_PROFILE</code> 키를 무효화한다.</li>
+          <li><strong>업무 쓰기 후 무효화:</strong> <code>refreshTaskQueries</code>(<code>features/tasks/taskQueries.ts:19-33</code>)가 모든 <code>LIST_TASKS</code> 키, exact <code>GET_STATS</code>, 선택적으로 exact <code>GET_TASK</code> 키를 무효화한다. 업무 수정은 그 전에 <code>TaskEditor</code>가 진행 중인 해당 상세 조회를 취소하고 남아 있는 캐시를 저장 응답으로 바꾼다. 프로필 저장은 <code>GET_PROFILE</code> 키를 무효화한다.</li>
           <li>모든 직렬화 가능한 키는 라우터가 SSR에서 승인된 성공 데이터만 dehydrate/hydrate한다. 상세(<code>GET_TASK</code>), mutations, 원시 오류는 SSR hydrate에서 제외한다.</li>
         </ul>
       </section>

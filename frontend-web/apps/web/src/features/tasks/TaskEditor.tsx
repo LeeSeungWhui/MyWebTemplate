@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/tasks/TaskEditor.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-22
+ * 갱신일: 2026-12-23
  * 설명: 업무 생성·수정 폼과 모달 내 저장 상태
  */
 
@@ -9,11 +9,13 @@ import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
 import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Modal } from '@myweb/ui/Modal';
+import { useQueryClient } from '@tanstack/react-query';
 import type { JSX } from 'react';
 import { useRef, useState } from 'react';
-import { CREATE_TASK, UPDATE_TASK } from '../../features/tasks/taskOperations';
+import { CREATE_TASK, GET_TASK, UPDATE_TASK } from '../../features/tasks/taskOperations';
 import * as Api from '../../lib/api';
 import { extractApiError } from '../../lib/api/extractApiError';
+import { queryKey } from '../../lib/api/queryKey';
 import type { Task } from './readTask';
 import { taskStatusOptionList } from './taskStatusOptionList';
 import type { TaskInput } from './taskValidation';
@@ -51,6 +53,7 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
+  const queryClient = useQueryClient();
   const createTaskMutation = Api.usePost(CREATE_TASK, {
     silentError: true,
     showLoading: false,
@@ -124,7 +127,11 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
    */
   const persistTask = async (body: TaskInput): Promise<number> => {
     if (initial) {
-      await updateTaskMutation.mutateAsync({ body, path: { dataNo: initial.dataNo } });
+      const savedTask = await updateTaskMutation.mutateAsync({ body, path: { dataNo: initial.dataNo } });
+      const detailKey = queryKey(GET_TASK, { path: { dataNo: initial.dataNo } });
+      // 저장 전에 시작한 상세 조회가 늦게 도착해 저장값을 덮지 않도록 먼저 취소한다.
+      await queryClient.cancelQueries({ queryKey: detailKey, exact: true });
+      queryClient.setQueryData<typeof savedTask>(detailKey, (cached) => cached && savedTask);
       return initial.dataNo;
     }
     const serializedBody = JSON.stringify(body);

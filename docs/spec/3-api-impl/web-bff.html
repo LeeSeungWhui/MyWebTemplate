@@ -200,7 +200,7 @@
             <tr><th>upstream</th><td><a href="./dashboard.html#ep-dashboard-update">ep-dashboard-update</a> (<code>POST /api/v1/dashboard/{dataNo}/update</code>).</td></tr>
             <tr><th>request</th><td>JSON; exact Origin; <code>Idempotency-Key</code> 미전달. <code>parseTaskBody</code>가 허용 키만 선별하고 null을 제거/유지 규칙에 따라 전달한다. 모든 필드 누락은 파서/서버가 422.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-04-tasks.html">SCR-07 업무 수정 구현</a> · <a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07</a>. App 대응: <a href="./app-client.html#op-app-update">12 Session.save(update)</a> → <a href="../4-screen/app.html#scr-25">SCR-25</a>.</td></tr>
-            <tr><th>edge</th><td>응답 dataNo가 경로와 다르면 accept 실패. 성공 후 LIST_TASKS/GET_STATS/선택 GET_TASK 무효화. 수정 에디터는 GET_TASK 재조회 중 실패 시 초안을 덮지 않는다.</td></tr>
+            <tr><th>edge</th><td>응답 dataNo가 경로와 다르면 accept 실패. 성공 시 진행 중인 해당 GET_TASK를 취소하고 남아 있는 캐시를 이 응답으로 바꾼 뒤 LIST_TASKS/GET_STATS/해당 GET_TASK를 무효화한다. 수정 에디터는 GET_TASK 재조회 중 실패 시 초안을 덮지 않는다.</td></tr>
           </tbody></table>
         </article>
 

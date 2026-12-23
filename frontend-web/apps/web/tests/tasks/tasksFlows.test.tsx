@@ -2,7 +2,7 @@
 /**
  * 파일명: tests/tasks/tasksFlows.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-22
+ * 갱신일: 2026-12-23
  * 설명: 업무 필터 초안 보존, 생성·수정·삭제와 마지막 페이지 복구 검증
  */
 
@@ -558,6 +558,181 @@ test('updates the selected task through the split editor contract', async () => 
     amt: 0,
   });
   expect(capturedRequestList[0].idempotencyKey).toBeNull();
+});
+
+test.each([
+  ['before', false],
+  ['before', true],
+  ['after', false],
+  ['after', true],
+] as const)(
+  'keeps the saved detail when an older GET_TASK lands %s an update (expanded=%s)',
+  async (landing, expanded) => {
+    const context = createTaskContext();
+    const detailKey = queryKey(GET_TASK, { path: { dataNo: 1 } });
+    const savedFirst = {
+      ...detailPayload,
+      result: { ...detailPayload.result, amt: 5, dataDesc: '첫 번째 수정' },
+    };
+    const savedSecond = {
+      ...detailPayload,
+      result: { ...detailPayload.result, amt: 5, dataDesc: '두 번째 수정' },
+    };
+    context.queryClient.setQueryData(queryKey(LIST_TASKS, { query: { page: 1, size: 5 } }), firstPagePayload);
+    context.queryClient.setQueryData(detailKey, detailPayload);
+    await context.queryClient.invalidateQueries({ queryKey: detailKey, exact: true });
+    const oldDetailResponse = createResponseDeferred();
+    const updateResponse = createResponseDeferred();
+    const listGate = createResponseDeferred();
+    let detailRequestCount = 0;
+    let detailFailureCount = 0;
+    let listRequestCount = 0;
+    let updateRequestCount = 0;
+    fetchMock.mockImplementation(async (input) => {
+      const request = await captureRequest(input);
+      if (request.path.endsWith('/update')) {
+        updateRequestCount += 1;
+        if (updateRequestCount === 1) return updateResponse.promise;
+        return Response.json(savedSecond);
+      }
+      if (request.path.endsWith('/api/v1/dashboard/1')) {
+        detailRequestCount += 1;
+        if (detailRequestCount === 1) return oldDetailResponse.promise;
+        detailFailureCount += 1;
+        return Response.json(
+          { status: false, code: 'BFF_503', message: '잠시 후 다시 시도해 주세요.' },
+          { status: 503 },
+        );
+      }
+      listRequestCount += 1;
+      return listGate.promise.then(() => Response.json(firstPagePayload));
+    });
+    renderView(
+      <TasksView context={context} search={{ page: 1, pageSize: 5 }} onSearch={vi.fn(async () => {})} />,
+      context,
+    );
+    if (expanded) {
+      act(() => findButton((button) => button.textContent === taskTitle).click());
+      await act(async () => {
+        await vi.waitFor(() => expect(capturedRequestList).toHaveLength(1));
+      });
+    }
+    const openUpdate = (): void => {
+      act(() => findButton((button) => button.getAttribute('aria-label') === `${taskTitle} 수정`).click());
+    };
+    openUpdate();
+    if (!expanded) {
+      await act(async () => {
+        await vi.waitFor(() => expect(capturedRequestList).toHaveLength(1));
+      });
+    }
+    await act(async () => {
+      await vi.waitFor(() => expect(container.querySelector('#task-amount')).not.toBeNull());
+    });
+    const amount = container.querySelector<HTMLInputElement>('#task-amount');
+    const description = container.querySelector<HTMLTextAreaElement>('#task-description');
+    if (!amount || !description) throw new Error('Missing task fields');
+    expect(amount.value).toBe('0');
+    changeValue(description, '첫 번째 수정');
+    changeValue(amount, '5');
+    act(() => findButton((button) => button.textContent === '업무 저장').click());
+    await act(async () => {
+      await vi.waitFor(() =>
+        expect(capturedRequestList.filter((request) => request.path.endsWith('/update'))).toHaveLength(1),
+      );
+    });
+    if (landing === 'before') {
+      await act(async () => {
+        oldDetailResponse.resolve(Response.json(detailPayload));
+        await vi.waitFor(() => expect(context.queryClient.getQueryState(detailKey)?.fetchStatus).not.toBe('fetching'));
+      });
+      await act(async () => {
+        updateResponse.resolve(Response.json(savedFirst));
+        await vi.waitFor(() => expect(container.querySelector('#task-title')).toBeNull());
+      });
+    } else {
+      await act(async () => {
+        updateResponse.resolve(Response.json(savedFirst));
+        await vi.waitFor(() => expect(container.querySelector('#task-title')).toBeNull());
+        await vi.waitFor(() => expect(listRequestCount).toBeGreaterThan(0));
+      });
+      await act(async () => {
+        oldDetailResponse.resolve(Response.json(detailPayload));
+        await vi.waitFor(() => expect(context.queryClient.getQueryState(detailKey)?.fetchStatus).toBe('idle'));
+      });
+    }
+    await act(async () => {
+      await vi.waitFor(() => expect(listRequestCount).toBeGreaterThan(0));
+    });
+    openUpdate();
+    await act(async () => {
+      await vi.waitFor(() => expect(container.querySelector('#task-amount')).not.toBeNull());
+    });
+    const reopenedAmount = container.querySelector<HTMLInputElement>('#task-amount');
+    const reopenedDescription = container.querySelector<HTMLTextAreaElement>('#task-description');
+    if (!reopenedAmount || !reopenedDescription) throw new Error('Missing reopened task fields');
+    expect(reopenedAmount.value).toBe('5');
+    changeValue(reopenedDescription, '두 번째 수정');
+    act(() => findButton((button) => button.textContent === '업무 저장').click());
+    await act(async () => {
+      await vi.waitFor(() =>
+        expect(capturedRequestList.filter((request) => request.path.endsWith('/update'))).toHaveLength(2),
+      );
+      await vi.waitFor(() => expect(container.querySelector('#task-title')).toBeNull());
+    });
+    const secondUpdateRequest = capturedRequestList.filter((request) => request.path.endsWith('/update'))[1];
+    expect(secondUpdateRequest).toBeDefined();
+    expect(JSON.parse(secondUpdateRequest?.body ?? '{}')).toMatchObject({
+      amt: 5,
+      dataDesc: '두 번째 수정',
+    });
+    openUpdate();
+    await act(async () => {
+      await vi.waitFor(() => expect(container.querySelector('#task-amount')).not.toBeNull());
+    });
+    expect(container.querySelector<HTMLInputElement>('#task-amount')?.value).toBe('5');
+    expect(container.querySelector<HTMLTextAreaElement>('#task-description')?.value).toBe('두 번째 수정');
+    const failuresBeforeListRelease = detailFailureCount;
+    await act(async () => {
+      listGate.resolve(Response.json(firstPagePayload));
+      await vi.waitFor(() => expect(detailFailureCount).toBeGreaterThan(failuresBeforeListRelease));
+      await vi.waitFor(() => expect(context.queryClient.isFetching()).toBe(0));
+    });
+    expect(context.queryClient.getQueryState(detailKey)?.status).toBe('error');
+    act(() => findButton((button) => button.textContent === '취소').click());
+    await act(async () => {
+      await vi.waitFor(() => expect(container.querySelector('#task-title')).toBeNull());
+    });
+    openUpdate();
+    await act(async () => {
+      await vi.waitFor(() => expect(container.querySelector('#task-amount')).not.toBeNull());
+    });
+    expect(container.querySelector<HTMLInputElement>('#task-amount')?.value).toBe('5');
+    expect(container.querySelector<HTMLTextAreaElement>('#task-description')?.value).toBe('두 번째 수정');
+  },
+);
+
+test('keeps a removed detail cache empty when an update finishes', async () => {
+  const context = createTaskContext();
+  const detailKey = queryKey(GET_TASK, { path: { dataNo: 1 } });
+  const onSaved = vi.fn<(dataNo: number, isNew: boolean) => void>();
+  const updateResponse = createResponseDeferred();
+  context.queryClient.setQueryData(detailKey, detailPayload);
+  fetchMock.mockImplementation(async (input) => {
+    await captureRequest(input);
+    return updateResponse.promise;
+  });
+  renderView(<TaskEditor initial={detailPayload.result} onClose={vi.fn()} onSaved={onSaved} />, context);
+  act(() => findButton((button) => button.textContent === '업무 저장').click());
+  await act(async () => {
+    await vi.waitFor(() => expect(capturedRequestList).toHaveLength(1));
+  });
+  context.queryClient.removeQueries({ queryKey: detailKey, exact: true });
+  await act(async () => {
+    updateResponse.resolve(Response.json({ ...detailPayload, result: { ...detailPayload.result, amt: 5 } }));
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledExactlyOnceWith(1, false));
+  });
+  expect(context.queryClient.getQueryData(detailKey)).toBeUndefined();
 });
 
 test.each([
