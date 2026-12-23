@@ -16,7 +16,7 @@
         <div>
           <h1>V2-029 · 업무·비밀번호 폼 첫 오류 안내 간소화</h1>
           <p class="page-sub">
-            단위 <code>FE-WEB-DASHBOARD-004</code> · 상태 <strong>구현 검증·리뷰 PASS · 전체 QA NOT_RUN</strong>.
+            단위 <code>FE-WEB-DASHBOARD-004</code> · 상태 <strong>구현 검증·리뷰 PASS · 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED (2026-12-23, X11 xdotool 한글 IME 조합 미지원 및 19-korean-saved 1자 드롭 확인; 자동화 회귀 85/85는 보완 근거로만 분리, 네이티브 대체 불가)</strong>.
             연결: <a href="./dashboard.html">대시보드·업무 기획</a> ·
             <a href="./settings.html">설정 기획</a> ·
             <a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07</a> ·
@@ -25,7 +25,7 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="review">구현 완료 · 전체 QA 대기</span>
+        <span class="status-badge" data-status="review">전체 QA 4/5 PASS · 04 BLOCKED (도구 한계) · 2026-12-23</span>
       </div>
 
       <section class="spec-section">
@@ -176,6 +176,12 @@
             </tbody>
           </table>
         </div>
+        <div class="callout info">
+          <strong>전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED (2026-12-23):</strong> <code>FEEDBACK-PROVE-01/02/03/05</code> PASS, <code>FEEDBACK-PROVE-04</code> BLOCKED(도구 한계). 대상 리비전 <code>23fcf0d</code>, 격리 PG17 + 네이티브 <code>:0</code> Chrome 스크린샷 20장. 증거: <code>output/prove/20261223-v2-029/prove-report.md</code>. 참고: <code>FEEDBACK-PROVE-03</code>의 429 레이트 리밋 분기는 <code>settingsFlows.test.tsx</code> 자동화로만, <code>FEEDBACK-PROVE-05</code>의 저장 실패→초안·키 보존 재시도는 <code>tasksFlows.test.tsx</code> 자동화로만 커버되며 네이티브 Chrome에서 별도 유발·오류 주입은 미실행이다.
+        </div>
+        <div class="callout warn">
+          <strong>FEEDBACK-PROVE-04 BLOCKED 사유:</strong> X11 <code>xdotool</code> 한계로 네이티브 한글 IME preedit 조합 중 Enter를 직접 재현할 수 없었고, <code>screen/19-korean-saved.png</code> 및 DB <code>data_no=57</code>에서 의도 문자열 <code>한글연속입력확인</code> 중 <code>글</code> 1자가 유실되어 <code>한연속입력확인</code>으로 저장됨을 확인했다(원인 미확정, <code>xdotool</code> 전달 유실 추정). 자동화 회귀(<code>appForm</code>/<code>settingsFlows</code>/<code>tasksFlows</code> 3파일 85/85 PASS, IME 조합·숨김·비활성·inert·ref 교체·재마운트 포함)와 취소·재열기 초기화(<code>screen/20-cancel-reopen-clean.png</code>)는 보완 근거로만 분리하며 네이티브 대체 PASS로 처리하지 않는다.
+        </div>
       </section>
 
       <section class="spec-section">
@@ -200,7 +206,7 @@
               </tr>
               <tr>
                 <td>증거 경로</td>
-                <td><code>output/go-check/fe-web-dashboard-004/</code>, <code>output/review/</code>, <code>output/prove/&lt;실행일&gt;-v2-029/</code>.</td>
+                <td><code>output/go-check/fe-web-dashboard-004/</code>, <code>output/review/</code>, <code>output/prove/20261223-v2-029/prove-report.md</code>.</td>
               </tr>
               <tr>
                 <td>정지 조건</td>

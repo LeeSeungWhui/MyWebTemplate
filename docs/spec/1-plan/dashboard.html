@@ -26,7 +26,7 @@
             <a href="./v2-030.html">V2-030</a>
           </p>
         </div>
-        <span class="status-badge" data-status="review">030 완료 · 전체 QA 대기</span>
+        <span class="status-badge" data-status="review">V2-030 전체 QA PASS · V2-029 4/5(도구 한계) · V2-024~028 NOT_RUN</span>
       </div>
 
       <section class="spec-section">
@@ -79,12 +79,12 @@
               </tr>
               <tr>
                 <td>입력 검증 &amp; V2-029</td>
-                <td>업무 추가/수정 폼의 검증 순서는 <code>dataNm</code>(#task-title) → <code>statCd</code>(#task-status) → <code>amt</code>(#task-amount)다. <code>ValidationHost</code>가 첫 오류를 <code>AlertDialog</code> 하나로 안내하고 확인/Escape 후 해당 ref로 포커스를 복원한다. V2-029는 <strong>“이번 제출의 한 필드 메타 읽기” 반복만</strong> <code>getFieldError(formApi, ...)</code> 공유 코드로 줄였고 <code>getFieldError</code> 반영 완료·전체 QA 대기다. 화면은 필드명, 순서, 메시지 출처, 실제 ref, 첫 실패 중단을 그대로 유지한다.</td>
-                <td>V2-029 반영 후에도 동작·문구·순서·포커스 복원은 100% 동일하며 구현·리뷰 완료·전체 QA 대기다. 공백 금액을 오류나 <code>null</code>로 바꾸지 않는다. <a href="./v2-029.html">V2-029 계약 전체</a> 참조.</td>
+                <td>업무 추가/수정 폼의 검증 순서는 <code>dataNm</code>(#task-title) → <code>statCd</code>(#task-status) → <code>amt</code>(#task-amount)다. <code>ValidationHost</code>가 첫 오류를 <code>AlertDialog</code> 하나로 안내하고 확인/Escape 후 해당 ref로 포커스를 복원한다. V2-029는 <strong>“이번 제출의 한 필드 메타 읽기” 반복만</strong> <code>getFieldError(formApi, ...)</code> 공유 코드로 줄였고 <code>getFieldError</code> 반영 완료, 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED(도구 한계, 2026-12-23)다. 화면은 필드명, 순서, 메시지 출처, 실제 ref, 첫 실패 중단을 그대로 유지한다.</td>
+                <td>V2-029 반영 후에도 동작·문구·순서·포커스 복원은 100% 동일하며 구현 검증·리뷰 PASS, 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED(도구 한계, 2026-12-23)다. 공백 금액을 오류나 <code>null</code>로 바꾸지 않는다. <a href="./v2-029.html">V2-029 계약 전체</a> 참조.</td>
               </tr>
               <tr>
                 <td>V2-030 DTO 제거 (완료)</td>
-                <td><code>backend/dto/</code>를 삭제하고 공용 입력 경계로 전환했다. 대시보드 6개 작업의 키·상태·오류와 커밋 전 출력 검사는 유지한다. 구현 검증·리뷰 PASS·전체 QA NOT_RUN.</td>
+                <td><code>backend/dto/</code>를 삭제하고 공용 입력 경계로 전환했다. 대시보드 6개 작업의 키·상태·오류와 커밋 전 출력 검사는 유지한다. 구현 검증·리뷰 PASS, V2-030 전체 QA PASS(2026-12-23).</td>
                 <td>출력 검사 실패는 500과 롤백이다. <a href="./v2-030.html">V2-030 계약 전체</a> 참조.</td>
               </tr>
             </tbody>

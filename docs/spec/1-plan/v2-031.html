@@ -16,7 +16,7 @@
         <div>
           <h1>V2-031 · 독립 사본 비품 관리 수기 작성과 메모 추가</h1>
           <p class="page-sub">
-            단위 <code>FE-WEB-START-012</code> · 상태 <strong>구현 검증·리뷰 PASS (독립 사본, 전체 QA NOT_RUN)</strong>.
+            단위 <code>FE-WEB-START-012</code> · 상태 <strong>구현 검증·리뷰 PASS · 전체 QA 6/7 PASS · ASSET-PROVE-04 PARTIAL (2026-12-23, 독립 사본 전용·원본 제품 무수정; X11 xdotool 한글 IME 조합 도구 한계)</strong>.
             연결: <a href="./v2-029.html">V2-029</a> ·
             <a href="./v2-030.html">V2-030</a> ·
             <a href="../2-tech/shared-backend.html">공통 함수</a> ·
@@ -25,7 +25,7 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="review">구현 검증·리뷰 PASS (독립 사본, 전체 QA NOT_RUN)</span>
+        <span class="status-badge" data-status="review">전체 QA 6/7 PASS · 04 PARTIAL (도구 한계) · 독립 사본 전용; 원본 제품 무수정 · 2026-12-23</span>
       </div>
 
       <section class="spec-section">
@@ -34,7 +34,7 @@
           <strong>목표:</strong> “처음 보는 개발자가 새 업무를 화면부터 SQL까지 직접 작성하고 다음 필드를 다시 찾아 고칠 수 있는지 검증한다. 처음 여는 비용과 이후 필드 한 개의 비용을 분리한다.”
         </div>
         <div class="callout warn">
-          <strong>순서:</strong> “A: 네 입력 완성 → 지문 고정 → B: 메모 한 칸만 추가”. V2-031은 제품 본체가 아니라 “030 직후 동결본”의 <strong>독립 사본</strong>에서 Web+Backend 비품(‘비품’, 회원 전용) 기능 5개 작업을 수기로 작성한다. <code>030</code> 구현 검증·리뷰 PASS(전체 QA NOT_RUN)·독립 리뷰·사용자 확인이 선행한다. “A를 동결하기 전에 B를 작성하지 않는다.”
+          <strong>순서:</strong> “A: 네 입력 완성 → 지문 고정 → B: 메모 한 칸만 추가”. V2-031은 제품 본체가 아니라 “030 직후 동결본”의 <strong>독립 사본</strong>에서 Web+Backend 비품(‘비품’, 회원 전용) 기능 5개 작업을 수기로 작성한다. <code>030</code> 구현 검증·리뷰 PASS·전체 QA PASS(2026-12-23)·독립 리뷰·사용자 확인이 선행한다. “A를 동결하기 전에 B를 작성하지 않는다.”
         </div>
         <div class="table-wrap">
           <table>
@@ -52,7 +52,7 @@
               </tr>
               <tr>
                 <td>사전 조건</td>
-                <td>030 구현 검증·리뷰 PASS(전체 QA NOT_RUN) + 독립 리뷰 + 사용자 확인 + 최신 진입 판정. 그 다음 “030 직후 동결본”의 새 사본을 만든다. A 동결 전 B 작성 금지. 고정 픽스처: 갑 0→6행(크기 5), 을 1행, 동률, 한글, <code>%</code>·<code>_</code>, 수량 0과 9999.</td>
+                <td>030 구현 검증·리뷰 PASS·전체 QA PASS(2026-12-23) + 독립 리뷰 + 사용자 확인 + 최신 진입 판정. 그 다음 “030 직후 동결본”의 새 사본을 만든다. A 동결 전 B 작성 금지. 고정 픽스처: 갑 0→6행(크기 5), 을 1행, 동률, 한글, <code>%</code>·<code>_</code>, 수량 0과 9999.</td>
               </tr>
               <tr>
                 <td>Web 파일 (구조)</td>
@@ -232,6 +232,9 @@
             </tbody>
           </table>
         </div>
+        <div class="callout info">
+          <strong>전체 QA 6/7 PASS · ASSET-PROVE-04 PARTIAL (2026-12-23, 독립 사본 전용; 원본 제품 무수정; X11 xdotool 한글 IME 조합 도구 한계):</strong> <code>ASSET-PROVE-01/02/03/05/06/07</code> PASS, <code>ASSET-PROVE-04</code> PARTIAL(네이티브 한글 IME preedit 조합 중 Enter 미실행; <code>assetsFlows.test.tsx</code>는 목록 검색 입력의 조합 중 Enter만 자동화하며 폼 조합 가드는 공용 <code>appForm.test.tsx:228</code>으로 커버). 독립 사본 <code>d6dc2f5</code> Phase A PG17 4/4 → 동일 PG17 <code>cf37673</code> <code>0005_asset_note</code> 인플레이스 업그레이드 <code>alembic check</code> 0 drift → Phase B PG17 5/5 + 네이티브 <code>:0</code> Chrome 19장 + A→B 멱등 재생·409·500 롤백·을 격리 0. 증거: <code>output/prove/20261223-v2-031/prove-report.md</code>.
+        </div>
       </section>
 
       <section class="spec-section">
@@ -264,7 +267,7 @@
               </tr>
               <tr>
                 <td>증거 경로</td>
-                <td><code>output/go-check/fe-web-start-012/</code>, <code>output/review/</code>, <code>output/prove/&lt;실행일&gt;-v2-031/</code>.</td>
+                <td><code>output/go-check/fe-web-start-012/</code>, <code>output/review/</code>, <code>output/prove/20261223-v2-031/prove-report.md</code>.</td>
               </tr>
               <tr>
                 <td>실측 비용 분리 (독립 사본)</td>
@@ -273,7 +276,7 @@
                   <strong>별도 공용 도구 패치 (<code>d6dc2f5</code> → <code>af48a1d</code>, 사용자 승인 후 분리):</strong> 컬럼 검사기 다중 마이그레이션(<code>op.add_column</code>) 지원 4파일 <code>+326/-42</code> (<code>RELEASE 6447a177…5e83</code>, 자체 테스트 <code>378/378</code>, 호스트 9/9 동기화) — 필드 추가 비용과 분리 기록.<br/>
                   <strong>Tooling <code>af48a1d</code> → Phase B <code>33be56a</code>:</strong> 22파일 <code>+1,080/-61</code>(제품 BE 4 <code>+102/-9</code>, 공유 BE 1 <code>+2</code>, 제품 Web 6 <code>+64/-10</code>, <strong>공유 Web 0파일</strong>, 테스트 6 <code>+826/-37</code>, 게이트 5 <code>+86/-5</code>).<br/>
                   <strong>후속 마감 (<code>33be56a</code> → <code>cf37673</code>):</strong> Phase A 유래 <code>-view.tsx</code> 레이아웃 P1 + <code>test_asset_api.py</code> P2 마감 2파일 <code>+82/-44</code>.<br/>
-                  원본 제품 코드 불변(비품 도메인 0건). 로컬 보고서: <code>output/go-check/fe-web-start-012/check-report.md</code>, <code>output/go-check/fe-web-start-012/cost-summary.json</code>, <code>output/review/20261223-v2-031-fe-web-start-012-review.md</code>. 전체 QA(<code>ASSET-PROVE-01~07</code>: 승인된 격리 PG17 <code>test_asset_api.py</code> 실행, 인증 <code>:0</code> 브라우저, 호스티드 CI) <strong>NOT_RUN</strong>.
+                  원본 제품 코드 불변(비품 도메인 0건). 로컬 보고서: <code>output/go-check/fe-web-start-012/check-report.md</code>, <code>output/go-check/fe-web-start-012/cost-summary.json</code>, <code>output/review/20261223-v2-031-fe-web-start-012-review.md</code>. 전체 QA(<code>ASSET-PROVE-01~07</code>): 2026-12-23 독립 사본 전용 <strong>6/7 PASS · ASSET-PROVE-04 PARTIAL</strong>(도구 한계; <code>output/prove/20261223-v2-031/prove-report.md</code>).
                 </td>
               </tr>
               <tr>

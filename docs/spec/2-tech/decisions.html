@@ -61,7 +61,7 @@
               <tr>
                 <td>Backend 런타임</td>
                 <td>uv, Python <strong>3.15</strong> 기본(CI 매트릭스 <strong>3.14</strong>/3.15), FastAPI/Starlette 최신 보안 패치, Pydantic v2, SQLAlchemy <strong>2.1</strong> async + <code>asyncpg</code> + Alembic</td>
-                <td><code>uv sync --locked</code>. lifespan 기반 기동·종료. FastAPI/Pydantic v2는 내부 OAuth·문서용으로 남고, <code>backend/dto/</code>는 V2-030에서 제거 완료(구현 검증·리뷰 PASS, 전체 QA NOT_RUN). 입력 경계는 <code>lib/JsonPayloadRoute.py</code>의 <code>readJsonObject</code> 계열이며 입력 에코를 금지한다.</td>
+                <td><code>uv sync --locked</code>. lifespan 기반 기동·종료. FastAPI/Pydantic v2는 내부 OAuth·문서용으로 남고, <code>backend/dto/</code>는 V2-030에서 제거 완료(구현 검증·리뷰 PASS, 전체 QA PASS (2026-12-23)). 입력 경계는 <code>lib/JsonPayloadRoute.py</code>의 <code>readJsonObject</code> 계열이며 입력 에코를 금지한다.</td>
               </tr>
               <tr>
                 <td>데이터베이스</td>
@@ -174,7 +174,7 @@
               <tr><td>구 React 공통 규칙 프리셋(<code>TSTART-FE-001~050</code>, 부분 마커 허용)</td><td><code>tanstack-start-rule-preset</code>(React Common Base v1.1 <code>RC-00</code>~<code>RC-29</code> + TanStack Start Extension v1.0 <code>TS-01</code>~<code>TS-10</code>)</td><td>모든 페이지에 7개 섹션 마커 필수. <code>tanstack-start-frontend-rule-preset</code>은 Legacy.</td></tr>
               <tr><td>구 <code>{dataId}</code>/<code>status</code>/<code>title</code>/<code>amount</code>/<code>tags</code> 키</td><td>V2-027 <code>dataNo</code>/<code>dataNm</code>/<code>dataDesc</code>/<code>statCd</code>/<code>amt</code>/<code>tagJson</code>/<code>regDt</code></td><td>구 키 alias·양방향 mapper 없음. 구 정렬 <code>title_asc/desc</code>와 <code>status</code>는 422/폐기 링크 처리.</td></tr>
               <tr><td>별도 <code>docs/contracts/api-v1.openapi.json</code></td><td>백엔드 런타임/테스트가 FastAPI OpenAPI를 직접 검증</td><td>파일은 없으며 <code>docs/contracts/</code>에는 Hop 벡터 파일만 남긴다.</td></tr>
-              <tr><td>Backend Pydantic DTO</td><td>공용 입력 경계 + 명시 결과 dict</td><td>2026-12-22 결정, <a href="../1-plan/v2-030.html">V2-030</a>에서 제거 완료(구현 검증·리뷰 PASS, 전체 QA NOT_RUN).</td></tr>
+              <tr><td>Backend Pydantic DTO</td><td>공용 입력 경계 + 명시 결과 dict</td><td>2026-12-22 결정, <a href="../1-plan/v2-030.html">V2-030</a>에서 제거 완료(구현 검증·리뷰 PASS, 전체 QA PASS (2026-12-23)).</td></tr>
             </tbody>
           </table>
         </div>
@@ -215,7 +215,7 @@
               <tr><td>대체</td><td>V2-024의 “기존 Pydantic DTO는 유지한다”와 구 V2-030 비교 실험을 대체하고, 공용 입력 경계 + 명시 결과 dict로 전환했다.</td></tr>
               <tr><td>이유</td><td>사용자 결정이며 업무 코드를 라우터에서 SQL까지 한 흐름으로 읽게 한다.</td></tr>
               <tr><td>비용</td><td><code>/docs</code> 요청·응답 스키마가 사라진다. 계약 정본은 <a href="../3-api-impl/index.html">3-api-impl</a>과 HTTP 시험이 된다.</td></tr>
-              <tr><td>상태</td><td>구현 검증·리뷰 PASS · 전체 QA NOT_RUN. <code>backend/dto/</code> 8파일·89클래스·613줄 삭제, <code>response_model=</code> 0건, 컬럼 검사기 v2.0.0(당시 <code>RELEASE</code> <code>5cd8aa73…2523</code>) 저장소·호스트 바이트 일치, <code>FASTAPI-BE-011</code>은 라우터의 직접·혼합 raw 본문 읽기를 모두 거부한다. 상세: <a href="../1-plan/v2-030.html">V2-030</a>.</td></tr>
+              <tr><td>상태</td><td>구현 검증·리뷰 PASS · 전체 QA PASS (2026-12-23). <code>backend/dto/</code> 8파일·89클래스·613줄 삭제, <code>response_model=</code> 0건, 컬럼 검사기 v2.0.0(당시 <code>RELEASE</code> <code>5cd8aa73…2523</code>) 저장소·호스트 바이트 일치, <code>FASTAPI-BE-011</code>은 라우터의 직접·혼합 raw 본문 읽기를 모두 거부한다. 상세: <a href="../1-plan/v2-030.html">V2-030</a>.</td></tr>
             </tbody>
           </table>
         </div>

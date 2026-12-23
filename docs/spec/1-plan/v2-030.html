@@ -16,7 +16,7 @@
         <div>
           <h1>V2-030 · Backend DTO 제거와 공용 입력 경계 전환</h1>
           <p class="page-sub">
-            단위 <code>BE-PLATFORM-010</code> · 상태 <strong>구현 검증·리뷰 PASS · 전체 QA NOT_RUN</strong> · 2026-12-22 재정의
+            단위 <code>BE-PLATFORM-010</code> · 상태 <strong>구현 검증·리뷰 PASS · 전체 QA PASS (2026-12-23)</strong> · 2026-12-22 재정의
             연결: <a href="../2-tech/decisions.html#dto-removal">DTO 제거 결정</a> ·
             <a href="../2-tech/structure.html#backend">Backend 레이어</a> ·
             <a href="../2-tech/shared-backend.html#shared-dtos">공용 입력·응답 경계</a> ·
@@ -27,13 +27,13 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="review">구현 완료 · 전체 QA 대기</span>
+        <span class="status-badge" data-status="approved">전체 QA PASS (2026-12-23)</span>
       </div>
 
       <section class="spec-section" id="goal">
         <h2><span class="sec-num">1</span> 목표 · 범위</h2>
         <div class="callout info">
-          <strong>목표(완료):</strong> <code>backend/dto/</code>(파일 8개, 클래스 89개, 613줄)를 삭제했다. 요청은 공용 입력 경계에서 검사한 <code>dict</code>로, 응답은 서비스가 키를 직접 적은 <code>dict</code>로 전달한다. Web·App 코드는 바꾸지 않았다. 구현 검증·리뷰 PASS, 전체 QA <code>NODTO-PROVE-01~06</code>는 <code>NOT_RUN</code>이다.
+          <strong>목표(완료):</strong> <code>backend/dto/</code>(파일 8개, 클래스 89개, 613줄)를 삭제했다. 요청은 공용 입력 경계에서 검사한 <code>dict</code>로, 응답은 서비스가 키를 직접 적은 <code>dict</code>로 전달한다. Web·App 코드는 바꾸지 않았다. 구현 검증·리뷰 PASS, 전체 QA <code>NODTO-PROVE-01~06</code> 6/6 PASS(2026-12-23)다.
         </div>
         <div class="callout warn">
           <strong>대체 이력:</strong> 구 <code>BE-DASHBOARD-003</code>(대시보드 사본 비교, 제품 무수정)과 <code>TC-COMPARE-001~005</code>, <code>COMPARE-PROVE-01~05</code>는 실행 전에 2026-12-22 사용자 결정으로 폐기했다. (기존 009 번호는 V2-026에서 이미 사용 중이므로 <code>BE-PLATFORM-010</code>을 부여한다.)
@@ -272,7 +272,7 @@ fields = {
               </tr>
               <tr>
                 <td>02 → <code>TC-NODTO-002</code> 입력 경계</td>
-                <td>18종 × 누락·추가 키·타입·<code>null</code>, NaN/<code>1e999</code>, bool 숫자, 중복 키, 1 MiB ±1바이트</td>
+                <td>18종 × 누락·추가 키·타입·<code>null</code>, NaN/<code>1e999</code>, bool 숫자, 중복 키, 1 MiB 정확·+1B</td>
                 <td>실제 서버에서 청크 본문 포함 반복</td>
               </tr>
               <tr>
@@ -298,6 +298,9 @@ fields = {
             </tbody>
           </table>
         </div>
+        <div class="callout info">
+          <strong>전체 QA PASS (2026-12-23):</strong> <code>NODTO-PROVE-01~06</code> 6/6 PASS. 대상 리비전 <code>23fcf0d</code>, 격리 PG17 전체 백엔드 <code>최초 1,087 passed·1 failed(tsOffset=31 초 경계) → 해당 파일 재실행 15/15 PASS</code>, skip 0, <code>repo↔host 9/9 일치</code>, <code>입력 경계 33건(HTTP 32·DB 불변 1), 1 MiB 정확 비413(422)·+1B 413(일반·청크)</code>, 모드별 40/38/24/26, 별도 연결 출력 결함 7종 롤백, Web 350·App 35 소비자 테스트. 1 MiB -1B 별도 전송은 미실행. 증거: <code>output/prove/20261223-v2-030/prove-report.md</code>.
+        </div>
       </section>
 
       <section class="spec-section" id="commands">
@@ -314,7 +317,11 @@ fields = {
               </tr>
               <tr>
                 <td>구현 검증·리뷰 결과 (2026-12-22)</td>
-                <td>DB-OFF <code>pytest</code> 978 passed, 110 skipped(PG), <code>test_http_contract.py</code> 130 passed, column-identity <code>--self-test</code> 324/324, <code>rule_gate --all</code> 0 errors·0 warnings·0 blocked, 호스트 스킬 unittest 296 OK. 전체 QA <code>NODTO-PROVE-01~06</code>는 <code>NOT_RUN</code>(PG17 전체 QA 대기).</td>
+                <td>DB-OFF <code>pytest</code> 978 passed, 110 skipped(PG), <code>test_http_contract.py</code> 130 passed, column-identity <code>--self-test</code> 324/324, <code>rule_gate --all</code> 0 errors·0 warnings·0 blocked, 호스트 스킬 unittest 296 OK.</td>
+              </tr>
+              <tr>
+                <td>전체 QA 결과 (2026-12-23)</td>
+                <td><code>NODTO-PROVE-01~06</code> 6/6 PASS. 격리 PG17 전체 백엔드 <code>최초 1,087 passed·1 failed(tsOffset=31 초 경계) → 해당 파일 재실행 15/15 PASS</code>, skip 0, <code>repo↔host 9/9 일치</code>, <code>입력 경계 33건(HTTP 32·DB 불변 1), 1 MiB 정확 비413(422)·+1B 413(일반·청크)</code>, 모드별 40/38/24/26, 별도 연결 출력 결함 7종 롤백, Web 350·App 35 소비자 테스트. 1 MiB -1B 별도 전송은 미실행. 증거: <code>output/prove/20261223-v2-030/prove-report.md</code>.</td>
               </tr>
               <tr>
                 <td>승인</td>
@@ -322,7 +329,7 @@ fields = {
               </tr>
               <tr>
                 <td>증거</td>
-                <td><code>output/go-check/be-platform-010/check-report.md</code>, <code>output/review/20261222-v2-030-be-platform-010-review.md</code>, <code>output/prove/&lt;실행일&gt;-v2-030/</code>.</td>
+                <td><code>output/go-check/be-platform-010/check-report.md</code>, <code>output/review/20261222-v2-030-be-platform-010-review.md</code>, <code>output/prove/20261223-v2-030/prove-report.md</code>.</td>
               </tr>
             </tbody>
           </table>

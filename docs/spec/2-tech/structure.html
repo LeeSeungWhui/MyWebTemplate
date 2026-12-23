@@ -144,7 +144,7 @@
           </table>
         </div>
         <div class="callout info">
-          <strong>V2-030 적용 완료:</strong> <code>router</code>가 <code>lib/JsonPayloadRoute.py</code>의 <code>readJsonObject</code>·<code>checkKeys</code>·<code>readText</code>/<code>readInteger</code>/<code>readNumber</code>/<code>readFlag</code>/<code>readTextList</code>/<code>readOptional</code>로 입력을 검사하고 <code>service → query</code>를 거친 명시적 dict를 공통 봉투로 반환한다. <code>backend/dto/</code>는 제거됐다(구현 검증·리뷰 PASS, 전체 QA NOT_RUN). 상세: <a href="../1-plan/v2-030.html">V2-030</a> · <a href="./decisions.html#dto-removal">DTO 제거 결정</a>.
+          <strong>V2-030 적용 완료:</strong> <code>router</code>가 <code>lib/JsonPayloadRoute.py</code>의 <code>readJsonObject</code>·<code>checkKeys</code>·<code>readText</code>/<code>readInteger</code>/<code>readNumber</code>/<code>readFlag</code>/<code>readTextList</code>/<code>readOptional</code>로 입력을 검사하고 <code>service → query</code>를 거친 명시적 dict를 공통 봉투로 반환한다. <code>backend/dto/</code>는 제거됐다(구현 검증·리뷰 PASS, 전체 QA PASS (2026-12-23)). 상세: <a href="../1-plan/v2-030.html">V2-030</a> · <a href="./decisions.html#dto-removal">DTO 제거 결정</a>.
         </div>
         <ul>
           <li>세션·레이트리밋·멱등성처럼 상태를 다루는 <code>lib</code> 모듈도 이름 붙은 쿼리를 실행한다.</li>
