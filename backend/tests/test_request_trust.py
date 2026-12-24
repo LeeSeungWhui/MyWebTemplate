@@ -8,7 +8,7 @@ import pytest
 from starlette.requests import Request
 
 from lib.Middleware import resolveRequestId
-from lib.RequestTrust import canonicalHop, canonicalIp, decodeHopKey, hopSignature, resolveRequestClientIp
+from lib.RequestTrust import _verifyHop, canonicalHop, canonicalIp, decodeHopKey, hopSignature, resolveRequestClientIp
 from lib.ServiceError import ServiceError
 
 VECTORS = Path(__file__).resolve().parents[2] / "docs/contracts/hop-signature-v1-vectors.json"
@@ -54,6 +54,21 @@ def test_any_reserved_hop_header_requires_full_signature_even_on_trusted_proxy(m
     with pytest.raises(ServiceError) as caught:
         asyncio.run(resolveRequestClientIp(request("127.0.0.1", headers)))
     assert caught.value.code == "AUTH_403_FORBIDDEN"
+
+
+@pytest.mark.parametrize(("offset", "accepted"), [(-31, False), (-30, True), (30, True), (31, False)])
+def test_hop_timestamp_allows_exactly_thirty_seconds_of_skew(offset, accepted):
+    nowSec, key, nonce = 1_796_691_600, b"k" * 32, "0" * 32
+    ip, requestId = "192.0.2.10", "123e4567-e89b-42d3-a456-426614174000"
+    timestamp = nowSec + offset
+    signature = hopSignature(key, canonicalHop("public-api", "GET", "/healthz", ip, requestId, timestamp, nonce))
+    headers = [
+        (b"x-request-id", requestId.encode()), (b"x-myweb-client-ip", ip.encode()), (b"x-myweb-hop-kid", b"unit"),
+        (b"x-myweb-hop-ts", str(timestamp).encode()), (b"x-myweb-hop-nonce", nonce.encode()),
+        (b"x-myweb-hop-sig", signature.encode()),
+    ]
+    verified = _verifyHop(request("127.0.0.1", headers), nowSec, "public-api", {"unit": key})
+    assert verified == ((ip, "unit", nonce) if accepted else None)
 
 
 def test_canonical_v4_request_id_is_preserved_and_other_ids_replaced():

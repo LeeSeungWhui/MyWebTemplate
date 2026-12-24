@@ -333,7 +333,7 @@ def testLoopbackListenersUseEncryptedSessionsAndOnePgRotation(monkeypatch):
             path = PREFIX + "/login"
             forged = signed(key, path)
             forged["X-MyWeb-Hop-Sig"] = "A" * 43
-            for headers in ({}, forged, signed(key, path, aud="public-api"), signed(key, path, tsOffset=31)):
+            for headers in ({}, forged, signed(key, path, aud="public-api"), signed(key, path, tsOffset=120)):
                 expect(await private("login", {}, headers=headers), 403, "AUTH_403_FORBIDDEN")
             replay = signed(key, path)
             expect(await private("login", {}, headers=replay), 422, "AUTH_422_INVALID_INPUT")
