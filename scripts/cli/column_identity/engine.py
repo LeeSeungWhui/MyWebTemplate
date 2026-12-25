@@ -19,7 +19,7 @@ if __name__ == '__main__':
 from physical import IDENTIFIER, LINK, Unsupported, compare, schema, statements
 from service import Flow
 
-VERSION = '2.0.0'
+VERSION = '2.1.0'
 PHYSICAL = {'metadata', 'migration', 'sql'}
 SERVER = PHYSICAL | {'router', 'service'}
 CLIENTS = {'web', 'rn'}

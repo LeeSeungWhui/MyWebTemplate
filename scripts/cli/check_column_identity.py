@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 CORE = Path(__file__).resolve().parent / 'column_identity'
-RELEASE = '6447a177545b9c20083414fd5e4ad3d2c534f572735c171780d77633dfae5e83'
+RELEASE = '60ae180060ae582ecfeab8e7db20f1e8e6aefff8f4d1fbee93c656d006025f6c'
 FILES = ('consumers.cjs', 'corpus.py', 'engine.py', 'package-lock.json', 'package.json', 'physical.py',
          'requirements.txt', 'service.py')
 SQLGLOT = 'b5de6a833b62bb4ea7527ccf4313c3197b398bf17dd336b044f3930e845777fe'
@@ -97,7 +97,7 @@ def launch(root, profile, text, mode, dependencies=CORE):
         report = json.loads(result.stdout)
     except (subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
         raise ValueError('incomplete column identity execution') from exc
-    if report.get('status') not in CODES or report.get('version') != '2.0.0':
+    if report.get('status') not in CODES or report.get('version') != '2.1.0':
         raise ValueError('incompatible column identity result')
     report.update(release_sha256=RELEASE, parsers={'sqlglot': '30.23.0', '@babel/parser': '7.29.7'})
     return report

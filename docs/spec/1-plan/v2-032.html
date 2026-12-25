@@ -16,7 +16,7 @@
         <div>
           <h1>V2-032 · 백엔드 전면 정상화</h1>
           <p class="page-sub">
-            단위 U0 (계획 동결) · 상태 <strong>계획 동결 · 구현 미착수 (2026-12-25)</strong> · 기준 HEAD <code>f3275a6</code><br/>
+            단위 U1 (게이트 도구) · 상태 <strong>U1 완료 · U2 이후 미착수 (2026-12-25)</strong> · 기준 HEAD <code>f3275a6</code><br/>
             연결: <a href="../2-tech/decisions.html#v2-032">결정 D1–D13</a> ·
             <a href="../2-tech/database.html">DB/ERD 현행</a> ·
             <a href="../2-tech/shared-backend.html">공통 함수</a> ·
@@ -29,13 +29,13 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="draft">계획 동결 · U0</span>
+        <span class="status-badge" data-status="draft">U1 완료</span>
       </div>
 
       <section class="spec-section" id="goal">
         <h2><span class="sec-num">1</span> 목표 · 배경 · 범위</h2>
         <div class="callout info">
-          <strong>목표 (계획 동결):</strong> V2-032는 2026-12-24 감사에서 확인된 백엔드의 남은 구조·스키마·API·스타일 잔여물을 “무잔여(zero-remnant)”로 정상화하는 계약이다. 이 페이지는 U0 산출물이며 코드·테스트·스키마·검사기는 아직 바꾸지 않는다. U1–U11 구현은 각 유닛의 승인·게이트·독립 리뷰를 통과한 뒤에만 반영한다.
+          <strong>목표 (U1 게이트 도구 완료 · U2 이후 미착수):</strong> V2-032는 2026-12-24 감사에서 확인된 백엔드의 남은 구조·스키마·API·스타일 잔여물을 “무잔여(zero-remnant)”로 정상화하는 계약이다. 이 페이지는 U0 계약 동결과 U1 게이트 도구 반영을 기록한다. 제품 코드·테스트·스키마·공개 API는 U1까지 바꾸지 않았다. U2–U11 구현은 각 유닛의 승인·게이트·독립 리뷰를 통과한 뒤에만 반영한다.
         </div>
         <div class="callout warn">
           <strong>현행(HEAD <code>f3275a6</code>)과 목표의 구분:</strong> 현행은 공개 작업 40개, <code>T_DATA</code> 중심 업무 축(<code>dataNo</code>·<code>dataNm</code>·<code>dataDesc</code>·<code>statCd</code>·<code>amt</code>·<code>tagJson</code>·<code>regDt</code>), 데모 테이블·API·프로덕션 플래그, SQLite 지원, <code>ty-baseline.json</code>, 구 런타임 원장 스키마(<code>T_TOKEN</code>·<code>T_REQUEST_IDEMPOTENCY</code> 등)를 유지한다. 이 페이지의 Before → After 스키마·18개 경로·삭제 목록·오류 코드·파일명은 모두 <strong>V2-032 목표 계약</strong>이며 현행 구현 서술이 아니다.
@@ -84,7 +84,7 @@
               <tr><td>브리프 정정 1</td><td><code>_TP</code>·<code>_NO</code> 접미사는 허용하지 않는다. <code>_CD</code>/<code>_ID</code>를 쓴다. <code>db-naming</code> §5 어휘는 <code>_ID _CD _ST _YN _DT _YM _NM _TXT _HTML _MSG _DESC _AMT _RT _CNT SORT_NO _JSON _URL _TOKEN</code>이다.</td></tr>
               <tr><td>브리프 정정 2</td><td><code>TIMESTAMPTZ</code>는 프리셋 규칙이 아니라 이 프로젝트의 결정이다. 프리셋은 <code>_DT</code> 이름만 고정한다.</td></tr>
               <tr><td>브리프 정정 3</td><td>컬럼 검사기를 교체하지 않고 재조준(retarget)한다. 엔진과 코퍼스는 제품 중립이며 <code>scope.json</code>·authority·프로필 sha만 제품에 묶인다.</td></tr>
-              <tr><td>브리프 정정 4</td><td><code>UPDATE_DT = CURRENT_TIMESTAMP</code>는 엔진 릴리스가 필요하다. 현행 엔진은 <code>Unsupported: expected one direct write bind</code>(<code>physical.py</code>)로 거절하므로 U1에서 <code>exp.CurrentTimestamp</code>를 서버 시계 쓰기로 허용한다.</td></tr>
+              <tr><td>브리프 정정 4</td><td><code>UPDATE_DT = CURRENT_TIMESTAMP</code>를 위해 엔진 릴리스가 필요했다. 2.0.0 엔진은 <code>Unsupported: expected one direct write bind</code>(<code>physical.py</code>)로 거절했고, U1의 2.1.0은 직접 <code>UPDATE … SET 컬럼 = CURRENT_TIMESTAMP</code>만 서버 시계 쓰기로 허용한다.</td></tr>
             </tbody>
           </table>
         </div>
@@ -359,7 +359,7 @@
       <section class="spec-section" id="roadmap">
         <h2><span class="sec-num">6</span> 단계 로드맵 U0–U11</h2>
         <div class="callout warn">
-          <strong>진행 상태:</strong> U0만 계획 동결 완료다. U1–U11은 구현 착수 전이며, 각 유닛은 spec 갱신 → 코드 → 게이트 → 독립 <code>reviewer</code> → 한국어 커밋 순서를 따른다. <strong>U0–U10은 각 유닛 완료 시점에 CI green을 유지</strong>하고, <strong>U11(라이브 컷오버·squash)은 별도 승인</strong>이 있어야 실행한다.
+          <strong>진행 상태:</strong> U0·U1 완료. U2–U11은 구현 착수 전이며, 제품 코드·스키마·공개 API는 U1까지 그대로다. 각 유닛은 spec 갱신 → 코드 → 게이트 → 독립 <code>reviewer</code> → 한국어 커밋 순서를 따른다. <strong>U0–U10은 각 유닛 완료 시점에 CI green을 유지</strong>하고, <strong>U11(라이브 컷오버·squash)은 별도 승인</strong>이 있어야 실행한다.
         </div>
         <h3 id="gate-aliases">게이트 별칭 · 공통 실행 규칙</h3>
         <p class="muted">모든 명령은 저장소 루트에서 <code>source ./env.sh &amp;&amp; export TMPDIR=$HOME/.cache</code> 후 실행한다. <code>RG=/home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py</code>.</p>
@@ -374,10 +374,10 @@
               <tr><td><code>G-MAN</code></td><td><code>python3 -B scripts/cli/check_manual_api.py . &amp;&amp; python3 -B -m unittest scripts/cli/test_check_manual_api.py</code></td></tr>
               <tr><td><code>G-LINT</code></td><td><code>backend.yml:166-171</code>의 <code>ruff check</code> + <code>ty check</code> (워크플로의 cli 목록 포함)</td></tr>
               <tr><td><code>G-BE0</code></td><td><code>cd backend &amp;&amp; BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run pytest -W error::Warning</code></td></tr>
-              <tr><td><code>G-DB</code></td><td>같은 환경에서 <code>MYWEB_TEST_DB_MUTATION_APPROVED=1</code>: <code>python -m db.reset_test_schema &amp;&amp; alembic upgrade head &amp;&amp; alembic check &amp;&amp; python ../scripts/cli/seed_demo_user.py &amp;&amp; pytest -W error::Warning</code></td></tr>
+              <tr><td><code>G-DB</code></td><td><code>cd backend &amp;&amp; export BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1 &amp;&amp; uv run --locked python -m db.reset_test_schema &amp;&amp; uv run --locked alembic upgrade head &amp;&amp; uv run --locked alembic check &amp;&amp; uv run --locked python ../scripts/cli/seed_demo_user.py &amp;&amp; uv run --locked pytest -p no:cacheprovider -W error::Warning</code></td></tr>
               <tr><td><code>G-WEB</code></td><td>AGENTS.md의 <code>ui quality</code> + Web + Showcase 기준 명령</td></tr>
               <tr><td><code>G-ART</code></td><td><code>pnpm -C frontend-web --filter @myweb/web run artifact:test</code></td></tr>
-              <tr><td><code>G-APP</code></td><td><code>pnpm -C frontend-app run lint &amp;&amp; run typecheck &amp;&amp; test &amp;&amp; exec expo export --platform all</code></td></tr>
+              <tr><td><code>G-APP</code></td><td><code>pnpm -C frontend-app run lint &amp;&amp; pnpm -C frontend-app run typecheck &amp;&amp; pnpm -C frontend-app test &amp;&amp; pnpm -C frontend-app exec expo export --platform all</code></td></tr>
               <tr><td><code>G-CLI</code></td><td><code>python3 -B -m unittest scripts/cli/test_{check_ui_artifact,project,local_dev}.py</code></td></tr>
               <tr><td><code>G-SPEC</code></td><td><code>publish_spec.py --source docs/spec --slug mywebtemplate --dry-run</code></td></tr>
               <tr><td><code>G-HOST</code></td><td>호스트 스킬 스위트: <code>unittest discover</code>, <code>run_fixture_checks.py</code>, <code>node --test</code></td></tr>
@@ -391,7 +391,7 @@
             </thead>
             <tbody>
               <tr><td><strong>U0</strong> (완료)</td><td>계약 동결 — 문서만. 이 페이지, <code>_shared/nav.js</code>, <code>index.html</code>, <code>roadmap-ops.html</code>, <code>2-tech/decisions.html</code>, <code>docs/hwi-work-profile.md</code>. 게이트: G-SPEC, G-RULE. CI green.</td></tr>
-              <tr><td><strong>U1</strong></td><td>게이트 도구 — 호스트 FastAPI 경로 깊이 검출 제거(D12)와 검사기 <strong>2.1.0</strong>(<code>exp.CurrentTimestamp</code> 서버 시계 쓰기 허용·authority 검증·버전/scope/profile sha 갱신, 저장소·호스트 바이트 일치). 게이트: G-HOST, G-COL, G-RULE. CI green(저장소·호스트 동시 전환).</td></tr>
+              <tr><td><strong>U1</strong> (완료)</td><td>게이트 도구 — 호스트 FastAPI 경로 깊이 검출 제거(D12)와 검사기 <strong>2.1.0</strong>(<code>RELEASE</code> <code>60ae1800…5f6c</code>, <code>exp.CurrentTimestamp</code> 서버 시계 쓰기 허용·authority 검증·버전/scope/profile sha 갱신). 실측: 자기시험 388/388, 제품 <code>--all</code> pass(39파일·0 findings), 호스트 unittest 298 OK·fixture 82 OK·node 389 pass, 저장소↔호스트 9/9 바이트 일치. 게이트: G-HOST, G-COL, G-RULE, G-SPEC. hosted CI는 푸시 후 확인(저장소·호스트 동시 전환).</td></tr>
               <tr><td><strong>U2</strong></td><td>소비자 없는 API 삭제 + <code>0004_drop_demo_tables</code>: Sample/Transaction 라우터·서비스·SQL·테스트·플래그·<code>gunicorn</code> 제거, 레거시 410·별칭 제거, 라우터 파일당 단일 <code>APIRouter</code>. OpenAPI 공개·헬스 경로 수가 정확히 18인지 단언. 게이트: G-RULE, G-COL, G-MAN, G-LINT, G-BE0, G-DB, G-CLI, G-WEB, G-SPEC. CI green.</td></tr>
               <tr><td><strong>U3</strong></td><td>단일 오류·Origin 규칙: <code>ServiceError</code> 레지스트리·ko/en 카탈로그·단일 응답 빌더, 레이트리밋 refund/keep, 인증 버전 DB 조회 실패 503, <code>lib/OriginPolicy.py</code>, Hop <code>verifyRequestHop</code>/<code>consumeHopNonce</code> 분리. 게이트: G-RULE, G-LINT, G-BE0, G-DB, G-WEB, G-ART, G-APP, G-SPEC. CI green.</td></tr>
               <tr><td><strong>U4</strong></td><td>단일 트랜잭션 규칙: 서비스 <code>@transaction()</code>·<code>runIdempotentWrite</code>(<code>accept()</code>는 신규·재생 결과 모두 트랜잭션 내부 실행), DB 이름 문자열·다중 DB·재시도·<code>timeoutMs</code>·<code>Savepoint</code>·<code>runInTransaction</code>·<code>transactionDefault</code>·<code>dashboardWriteScope</code>/<code>WriteScope</code>/<code>dashboardScope</code> 제거, <code>transactionScope</code>를 <code>Database.py</code>로 이동. 게이트: G-RULE, G-COL, G-LINT, G-BE0, G-DB, G-MAN, G-SPEC. CI green.</td></tr>

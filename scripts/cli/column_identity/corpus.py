@@ -207,6 +207,14 @@ WEB_FILE = 'web/Editor.tsx'
 RN_FILE = 'native/Screen.tsx'
 SOURCES = {'backend/db/metadata.py': META, 'backend/db/initial.py': MIGRATION, SQL_FILE: SQL,
            SERVICE_FILE: SERVICE, ROUTER_FILE: ROUTER, WEB_FILE: WEB, RN_FILE: RN, **OTHER}
+# The same owner, whose update also stamps the row from the database clock.
+STAMPED = {
+    'backend/db/metadata.py': META.replace('Column("data_no", Integer))',
+                                           'Column("data_no", Integer), Column("update_dt", DateTime))'),
+    BASE_FILE: MIGRATION.replace('sa.Column("data_no", sa.Integer))',
+                                 'sa.Column("data_no", sa.Integer), sa.Column("update_dt", sa.DateTime))'),
+    SQL_FILE: SQL.replace('ELSE AMT END\n', 'ELSE AMT END\n     , UPDATE_DT = CURRENT_TIMESTAMP\n'),
+}
 PROFILE = '''---
 id: identity-example
 rule_presets: [db-naming-rule-preset, fastapi-backend-rule-preset]
@@ -224,6 +232,17 @@ column_identity_sha256: %s
 '''
 
 
+# Scope and source digests of each unchanged control.
+PINNED = {
+    'normal': ('5d7af50ae710dcf3f40665d14473544033bb7d0e6da5dc051d6ecdaaf98ffd97',
+               '567938be9b66a41b1a5b096d6853af09ba9d441136817d89449eb57c8bf5d42d'),
+    'ordered': ('df8a5f5b9d3edbf11e5f48ce399d54f3a6c78f4df63980a1c492ff6f61a50a42',
+                'b698906a0deaa7982c47371e9f6c673d8d1881ed82f3aa98a53ffd95177a1899'),
+    'stamped': ('3fa6fe55a5b5c683d1cdcd8164ee739afa6879ecd4f251a8909cc07348fbb711',
+                '5d23f1e74ba97287b14d9db280a734ca06106fe3d5d6c417dc3f846199a44b16'),
+}
+
+
 def put(root, name, text):
     path = root / name
     path.parent.mkdir(exist_ok=True, parents=True)
@@ -231,8 +250,8 @@ def put(root, name, text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def materialize(root, ordered=False):
-    files = {**SOURCES, **ORDERED} if ordered else SOURCES
+def materialize(root, ordered=False, stamped=False):
+    files = {**SOURCES, **(ORDERED if ordered else {}), **(STAMPED if stamped else {})}
     for name, text in files.items():
         put(root, name, text)
     (root / 'backend/lib').mkdir(exist_ok=True)
@@ -267,7 +286,7 @@ def materialize(root, ordered=False):
                 pins.append([name, put(root, Path(SCOPE).parent / name, files[path])])
             refs[role] = pins if isinstance(source, list) else pins[0]
         owner['authority'] = refs
-    digest = put(root, SCOPE, json.dumps({'version': '2.0.0', 'dialect': 'postgresql', 'owners': [first, second]}, indent=2))
+    digest = put(root, SCOPE, json.dumps({'version': '2.1.0', 'dialect': 'postgresql', 'owners': [first, second]}, indent=2))
     put(root, 'docs/hwi-work-profile.md', PROFILE % digest)
     return digest
 
@@ -559,6 +578,45 @@ def ordered_cases(engine, report, run):
                                 'changed': ['backend/db/metadata.py'], 'matched': matched})
         if not matched:
             report['blocked'].append(f'04-ordered-metadata-{label}: expected refusal not observed')
+
+
+def clock_cases(run):
+    """A reviewed database clock stays a database clock, in one spelling."""
+    stamped = STAMPED[SQL_FILE]
+    clock = 'UPDATE_DT = CURRENT_TIMESTAMP'
+
+    def lost(actual, line):
+        reported = {
+            'rule_id': 'DB-NAME-006', 'owner': 'T_LEDGER', 'operation': 'update', 'statement': 'ledger.update',
+            'direction': 'write', 'column': 'UPDATE_DT', 'stage': 'clock', 'expected': 'CURRENT_TIMESTAMP',
+            'actual': actual, 'file': SQL_FILE, 'line': line, 'candidates': [],
+            'origin': 'scripts/cli/column_identity/authority/ledger.sql.source:14',
+        }
+        return lambda rows: [row for row in rows if row['stage'] == 'clock'] == [reported]
+
+    run('01-clock', stamped=True, status='pass')
+    run('02-clock-removed', [(SQL_FILE, SQL)], stamped=True, changed=True, inspect=lost('<missing>', 11))
+    # Every layer agrees on the request value. The reviewed clock is still gone.
+    run('02-clock-request', [
+        (SQL_FILE, stamped.replace(clock, 'UPDATE_DT = :updateDt')),
+        (SERVICE_FILE, SERVICE.replace('"setAmt": "amt" in payload,',
+                                       '"updateDt": payload["updateDt"], "setAmt": "amt" in payload,')),
+        (ROUTER_FILE, ROUTER.replace('required=(), optional=("amt",)', 'required=("updateDt",), optional=("amt",)')
+                            .replace('changes = {"amt"', 'changes = {"updateDt": readText(payload["updateDt"]), "amt"')),
+    ], stamped=True, changed=True, inspect=lost('updateDt', 14))
+    run('02-clock-guarded', [(SQL_FILE, stamped.replace(
+        clock, 'UPDATE_DT = CASE WHEN :setUpdateDt THEN :updateDt ELSE UPDATE_DT END'))], stamped=True,
+        inspect=lambda rows: [r['actual'] for r in rows if r['stage'] == 'clock'] == ['setUpdateDt', 'updateDt'])
+    run('02-clock-replaces-bind', [(SQL_FILE, stamped.replace('CASE WHEN :setAmt THEN :amt ELSE AMT END', 'CURRENT_TIMESTAMP'))],
+        stamped=True, inspect=lambda rows: [(r['column'], r['expected'], r['actual'], r['line'])
+                                            for r in rows if r['stage'] == 'clock'] == [('AMT', 'amt', 'CURRENT_TIMESTAMP', 13)])
+    run('04-clock-unreviewed', [(SQL_FILE, stamped.replace(clock, clock + ', DATA_NM = CURRENT_TIMESTAMP'))], stamped=True,
+        status='blocked', one_block=SQL_FILE + ':14: unreviewed server clock')
+    for label, value in [('now', 'NOW()'), ('precision', 'CURRENT_TIMESTAMP(3)'),
+                         ('cast', 'CAST(CURRENT_TIMESTAMP AS TIMESTAMPTZ)'),
+                         ('case', 'CASE WHEN :setAmt THEN CURRENT_TIMESTAMP ELSE UPDATE_DT END')]:
+        run('04-clock-' + label, [(SQL_FILE, stamped.replace('CURRENT_TIMESTAMP', value))], stamped=True, status='blocked',
+            one_block=SQL_FILE + ':11: expected one direct write bind')
 
 
 def downstream_rename():
@@ -934,16 +992,13 @@ def exercise(engine, parser, root, request):
         return report
 
     def run(label, updates=(), *, status='fail', expected=None, changed=False, missing_parser=False,
-            require_hits=(), forbidden=(), repeated=None, inspect=None, one_block=None, ordered=False):
+            require_hits=(), forbidden=(), repeated=None, inspect=None, one_block=None, ordered=False,
+            stamped=False):
         with tempfile.TemporaryDirectory(prefix='identity-') as directory:
             work = Path(directory)
-            digest = materialize(work, ordered)
+            digest = materialize(work, ordered, stamped)
             before = {p: engine.sha((work / p).read_bytes()) for p in {**SOURCES, **(ORDERED if ordered else {})}}
-            if (digest, engine.fingerprint(before)) != (
-                    ('d1cd28e606e442368275639a28c45c43b302e07bf0cb11b2dde34fce7d15d1c4',
-                     'b698906a0deaa7982c47371e9f6c673d8d1881ed82f3aa98a53ffd95177a1899') if ordered else
-                    ('6988c75bfbe3899f66f040466abda138eeb54120d24df1fc9a17f94b8b52ff94',
-                     '567938be9b66a41b1a5b096d6853af09ba9d441136817d89449eb57c8bf5d42d')):
+            if (digest, engine.fingerprint(before)) != PINNED['stamped' if stamped else 'ordered' if ordered else 'normal']:
                 report['blocked'].append('normal control digest mismatch')
                 return
             for name, new in updates:
@@ -1082,6 +1137,7 @@ def exercise(engine, parser, root, request):
         else:
             report['blocked'].append(label + ': retired scope accepted')
     ordered_cases(engine, report, run)
+    clock_cases(run)
     return_cases(run)
     report['status'] = 'blocked' if report['blocked'] else 'pass'
     return report

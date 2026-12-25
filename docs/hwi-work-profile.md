@@ -7,12 +7,12 @@ project_root: /data/workspace/My/MyWebTemplate
 docs_base: docs
 status: active
 owner: hwi
-updated_at: 2026-12-23
+updated_at: 2026-12-25
 vcs_adapter: git
 db_naming_sql_dialect: postgresql
 column_identity_mode: diagnostic
 column_identity_scope: scripts/cli/column_identity/scope.json
-column_identity_sha256: 1e638293cee2b7acfd0262953772cc3e1c45784440a17cb0e987b33a1a1f8ce3
+column_identity_sha256: 54d63ac5d2f15b2c186cf0329b5a3591422dad8550935ab1cb651633038bee49
 source_roots:
   - frontend-web
   - backend
@@ -134,9 +134,9 @@ approval_required_for:
 - 028~029는 Web의 입력 선택과 오류 표시 연결만 정리한다. 세 가지 Api 호출, 비공개 등록, 입력 전용 Zod, 필드별 문구·순서·ref, Alert 종료 후 포커스와 주석은 유지한다. 030은 [V2-030 계약](spec/1-plan/v2-030.html)대로 `backend/dto/`와 `response_model`을 제거하고 공용 입력 경계로 바꾼다. 컬럼 검사기 2.0.0과 제품 전환은 한 번에 반영하며 공개 키·경로·상태와 Web·App 코드는 바꾸지 않는다. 031은 030 직후의 별도 Web·Backend 사본에서만 새 업무를 직접 작성한다. 공용·제품 채택에는 별도 결정이 필요하다.
 
 <a id="v2-032-target"></a>
-### V2-032 백엔드 전면 정상화 목표 계약 (계획 동결 U0, 구현 미착수)
+### V2-032 백엔드 전면 정상화 목표 계약 (U1 게이트 도구 반영, U2 이후 미착수)
 
-[V2-032 계약](spec/1-plan/v2-032.html)은 2026-12-24 감사에 따른 향후 전환 목표다. 현행 HEAD(`f3275a6`)의 `T_DATA`·`dataNo` 공개 계약, `column_identity_sha256`, 활성 프리셋과 컬럼 검사기 규칙은 그대로 유지한다. U1~U10 구현 전까지 이 절은 실행 규칙이 아니며, 실제 전환은 [V2-032 단계 로드맵](spec/1-plan/v2-032.html#roadmap)의 각 유닛 승인과 함께 해당 절·프로필·검사기를 같은 변경에서 갱신한다. `TASK` 소유 축(D1), 40→18 공개 작업(D2), 서비스 `@transaction()` 커밋-전 검증(D3–D4), 단일 `ServiceError`(D5), `lib/OriginPolicy.py`(D6), SQLite 제거(D7), 전방 마이그레이션 `0004`–`0007`(D8), `INSERT_DT`/`UPDATE_DT` 정책(D9), `JsonPayloadRoute.py` 이름 유지(D10), 인증 프로토콜 경계(D11), 경로 깊이 검사기 제거(D12), `test`+camelCase(D13)가 목표 결정이다.
+[V2-032 계약](spec/1-plan/v2-032.html)은 2026-12-24 감사에 따른 향후 전환 목표다. 현행 `T_DATA`·`dataNo` 공개 계약과 활성 프리셋은 그대로 유지한다. U1은 컬럼 검사기 2.1.0과 그 `column_identity_sha256`, 호스트 FastAPI 경로 깊이 검출 제거만 반영했다. U2~U10 구현 전까지 이 절은 실행 규칙이 아니며, 실제 전환은 [V2-032 단계 로드맵](spec/1-plan/v2-032.html#roadmap)의 각 유닛 승인과 함께 해당 절·프로필·검사기를 같은 변경에서 갱신한다. `TASK` 소유 축(D1), 40→18 공개 작업(D2), 서비스 `@transaction()` 커밋-전 검증(D3–D4), 단일 `ServiceError`(D5), `lib/OriginPolicy.py`(D6), SQLite 제거(D7), 전방 마이그레이션 `0004`–`0007`(D8), `INSERT_DT`/`UPDATE_DT` 정책(D9), `JsonPayloadRoute.py` 이름 유지(D10), 인증 프로토콜 경계(D11), 경로 깊이 검사기 제거(D12), `test`+camelCase(D13)가 목표 결정이다.
 
 <a id="retirement"></a>
 ### V2-024 · 기존 계약을 유지한 생성기 폐기 (2026-12-16)

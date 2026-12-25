@@ -14,6 +14,7 @@ from sqlglot.errors import SqlglotError
 PROJECTION = 'DB-NAME-005'
 LINK = 'DB-NAME-006'
 API = 'FASTAPI-BE-046'
+CLOCK = 'CURRENT_TIMESTAMP'
 IDENTIFIER = re.compile(r'[a-zA-Z][a-zA-Z0-9_]*')
 # Index, constraint and comment calls cannot change which columns a table has.
 TABLE_CALLS = {'add_column', 'alter_column', 'batch_alter_table', 'create_table', 'drop_column', 'drop_table',
@@ -188,7 +189,7 @@ class Edge:
 
     @property
     def direction(self):
-        return 'read' if self.role == 'projection' else 'write' if self.role in ('write', 'guard') else 'predicate'
+        return 'read' if self.role == 'projection' else 'write' if self.role in ('write', 'guard', 'clock') else 'predicate'
 
     @property
     def origin(self):
@@ -204,6 +205,7 @@ class Statement:
     derived: set[str] = field(default_factory=set)
     controls: dict[str, int] = field(default_factory=dict)
     inverted: set[str] = field(default_factory=set)
+    clocks: dict[str, Edge] = field(default_factory=dict)
 
     def of(self, *roles):
         return [edge for edge in self.edges if edge.role in roles]
@@ -326,6 +328,11 @@ def _extract(tree, sql, stmt, file, offset, table, columns):
             if not isinstance(assignment, exp.EQ) or not isinstance(assignment.this, exp.Column):
                 raise Unsupported('unsupported SET target')
             value = assignment.expression
+            # NOW(), CURRENT_TIMESTAMP() and a precision build the same node, with a position or argument.
+            if isinstance(value, exp.CurrentTimestamp) and not value.args and not value.meta:
+                col = identifier(assignment.this.this)
+                stmt.clocks[col] = Edge(col, 'clock', CLOCK, offset + _location(assignment.this, 1), file, stmt.name)
+                continue
             if isinstance(value, exp.Case):
                 arms = value.args['ifs']
                 default = value.args.get('default')
@@ -376,6 +383,10 @@ def compare(audit, original, candidate, file):
         for edge in old.edges:
             targets[edge.role, edge.column].append(edge)
         for edge in new.edges:
+            clock = old.clocks.get(edge.column)
+            if clock and edge.direction == 'write':
+                audit.error(LINK, 'clock', CLOCK, edge.actual, file, edge.line, clock)
+                continue
             bucket = targets[edge.role, edge.column]
             source = bucket.pop(0) if bucket else edge
             if edge.role == 'retained':
@@ -388,6 +399,14 @@ def compare(audit, original, candidate, file):
             if edge.role != 'retained' and edge.expected != edge.actual:
                 rule = PROJECTION if edge.role == 'projection' else LINK
                 audit.error(rule, edge.role, edge.expected, edge.actual, file, edge.line, source)
+        for column, clock in new.clocks.items():
+            if targets['write', column]:
+                audit.error(LINK, 'clock', camel(column), CLOCK, file, clock.line, targets['write', column].pop(0))
+            elif column not in old.clocks:
+                audit.block(file, clock.line, 'unreviewed server clock')
+        written = new.clocks.keys() | {edge.column for edge in new.edges if edge.direction == 'write'}
+        for column in old.clocks.keys() - written:
+            audit.error(LINK, 'clock', CLOCK, '<missing>', file, new.line, old.clocks[column])
         for missing in targets.values():
             for edge in missing:
                 audit.error(PROJECTION if edge.role == 'projection' else LINK, edge.role,
