@@ -26,28 +26,6 @@ def normalizeUserNm(rawValue: Any) -> str:
     return value
 
 
-def normalizeNotifyValue(rawValue: Any) -> bool:
-    """
-    설명: 알림 설정값을 bool로 정규화. 호출 맥락의 제약을 기준으로 동작 기준 확정
-    처리 규칙: bool은 그대로 사용하고 None/빈문자열은 False로 간주
-    갱신일: 2026-02-22
-    """
-    if isinstance(rawValue, bool):
-        return rawValue
-    if rawValue in (None, ""):
-        return False
-    raise ServiceError("AUTH_422_INVALID_INPUT")
-
-
-def toDbNotifyValue(value: bool) -> int:
-    """
-    설명: profile notify bool 값을 DB 저장용 0/1 정수로 변환
-    반환값: True면 1, False면 0
-    갱신일: 2026-06-22
-    """
-    return 1 if bool(value) else 0
-
-
 def ensureUserId(user: Any) -> str:
     """
     설명: 인증 주체에서 USER_ID(sub) 추출
@@ -60,104 +38,52 @@ def ensureUserId(user: Any) -> str:
     return userId.strip()
 
 
-def convertProfileRow(row: dict[str, Any]) -> dict[str, Any]:
+def checkProfileRow(row: dict[str, Any]) -> dict[str, Any]:
     """
-    설명: 조회한 프로필을 공개 키 8개로 명시해 변환
-    실패 동작: 열 누락·추가는 값을 담지 않은 출력 오류(500)
-    갱신일: 2026-12-22
+    설명: 공개할 프로필 한 건의 정확한 키와 타입을 검사. 수정 결과는 커밋 전에 검사한다
+    실패 동작: 값을 담지 않은 ValueError
+    갱신일: 2026-12-25
     """
-    result = {
-        "userNo": row["userNo"],
-        "userId": row["userId"],
-        "userNm": row["userNm"],
-        "userEml": row["userEml"],
-        "roleCd": row["roleCd"],
-        "notifyEmail": bool(row["notifyEmail"]),
-        "notifySms": bool(row["notifySms"]),
-        "notifyPush": bool(row["notifyPush"]),
-    }
-    if len(row) != len(result):
+    if row.keys() != {"userId", "userNm", "emailTxt", "roleCd", "emailNotifyYn", "smsNotifyYn", "pushNotifyYn"}:
+        raise ValueError("Invalid profile keys")
+    if (
+        not all(isinstance(row[key], str) for key in ("userId", "userNm", "emailTxt", "roleCd"))
+        or not all(isinstance(row[key], bool) for key in ("emailNotifyYn", "smsNotifyYn", "pushNotifyYn"))
+    ):
         raise ValueError("Invalid profile row")
-    return result
-
-
-def buildProfileUpdatePayload(
-    userId: str,
-    payload: dict[str, Any],
-) -> dict[str, Any]:
-    """
-    설명: 프로필 수정 payload를 T_USER 업데이트 바인딩 값으로 정규화
-    반환값: userNm/userId/notify* DB 바인딩 dict
-    갱신일: 2026-06-22
-    """
-    hasNotifyEmail = "notifyEmail" in payload
-    hasNotifySms = "notifySms" in payload
-    hasNotifyPush = "notifyPush" in payload
-    return {
-        "userNm": normalizeUserNm(payload.get("userNm")) if "userNm" in payload else None,
-        "userId": userId,
-        "setNotifyEmail": hasNotifyEmail,
-        "notifyEmail": toDbNotifyValue(normalizeNotifyValue(payload.get("notifyEmail"))) if hasNotifyEmail else None,
-        "setNotifySms": hasNotifySms,
-        "notifySms": toDbNotifyValue(normalizeNotifyValue(payload.get("notifySms"))) if hasNotifySms else None,
-        "setNotifyPush": hasNotifyPush,
-        "notifyPush": toDbNotifyValue(normalizeNotifyValue(payload.get("notifyPush"))) if hasNotifyPush else None,
-    }
+    return row
 
 
 async def getMyProfile(user: Any) -> dict[str, Any]:
     """
-    설명: 현재 인증 사용자 프로필을 조회. 호출 맥락의 제약을 기준으로 동작 기준 확정
-    반환값: DB 프로필(camelCase) + notify 상태가 병합된 dict
-    갱신일: 2026-02-22
+    설명: 인증 사용자의 프로필과 알림 설정을 조회
+    실패 동작: 계정이 없으면 AUTH_404_USER_NOT_FOUND
+    갱신일: 2026-12-25
     """
-    userId = ensureUserId(user)
-    db = DB.requireManager()
-    row = await db.fetchOneQuery("profile.me", {"userId": userId})
-    if not row:
+    row = await DB.requireManager().fetchOneQuery("profile.me", {"userId": ensureUserId(user)})
+    if row is None:
         raise ServiceError("AUTH_404_USER_NOT_FOUND")
-    return convertProfileRow(row)
+    return checkProfileRow(row)
 
 
 @transaction()
-async def updateMyProfile(user: Any, payload: dict[str, Any]) -> dict[str, Any]:
+async def updateMyProfile(user: Any, changes: dict[str, Any]) -> dict[str, Any]:
     """
-    설명: 현재 인증 사용자 프로필 수정
-    처리 규칙: userNm 또는 notify 필드 중 최소 1개가 있어야 하며, 저장 후 최신 프로필을 재조회해 반환
-    갱신일: 2026-02-22
+    설명: 전달한 이름·알림 설정만 한 문장으로 바꾸고 저장된 행을 그대로 반환
+    처리 규칙: 생략한 항목은 None으로 바인딩해 기존 값을 유지한다
+    실패 동작: 바꿀 항목이 없거나 이름이 잘못되면 AUTH_422_INVALID_INPUT, 계정이 없으면 AUTH_404_USER_NOT_FOUND
+    갱신일: 2026-12-25
     """
-    if not isinstance(payload, dict):
-        raise ServiceError("AUTH_422_INVALID_INPUT")
     userId = ensureUserId(user)
-    db = DB.requireManager()
-    hasUserNm = "userNm" in payload
-    hasNotify = any(key in payload for key in ("notifyEmail", "notifySms", "notifyPush"))
-    if not hasUserNm and not hasNotify:
+    if not changes:
         raise ServiceError("AUTH_422_INVALID_INPUT")
-
-    updatePayload = buildProfileUpdatePayload(userId, payload)
-    if hasUserNm:
-        await db.executeQuery(
-            "profile.updateMe",
-            {
-                "userNm": updatePayload["userNm"],
-                "userId": userId,
-            },
-        )
-    if hasNotify:
-        await db.executeQuery(
-            "profile.updateNotify",
-            {
-                "notifyEmail": updatePayload["notifyEmail"],
-                "notifySms": updatePayload["notifySms"],
-                "notifyPush": updatePayload["notifyPush"],
-                "setNotifyEmail": updatePayload["setNotifyEmail"],
-                "setNotifySms": updatePayload["setNotifySms"],
-                "setNotifyPush": updatePayload["setNotifyPush"],
-                "userId": userId,
-            },
-        )
-    updated = await db.fetchOneQuery("profile.me", {"userId": userId})
-    if not updated:
+    row = await DB.requireManager().fetchOneQuery("profile.updateMe", {
+        "userId": userId,
+        "userNm": normalizeUserNm(changes["userNm"]) if "userNm" in changes else None,
+        "emailNotifyYn": changes.get("emailNotifyYn"),
+        "smsNotifyYn": changes.get("smsNotifyYn"),
+        "pushNotifyYn": changes.get("pushNotifyYn"),
+    })
+    if row is None:
         raise ServiceError("AUTH_404_USER_NOT_FOUND")
-    return convertProfileRow(updated)
+    return checkProfileRow(row)

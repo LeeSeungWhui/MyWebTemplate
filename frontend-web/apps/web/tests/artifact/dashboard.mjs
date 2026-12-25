@@ -303,7 +303,7 @@ async function verifySettings(tls, page, cookie, phase) {
   const profile = await api(tls, profileApi, cookie);
   const { result } = await profile.json();
   check(
-    profile.status === 200 && result.userNm === '변경된 프로필' && result.notifyEmail === enabled,
+    profile.status === 200 && result.userNm === '변경된 프로필' && result.emailNotifyYn === enabled,
     'profile trim and notifications persist independently',
   );
   return {

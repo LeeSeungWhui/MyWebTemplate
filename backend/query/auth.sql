@@ -1,22 +1,21 @@
 -- name: auth.userByUsername
-SELECT USER_NO AS "userNo"
-     , USER_ID AS "userId"
-     , USER_PW AS "userPw"
+SELECT USER_ID AS "userId"
+     , PASSWORD_HASH_TXT AS "passwordHashTxt"
      , USER_NM AS "userNm"
-     , USER_EML AS "userEml"
+     , EMAIL_TXT AS "emailTxt"
      , ROLE_CD AS "roleCd"
-     , AUTH_VERSION AS "authVersion"
+     , AUTH_VERSION_CNT AS "authVersionCnt"
   FROM T_USER
  WHERE USER_ID = :u;
 
 -- name: auth.userAuthVersion
-SELECT AUTH_VERSION AS "authVersion"
+SELECT AUTH_VERSION_CNT AS "authVersionCnt"
   FROM T_USER
  WHERE USER_ID = :userId;
 
 -- name: auth.userForPasswordReset
 SELECT USER_ID AS "userId"
-     , USER_EML AS "userEml"
+     , EMAIL_TXT AS "emailTxt"
   FROM T_USER
  WHERE USER_ID = :email
  FOR UPDATE;
@@ -29,7 +28,7 @@ SELECT USER_ID AS "userId"
 
 -- name: auth.userForPasswordChange
 SELECT USER_ID AS "userId"
-     , USER_PW AS "userPw"
+     , PASSWORD_HASH_TXT AS "passwordHashTxt"
   FROM T_USER
  WHERE USER_ID = :userId
  FOR UPDATE;
@@ -37,15 +36,15 @@ SELECT USER_ID AS "userId"
 -- name: auth.insertUser
 INSERT INTO T_USER
      ( USER_ID
-     , USER_PW
+     , PASSWORD_HASH_TXT
      , USER_NM
-     , USER_EML
+     , EMAIL_TXT
      , ROLE_CD
      )
 VALUES ( :userId
-       , :userPw
+       , :passwordHashTxt
        , :userNm
-       , :userEml
+       , :emailTxt
        , :roleCd
        );
 
@@ -85,17 +84,19 @@ SELECT USER_ID AS "userId"
 
 -- name: auth.updatePasswordAndAuthVersion
 UPDATE T_USER
-   SET USER_PW = :userPw
-     , AUTH_VERSION = AUTH_VERSION + 1
+   SET PASSWORD_HASH_TXT = :passwordHashTxt
+     , AUTH_VERSION_CNT = AUTH_VERSION_CNT + 1
+     , UPDATE_DT = CURRENT_TIMESTAMP
  WHERE USER_ID = :userId
-RETURNING AUTH_VERSION AS "authVersion";
+RETURNING AUTH_VERSION_CNT AS "authVersionCnt";
 
 -- name: auth.updateUserSeed
 UPDATE T_USER
-   SET USER_PW = :userPw
+   SET PASSWORD_HASH_TXT = :passwordHashTxt
      , USER_NM = :userNm
-     , USER_EML = :userEml
+     , EMAIL_TXT = :emailTxt
      , ROLE_CD = :roleCd
+     , UPDATE_DT = CURRENT_TIMESTAMP
  WHERE USER_ID = :userId;
 
 -- name: auth.deleteExpiredTokenRevocations

@@ -42,8 +42,8 @@ export function Settings({
           <Panel>
             <Copy kind="heading">프로필</Copy>
             <Copy tone="muted">아이디 · {data.userId}</Copy>
-            <Copy tone="muted">이메일 · {data.userEml ?? '미등록'}</Copy>
-            <Copy tone="muted">권한 · {data.roleCd ?? '미지정'}</Copy>
+            <Copy tone="muted">이메일 · {data.emailTxt}</Copy>
+            <Copy tone="muted">권한 · {data.roleCd}</Copy>
             <Field
               label="이름"
               inputRef={nameRef}
@@ -75,7 +75,7 @@ export function Settings({
           </Panel>
           <Panel>
             <Copy kind="heading">알림 설정</Copy>
-            {(['notifyEmail', 'notifySms', 'notifyPush'] as const).map((key, index) => (
+            {(['emailNotifyYn', 'smsNotifyYn', 'pushNotifyYn'] as const).map((key, index) => (
               <Toggle
                 key={key}
                 label={['이메일 수신', '문자 수신', '푸시 수신'][index] ?? key}

@@ -339,7 +339,7 @@ async def readCurrentAuthVersion(username: str) -> int | None:
     갱신일: 2026-12-25
     """
     row = await DB.requireManager().fetchOneQuery("auth.userAuthVersion", {"userId": username})
-    return row["authVersion"] if row else None
+    return row["authVersionCnt"] if row else None
 
 
 def bindAuthUsernameToRequestState(request: Request, username: str | None) -> None:

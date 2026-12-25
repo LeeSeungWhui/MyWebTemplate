@@ -5,6 +5,7 @@ SQL files spell identifiers in uppercase; PostgreSQL stores them in lowercase.
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CHAR,
     Column,
     DateTime,
@@ -15,6 +16,7 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    false,
     func,
     text,
 )
@@ -25,16 +27,17 @@ metadata = MetaData()
 user = Table(
     "t_user",
     metadata,
-    Column("user_no", BigInteger, primary_key=True),
-    Column("user_id", Text, nullable=False, unique=True),
-    Column("user_pw", Text, nullable=False),
-    Column("user_nm", Text),
-    Column("user_eml", Text),
-    Column("role_cd", Text),
-    Column("notify_email", Integer, nullable=False, server_default=text("0")),
-    Column("notify_sms", Integer, nullable=False, server_default=text("0")),
-    Column("notify_push", Integer, nullable=False, server_default=text("0")),
-    Column("auth_version", BigInteger, nullable=False, server_default=text("0")),
+    Column("user_id", Text, primary_key=True),
+    Column("password_hash_txt", Text, nullable=False),
+    Column("user_nm", Text, nullable=False),
+    Column("email_txt", Text, nullable=False),
+    Column("role_cd", Text, nullable=False, server_default=text("'user'")),
+    Column("email_notify_yn", Boolean, nullable=False, server_default=false()),
+    Column("sms_notify_yn", Boolean, nullable=False, server_default=false()),
+    Column("push_notify_yn", Boolean, nullable=False, server_default=false()),
+    Column("auth_version_cnt", BigInteger, nullable=False, server_default=text("0")),
+    Column("insert_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("update_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
 
 userLog = Table(

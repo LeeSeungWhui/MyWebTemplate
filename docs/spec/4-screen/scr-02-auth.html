@@ -82,7 +82,7 @@
             <h3>영역별 동작 설명</h3>
             <ol class="behavior-list">
               <li><strong>안내 헤더</strong> — 제목 “회원가입”, 부제 “업무 화면을 이용할 계정을 만드세요.”, 링크 “로그인으로 이동”.</li>
-              <li><strong>입력 폼 (<code>signup-form</code>)</strong> — 라벨 “이름”, “이메일”, “비밀번호”, 제출 버튼 “가입하기”(제출 중 “가입 중…”). <code>signupValidation</code>: 이름 trim 2~80자(“이름을 2자 이상 입력해 주세요.” / “이름은 80자 이하로 입력해 주세요.”), 이메일 규칙, 비밀번호 <strong>8~256자</strong>(“비밀번호를 8자 이상 입력해 주세요.” / “비밀번호는 256자 이하로 입력해 주세요.”).</li>
+              <li><strong>입력 폼 (<code>signup-form</code>)</strong> — 라벨 “이름”, “이메일”, “비밀번호”, 제출 버튼 “가입하기”(제출 중 “가입 중…”). <code>signupValidation</code>(<code>userNm</code>, <code>emailTxt</code>, <code>password</code>): 이름 trim 2~80자(“이름을 2자 이상 입력해 주세요.” / “이름은 80자 이하로 입력해 주세요.”), 이메일 규칙, 비밀번호 <strong>8~256자</strong>(“비밀번호를 8자 이상 입력해 주세요.” / “비밀번호는 256자 이하로 입력해 주세요.”).</li>
               <li><strong>멱등성 키</strong> — 첫 제출 시 <code>submissionKey || crypto.randomUUID()</code>를 <code>Idempotency-Key</code>로 전송한다. 동일 폼 재시도는 같은 키를 유지하고, 어떤 필드든 수정하면 키를 폐기한다.</li>
               <li><strong>성공 상태</strong> — 성공 시 폼을 “가입을 완료했습니다. 로그인해 주세요.” 상태로 교체하고 <code>/login</code> 링크를 제공한다. 중복 이메일(<code>409 AUTH_409_USER_EXISTS</code>)·서버 오류는 인라인 피드백으로 표시한다.</li>
             </ol>
@@ -146,7 +146,7 @@
               <li><strong>토큰 추출·소거</strong> — <code>#token=</code> 조각을 우선 읽고 <code>?token=</code>을 폴백으로 읽은 뒤 <code>history.replaceState</code>로 URL에서 토큰을 제거한다. 이 경로는 <code>Referrer-Policy: no-referrer</code>로 응답한다. 토큰이 없으면 폼 대신 “유효한 재설정 링크가 필요합니다.”와 “새 링크 요청”(<code>/forgot-password</code>), “로그인으로 이동”(<code>/login</code>)을 표시한다.</li>
               <li><strong>새 비밀번호 폼 (<code>reset-password-form</code>)</strong> — 제목 “비밀번호 재설정”, 부제 “재설정 링크로 새 비밀번호를 설정하세요.”, 숨김 토큰 + “새 비밀번호” 입력, 제출 버튼 “비밀번호 변경”(처리 중 “변경 중…”). <code>resetValidation</code>: 토큰 최소 1자, 새 비밀번호 <strong>8~256자</strong>.</li>
               <li><strong>만료·기사용 처리</strong> — 서버 <code>400 AUTH_400_RESET_INVALID_OR_EXPIRED</code> 수신 시 토큰을 폐기하고 “재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.”와 재요청·로그인 링크를 표시한다.</li>
-              <li><strong>성공 상태</strong> — “비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.”를 표시한다. 서버는 같은 트랜잭션에서 <code>auth_version</code> 증가와 모든 웹 세션 삭제를 수행한다. 재설정 완료에는 레이트리밋이 없다.</li>
+              <li><strong>성공 상태</strong> — “비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.”를 표시한다. 서버는 같은 트랜잭션에서 <code>auth_version_cnt</code> 증가와 모든 웹 세션 삭제를 수행한다. 재설정 완료에는 레이트리밋이 없다.</li>
             </ol>
           </div>
         </div>

@@ -17,11 +17,11 @@ PRIVATE = "/internal/bff-session"
 SID = "A" * 43
 TOKEN = {"accessToken": "a", "refreshToken": "r", "tokenType": "bearer", "expiresIn": 60, "refreshExpiresIn": 120}
 TASK = {"dataNo": 1, "dataNm": "업무", "dataDesc": "", "statCd": "ready", "amt": 1.5, "tagJson": "[]", "regDt": None}
-PROFILE = {"userNo": 1, "userId": "fixture", "userNm": "이름", "userEml": None, "roleCd": "user",
-           "notifyEmail": True, "notifySms": False, "notifyPush": False}
+PROFILE = {"userId": "fixture", "userNm": "이름", "emailTxt": "fixture@example.test", "roleCd": "user",
+           "emailNotifyYn": True, "smsNotifyYn": False, "pushNotifyYn": False}
 
 AUTH, DASH = "AUTH_422_INVALID_INPUT", "DASH_422_INVALID_INPUT"
-NOTIFY = {"notifyEmail": "flag", "notifySms": "flag", "notifyPush": "flag"}
+NOTIFY = {"emailNotifyYn": "flag", "smsNotifyYn": "flag", "pushNotifyYn": "flag"}
 TASK_FIELDS = {"dataNm": "text", "statCd": "text", "dataDesc": "text", "amt": "number", "tagJson": "tags"}
 VALID = {"text": "값", "number": 1.5, "flag": False, "tags": ["가"]}
 WRONG = {"text": (1, True, [], {}), "number": ("1", True, []), "flag": (1, 0, "true"),
@@ -37,7 +37,7 @@ def operation(path, code, call, result, fields, required=(), *, omitted="keep", 
 
 OPERATIONS = [
     operation("/api/v1/auth/signup", AUTH, "AuthService.signup.0", {"userId": "a", "userNm": "b"},
-              {"name": "text", "email": "text", "password": "text"}, ("name", "email", "password"),
+              {"userNm": "text", "emailTxt": "text", "password": "text"}, ("userNm", "emailTxt", "password"),
               status=201),
     operation("/api/v1/auth/password-reset/request", AUTH, "AuthService.requestPasswordReset.0", {"accepted": True},
               {"email": "text"}, ("email",)),
@@ -428,7 +428,7 @@ def testPrivateListenerRejectsLargeAndAmbiguousBodies(privateApi):
     assert not any(getattr(store, name).await_count for name in ("authorize", "logout", "revokeAll"))
 
 
-PROFILE_RESULT_KEYS = {"userNo", "userId", "userNm", "userEml", "roleCd", "notifyEmail", "notifySms", "notifyPush"}
+PROFILE_RESULT_KEYS = {"userId", "userNm", "emailTxt", "roleCd", "emailNotifyYn", "smsNotifyYn", "pushNotifyYn"}
 
 
 class _FakeServiceTransaction:
@@ -447,12 +447,8 @@ class _FakeServiceDb:
     def transaction(self, isolation=None):
         return _FakeServiceTransaction()
 
-    async def executeQuery(self, query, binds=None):
-        self.executed.append((query, binds))
-        return 1
-
     async def fetchOneQuery(self, query, binds=None):
-        assert query == "profile.me"
+        self.executed.append((query, binds))
         return self.profileRow
 
 
@@ -472,45 +468,49 @@ def testRealProfileServicePreservesExactKeys(api, monkeypatch):
 
     fetched = asyncio.run(ProfileService.getMyProfile(user))
     assert set(fetched) == PROFILE_RESULT_KEYS
-    assert fetched["userEml"] == PROFILE["userEml"]
+    assert fetched["emailTxt"] == PROFILE["emailTxt"]
     assert fetched["roleCd"] == PROFILE["roleCd"]
 
     response = api.get("/api/v1/profile/me")
     assert response.status_code == 200
     assert set(response.json()["result"]) == PROFILE_RESULT_KEYS
 
-    updatedRow = {**profileRow, "userNm": "새이름", "notifyEmail": 0}
+    updatedRow = {**profileRow, "userNm": "새이름", "emailNotifyYn": False}
     db.profileRow = updatedRow
     db.executed.clear()
-    updated = asyncio.run(ProfileService.updateMyProfile(user, {"userNm": "새이름", "notifyEmail": False}))
+    updated = asyncio.run(ProfileService.updateMyProfile(user, {"userNm": "새이름", "emailNotifyYn": False}))
     assert set(updated) == PROFILE_RESULT_KEYS
-    assert updated["userNm"] == "새이름" and updated["notifyEmail"] is False
-    assert [query for query, _ in db.executed] == ["profile.updateMe", "profile.updateNotify"]
+    assert updated["userNm"] == "새이름" and updated["emailNotifyYn"] is False
+    binds = {"userId": "fixture", "userNm": "새이름", "emailNotifyYn": False, "smsNotifyYn": None, "pushNotifyYn": None}
+    assert db.executed == [("profile.updateMe", binds)]
 
     db.executed.clear()
-    response = post(api, "/api/v1/profile/me/update", {"userNm": "새이름", "notifyEmail": False})
+    response = post(api, "/api/v1/profile/me/update", {"userNm": "새이름", "emailNotifyYn": False})
     assert response.status_code == 200
     assert set(response.json()["result"]) == PROFILE_RESULT_KEYS
-    assert [query for query, _ in db.executed] == ["profile.updateMe", "profile.updateNotify"]
+    assert db.executed == [("profile.updateMe", binds)]
 
 
-@pytest.mark.parametrize("variant", ["missing", "extra"])
+@pytest.mark.parametrize("variant", ["missing", "extra", "null", "integer"])
 def testRealProfileServiceRejectsMalformedRows(api, monkeypatch, variant):
     from service import ProfileService
 
-    profileRow = dict(PROFILE)
+    profileRow: dict[str, object] = dict(PROFILE)
     if variant == "missing":
-        profileRow.pop("userEml")
-    else:
+        profileRow.pop("emailTxt")
+    elif variant == "extra":
         profileRow["extra"] = "private-value"
+    elif variant == "null":
+        profileRow["userNm"] = None
+    else:
+        profileRow["emailNotifyYn"] = 1
     db = _FakeServiceDb(profileRow)
     _installServiceDb(monkeypatch, db)
     user = SimpleNamespace(username="fixture")
-    expected = ValueError if variant == "extra" else (KeyError, ValueError)
 
-    with pytest.raises(expected):
+    with pytest.raises(ValueError):
         asyncio.run(ProfileService.getMyProfile(user))
-    with pytest.raises(expected):
+    with pytest.raises(ValueError):
         asyncio.run(ProfileService.updateMyProfile(user, {"userNm": "새이름"}))
 
     for response in (

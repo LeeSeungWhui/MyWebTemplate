@@ -126,7 +126,7 @@ def testAuthJsonEndpointsRejectUnknownFields():
 
     with TestClient(app) as client:
         cases = [
-            ("/api/v1/auth/signup", {"name": "Demo User", "email": f"extra-{uuid.uuid4().hex[:8]}@demo.demo", "password": "password123", "extra": "x"}),
+            ("/api/v1/auth/signup", {"userNm": "Demo User", "emailTxt": f"extra-{uuid.uuid4().hex[:8]}@demo.demo", "password": "password123", "extra": "x"}),
             ("/api/v1/auth/password-reset/request", {"email": "demo@demo.demo", "extra": "x"}),
             ("/api/v1/auth/password-reset/complete", {"token": "A" * 43, "newPassword": "password123", "extra": "x"}),
             ("/api/v1/auth/app/login", {"username": "demo@demo.demo", "password": "password123", "extra": "x"}),
@@ -231,7 +231,7 @@ def testPasswordResetCompletionInvalidatesSessionsAndPreventsReuse(monkeypatch):
         otherEmail = f"other-reset-{uuid.uuid4().hex[:8]}@demo.demo"
         assert client.post(
             "/api/v1/auth/signup",
-            json={"name": "Other User", "email": otherEmail, "password": "password123"},
+            json={"userNm": "Other User", "emailTxt": otherEmail, "password": "password123"},
         ).status_code == 201
         otherLogin = client.post(
             "/api/v1/auth/app/login",
@@ -349,8 +349,8 @@ def testPasswordChangePostgresEndToEndPreservesOtherUser(monkeypatch):
         row = fetchRowPg(
             pgTestSettings,
             """
-            SELECT U.USER_PW AS "USER_PW"
-                 , U.AUTH_VERSION AS "AUTH_VERSION"
+            SELECT U.PASSWORD_HASH_TXT AS "PASSWORD_HASH_TXT"
+                 , U.AUTH_VERSION_CNT AS "AUTH_VERSION_CNT"
                  , R.TOKEN_HASH_ID AS "TOKEN_HASH_ID"
                  , R.INSERT_DT AS "INSERT_DT"
                  , R.EXPIRE_DT AS "EXPIRE_DT"
@@ -377,7 +377,7 @@ def testPasswordChangePostgresEndToEndPreservesOtherUser(monkeypatch):
             ):
                 signupResponse = client.post(
                     "/api/v1/auth/signup",
-                    json={"name": name, "email": email, "password": password},
+                    json={"userNm": name, "emailTxt": email, "password": password},
                 )
                 assert signupResponse.status_code == 201
 
@@ -465,11 +465,11 @@ def testPasswordChangePostgresEndToEndPreservesOtherUser(monkeypatch):
 
             targetAfter = snapshotUserAndReset(targetEmail, targetResetHash)
             controlAfter = snapshotUserAndReset(controlEmail, controlResetHash)
-            assert targetAfter["USER_PW"] != targetBefore["USER_PW"]
-            assert isinstance(targetAfter["USER_PW"], str)
-            assert targetAfter["USER_PW"].startswith("$argon2id$")
-            assert asyncio.run(verifyPassword(targetNewPassword, targetAfter["USER_PW"]))
-            assert targetAfter["AUTH_VERSION"] == targetBefore["AUTH_VERSION"] + 1
+            assert targetAfter["PASSWORD_HASH_TXT"] != targetBefore["PASSWORD_HASH_TXT"]
+            assert isinstance(targetAfter["PASSWORD_HASH_TXT"], str)
+            assert targetAfter["PASSWORD_HASH_TXT"].startswith("$argon2id$")
+            assert asyncio.run(verifyPassword(targetNewPassword, targetAfter["PASSWORD_HASH_TXT"]))
+            assert targetAfter["AUTH_VERSION_CNT"] == targetBefore["AUTH_VERSION_CNT"] + 1
             assert targetAfter["TOKEN_HASH_ID"] == targetBefore["TOKEN_HASH_ID"]
             assert targetAfter["INSERT_DT"] == targetBefore["INSERT_DT"]
             assert targetAfter["EXPIRE_DT"] == targetBefore["EXPIRE_DT"]
@@ -699,7 +699,7 @@ def testSignupSuccessThenLogin():
         email = f"signup-{uuid.uuid4().hex[:8]}@demo.demo"
         signupResponse = client.post(
             "/api/v1/auth/signup",
-            json={"name": "Signup User", "email": email, "password": "password123"},
+            json={"userNm": "Signup User", "emailTxt": email, "password": "password123"},
         )
         assert signupResponse.status_code == 201
         signupBody = signupResponse.json()
@@ -720,13 +720,13 @@ def testSignupDuplicateEmailReturns409():
         email = f"dup-{uuid.uuid4().hex[:8]}@demo.demo"
         first = client.post(
             "/api/v1/auth/signup",
-            json={"name": "Dup User", "email": email, "password": "password123"},
+            json={"userNm": "Dup User", "emailTxt": email, "password": "password123"},
         )
         assert first.status_code == 201
 
         second = client.post(
             "/api/v1/auth/signup",
-            json={"name": "Dup User", "email": email, "password": "password123"},
+            json={"userNm": "Dup User", "emailTxt": email, "password": "password123"},
         )
         assert second.status_code == 409
         body = second.json()
@@ -740,7 +740,7 @@ def testSignupIdempotencyReplayAndPayloadMismatch():
     with TestClient(app) as client:
         email = f"idem-{uuid.uuid4().hex[:8]}@demo.demo"
         headers = {"Idempotency-Key": f"idem-signup:{uuid.uuid4().hex}"}
-        payload = {"name": "Idem User", "email": email, "password": "password123"}
+        payload = {"userNm": "Idem User", "emailTxt": email, "password": "password123"}
 
         first = client.post("/api/v1/auth/signup", json=payload, headers=headers)
         assert first.status_code == 201
@@ -755,7 +755,7 @@ def testSignupIdempotencyReplayAndPayloadMismatch():
 
         mismatch = client.post(
             "/api/v1/auth/signup",
-            json={**payload, "name": "Changed User"},
+            json={**payload, "userNm": "Changed User"},
             headers=headers,
         )
         assert mismatch.status_code == 409
@@ -771,8 +771,8 @@ def testSignupInvalidIdempotencyKeyReturns422():
         response = client.post(
             "/api/v1/auth/signup",
             json={
-                "name": "Invalid Idem User",
-                "email": f"bad-idem-{uuid.uuid4().hex[:8]}@demo.demo",
+                "userNm": "Invalid Idem User",
+                "emailTxt": f"bad-idem-{uuid.uuid4().hex[:8]}@demo.demo",
                 "password": "password123",
             },
             headers={"Idempotency-Key": "short"},
@@ -789,7 +789,7 @@ def testSignupDuplicateWithIdempotencyKeyDoesNotPoisonPendingEntry():
     with TestClient(app) as client:
         email = f"dup-idem-{uuid.uuid4().hex[:8]}@demo.demo"
         headers = {"Idempotency-Key": f"idem-signup-dup:{uuid.uuid4().hex}"}
-        payload = {"name": "Dup User", "email": email, "password": "password123"}
+        payload = {"userNm": "Dup User", "emailTxt": email, "password": "password123"}
 
         first = client.post("/api/v1/auth/signup", json=payload)
         assert first.status_code == 201
@@ -830,7 +830,7 @@ def testSignupInvalidInputReturns422():
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/auth/signup",
-            json={"name": "A", "email": "not-email", "password": "123"},
+            json={"userNm": "A", "emailTxt": "not-email", "password": "123"},
         )
         assert response.status_code == 422
         body = response.json()
@@ -844,7 +844,7 @@ def testSignupMalformedJsonReturns422():
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/auth/signup",
-            content='{"name":"홍길동","email":"hong@example.com","password":"password123"',
+            content='{"userNm":"홍길동","emailTxt":"hong@example.com","password":"password123"',
             headers={"Content-Type": "application/json"},
         )
         assert response.status_code == 422

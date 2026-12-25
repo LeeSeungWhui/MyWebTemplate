@@ -222,9 +222,9 @@
       </section>
 
       <section class="spec-section" id="v2-032">
-        <h2><span class="sec-num">7</span> V2-032 백엔드 전면 정상화 결정 D1–D13 (U1 게이트 도구 · U2 공개 API 18개 · U3 오류·Origin · U4 트랜잭션 · U5 구조·SQLite 제거 · U6 런타임 원장 반영)</h2>
+        <h2><span class="sec-num">7</span> V2-032 백엔드 전면 정상화 결정 D1–D13 (U1 게이트 도구 · U2 공개 API 18개 · U3 오류·Origin · U4 트랜잭션 · U5 구조·SQLite 제거 · U6 런타임 원장 · U7 계정 축 반영)</h2>
         <div class="callout warn">
-          <strong>V2-032 (U0 계획 동결 · U1 게이트 도구 · U2 공개 API 18개 · U3 오류·Origin · U4 트랜잭션 · U5 구조·SQLite 제거 · U6 런타임 원장 반영):</strong> 아래 D1–D13은 2026-12-24 감사 기준 <strong>목표 결정</strong>이다. U1은 호스트 FastAPI 경로 깊이 검출 제거(D12 완료)와 컬럼 검사기 2.1.0(<code>column_identity_sha256</code> 갱신)을, U2는 소비자 없는 Sample·Transaction 공개 API·데모 테이블 5개 제거와 <code>0004_drop_demo_tables</code>(D2 완료)를, U3은 단일 <code>ServiceError</code>·ko/en 카탈로그·단일 응답 빌더(D5 완료), <code>lib/OriginPolicy.py</code>(D6 완료), 레이트리밋 환급·인증 버전 503·Hop 검증/소비 분리를, U4는 단일 <code>@transaction()</code>(D3)과 커밋 전 출력 검사(D4)를, U5는 SQLite 제거(D7 완료)·<code>RETURNING</code> 전체 행(D4 완료)·<code>lib</code> 분할·세션 서비스 이동·타입 기준선 삭제를, U6은 <code>0005_runtime_ledgers</code>와 원장 SQL·bind 이름을 반영했다. 현행 <code>T_DATA</code>·<code>dataNo</code> 업무 축과 활성 프리셋은 그대로 유지하며, 나머지 제품 스키마·API는 U7부터 전환한다. Before/After 스키마·API·단계 계획은 <a href="../1-plan/v2-032.html">V2-032 계약</a>.
+          <strong>V2-032 (U0 계획 동결 · U1 게이트 도구 · U2 공개 API 18개 · U3 오류·Origin · U4 트랜잭션 · U5 구조·SQLite 제거 · U6 런타임 원장 · U7 계정 축 반영):</strong> 아래 D1–D13은 2026-12-24 감사 기준 <strong>목표 결정</strong>이다. U1은 호스트 FastAPI 경로 깊이 검출 제거(D12 완료)와 컬럼 검사기 2.1.0(<code>column_identity_sha256</code> 갱신)을, U2는 소비자 없는 Sample·Transaction 공개 API·데모 테이블 5개 제거와 <code>0004_drop_demo_tables</code>(D2 완료)를, U3은 단일 <code>ServiceError</code>·ko/en 카탈로그·단일 응답 빌더(D5 완료), <code>lib/OriginPolicy.py</code>(D6 완료), 레이트리밋 환급·인증 버전 503·Hop 검증/소비 분리를, U4는 단일 <code>@transaction()</code>(D3)과 커밋 전 출력 검사(D4)를, U5는 SQLite 제거(D7 완료)·<code>RETURNING</code> 전체 행(D4 완료)·<code>lib</code> 분할·세션 서비스 이동·타입 기준선 삭제를, U6은 <code>0005_runtime_ledgers</code>와 원장 SQL·bind 이름을, U7은 <code>0006_user_axis</code>와 가입·프로필 공개 이름을 Web·App까지 한 번에 반영했다. 현행 <code>T_DATA</code>·<code>dataNo</code> 업무 축과 활성 프리셋은 그대로 유지하며, 나머지 제품 스키마·API는 U8에서 전환한다. Before/After 스키마·API·단계 계획은 <a href="../1-plan/v2-032.html">V2-032 계약</a>.
         </div>
         <div class="table-wrap">
           <table>
@@ -239,10 +239,10 @@
               <tr><td><code>D5</code></td><td><code>ServiceError(code)</code>가 유일한 업무 오류다(U3 완료). 레지스트리·ko/en 카탈로그·응답 빌더를 각각 하나로 두고 코드가 응답 코드 자체가 되므로 <code>responseCode</code> 필드를 없앤다.</td></tr>
               <tr><td><code>D6</code></td><td><code>lib/OriginPolicy.py</code>가 유일한 Origin 소유자다(U3 완료). 엄격한 <code>[CORS] allow_origins</code>와 정규식만 쓰고 <code>frontendHost</code> 병합·localhost 별칭을 두지 않는다.</td></tr>
               <tr><td><code>D7</code></td><td>SQLite 지원을 전부 제거한다(U5 완료). 테스트는 PostgreSQL 또는 순수 가짜 객체만 쓴다.</td></tr>
-              <tr><td><code>D8</code></td><td>라이브 DB가 있으므로 전방 마이그레이션 <code>0004</code>–<code>0007</code>을 먼저 적용한다(<code>0004</code> U2·<code>0005</code> U6 완료). 라이브가 최신에 도달한 뒤에만 하나의 baseline으로 squash한다.</td></tr>
+              <tr><td><code>D8</code></td><td>라이브 DB가 있으므로 전방 마이그레이션 <code>0004</code>–<code>0007</code>을 먼저 적용한다(<code>0004</code> U2·<code>0005</code> U6·<code>0006</code> U7 완료). 라이브가 최신에 도달한 뒤에만 하나의 baseline으로 squash한다.</td></tr>
               <tr><td><code>D9</code></td><td>영속 테이블에 <code>INSERT_DT</code>, 갱신되는 행에만 <code>UPDATE_DT</code>를 둔다. 임시 저장소는 실제로 쓰는 시각만 유지한다.</td></tr>
               <tr><td><code>D10</code></td><td><code>lib/JsonPayloadRoute.py</code>는 모듈 이름을 유지한다. 컬럼 검사기가 <code>readJsonObject</code>/<code>checkKeys</code>를 정확히 그 경로로 해석한다.</td></tr>
-              <tr><td><code>D11</code></td><td>인증 프로토콜 이름을 유지한다: <code>username</code>, <code>password</code>, <code>rememberMe</code>, 재설정 <code>email</code>, <code>/auth/me.username</code>, JWT <code>authVersion</code>, <code>Idempotency-Key</code>. <code>FASTAPI-BE-038</code> 경계로 스펙에 기록한다.</td></tr>
+              <tr><td><code>D11</code></td><td>인증 프로토콜 이름을 유지한다: <code>username</code>, <code>password</code>, <code>rememberMe</code>, 재설정 <code>email</code>, <code>/auth/me.username</code>, JWT <code>authVersion</code>, <code>Idempotency-Key</code>. <code>FASTAPI-BE-038</code> 경계로 스펙에 기록한다. 컬럼을 그대로 담는 가입(<code>userNm</code>, <code>emailTxt</code>)과 프로필만 U7에서 컬럼 이름을 따른다. DB 행의 <code>authVersionCnt</code>는 JWT를 만들 때 <code>authVersion</code>이 된다.</td></tr>
               <tr><td><code>D12</code></td><td>호스트 스킬에서 FastAPI 경로 깊이 검사를 제거한다(U1 완료)(<code>FASTAPI-BE-048</code>: 프리셋에 없는 검출 규칙은 두지 않는다). Spring 검사는 자체 규칙으로 유지한다.</td></tr>
               <tr><td><code>D13</code></td><td>테스트 함수는 <code>test</code> + camelCase로 쓴다(<code>FASTAPI-BE-028</code>).</td></tr>
             </tbody>

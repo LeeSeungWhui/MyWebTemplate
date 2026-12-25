@@ -36,7 +36,7 @@ def loginAsDemo(client: TestClient) -> dict[str, str]:
 def ensureSignup(client: TestClient, *, name: str, email: str, password: str) -> None:
     response = client.post(
         "/api/v1/auth/signup",
-        json={"name": name, "email": email, "password": password},
+        json={"userNm": name, "emailTxt": email, "password": password},
     )
     assert response.status_code in (201, 409)
 

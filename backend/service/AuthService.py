@@ -134,11 +134,6 @@ async def createPasswordResetTokenInTransaction(
     if not user:
         return None
     userId = user["userId"]
-    recipient = user["userEml"] or userId
-    if not isinstance(userId, str) or not userId.strip():
-        return None
-    if not isinstance(recipient, str) or not recipient.strip():
-        return None
     await db.executeQuery(
         "auth.supersedePasswordResetTokens",
         {"userId": userId, "useDt": insertDt},
@@ -152,7 +147,7 @@ async def createPasswordResetTokenInTransaction(
             "expireDt": expireDt,
         },
     )
-    return recipient.strip().lower()
+    return user["emailTxt"].strip().lower()
 
 
 def deliverPasswordResetMail(recipient: str, rawToken: str) -> bool:
@@ -249,11 +244,11 @@ async def changePasswordInTransaction(
         "auth.userForPasswordChange",
         {"userId": userId},
     )
-    if not lockedUser or not await verifyPassword(currentPassword, lockedUser["userPw"]):
+    if not lockedUser or not await verifyPassword(currentPassword, lockedUser["passwordHashTxt"]):
         return False
     updated = await db.fetchOneQuery(
         "auth.updatePasswordAndAuthVersion",
-        {"userId": userId, "userPw": await hashPassword(newPassword)},
+        {"userId": userId, "passwordHashTxt": await hashPassword(newPassword)},
     )
     if not updated:
         raise RuntimeError("locked user row was not updated")
@@ -323,7 +318,7 @@ async def completePasswordResetInTransaction(tokenHashId: str, newPassword: str,
         raise ServiceError("AUTH_400_RESET_INVALID_OR_EXPIRED")
     updated = await db.fetchOneQuery(
         "auth.updatePasswordAndAuthVersion",
-        {"userId": userId, "userPw": await hashPassword(newPassword)},
+        {"userId": userId, "passwordHashTxt": await hashPassword(newPassword)},
     )
     if not updated:
         raise ServiceError("AUTH_400_RESET_INVALID_OR_EXPIRED")
@@ -374,28 +369,28 @@ async def signup(payload: dict, idempotencyKey: str | None = None) -> dict:
     실패 동작: 입력 오류는 AUTH_422_INVALID_INPUT, 이미 있는 계정은 AUTH_409_USER_EXISTS. 원인은 감사 로그에 남기고 그대로 전파
     갱신일: 2026-12-25
     """
-    rawName = payload.get("name")
-    rawEmail = payload.get("email")
+    rawName = payload.get("userNm")
+    rawEmail = payload.get("emailTxt")
     rawPassword = payload.get("password")
     if not isinstance(rawName, str) or not isinstance(rawEmail, str) or not isinstance(rawPassword, str):
         raise ServiceError("AUTH_422_INVALID_INPUT")
 
-    name = rawName.strip()
-    email = rawEmail.strip().lower()
+    userNm = rawName.strip()
+    emailTxt = rawEmail.strip().lower()
     password = rawPassword
-    if len(name) < 2 or len(password) < PASSWORD_MIN_LENGTH or not isUtf8Password(password) or not isValidEmail(email):
+    if len(userNm) < 2 or len(password) < PASSWORD_MIN_LENGTH or not isUtf8Password(password) or not isValidEmail(emailTxt):
         raise ServiceError("AUTH_422_INVALID_INPUT")
 
     try:
         result = await runIdempotentWrite(
-            "auth.signup", idempotencyKey, {"name": name, "email": email, "password": password},
-            lambda: signupInTransaction(name, email, password), accept=checkSignupResult, sensitive=True,
+            "auth.signup", idempotencyKey, {"userNm": userNm, "emailTxt": emailTxt, "password": password},
+            lambda: signupInTransaction(userNm, emailTxt, password), accept=checkSignupResult, sensitive=True,
         )
     except Exception as error:
         reason = error.code.lower() if isinstance(error, ServiceError) else "exception"
-        auditLog("auth.signup", email, False, {"reason": reason})
+        auditLog("auth.signup", emailTxt, False, {"reason": reason})
         raise
-    auditLog("auth.signup", email, True, {})
+    auditLog("auth.signup", emailTxt, True, {})
     return result
 
 
@@ -405,7 +400,7 @@ def checkSignupResult(result: dict) -> None:
         raise ValueError("Invalid signup result")
 
 
-async def signupInTransaction(name: str, email: str, password: str) -> dict:
+async def signupInTransaction(userNm: str, emailTxt: str, password: str) -> dict:
     """
     설명: 중복을 확인하고 계정 한 행을 저장. runIdempotentWrite가 연 트랜잭션 안에서만 사용
     반환값: 가입 결과 dict
@@ -413,7 +408,7 @@ async def signupInTransaction(name: str, email: str, password: str) -> dict:
     """
     db = DB.requireManager()
 
-    exists = await db.fetchOneQuery("auth.userByUsername", {"u": email})
+    exists = await db.fetchOneQuery("auth.userByUsername", {"u": emailTxt})
     if exists:
         raise ServiceError("AUTH_409_USER_EXISTS")
 
@@ -422,10 +417,10 @@ async def signupInTransaction(name: str, email: str, password: str) -> dict:
         await db.executeQuery(
             "auth.insertUser",
             {
-                "userId": email,
-                "userPw": passwordHash,
-                "userNm": name,
-                "userEml": email,
+                "userId": emailTxt,
+                "passwordHashTxt": passwordHash,
+                "userNm": userNm,
+                "emailTxt": emailTxt,
                 "roleCd": "user",
             },
         )
@@ -433,7 +428,7 @@ async def signupInTransaction(name: str, email: str, password: str) -> dict:
         if isDuplicateUserConstraintError(insertError):
             raise ServiceError("AUTH_409_USER_EXISTS") from insertError
         raise
-    created = await db.fetchOneQuery("auth.userByUsername", {"u": email})
+    created = await db.fetchOneQuery("auth.userByUsername", {"u": emailTxt})
     if not created:
         raise RuntimeError("inserted user row was not found")
     return {"userId": created["userId"], "userNm": created["userNm"]}
@@ -447,32 +442,32 @@ async def ensureSeedUser(payload: dict) -> dict:
     실패 동작: 입력 오류와 DB 미준비를 ServiceError로 반환
     갱신일: 2026-04-08
     """
-    rawName = payload.get("name")
-    rawEmail = payload.get("email")
+    rawName = payload.get("userNm")
+    rawEmail = payload.get("emailTxt")
     rawPassword = payload.get("password")
     rawRole = payload.get("roleCd")
 
     if not isinstance(rawName, str) or not isinstance(rawEmail, str) or not isinstance(rawPassword, str):
         raise ServiceError("AUTH_422_INVALID_INPUT")
 
-    name = rawName.strip()
-    email = rawEmail.strip().lower()
+    userNm = rawName.strip()
+    emailTxt = rawEmail.strip().lower()
     password = rawPassword
     roleCd = rawRole.strip() if isinstance(rawRole, str) and rawRole.strip() else "user"
 
-    if len(name) < 2 or len(password) < PASSWORD_MIN_LENGTH or not isUtf8Password(password) or not isValidEmail(email):
+    if len(userNm) < 2 or len(password) < PASSWORD_MIN_LENGTH or not isUtf8Password(password) or not isValidEmail(emailTxt):
         raise ServiceError("AUTH_422_INVALID_INPUT")
 
     db = DB.requireManager()
 
     userParams = {
-        "userId": email,
-        "userPw": await hashPassword(password),
-        "userNm": name,
-        "userEml": email,
+        "userId": emailTxt,
+        "passwordHashTxt": await hashPassword(password),
+        "userNm": userNm,
+        "emailTxt": emailTxt,
         "roleCd": roleCd,
     }
-    existing = await db.fetchOneQuery("auth.userByUsername", {"u": email})
+    existing = await db.fetchOneQuery("auth.userByUsername", {"u": emailTxt})
     if existing:
         await db.executeQuery("auth.updateUserSeed", userParams)
         action = "updated"
@@ -482,8 +477,8 @@ async def ensureSeedUser(payload: dict) -> dict:
 
     return {
         "action": action,
-        "userId": email,
-        "userNm": name,
+        "userId": emailTxt,
+        "userNm": userNm,
         "roleCd": roleCd,
     }
 
@@ -575,10 +570,10 @@ async def authenticateUser(credentials: dict) -> tuple[str, int]:
     except ServiceError as error:
         auditLog("auth.login", username, False, {"reason": error.code.lower()})
         raise
-    if not await verifyPassword(credentials["password"], user["userPw"] if user else None) or user is None:
+    if not await verifyPassword(credentials["password"], user["passwordHashTxt"] if user else None) or user is None:
         auditLog("auth.login", username, False, {"reason": "invalid_credentials"})
         raise ServiceError("AUTH_401_INVALID")
-    return user["userId"], user["authVersion"]
+    return user["userId"], user["authVersionCnt"]
 
 
 def decodeRefreshTokenPayload(refreshToken: str) -> dict[str, Any] | None:

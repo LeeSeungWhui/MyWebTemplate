@@ -45,7 +45,7 @@ def test_postgres_concurrent_signup_replays_one_committed_write(monkeypatch):
             transport=httpx.ASGITransport(app=app), base_url="http://testserver",
         ) as client:
             path = "/api/v1/auth/signup"
-            payload = {"email": "journal@example.test", "name": "Journal", "password": "합성암호-테스트"}
+            payload = {"emailTxt": "journal@example.test", "userNm": "Journal", "password": "합성암호-테스트"}
             headers = {"Idempotency-Key": "journal-concurrency"}
             async with asyncio.TaskGroup() as group:
                 first = group.create_task(client.post(path, json=payload, headers=headers))
@@ -62,7 +62,7 @@ def test_postgres_concurrent_signup_replays_one_committed_write(monkeypatch):
             assert writes == 1
             manager = DB.getManager()
             assert manager is not None
-            assert await manager.fetchOne("SELECT COUNT(*) AS count FROM T_USER WHERE USER_ID = :id", {"id": payload["email"]}) == {"count": 1}
+            assert await manager.fetchOne("SELECT COUNT(*) AS count FROM T_USER WHERE USER_ID = :id", {"id": payload["emailTxt"]}) == {"count": 1}
             state = await manager.fetchOne(
                 "SELECT COUNT(*) AS count FROM T_REQUEST_IDEMPOTENCY WHERE REQUEST_ST = :status", {"status": "done"},
             )
@@ -87,14 +87,14 @@ def test_postgres_journal_completion_failure_rolls_back_signup(monkeypatch):
                     raise ServiceError("DB_503_NOT_READY")
                 return await execute(query, values)
 
-            payload = {"email": "journal-rollback@example.test", "name": "Rollback", "password": "test-only-password"}
+            payload = {"emailTxt": "journal-rollback@example.test", "userNm": "Rollback", "password": "test-only-password"}
             with monkeypatch.context() as patch:
                 patch.setattr(manager, "executeQuery", failCompletion)
                 with pytest.raises(ServiceError, match="DB_503_NOT_READY"):
                     await AuthService.signup(payload, "journal-rollback")
-            assert await manager.fetchOneQuery("auth.userByUsername", {"u": payload["email"]}) is None
+            assert await manager.fetchOneQuery("auth.userByUsername", {"u": payload["emailTxt"]}) is None
             assert await manager.fetchOne("SELECT COUNT(*) AS count FROM T_REQUEST_IDEMPOTENCY") == {"count": 0}
-            assert (await AuthService.signup(payload, "journal-rollback"))["userId"] == payload["email"]
+            assert (await AuthService.signup(payload, "journal-rollback"))["userId"] == payload["emailTxt"]
 
     asyncio.run(verify())
 

@@ -42,8 +42,8 @@ async def runSeed(args: argparse.Namespace, config: ConfigParser) -> int:
         await DB.startManager(manager)
         result = await AuthService.ensureSeedUser(
             {
-                "name": args.name,
-                "email": args.email,
+                "userNm": args.name,
+                "emailTxt": args.email,
                 "password": args.password,
                 "roleCd": args.role,
             }

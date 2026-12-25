@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/settings/NotificationsForm.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: 알림 선호 변경 폼
  */
 
@@ -15,25 +15,25 @@ const NOTIFICATION_FORM_ID = 'notification-settings-form';
 /** 알림 설정 항목 */
 interface NotificationFieldItem {
   /** 저장 키 */
-  name: 'notifyEmail' | 'notifySms' | 'notifyPush';
+  name: 'emailNotifyYn' | 'smsNotifyYn' | 'pushNotifyYn';
   /** 화면 레이블 */
   label: string;
 }
 
 const NOTIFICATION_FIELD_LIST: NotificationFieldItem[] = [
-  { name: 'notifyEmail', label: '이메일 알림' },
-  { name: 'notifySms', label: '문자 알림' },
-  { name: 'notifyPush', label: '푸시 알림' },
+  { name: 'emailNotifyYn', label: '이메일 알림' },
+  { name: 'smsNotifyYn', label: '문자 알림' },
+  { name: 'pushNotifyYn', label: '푸시 알림' },
 ];
 
 /** 알림 폼 계약 */
 interface NotificationsFormProps {
   /** 저장된 이메일 알림 여부 */
-  notifyEmail: boolean;
+  emailNotifyYn: boolean;
   /** 저장된 문자 알림 여부 */
-  notifySms: boolean;
+  smsNotifyYn: boolean;
   /** 저장된 푸시 알림 여부 */
-  notifyPush: boolean;
+  pushNotifyYn: boolean;
   /** 검증된 선호 저장 */
   onSave: (body: Api.ProfileEdit) => Promise<void>;
 }
@@ -44,7 +44,12 @@ interface NotificationsFormProps {
  * @returns 스위치·검증·제출 중 상태를 포함한 알림 폼
  * @throws 없음
  */
-const NotificationsForm = ({ notifyEmail, notifySms, notifyPush, onSave }: NotificationsFormProps): JSX.Element => {
+const NotificationsForm = ({
+  emailNotifyYn,
+  smsNotifyYn,
+  pushNotifyYn,
+  onSave,
+}: NotificationsFormProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
@@ -53,7 +58,7 @@ const NotificationsForm = ({ notifyEmail, notifySms, notifyPush, onSave }: Notif
   const validate = useValidation(NOTIFICATION_FORM_ID);
   const notificationForm = useAppForm({
     formId: NOTIFICATION_FORM_ID,
-    defaultValues: { notifyEmail, notifySms, notifyPush },
+    defaultValues: { emailNotifyYn, smsNotifyYn, pushNotifyYn },
     validators: { onSubmit: notificationSchema },
     onSubmitInvalid: ({ formApi }) => {
       for (const field of NOTIFICATION_FIELD_LIST) {

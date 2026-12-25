@@ -70,7 +70,7 @@ test.each(['default', 'injected'])(
             };
       const http = mode === 'default' ? new Transport(origin) : new Transport(origin, browserFetch);
       const registration = new Registration(http);
-      const body = { name: '회원', email: input.username, password: input.password };
+      const body = { userNm: '회원', emailTxt: input.username, password: input.password };
       const result = await registration.signup(body, 'first');
       assert.equal(result.result.userId, 'member');
       assert.deepEqual(sent, [`POST ${origin}/api/v1/auth/signup`]);
@@ -99,7 +99,7 @@ test('guest waits follow normalized account and action; failed login cleanup kee
   });
   assert.equal(attempts, 1);
   await new Registration(t.http).signup(
-    { name: '회원', email: input.username, password: input.password },
+    { userNm: '회원', emailTxt: input.username, password: input.password },
     'new',
   );
   await next.login({ ...input, username: 'another@example.invalid' });
@@ -286,7 +286,7 @@ test('bodyless delete; keyed signup and create; no automatic replay on server fa
     return success({ unexpected: true });
   });
   const signup = new Registration(t.http);
-  await signup.signup({ name: '회원', email: input.username, password: input.password }, 'signup-key');
+  await signup.signup({ userNm: '회원', emailTxt: input.username, password: input.password }, 'signup-key');
   await t.session.login(input);
   await t.session.remove(2);
   await assert.rejects(
@@ -347,14 +347,13 @@ test('summary and recent list honor size, sorting and empty states', async () =>
 const fields = { dataNm: '업무', dataDesc: '', statCd: 'done', amt: 1.25, tagJson: ['가'] };
 const item = { ...fields, dataNo: 1, regDt: null };
 const profile = {
-  userNo: 1,
   userId: 'member',
-  userNm: null,
-  userEml: null,
-  roleCd: null,
-  notifyEmail: true,
-  notifySms: false,
-  notifyPush: true,
+  userNm: '회원',
+  emailTxt: 'member@example.invalid',
+  roleCd: 'user',
+  emailNotifyYn: true,
+  smsNotifyYn: false,
+  pushNotifyYn: true,
 };
 const stats = {
   totalCount: 1,
@@ -372,10 +371,10 @@ const list = (filters: Filters, rows: unknown[], totalCount = rows.length) => ({
 test('all 15 public operations: exact method, target, payload, keys, authentication and selected result fields', async () => {
   const calls: unknown[] = [];
   const filters: Filters = { page: 2, size: 5, sort: 'amt_desc', q: '업무 & +', statCd: 'done' };
-  const signup = { name: '회원', email: input.username, password: input.password };
+  const signup = { userNm: '회원', emailTxt: input.username, password: input.password };
   const reset = { token: 'sample-link', newPassword: input.password };
-  const notifications = { notifyEmail: false, notifySms: true, notifyPush: false };
-  const registrationResult = { userId: 'member', userNm: signup.name };
+  const notifications = { emailNotifyYn: false, smsNotifyYn: true, pushNotifyYn: false };
+  const registrationResult = { userId: 'member', userNm: signup.userNm };
   const extra = { privateField: 'do not publish' };
   let refresh = true;
   const t = setup((path, init) => {
@@ -549,14 +548,14 @@ test('unexpected 2xx, malformed JSON, incomplete envelopes and unconfirmed reset
   let answer: Response;
   const t = setup(() => answer);
   const registration = new Registration(t.http);
-  const signup = { name: '회원', email: input.username, password: input.password };
+  const signup = { userNm: '회원', emailTxt: input.username, password: input.password };
   const invalid = { message: badResponse };
   answer = success({ userId: 'member', userNm: '회원' });
   await assert.rejects(registration.signup(signup, 'key'), invalid);
   answer = success({ userId: 'member' }, 201);
   await assert.rejects(registration.signup(signup, 'key'), invalid);
   answer = success({ accepted: false });
-  await assert.rejects(registration.request(signup.email), invalid);
+  await assert.rejects(registration.request(signup.emailTxt), invalid);
   answer = success({ completed: 1 });
   await assert.rejects(registration.reset({ token: 'sample-link', newPassword: input.password }), invalid);
   for (answer of [
@@ -659,11 +658,11 @@ test('list metadata, row fields, matching IDs, stats and nullable profile keys a
   answer = success({ ...item, dataNo: 0 }, 201);
   await assert.rejects(t.session.save(fields, { key: 'key' }), invalid);
   for (const patch of [
-    { userNo: 1.3 },
-    { userNm: undefined },
-    { userEml: 1 },
-    { roleCd: false },
-    { notifySms: 0 },
+    { userId: 1 },
+    { userNm: null },
+    { emailTxt: undefined },
+    { roleCd: null },
+    { smsNotifyYn: 0 },
   ]) {
     answer = success({ ...profile, ...patch });
     await assert.rejects(t.session.profile(signal), invalid);

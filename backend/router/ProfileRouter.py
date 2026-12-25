@@ -40,12 +40,12 @@ async def updateMyProfile(request: Request, response: Response, user=Depends(get
     갱신일: 2026-12-25
     """
     payload = await readJsonObject(request)
-    checkKeys(payload, required=(), optional=("userNm", "notifyEmail", "notifySms", "notifyPush"))
+    checkKeys(payload, required=(), optional=("userNm", "emailNotifyYn", "smsNotifyYn", "pushNotifyYn"))
     fields = {
         "userNm": readOptional(payload, "userNm", readText),
-        "notifyEmail": readOptional(payload, "notifyEmail", readFlag),
-        "notifySms": readOptional(payload, "notifySms", readFlag),
-        "notifyPush": readOptional(payload, "notifyPush", readFlag),
+        "emailNotifyYn": readOptional(payload, "emailNotifyYn", readFlag),
+        "smsNotifyYn": readOptional(payload, "smsNotifyYn", readFlag),
+        "pushNotifyYn": readOptional(payload, "pushNotifyYn", readFlag),
     }
     changes = {key: value for key, value in fields.items() if value is not None}
     result = await ProfileService.updateMyProfile(user, changes)

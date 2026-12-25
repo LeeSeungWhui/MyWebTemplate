@@ -354,7 +354,7 @@ def testLoopbackListenersUseEncryptedSessionsAndOnePgRotation(monkeypatch):
             print("TC-BFFSID-001: missing/forged/audience/skew/replay 403; signed-IP and account limits independently 429")
 
             controlSignup = await http.post(webUrl + "/api/v1/auth/signup", json={
-                "name": "Control Account", "email": CONTROL["username"], "password": CONTROL["password"],
+                "userNm": "Control Account", "emailTxt": CONTROL["username"], "password": CONTROL["password"],
             })
             assert controlSignup.status_code == 201
             sidB = await login(CONTROL, remember=True, base=privateWorkerUrl)
@@ -500,7 +500,7 @@ def testLoopbackListenersUseEncryptedSessionsAndOnePgRotation(monkeypatch):
             print("TC-BFFSID-002: two public OS workers blocked in PG; App JSON single-flight one pair/claim/grace; logout rejected reuse")
 
             async def versionA():
-                return await inspect.fetchval("SELECT AUTH_VERSION FROM T_USER WHERE USER_ID = $1", DEMO["username"])
+                return await inspect.fetchval("SELECT AUTH_VERSION_CNT FROM T_USER WHERE USER_ID = $1", DEMO["username"])
 
             beforeVersion = await versionA()
             await controlDb.execute(seedPruneLedger, 1)

@@ -60,13 +60,13 @@
               </tr>
               <tr>
                 <td>비밀번호 변경</td>
-                <td>Core <code>/dashboard/settings?tab=security</code>에서 <code>POST /api/v1/auth/password-change</code>. 현재 비밀번호 확인 후 모든 기기 Web 세션 폐기·<code>auth_version +1</code>·열린 재설정 토큰 무효화, 클라이언트는 성공 시 <code>/login</code>으로 이동·다른 탭에 <code>identityChanges.notify</code>.</td>
-                <td>App은 비밀번호 변경 API를 직접 쓰지 않고 Core Web 보안 탭을 브라우저로 연다. 별도 웹 로그인이며 App 자격증명을 넘기지 않는다. 변경 후 App은 <code>auth_version</code> 불일치로 재검증 시 세션 만료.</td>
+                <td>Core <code>/dashboard/settings?tab=security</code>에서 <code>POST /api/v1/auth/password-change</code>. 현재 비밀번호 확인 후 모든 기기 Web 세션 폐기·<code>auth_version_cnt +1</code>·열린 재설정 토큰 무효화, 클라이언트는 성공 시 <code>/login</code>으로 이동·다른 탭에 <code>identityChanges.notify</code>.</td>
+                <td>App은 비밀번호 변경 API를 직접 쓰지 않고 Core Web 보안 탭을 브라우저로 연다. 별도 웹 로그인이며 App 자격증명을 넘기지 않는다. 변경 후 App은 <code>auth_version_cnt</code> 불일치로 재검증 시 세션 만료.</td>
               </tr>
               <tr>
                 <td>로그아웃·전체 폐기</td>
                 <td><code>LOGOUT</code>는 <code>/api/bff/auth/logout</code> → <code>POST /internal/bff-session/logout</code>. <code>REVOKE_ALL</code>은 <code>/api/bff/auth/revoke-all</code> → <code>/internal/bff-session/revoke-all</code>이며 <strong>Web UI 소비자 없음</strong>.</td>
-                <td><code>Session.close</code>가 refresh token을 폐기하고 로컬 vault를 지운다. 성공 시 <code>auth_version</code>은 바뀌지 않지만 refresh가 폐기되고 access는 만료까지 짧다. 전체 기기 폐기는 제공하지 않는다.</td>
+                <td><code>Session.close</code>가 refresh token을 폐기하고 로컬 vault를 지운다. 성공 시 <code>auth_version_cnt</code>은 바뀌지 않지만 refresh가 폐기되고 access는 만료까지 짧다. 전체 기기 폐기는 제공하지 않는다.</td>
               </tr>
             </tbody>
           </table>
@@ -153,7 +153,7 @@
         <ul>
           <li><strong>Core CSP/헤더:</strong> <code>securityHeaders.server.ts</code>가 요청별 nonce를 발급하고 <code>script-src 'nonce-…'</code>, <code>style-src 'self'</code>, <code>frame-ancestors 'none'</code>, <code>object-src 'none'</code>, <code>base-uri 'none'</code>, <code>form-action 'self'</code>를 적용한다. HTTP에서는 HSTS를 보내지 않고 HTTPS origin에서만 HSTS를 추가한다. 응답은 <code>Cache-Control: private, no-store</code>, <code>X-Content-Type-Options: nosniff</code>, <code>Referrer-Policy</code>를 포함한다. <code>/reset-password</code>는 <code>no-referrer</code>다.</li>
           <li><strong>테마 쿠키:</strong> <code>mw-theme</code>, <code>Path=/; SameSite=Lax; Max-Age=31536000</code>, HTTPS에서 Secure, Domain 없음. SSR은 정확히 <code>light</code>/<code>dark</code>만 수용한다. <code>자동</code>은 속성을 제거하고 쿠키를 만료시킨다.</li>
-          <li><strong>비밀번호 재설정 토큰:</strong> <code>token_urlsafe(32)</code>, DB에는 SHA-256 해시만 저장, 30분 TTL, 1회 사용. <code>/forgot-password</code>는 계정 존재 여부와 무관하게 200 <code>{accepted:true}</code>. 링크는 <code>{public_origin}/reset-password#token=…</code>이며, 클라이언트는 <code>#token=</code> 우선, <code>?token=</code> 폴백으로 읽고 즉시 <code>history.replaceState</code>로 URL에서 제거한다. 완료 시 <code>auth_version+1</code>, 모든 Web 세션 폐기, 열린 토큰 무효화, 성공/만료 모두 안전한 문구.</li>
+          <li><strong>비밀번호 재설정 토큰:</strong> <code>token_urlsafe(32)</code>, DB에는 SHA-256 해시만 저장, 30분 TTL, 1회 사용. <code>/forgot-password</code>는 계정 존재 여부와 무관하게 200 <code>{accepted:true}</code>. 링크는 <code>{public_origin}/reset-password#token=…</code>이며, 클라이언트는 <code>#token=</code> 우선, <code>?token=</code> 폴백으로 읽고 즉시 <code>history.replaceState</code>로 URL에서 제거한다. 완료 시 <code>auth_version_cnt+1</code>, 모든 Web 세션 폐기, 열린 토큰 무효화, 성공/만료 모두 안전한 문구.</li>
           <li><strong>Showcase 격리:</strong> RFC 6265 §8.5상 쿠키는 포트로 격리되지 않으므로 Showcase는 별도 호스트·별도 빌드·별도 인증서 계보를 사용한다. 모든 쿠키는 host-only이고 <code>Domain</code>을 쓰지 않는다. Showcase는 Core와 <code>mw-theme</code>도 공유하지 않는다. <code>APP_ENV</code>는 <code>dev</code>/<code>test</code>/<code>prod</code>만 허용하고 <code>SHOWCASE_ORIGIN</code>은 빌드·부팅에서 명시하며 local/live 외 값은 거부한다.</li>
           <li><strong>Origin 검증:</strong> Core BFF 쓰기는 <code>PUBLIC_ORIGIN</code> 정확 일치(Origin 헤더). 백엔드 직접 요청은 <code>lib/OriginPolicy.py</code>가 <code>[CORS] allow_origins</code>의 명시적 HTTP(S) origin 목록과 선택적 전체 일치 정규식만 허용 목록으로 검사하고 <code>Origin</code>이 없으면 <code>Referer</code>를 사용한다. <code>frontendHost</code> 병합·localhost 별칭·<code>*</code>은 없다. 비밀번호 변경 공개 API는 Origin이 필수다. 다른 도메인은 403 <code>AUTH_403_ORIGIN_DENIED</code>/<code>AUTH_403_ORIGIN_REQUIRED</code>.</li>
           <li><strong>BFF 허용목록:</strong> 경로·메서드·쿼리 키를 정확히 제한하고 <code>%2F</code>/<code>@</code> 같은 원시 경로 우회를 400으로 거절한다. <code>Set-Cookie</code>는 BFF가 직접 관리하며 브라우저 쿠키를 업스트림으로 전달하지 않는다.</li>

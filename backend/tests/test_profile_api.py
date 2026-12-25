@@ -29,14 +29,13 @@ def testProfileLookupDoesNotRunSchemaDdl(monkeypatch):
             assert queryName == "profile.me"
             assert params == {"userId": "demo@demo.demo"}
             return {
-                "userNo": 1,
                 "userId": "demo@demo.demo",
                 "userNm": "Demo User",
-                "userEml": "demo@demo.demo",
+                "emailTxt": "demo@demo.demo",
                 "roleCd": "user",
-                "notifyEmail": 1,
-                "notifySms": 0,
-                "notifyPush": 1,
+                "emailNotifyYn": True,
+                "smsNotifyYn": False,
+                "pushNotifyYn": True,
             }
 
         async def executeQuery(self, queryName, params=None):
@@ -50,9 +49,9 @@ def testProfileLookupDoesNotRunSchemaDdl(monkeypatch):
     result = asyncio.run(ProfileService.getMyProfile(User()))
 
     assert result["userId"] == "demo@demo.demo"
-    assert result["notifyEmail"] is True
-    assert result["notifySms"] is False
-    assert result["notifyPush"] is True
+    assert result["emailNotifyYn"] is True
+    assert result["smsNotifyYn"] is False
+    assert result["pushNotifyYn"] is True
 
 
 def testProfileMeGetAndUpdateFlow():
@@ -71,9 +70,9 @@ def testProfileMeGetAndUpdateFlow():
             "/api/v1/profile/me/update",
             json={
                 "userNm": "Demo Profile",
-                "notifyEmail": True,
-                "notifySms": False,
-                "notifyPush": True,
+                "emailNotifyYn": True,
+                "smsNotifyYn": False,
+                "pushNotifyYn": True,
             },
             headers=headers,
         )
@@ -81,40 +80,40 @@ def testProfileMeGetAndUpdateFlow():
         updateBody = updateResponse.json()
         assert updateBody["status"] is True
         assert updateBody["result"]["userNm"] == "Demo Profile"
-        assert updateBody["result"]["notifyEmail"] is True
-        assert updateBody["result"]["notifyPush"] is True
+        assert updateBody["result"]["emailNotifyYn"] is True
+        assert updateBody["result"]["pushNotifyYn"] is True
 
         emailOnlyResponse = client.post(
             "/api/v1/profile/me/update",
-            json={"notifyEmail": False},
+            json={"emailNotifyYn": False},
             headers=headers,
         )
         assert emailOnlyResponse.status_code == 200
-        assert emailOnlyResponse.json()["result"]["notifyEmail"] is False
-        assert emailOnlyResponse.json()["result"]["notifyPush"] is True
+        assert emailOnlyResponse.json()["result"]["emailNotifyYn"] is False
+        assert emailOnlyResponse.json()["result"]["pushNotifyYn"] is True
 
         smsOnlyResponse = client.post(
             "/api/v1/profile/me/update",
-            json={"notifySms": True},
+            json={"smsNotifyYn": True},
             headers=headers,
         )
         assert smsOnlyResponse.status_code == 200
-        assert smsOnlyResponse.json()["result"]["notifyEmail"] is False
-        assert smsOnlyResponse.json()["result"]["notifySms"] is True
-        assert smsOnlyResponse.json()["result"]["notifyPush"] is True
+        assert smsOnlyResponse.json()["result"]["emailNotifyYn"] is False
+        assert smsOnlyResponse.json()["result"]["smsNotifyYn"] is True
+        assert smsOnlyResponse.json()["result"]["pushNotifyYn"] is True
 
         refetchResponse = client.get("/api/v1/profile/me", headers=headers)
         assert refetchResponse.status_code == 200
         refetchResult = refetchResponse.json()["result"]
         assert refetchResult["userNm"] == "Demo Profile"
-        assert refetchResult["notifyEmail"] is False
-        assert refetchResult["notifySms"] is True
-        assert refetchResult["notifyPush"] is True
+        assert refetchResult["emailNotifyYn"] is False
+        assert refetchResult["smsNotifyYn"] is True
+        assert refetchResult["pushNotifyYn"] is True
 
         dbRow = fetchRowPg(
             pgTestSettings,
             """
-            SELECT USER_NM, NOTIFY_EMAIL, NOTIFY_SMS, NOTIFY_PUSH
+            SELECT USER_NM, EMAIL_NOTIFY_YN, SMS_NOTIFY_YN, PUSH_NOTIFY_YN
               FROM T_USER
              WHERE USER_ID = $1
             """,
@@ -122,9 +121,9 @@ def testProfileMeGetAndUpdateFlow():
         )
         assert dbRow is not None
         assert dbRow["user_nm"] == "Demo Profile"
-        assert dbRow["notify_email"] == 0
-        assert dbRow["notify_sms"] == 1
-        assert dbRow["notify_push"] == 1
+        assert dbRow["email_notify_yn"] is False
+        assert dbRow["sms_notify_yn"] is True
+        assert dbRow["push_notify_yn"] is True
 
 
 def testProfileNotifyPersistsAcrossClientLifecycle():
@@ -134,7 +133,7 @@ def testProfileNotifyPersistsAcrossClientLifecycle():
         headers = loginAsDemo(client)
         updateResponse = client.post(
             "/api/v1/profile/me/update",
-            json={"notifyEmail": True, "notifySms": True, "notifyPush": False},
+            json={"emailNotifyYn": True, "smsNotifyYn": True, "pushNotifyYn": False},
             headers=headers,
         )
         assert updateResponse.status_code == 200
@@ -144,9 +143,9 @@ def testProfileNotifyPersistsAcrossClientLifecycle():
         refetchResponse = client.get("/api/v1/profile/me", headers=headers)
         assert refetchResponse.status_code == 200
         refetchResult = refetchResponse.json()["result"]
-        assert refetchResult["notifyEmail"] is True
-        assert refetchResult["notifySms"] is True
-        assert refetchResult["notifyPush"] is False
+        assert refetchResult["emailNotifyYn"] is True
+        assert refetchResult["smsNotifyYn"] is True
+        assert refetchResult["pushNotifyYn"] is False
 
 
 def testProfileUpdateInvalidInputReturns422():

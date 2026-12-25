@@ -1,7 +1,7 @@
 /**
  * 파일명: src/lib/api/index.ts
  * 작성자: LSH
- * 갱신일: 2026-12-16
+ * 갱신일: 2026-12-25
  * 설명: 등록한 업무의 입력과 응답을 연결하는 세 가지 API 파사드
  */
 
@@ -109,11 +109,11 @@ interface ProfileEdit {
   /** 사용자 표시 이름 */
   userNm?: string | null;
   /** 메일 알림 */
-  notifyEmail?: boolean | null;
+  emailNotifyYn?: boolean | null;
   /** 문자 알림 */
-  notifySms?: boolean | null;
+  smsNotifyYn?: boolean | null;
   /** 푸시 알림 */
-  notifyPush?: boolean | null;
+  pushNotifyYn?: boolean | null;
 }
 
 /** 멱등 요청만 허용하는 헤더 */
@@ -148,8 +148,8 @@ const parseLogin = (request: { body: zod.output<typeof loginValidation> }): Requ
  * @throws 없음
  */
 const parseSignup = (request: { body: zod.output<typeof signupValidation>; headers?: RetryKey }): RequestParts => {
-  const { name: userName, email, password } = request.body;
-  return { body: { name: userName, email, password }, idempotencyKey: request.headers?.['Idempotency-Key'] };
+  const { userNm, emailTxt, password } = request.body;
+  return { body: { userNm, emailTxt, password }, idempotencyKey: request.headers?.['Idempotency-Key'] };
 };
 
 /**
@@ -207,8 +207,8 @@ const parseTaskPath = (request: { path: TaskPath }): RequestParts => ({ path: re
  * @throws 없음
  */
 const parseProfile = (request: { body: ProfileEdit }): RequestParts => {
-  const { userNm, notifyEmail, notifySms, notifyPush } = request.body;
-  return { body: { userNm, notifyEmail, notifySms, notifyPush } };
+  const { userNm, emailNotifyYn, smsNotifyYn, pushNotifyYn } = request.body;
+  return { body: { userNm, emailNotifyYn, smsNotifyYn, pushNotifyYn } };
 };
 
 /**

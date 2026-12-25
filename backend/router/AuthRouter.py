@@ -53,13 +53,13 @@ async def signup(request: Request, response: Response,
     """
     requireWebOrigin(request)
     payload = await readJsonObject(request)
-    checkKeys(payload, required=("name", "email", "password"))
+    checkKeys(payload, required=("userNm", "emailTxt", "password"))
     fields = {
-        "name": readText(payload["name"]),
-        "email": readText(payload["email"]),
+        "userNm": readText(payload["userNm"]),
+        "emailTxt": readText(payload["emailTxt"]),
         "password": readText(payload["password"]),
     }
-    await consumeRateLimit(request, AuthService.normalizeLoginUsername(fields["email"]), "auth.signup")
+    await consumeRateLimit(request, AuthService.normalizeLoginUsername(fields["emailTxt"]), "auth.signup")
     result = await AuthService.signup(fields, idempotencyKey=idempotencyKey)
     response.headers["Cache-Control"] = "no-store"
     return successResponse(result=result)

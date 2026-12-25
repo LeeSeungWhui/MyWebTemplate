@@ -75,18 +75,18 @@
         <article class="info-box web-op" id="op-web-revoke-all" data-op="REVOKE_ALL">
           <h3><span class="method-badge post">POST</span> <code>REVOKE_ALL</code> — <code>POST /api/bff/auth/revoke-all</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>input/accept: <code>parseEmpty</code> → 204. 내부 revoke-all은 <code>auth_version+1</code>·모든 세션 삭제, 204 시 SID 만료.</td></tr>
+            <tr><th>contract</th><td>input/accept: <code>parseEmpty</code> → 204. 내부 revoke-all은 <code>auth_version_cnt+1</code>·모든 세션 삭제, 204 시 SID 만료.</td></tr>
             <tr><th>upstream</th><td><code>POST /internal/bff-session/revoke-all</code> (<a href="./auth.html#ep-bff-revoke-all">ep-bff-revoke-all</a>).</td></tr>
             <tr><th>request</th><td>빈 본문 + exact Origin. <code>Idempotency-Key</code> 없음.</td></tr>
             <tr><th>consumer</th><td><strong>UI 없음.</strong> 16개 퍼사드 작업 중 유일하게 화면 소비자가 없다(정책·BFF 경로만 존재). App에는 대응 전체 폐기 버튼이 없다.</td></tr>
-            <tr><th>edge</th><td>호출되면 현재 Web 세션·다른 기기 Web 세션과 App Bearer까지 <code>auth_version</code>으로 무효화한다. 실패 시 쿠키 처리 규칙은 logout과 동일(204/401에서만 만료).</td></tr>
+            <tr><th>edge</th><td>호출되면 현재 Web 세션·다른 기기 Web 세션과 App Bearer까지 <code>auth_version_cnt</code>으로 무효화한다. 실패 시 쿠키 처리 규칙은 logout과 동일(204/401에서만 만료).</td></tr>
           </tbody></table>
         </article>
 
         <article class="info-box web-op" id="op-web-signup" data-op="SIGNUP">
           <h3><span class="method-badge post">POST</span> <code>SIGNUP</code> — <code>POST /api/bff/api/v1/auth/signup</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>input: <code>parseSignup</code> (name, email, password) + <code>Idempotency-Key</code>; accept: <code>acceptSignup</code> — 201 <code>{userId,userNm}</code>를 결과로 검사.</td></tr>
+            <tr><th>contract</th><td>input: <code>parseSignup</code> (userNm, emailTxt, password) + <code>Idempotency-Key</code>; accept: <code>acceptSignup</code> — 201 <code>{userId,userNm}</code>를 결과로 검사.</td></tr>
             <tr><th>upstream</th><td><a href="./auth.html#ep-auth-signup">ep-auth-signup</a> (<code>POST /api/v1/auth/signup</code>), 공개. BFF가 <code>Idempotency-Key</code> 헤더와 Hop <code>public-api</code>를 전달한다.</td></tr>
             <tr><th>request</th><td>JSON; exact Origin; <code>Idempotency-Key</code> 전달. Web 폼은 같은 body 재시도에서 같은 키를 재사용하고 필드를 바꾸면 새 키를 만든다.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-02-auth.html">SCR-03 회원가입 구현</a> · <a href="../4-screen/scr-02-auth.html#scr-03">4-screen SCR-03</a>. App 대응: <a href="./app-client.html#op-app-signup">1 Registration.signup</a>.</td></tr>
@@ -130,7 +130,7 @@
         <article class="info-box web-op" id="op-web-get-profile" data-op="GET_PROFILE">
           <h3><span class="method-badge get">GET</span> <code>GET_PROFILE</code> — <code>GET /api/bff/api/v1/profile/me</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>input: <code>parseEmpty</code>; accept: <code>acceptProfile</code> (프로필 8키 <code>result {userNo,userId,userNm,userEml,roleCd,notifyEmail,notifySms,notifyPush}</code> 검사). 보호 작업.</td></tr>
+            <tr><th>contract</th><td>input: <code>parseEmpty</code>; accept: <code>acceptProfile</code> (프로필 7키 <code>result {userId,userNm,emailTxt,roleCd,emailNotifyYn,smsNotifyYn,pushNotifyYn}</code> 검사). 보호 작업.</td></tr>
             <tr><th>upstream</th><td><a href="./settings.html#ep-profile-me">ep-profile-me</a> (<code>GET /api/v1/profile/me</code>).</td></tr>
             <tr><th>request</th><td>GET, query 없음, Origin 생략 허용. authorize는 매 요청.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-05-settings.html">SCR-08 설정 구현</a> · <a href="../4-screen/scr-05-settings.html#scr-08">4-screen SCR-08</a>. App 대응: <a href="./app-client.html#op-app-profile">14 Session.profile</a> → <a href="../4-screen/app.html#scr-26">SCR-26</a>.</td></tr>

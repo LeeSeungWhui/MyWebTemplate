@@ -125,7 +125,7 @@ def testInvalidBodiesStayMaskedAndKeepLegacyCodes(monkeypatch):
     cases = (
         ("POST", "/api/v1/auth/app/login", {"username": "fixture", "password": marker, "rememberMe": 1}, "AUTH_422_INVALID_INPUT"),
         ("POST", "/api/v1/auth/password-reset/complete", {"token": marker, "newPassword": []}, "AUTH_422_INVALID_INPUT"),
-        ("POST", "/api/v1/profile/me/update", {"notifyEmail": 1, marker: True}, "AUTH_422_INVALID_INPUT"),
+        ("POST", "/api/v1/profile/me/update", {"emailNotifyYn": 1, marker: True}, "AUTH_422_INVALID_INPUT"),
         ("POST", "/api/v1/dashboard", {"dataNm": marker, "statCd": "ready", "amt": True}, "DASH_422_INVALID_INPUT"),
     )
     try:
@@ -200,16 +200,16 @@ def testProfileWireResultsPreservePartialUpdates(publicApiClient, monkeypatch):
 
     user = SimpleNamespace(username="fixture")
     monkeypatch.setitem(app.dependency_overrides, getCurrentUser, lambda: user)
-    profile = {"userNo": 1, "userId": "fixture", "userNm": None, "userEml": None, "roleCd": None,
-               "notifyEmail": True, "notifySms": True, "notifyPush": False}
-    updated = {**profile, "notifySms": False}
+    profile = {"userId": "fixture", "userNm": "이름", "emailTxt": "fixture@example.test", "roleCd": "user",
+               "emailNotifyYn": True, "smsNotifyYn": True, "pushNotifyYn": False}
+    updated = {**profile, "smsNotifyYn": False}
     update = AsyncMock(return_value=updated)
     monkeypatch.setattr(ProfileService, "getMyProfile", AsyncMock(return_value=profile))
     monkeypatch.setattr(ProfileService, "updateMyProfile", update)
     path = "/api/v1/profile/me"
     assertSuccess(publicApiClient.get(path), 200, profile)
-    assertSuccess(publicApiClient.post(path + "/update", json={"notifySms": False}), 200, updated)
-    update.assert_awaited_once_with(user, {"notifySms": False})
+    assertSuccess(publicApiClient.post(path + "/update", json={"smsNotifyYn": False}), 200, updated)
+    update.assert_awaited_once_with(user, {"smsNotifyYn": False})
 
 
 def testAppAuthWireResultsAndEmptyLogout(publicApiClient, monkeypatch):
@@ -452,7 +452,7 @@ def testSignupAndRateLimitLocale(publicApiClient, privateApiClient, monkeypatch,
         local.setattr(AuthRouter, "consumeRateLimit", AsyncMock(return_value=()))
         local.setattr(AuthService, "signup", AsyncMock(side_effect=ServiceError("AUTH_409_USER_EXISTS")))
         signup = publicApiClient.post(path, headers=headers, json={
-            "name": "Demo", "email": "demo@example.com", "password": "password123",
+            "userNm": "Demo", "emailTxt": "demo@example.com", "password": "password123",
         })
         assertErrorEnvelope(signup, 409, "AUTH_409_USER_EXISTS")
         assert signup.json()["message"] == ("user already exists" if english else "이미 가입된 사용자입니다")

@@ -3,48 +3,23 @@
 import asyncio
 import hashlib
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import pytest
-from alembic.autogenerate import compare_metadata
-from alembic.config import Config
-from alembic.operations import Operations
-from alembic.runtime.migration import MigrationContext
-from alembic.script import ScriptDirectory
-from sqlalchemy import URL, Connection, text
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import create_async_engine
-from sqlalchemy.pool import NullPool
 
 from conftest import pgTestSettings
-from db.metadata import metadata
 from lib import Database as DB
 from lib.Auth import AuthConfig, createRefreshToken, decodeAuthToken, verifyPassword
 from lib.Config import getConfig, getQueryDir
 from lib.QueryRegistry import loadQueries
 from lib.ServiceError import ServiceError
+from migration_support import SCRIPTS, migrationManager, schemaDrift, upgrade
 from service import AuthService
 
 pytestmark = pytest.mark.backend_integration
 
-BACKEND_DIR = Path(__file__).resolve().parents[1]
-SCHEMA = "runtime_ledger_probe"
 USER_ID = "ledger@example.test"
-SCRIPTS = ScriptDirectory.from_config(Config(str(BACKEND_DIR / "alembic.ini")))
-
-
-def upgrade(connection: Connection, base: str, target: str) -> None:
-    """설명: 실제 리비전 코드를 base 다음부터 target까지 차례로 실행. 갱신일: 2026-12-25"""
-    revisions = list(SCRIPTS.iterate_revisions(target, base))
-    with Operations.context(MigrationContext.configure(connection)):
-        for revision in reversed(revisions):
-            revision.module.upgrade()
-
-
-def schemaDrift(connection: Connection) -> list:
-    """설명: 옮긴 스키마와 metadata.py의 차이. 갱신일: 2026-12-25"""
-    context = MigrationContext.configure(connection, opts={"compare_server_default": True})
-    return compare_metadata(context, metadata)
 
 
 def toEpochMs(value: datetime) -> int:
@@ -53,11 +28,6 @@ def toEpochMs(value: datetime) -> int:
 
 
 def test_upgrade_keeps_instants_and_still_rejects_revoked_refresh_tokens(monkeypatch):
-    assert pgTestSettings is not None
-    url = URL.create(
-        "postgresql+asyncpg", username=pgTestSettings["user"], password=pgTestSettings["password"],
-        host=pgTestSettings["host"], port=pgTestSettings["port"], database=pgTestSettings["database"],
-    )
     config = getConfig()
     AuthConfig.initConfig(
         secretKey=config["AUTH"]["secret_key"], accessExpireMinutes=60, refreshExpireMinutes=7 * 24 * 60,
@@ -75,16 +45,8 @@ def test_upgrade_keeps_instants_and_still_rejects_revoked_refresh_tokens(monkeyp
     activeHash = hashlib.sha256(rawToken.encode()).hexdigest()
 
     async def verify():
-        admin = create_async_engine(url, poolclass=NullPool)
-        engine = create_async_engine(
-            url, poolclass=NullPool,
-            connect_args={"server_settings": {"search_path": SCHEMA, "timezone": "Asia/Seoul"}},
-        )
-        try:
-            async with admin.begin() as connection:
-                await connection.execute(text(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE"))
-                await connection.execute(text(f"CREATE SCHEMA {SCHEMA}"))
-
+        async with migrationManager(pgTestSettings) as manager:
+            engine = manager.requireEngine()
             async with engine.begin() as connection:
                 await connection.run_sync(upgrade, "base", "0003_bff_session_store")
                 await connection.execute(
@@ -130,7 +92,6 @@ def test_upgrade_keeps_instants_and_still_rejects_revoked_refresh_tokens(monkeyp
 
             async with engine.begin() as connection:
                 await connection.run_sync(upgrade, "0003_bff_session_store", "0005_runtime_ledgers")
-                assert await connection.run_sync(schemaDrift) == []
 
                 rows = await connection.execute(text("SELECT TOKEN_JTI_ID, EXPIRE_DT, INSERT_DT FROM T_TOKEN_REVOCATION"))
                 revocations = {jti: (expire, insert) for jti, expire, insert in rows}
@@ -167,20 +128,17 @@ def test_upgrade_keeps_instants_and_still_rejects_revoked_refresh_tokens(monkeyp
                             VALUES (:tokenHashId, :userId, :expireDt)
                         """), {"tokenHashId": "1" * 64, "userId": USER_ID, "expireDt": expireDt})
 
-            manager = DB.DatabaseManager(url)
-            manager.engine = engine
+            async with engine.begin() as connection:
+                await connection.run_sync(upgrade, "0005_runtime_ledgers", "head")
+                assert await connection.run_sync(schemaDrift) == []
+
             monkeypatch.setattr(DB, "primaryManager", manager)
             with pytest.raises(ServiceError, match="AUTH_401_REFRESH_INVALID"):
                 await AuthService.refresh(revoked)
             assert (await AuthService.refresh(active))["refreshToken"]
             assert await AuthService.completePasswordReset({"token": rawToken, "newPassword": "after-upgrade-123"}) == {"completed": True}
             user = await manager.fetchOneQuery("auth.userForPasswordChange", {"userId": USER_ID})
-            assert user is not None and await verifyPassword("after-upgrade-123", user["userPw"])
-        finally:
-            await engine.dispose()
-            async with admin.begin() as connection:
-                await connection.execute(text(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE"))
-            await admin.dispose()
+            assert user is not None and await verifyPassword("after-upgrade-123", user["passwordHashTxt"])
 
     asyncio.run(verify())
 

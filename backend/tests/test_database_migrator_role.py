@@ -221,15 +221,15 @@ def testAppRoleCannotRunDdlAndCanUseEveryMigratedTableAndSequence():
             assert active["indisunique"] and active["predicate"] == "(use_dt IS NULL)"
             defaults = await appConnection.fetchrow(
                 """
-                INSERT INTO T_USER (USER_ID, USER_PW)
-                VALUES ($1, $2)
-                RETURNING NOTIFY_EMAIL, NOTIFY_SMS, NOTIFY_PUSH, AUTH_VERSION
+                INSERT INTO T_USER (USER_ID, PASSWORD_HASH_TXT, USER_NM, EMAIL_TXT)
+                VALUES ($1, $2, $1, $1)
+                RETURNING ROLE_CD, EMAIL_NOTIFY_YN, SMS_NOTIFY_YN, PUSH_NOTIFY_YN, AUTH_VERSION_CNT
             """,
                 "migration-defaults@example.test",
                 "unused-fixture-placeholder",
             )
             assert defaults is not None
-            assert tuple(defaults) == (0, 0, 0, 0)
+            assert tuple(defaults) == ("user", False, False, False, 0)
 
     asyncio.run(verify())
 
@@ -260,7 +260,7 @@ def testAppRoleServesReadySignupLoginAndDashboard():
         assert (
             client.post(
                 "/api/v1/auth/signup",
-                json={"email": email, "name": "Migration Probe", "password": password},
+                json={"emailTxt": email, "userNm": "Migration Probe", "password": password},
             ).status_code
             == 201
         )

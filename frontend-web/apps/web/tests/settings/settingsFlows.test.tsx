@@ -32,14 +32,13 @@ const profilePayload: Profile = {
   status: true,
   message: '',
   result: {
-    userNo: 1,
     userId: 'member',
     userNm: '기존 이름',
-    userEml: 'member@example.invalid',
-    roleCd: null,
-    notifyEmail: false,
-    notifySms: false,
-    notifyPush: false,
+    emailTxt: 'member@example.invalid',
+    roleCd: 'user',
+    emailNotifyYn: false,
+    smsNotifyYn: false,
+    pushNotifyYn: false,
   },
 };
 const changedProfilePayload: Profile = {
@@ -194,15 +193,15 @@ test('renders two independent noValidate forms and submits only their own parsed
   expect(notificationForm.noValidate).toBe(true);
   expect(container.querySelector('#profile-settings-form')).toBeNull();
   const emailSwitch =
-    container.querySelector<HTMLInputElement>('[role="switch"][id="notifyEmail"]') ??
-    container.querySelector<HTMLInputElement>('#notifyEmail');
+    container.querySelector<HTMLInputElement>('[role="switch"][id="emailNotifyYn"]') ??
+    container.querySelector<HTMLInputElement>('#emailNotifyYn');
   if (!emailSwitch) throw new Error('Missing notification switch');
   act(() => emailSwitch.click());
   act(() => findButton((button) => button.textContent === '알림 설정 저장').click());
   await act(async () => {
     await vi.waitFor(() => expect(requestBodyList).toHaveLength(2));
   });
-  expect(JSON.parse(requestBodyList[1])).toEqual({ notifyEmail: true, notifySms: false, notifyPush: false });
+  expect(JSON.parse(requestBodyList[1])).toEqual({ emailNotifyYn: true, smsNotifyYn: false, pushNotifyYn: false });
 });
 
 test('prior confirmation errors do not hide a new password failure on resubmit', async () => {

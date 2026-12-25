@@ -151,14 +151,13 @@ const listPayload = {
 };
 const task = { dataNo: 42, dataNm: '업무', statCd: 'ready', dataDesc: '', amt: 1, tagJson: [], regDt: null };
 const profile = {
-  userNo: 1,
   userId: 'user',
   userNm: '사용자',
-  userEml: null,
-  roleCd: null,
-  notifyEmail: true,
-  notifyPush: false,
-  notifySms: false,
+  emailTxt: 'user@example.invalid',
+  roleCd: 'user',
+  emailNotifyYn: true,
+  pushNotifyYn: false,
+  smsNotifyYn: false,
 };
 const accepted = { status: true, message: '완료', result: { accepted: true } };
 
@@ -620,7 +619,7 @@ const WriteHarness = ({
           expose(() =>
             signup.mutateAsync({
               headers,
-              body: { name: '사용자', email: 'user@example.invalid', password: 'password1' },
+              body: { userNm: '사용자', emailTxt: 'user@example.invalid', password: 'password1' },
             }),
           )
         }
@@ -659,7 +658,7 @@ const WriteHarness = ({
       <button type="button" onClick={() => expose(() => remove.mutateAsync({ path: { dataNo } }))}>
         삭제
       </button>
-      <button type="button" onClick={() => expose(() => save.mutateAsync({ body: { notifyEmail: false } }))}>
+      <button type="button" onClick={() => expose(() => save.mutateAsync({ body: { emailNotifyYn: false } }))}>
         알림
       </button>
     </>
@@ -675,7 +674,7 @@ const writes = [
     '/api/v1/auth/signup',
     201,
     { userId: 'user', userNm: '사용자' },
-    { name: '사용자', email: 'user@example.invalid', password: 'password1' },
+    { userNm: '사용자', emailTxt: 'user@example.invalid', password: 'password1' },
   ],
   ['메일', '/api/v1/auth/password-reset/request', 200, { accepted: true }, { email: 'user@example.invalid' }],
   [
@@ -695,7 +694,7 @@ const writes = [
   ['등록', '/api/v1/dashboard', 201, task, { dataNm: '업무', statCd: 'ready' }],
   ['수정', '/api/v1/dashboard/42/update', 200, task, { amt: 0 }],
   ['삭제', '/api/v1/dashboard/42/delete', 200, { dataNo: 42 }, undefined],
-  ['알림', '/api/v1/profile/me/update', 200, profile, { notifyEmail: false }],
+  ['알림', '/api/v1/profile/me/update', 200, profile, { emailNotifyYn: false }],
 ] as const;
 
 test.each(writes)(
@@ -1008,7 +1007,7 @@ test('GET contracts reject wrong IDs, malformed successes and non-success status
     .mockResolvedValueOnce(Response.json({ ...listPayload, result: { ...listPayload.result, dataTemplateList: [{}] } }))
     .mockResolvedValueOnce(Response.json({ status: true, message: '다른 업무', result: { ...task, dataNo: 41 } }))
     .mockResolvedValueOnce(
-      Response.json({ status: true, message: '내 정보', result: { ...profile, notifyEmail: 'true' } }),
+      Response.json({ status: true, message: '내 정보', result: { ...profile, emailNotifyYn: 'true' } }),
     )
     .mockResolvedValueOnce(Response.json(stats, { status: 201 }))
     .mockResolvedValueOnce(Response.json({ ...stats, status: false }))
@@ -1062,7 +1061,7 @@ test('SSR projects approved fields and skips malformed entries independently on 
     { query: { page: '3' }, payload: listPayload },
     { query: { page: 4 }, payload: {} },
   );
-  snapshot.profile.result.notifyEmail = 'yes';
+  snapshot.profile.result.emailNotifyYn = 'yes';
   snapshot.landingMembership = {};
   snapshot.dashboardStats = { ...stats, status: false };
   await browser.options.hydrate?.(snapshot);

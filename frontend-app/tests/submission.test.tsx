@@ -75,7 +75,7 @@ test('signup validates in screen order, has no second inline error, then sends n
   await change('비밀번호', ' test-only ');
   await press('회원가입');
   expect(await screen.findByText('가입되었습니다. 새 계정으로 로그인해 주세요.')).toBeTruthy();
-  expect(requests).toEqual([{ name: '홍길동', email: 'test@example.invalid', password: ' test-only ' }]);
+  expect(requests).toEqual([{ userNm: '홍길동', emailTxt: 'test@example.invalid', password: ' test-only ' }]);
   expect(alert).toHaveBeenCalledTimes(3);
 });
 
@@ -215,14 +215,13 @@ test('settings retain a failed name, save name and notifications separately, ref
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   const profile = {
-    userNo: 1,
     userId: 'test',
     userNm: '이전 이름',
-    userEml: null,
-    roleCd: null,
-    notifyEmail: true,
-    notifySms: false,
-    notifyPush: true,
+    emailTxt: 'test@example.invalid',
+    roleCd: 'user',
+    emailNotifyYn: true,
+    smsNotifyYn: false,
+    pushNotifyYn: true,
   };
   const writes: unknown[] = [];
   let reads = 0;
@@ -260,7 +259,7 @@ test('settings retain a failed name, save name and notifications separately, ref
   expect(writes).toEqual([
     { userNm: '새 이름' },
     { userNm: '새 이름' },
-    { notifyEmail: false, notifySms: false, notifyPush: true },
+    { emailNotifyYn: false, smsNotifyYn: false, pushNotifyYn: true },
   ]);
   await press('웹 보안 설정 열기');
   expect(open.mock.calls).toEqual([['https://web.example.invalid/dashboard/settings?tab=security']]);

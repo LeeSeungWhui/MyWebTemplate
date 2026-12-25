@@ -101,8 +101,8 @@ def test_login_keeps_failed_reservation_on_invalid_argon2(monkeypatch, damagedHa
             manager = DB.getManager()
             assert manager is not None
             await manager.execute(
-                "UPDATE T_USER SET USER_PW = :userPw WHERE USER_ID = :userId",
-                {"userPw": damagedHash, "userId": DEMO_USER},
+                "UPDATE T_USER SET PASSWORD_HASH_TXT = :passwordHashTxt WHERE USER_ID = :userId",
+                {"passwordHashTxt": damagedHash, "userId": DEMO_USER},
             )
             payload = {"username": DEMO_USER, "password": SYNTHETIC_PASSWORD}
             denied = await client.post(LOGIN, json=payload)

@@ -553,7 +553,7 @@ test('forwards idempotency-key only to registered creates and signup', async () 
   const signupRequest = new Request(`${origin}/api/bff/api/v1/auth/signup`, {
     method: 'POST',
     headers: idempotencyHeaders,
-    body: JSON.stringify({ name: '테스트', email: 'test@example.com', password: 'password1' }),
+    body: JSON.stringify({ userNm: '테스트', emailTxt: 'test@example.com', password: 'password1' }),
   });
   await forwardBff(signupRequest, signupRequest);
   expect(new Headers(upstream.mock.calls[2]?.[1].headers).get('idempotency-key')).toBe('retry-key');

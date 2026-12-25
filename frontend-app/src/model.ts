@@ -132,9 +132,9 @@ export function taskDraft(item?: Omit<Draft, 'amt'> & { amt: number }): Draft {
   const { dataNm, dataDesc, statCd, tagJson, amt } = item;
   return { dataNm, dataDesc, statCd, tagJson, amt: String(amt) };
 }
-export type Preferences = { notifyEmail: boolean; notifySms: boolean; notifyPush: boolean };
-export function preferences({ notifyEmail, notifySms, notifyPush }: Preferences): Preferences {
-  return { notifyEmail, notifySms, notifyPush };
+export type Preferences = { emailNotifyYn: boolean; smsNotifyYn: boolean; pushNotifyYn: boolean };
+export function preferences({ emailNotifyYn, smsNotifyYn, pushNotifyYn }: Preferences): Preferences {
+  return { emailNotifyYn, smsNotifyYn, pushNotifyYn };
 }
 
 // Only the latest request may publish rows, errors or page corrections.

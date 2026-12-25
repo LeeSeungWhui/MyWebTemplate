@@ -83,7 +83,7 @@ def testInlineLiteralPredicateRequiresBindsForRawSql():
 
     with pytest.raises(ValueError):
         validateBindParameters(
-            "SELECT * FROM T_USER WHERE USER_NO IN (1, 2, 3)",
+            "SELECT * FROM T_USER WHERE AUTH_VERSION_CNT IN (1, 2, 3)",
             None,
         )
 
@@ -173,6 +173,9 @@ def testSqlRenderedLiteralMasksSensitiveParams():
 
 
 @pytest.mark.parametrize(("queryName", "sensitiveBinds"), [
+    ("auth.insertUser", {"passwordHashTxt", "emailTxt"}),
+    ("auth.updatePasswordAndAuthVersion", {"passwordHashTxt"}),
+    ("auth.updateUserSeed", {"passwordHashTxt", "emailTxt"}),
     ("auth.insertPasswordResetToken", {"tokenHashId"}),
     ("auth.consumePasswordResetToken", {"tokenHashId"}),
     ("auth.claimRefresh", {"tokenJtiId"}),
@@ -181,7 +184,7 @@ def testSqlRenderedLiteralMasksSensitiveParams():
     ("idempotency.completeEntry", {"idempotencyId", "responseJson"}),
     ("common.userAccessLogInsert", {"clientIpTxt"}),
 ])
-def testRuntimeLedgerBindsStayMaskedWhenLiteralsAreRevealed(queryName, sensitiveBinds):
+def testSensitiveBindsStayMaskedWhenLiteralsAreRevealed(queryName, sensitiveBinds):
     sql = scanSqlQueries(str(Path(__file__).resolve().parents[1] / "query"))[0][queryName]
     rendered = renderQueryForLog(sql, {name: f"plain-{name}" for name in sensitiveBinds}, True)
     assert rendered.count("'***'") == len(sensitiveBinds)

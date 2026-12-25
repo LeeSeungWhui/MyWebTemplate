@@ -86,7 +86,7 @@ def testAuthOperationsChargeCanonicalNamespacedAccount(monkeypatch, limits):
     with TestClient(makeAuthenticatedApp(account), headers=WEB_ORIGIN_HEADERS) as client:
         responses = [client.post(f"/api/v1/auth/{path}", json=body) for path, body in (
             ("app/login", {"username": account, "password": "wrongpass"}),
-            ("signup", {"name": "Demo", "email": account, "password": "password123"}),
+            ("signup", {"userNm": "Demo", "emailTxt": account, "password": "password123"}),
             ("password-reset/request", {"email": account}),
             ("password-change", {"currentPassword": "password123", "newPassword": "newpassword123"}),
         )]
@@ -106,7 +106,7 @@ def testJsonMediaTypeAndSuppliedWebOriginPolicy(monkeypatch):
 
     loginBody = '{"username":"demo@demo.demo","password":"password123"}'
     hostileBodies = {
-        "/api/v1/auth/signup": '{"name":"Demo","email":"demo@example.com","password":"password123"}',
+        "/api/v1/auth/signup": '{"userNm":"Demo","emailTxt":"demo@example.com","password":"password123"}',
         "/api/v1/auth/password-reset/request": '{"email":"demo@example.com"}',
     }
     with TestClient(makeApp()) as client:

@@ -47,37 +47,6 @@ def testDashboardUpdateSqlKeepsOmittedColumnsAndOwnerScope():
     assert 'dashboard.deleteReturning' in queryText
 
 
-def testProfileNotificationPayloadUsesIndependentPresenceFlags():
-    from service import ProfileService
-
-    emailPatch = ProfileService.buildProfileUpdatePayload(
-        "demo@demo.demo",
-        {"notifyEmail": True},
-    )
-    smsPatch = ProfileService.buildProfileUpdatePayload(
-        "demo@demo.demo",
-        {"notifySms": True},
-    )
-
-    assert emailPatch["setNotifyEmail"] is True
-    assert emailPatch["notifyEmail"] == 1
-    assert emailPatch["setNotifySms"] is False
-    assert emailPatch["notifySms"] is None
-    assert smsPatch["setNotifyEmail"] is False
-    assert smsPatch["notifyEmail"] is None
-    assert smsPatch["setNotifySms"] is True
-    assert smsPatch["notifySms"] == 1
-
-
-def testProfileUpdateSqlKeepsOmittedNotificationColumns():
-    queryText = (Path(baseDir) / "query" / "profile.sql").read_text(encoding="utf-8")
-
-    assert "CASE WHEN :setNotifyEmail THEN :notifyEmail ELSE NOTIFY_EMAIL END" in queryText
-    assert "CASE WHEN :setNotifySms THEN :notifySms ELSE NOTIFY_SMS END" in queryText
-    assert "CASE WHEN :setNotifyPush THEN :notifyPush ELSE NOTIFY_PUSH END" in queryText
-    assert "WHERE USER_ID = :userId" in queryText
-
-
 def testDashboardRowNormalizesNullableContractFields():
     from service import DashboardService
 

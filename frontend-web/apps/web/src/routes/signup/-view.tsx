@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/signup/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: 멱등 가입과 접근 가능한 필드 검증
  */
 
@@ -38,13 +38,13 @@ const SignupView = (): JSX.Element => {
   const validate = useValidation(SIGNUP_FORM_ID);
   const signupForm = useAppForm({
     formId: SIGNUP_FORM_ID,
-    defaultValues: { name: '', email: '', password: '' },
+    defaultValues: { userNm: '', emailTxt: '', password: '' },
     validators: { onSubmit: signupValidation },
     /** @description 첫 오류를 안내하고 확인 후 해당 필드로 이동 */
     onSubmitInvalid: ({ formApi }) => {
-      const nameIssue = firstFieldError(formApi.getFieldMeta('name')?.errors ?? []);
+      const nameIssue = firstFieldError(formApi.getFieldMeta('userNm')?.errors ?? []);
       if (!validate(nameIssue === undefined, nameIssue, nameRef)) return;
-      const emailIssue = firstFieldError(formApi.getFieldMeta('email')?.errors ?? []);
+      const emailIssue = firstFieldError(formApi.getFieldMeta('emailTxt')?.errors ?? []);
       if (!validate(emailIssue === undefined, emailIssue, emailRef)) return;
       const passwordIssue = firstFieldError(formApi.getFieldMeta('password')?.errors ?? []);
       if (!validate(passwordIssue === undefined, passwordIssue, passwordRef)) return;
@@ -104,10 +104,10 @@ const SignupView = (): JSX.Element => {
             }}
             className="grid gap-4"
           >
-            <signupForm.AppField name="name">
+            <signupForm.AppField name="userNm">
               {(field) => <field.Input id="signup-name" ref={nameRef} label="이름" autoComplete="name" />}
             </signupForm.AppField>
-            <signupForm.AppField name="email">
+            <signupForm.AppField name="emailTxt">
               {(field) => (
                 <field.Input id="signup-email" type="email" ref={emailRef} label="이메일" autoComplete="email" />
               )}

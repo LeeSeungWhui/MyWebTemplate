@@ -57,12 +57,12 @@ async def resetPgFixtures(settings, passwordHash: str) -> None:
         await connection.execute("DELETE FROM T_USER WHERE USER_ID <> $1", DEMO_USER_ID)
         await connection.execute(
             """
-            INSERT INTO T_USER (USER_ID, USER_PW, USER_NM, USER_EML, ROLE_CD)
+            INSERT INTO T_USER (USER_ID, PASSWORD_HASH_TXT, USER_NM, EMAIL_TXT, ROLE_CD)
             VALUES ($1, $2, 'Demo User', $1, 'user')
             ON CONFLICT (USER_ID) DO UPDATE SET
-                USER_PW = EXCLUDED.USER_PW, USER_NM = EXCLUDED.USER_NM,
-                USER_EML = EXCLUDED.USER_EML, ROLE_CD = EXCLUDED.ROLE_CD,
-                NOTIFY_EMAIL = 0, NOTIFY_SMS = 0, NOTIFY_PUSH = 0, AUTH_VERSION = 0
+                PASSWORD_HASH_TXT = EXCLUDED.PASSWORD_HASH_TXT, USER_NM = EXCLUDED.USER_NM,
+                EMAIL_TXT = EXCLUDED.EMAIL_TXT, ROLE_CD = EXCLUDED.ROLE_CD,
+                EMAIL_NOTIFY_YN = FALSE, SMS_NOTIFY_YN = FALSE, PUSH_NOTIFY_YN = FALSE, AUTH_VERSION_CNT = 0
             """,
             DEMO_USER_ID,
             passwordHash,

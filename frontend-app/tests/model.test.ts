@@ -58,8 +58,14 @@ test('trimmed profile and signup boundaries; preferences never include identity 
   assert.equal(checkPassword('a'.repeat(257)).success, false);
   assert.equal(checkLoginPassword('a'.repeat(4096)).success, true);
   assert.equal(checkLoginPassword('a'.repeat(4097)).success, false);
-  const profile = { userNm: '사람', roleCd: 'USER', notifyEmail: false, notifySms: true, notifyPush: false };
-  assert.deepEqual(preferences(profile), { notifyEmail: false, notifySms: true, notifyPush: false });
+  const profile = {
+    userNm: '사람',
+    roleCd: 'USER',
+    emailNotifyYn: false,
+    smsNotifyYn: true,
+    pushNotifyYn: false,
+  };
+  assert.deepEqual(preferences(profile), { emailNotifyYn: false, smsNotifyYn: true, pushNotifyYn: false });
 });
 test('login, normalized search and trimmed titles count UTF-16 code units, not code points', () => {
   const symbol = '\u{1D11E}';

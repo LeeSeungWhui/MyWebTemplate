@@ -135,7 +135,7 @@ async def rejectBffRefresh(claims: dict[str, Any]) -> None:
     db = DB.requireManager()
     userId, familyId = claims["sub"], claims[BFF_FAMILY_CLAIM]
     user = await db.fetchOneQuery("bffSession.lockUser", {"userId": userId})
-    if user is None or user["authVersion"] != claims["authVersion"]:
+    if user is None or user["authVersionCnt"] != claims["authVersion"]:
         return
     nowDt = await databaseNow(db)
     if await refreshWasRevoked(db, claims["jti"], nowDt):
@@ -197,7 +197,7 @@ class BffSessionService:
         """설명: 잠근 계정의 인증 버전이 로그인 때와 같을 때만 세션 행을 저장. 다르면 None. 갱신일: 2026-12-25"""
         db = DB.requireManager()
         user = await db.fetchOneQuery("bffSession.lockUser", {"userId": userId})
-        if user is None or user["authVersion"] != authVersion:
+        if user is None or user["authVersionCnt"] != authVersion:
             return None
         nowDt = await databaseNow(db)
         lifetime = REMEMBER_LIFETIME if remember else SESSION_LIFETIME
@@ -221,7 +221,7 @@ class BffSessionService:
         row = await db.fetchOneQuery("bffSession.lockSession", params)
         if row is None or row["userId"] != user["userId"]:
             return None
-        return row, user["authVersion"]
+        return row, user["authVersionCnt"]
 
     def readRefreshClaims(self, row: dict[str, Any], tokens: SessionTokens | None) -> dict[str, Any] | None:
         """설명: 리프레시 토큰을 검사하고 세션 행의 계정·계열과 맞는지 확인. 맞지 않으면 None. 갱신일: 2026-12-25"""

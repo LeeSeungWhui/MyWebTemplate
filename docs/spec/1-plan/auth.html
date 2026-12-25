@@ -33,7 +33,7 @@
         <ol class="flow-steps">
           <li><strong>STEP 1 · 회원가입 / 로그인</strong>이메일·비밀번호 입력(로그인 시 ‘로그인 유지’ 선택 가능). 웹은 BFF를 통해 <code>__Host-sid</code> 세션 쿠키를 발급받고 안전하게 정제된 내부 경로(기본 <code>/dashboard</code>)로 이동한다. <code>/login</code>에는 <strong>회원 가드가 없어</strong> 로그인 상태에서도 별도로 <code>/dashboard</code>로 자동 리다이렉트하지 않는다.</li>
           <li><strong>STEP 2 · 보호 경로 진입</strong><code>/_protected/*</code> 진입 시 서버 가드가 매번 신선한 멤버십(<code>loadMembership({requireFresh:true})</code>)을 확인한다. 확인 결과가 <code>false</code>면 캐시·알림을 비우고 원래 경로를 <code>returnTo</code> 파라미터에 담아 <code>/login?returnTo=&lt;내부경로&gt;</code>로 리다이렉트한다. <code>next</code>는 허용된 별칭이며, 복귀 허용 경로는 <code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code>(+쿼리)뿐이다.</li>
-          <li><strong>STEP 3 · 비밀번호 재설정</strong><code>/forgot-password</code>에서 이메일 제출 시 계정 존재 여부와 무관하게 동일한 성공 응답(<code>accepted: true</code>, 200)을 안내한다. 메일 링크는 <code>/reset-password#token=…</code> 형식이며 <code>#token=</code>이 우선, <code>?token=</code>은 폴백이다. <code>/reset-password</code> 완료 시 단일 트랜잭션으로 토큰 소비·비밀번호 변경·<code>auth_version</code> 증가·웹 세션 전체 삭제를 수행한다.</li>
+          <li><strong>STEP 3 · 비밀번호 재설정</strong><code>/forgot-password</code>에서 이메일 제출 시 계정 존재 여부와 무관하게 동일한 성공 응답(<code>accepted: true</code>, 200)을 안내한다. 메일 링크는 <code>/reset-password#token=…</code> 형식이며 <code>#token=</code>이 우선, <code>?token=</code>은 폴백이다. <code>/reset-password</code> 완료 시 단일 트랜잭션으로 토큰 소비·비밀번호 변경·<code>auth_version_cnt</code> 증가·웹 세션 전체 삭제를 수행한다.</li>
           <li><strong>STEP 4 · 로그아웃 / 비밀번호 변경</strong>작업 공간 셸의 ‘로그아웃’은 BFF 세션을 폐기하고 쿠키를 만료시킨 뒤 <code>/login</code>으로 이동한다. 공개 랜딩의 ‘로그아웃’은 다른 탭에 신원 변경을 통지(<code>identityChanges.notify</code>)한 뒤 현재 URL(<code>/</code>)을 그대로 새로고침해 비로그인 랜딩에 머문다. <code>REVOKE_ALL</code>(전체 세션 폐기)은 API 퍼사드에 정의돼 있으나 <strong>UI 소비자가 없다</strong>. 비밀번호 변경 성공은 모든 기기의 세션을 무효화하고 클라이언트를 <code>/login</code>으로 이동시킨다.</li>
         </ol>
       </section>
@@ -88,12 +88,12 @@
               </tr>
               <tr>
                 <td>비밀번호 변경</td>
-                <td><code>POST /api/v1/auth/password-change</code>는 Bearer + 현재 비밀번호를 요구한다. Origin 규칙: BFF는 정확히 <code>PUBLIC_ORIGIN</code>만 허용한다. Backend 직접 요청은 <code>lib/OriginPolicy.py</code>가 <code>[CORS] allow_origins</code>의 명시적 HTTP(S) origin 목록과 선택적 전체 일치 정규식만 허용하며 <code>Origin</code>이 없으면 <code>Referer</code>를 검사한다(<code>frontendHost</code> 병합·localhost 별칭 없음). 성공 시 <code>auth_version</code> 증가, 미사용 재설정 토큰 무효화, 모든 웹 세션 삭제 및 폐기 기록을 단일 트랜잭션으로 수행한다.</td>
+                <td><code>POST /api/v1/auth/password-change</code>는 Bearer + 현재 비밀번호를 요구한다. Origin 규칙: BFF는 정확히 <code>PUBLIC_ORIGIN</code>만 허용한다. Backend 직접 요청은 <code>lib/OriginPolicy.py</code>가 <code>[CORS] allow_origins</code>의 명시적 HTTP(S) origin 목록과 선택적 전체 일치 정규식만 허용하며 <code>Origin</code>이 없으면 <code>Referer</code>를 검사한다(<code>frontendHost</code> 병합·localhost 별칭 없음). 성공 시 <code>auth_version_cnt</code> 증가, 미사용 재설정 토큰 무효화, 모든 웹 세션 삭제 및 폐기 기록을 단일 트랜잭션으로 수행한다.</td>
                 <td>본인 토큰을 포함한 모든 기기 세션이 무효화되며 Web은 성공 시 폼을 비우고 신원 변경 알림 후 <code>/login</code>으로 이동한다. BFF는 비밀번호 변경 HTTP 200에서만 <code>__Host-sid</code> 쿠키를 만료시킨다. Origin 불일치는 <code>403</code>.</td>
               </tr>
               <tr>
                 <td>App Bearer 세션</td>
-                <td>App access JWT는 메모리 전용(기본 60분, 최대 24시간), refresh는 네이티브 + ‘로그인 유지’일 때만 SecureStore(<code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>)에 저장한다(기본 7일). 리프레시 회전은 단일 <code>jti</code> 1회 클레임 및 10초(최대 30초, 5,000행) 재생 유예를 갖는다. 로그아웃은 refresh <code>jti</code>를 폐기하며 access는 만료까지 유효하고, 전역 폐기는 <code>auth_version</code>으로 비교한다.</td>
+                <td>App access JWT는 메모리 전용(기본 60분, 최대 24시간), refresh는 네이티브 + ‘로그인 유지’일 때만 SecureStore(<code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>)에 저장한다(기본 7일). 리프레시 회전은 단일 <code>jti</code> 1회 클레임 및 10초(최대 30초, 5,000행) 재생 유예를 갖는다. 로그아웃은 refresh <code>jti</code>를 폐기하며 access는 만료까지 유효하고, 전역 폐기는 <code>auth_version_cnt</code>으로 비교한다.</td>
                 <td>유예 이후 재사용은 <code>401</code>만 반환하고 패밀리 폐기는 없다. Web 리프레시 토큰을 App 경로에서 사용하면 거부한다. App은 쿠키·BFF·내부 리스너를 사용하지 않는다.</td>
               </tr>
               <tr>

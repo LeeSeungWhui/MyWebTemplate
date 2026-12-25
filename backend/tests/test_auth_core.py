@@ -264,7 +264,7 @@ def testAccessAuthVersionInvalidatesOnlyChangedUser(monkeypatch):
 
     class FakeDb:
         async def fetchOneQuery(self, queryName, values):
-            return {"authVersion": versions.get(values["userId"], 0)}
+            return {"authVersionCnt": versions.get(values["userId"], 0)}
 
     monkeypatch.setattr("lib.Auth.DB.getManager", lambda: FakeDb())
     oldToken = createAccessToken({"sub": "changed@example.com", "authVersion": 1})
@@ -447,7 +447,7 @@ def testPasswordChangeMismatchPerformsNoMutation(monkeypatch):
         async def fetchOneQuery(self, queryName, values):
             self.calls.append(("fetch", queryName, values))
             if queryName == "auth.userForPasswordChange":
-                return {"userId": values["userId"], "userPw": self.currentHash}
+                return {"userId": values["userId"], "passwordHashTxt": self.currentHash}
             raise AssertionError("password mismatch must not update the user")
 
         async def executeQuery(self, queryName, values):
@@ -493,10 +493,10 @@ def testPasswordChangeUpdatesVersionAndRevokesResetTokensAndSessions(monkeypatch
         async def fetchOneQuery(self, queryName, values):
             self.calls.append(queryName)
             if queryName == "auth.userForPasswordChange":
-                return {"userId": values["userId"], "userPw": self.currentHash}
+                return {"userId": values["userId"], "passwordHashTxt": self.currentHash}
             if queryName == "auth.updatePasswordAndAuthVersion":
-                self.newHash = values["userPw"]
-                return {"authVersion": 2}
+                self.newHash = values["passwordHashTxt"]
+                return {"authVersionCnt": 2}
             raise AssertionError(queryName)
 
         async def executeQuery(self, queryName, values):
@@ -573,11 +573,11 @@ def testPasswordChangeSupersedeFailureRollsBackPasswordAndAuthVersion(monkeypatc
         async def fetchOneQuery(self, queryName, values):
             self.calls.append(queryName)
             if queryName == "auth.userForPasswordChange":
-                return {"userId": values["userId"], "userPw": self.currentHash}
+                return {"userId": values["userId"], "passwordHashTxt": self.currentHash}
             if queryName == "auth.updatePasswordAndAuthVersion":
-                self.currentHash = values["userPw"]
+                self.currentHash = values["passwordHashTxt"]
                 self.authVersion += 1
-                return {"authVersion": self.authVersion}
+                return {"authVersionCnt": self.authVersion}
             raise AssertionError(queryName)
 
         async def executeQuery(self, queryName, values):
@@ -641,11 +641,11 @@ def testPasswordChangeConcurrentSameCurrentPasswordAllowsOnlyOneSuccess(monkeypa
 
         async def fetchOneQuery(self, queryName, values):
             if queryName == "auth.userForPasswordChange":
-                return {"userId": values["userId"], "userPw": self.currentHash}
+                return {"userId": values["userId"], "passwordHashTxt": self.currentHash}
             if queryName == "auth.updatePasswordAndAuthVersion":
-                self.currentHash = values["userPw"]
+                self.currentHash = values["passwordHashTxt"]
                 self.authVersion += 1
-                return {"authVersion": self.authVersion}
+                return {"authVersionCnt": self.authVersion}
             raise AssertionError(queryName)
 
         async def executeQuery(self, queryName, values):
@@ -766,8 +766,8 @@ def testPasswordResetConditionalConsumeAllowsOnlyOneConcurrentCompletion(monkeyp
                 return {"userId": "user@example.com"}
             if queryName == "auth.updatePasswordAndAuthVersion":
                 self.authVersion += 1
-                assert values["userPw"].startswith("$argon2id$")
-                return {"authVersion": self.authVersion}
+                assert values["passwordHashTxt"].startswith("$argon2id$")
+                return {"authVersionCnt": self.authVersion}
             raise AssertionError(queryName)
 
         async def executeQuery(self, queryName, values):
@@ -819,7 +819,7 @@ def testPasswordResetConcurrentRequestsLeaveOnlyLatestTokenActive(monkeypatch):
 
         async def fetchOneQuery(self, queryName, values):
             assert queryName == "auth.userForPasswordReset"
-            return {"userId": values["email"], "userEml": values["email"]}
+            return {"userId": values["email"], "emailTxt": values["email"]}
 
         async def executeQuery(self, queryName, values):
             if queryName == "auth.supersedePasswordResetTokens":
@@ -882,7 +882,7 @@ def testPasswordResetRequestAndCompletionRaceFinishesWithoutDeadlock(monkeypatch
 
         async def fetchOneQuery(self, queryName, values):
             if queryName == "auth.userForPasswordReset":
-                return {"userId": values["email"], "userEml": values["email"]}
+                return {"userId": values["email"], "emailTxt": values["email"]}
             if queryName == "auth.passwordResetTokenOwner":
                 if values["tokenHashId"] == self.active and not self.used:
                     return {"userId": "user@example.com"}
@@ -896,7 +896,7 @@ def testPasswordResetRequestAndCompletionRaceFinishesWithoutDeadlock(monkeypatch
                 return {"userId": "user@example.com"}
             if queryName == "auth.updatePasswordAndAuthVersion":
                 self.authVersion += 1
-                return {"authVersion": self.authVersion}
+                return {"authVersionCnt": self.authVersion}
             raise AssertionError(queryName)
 
         async def executeQuery(self, queryName, values):

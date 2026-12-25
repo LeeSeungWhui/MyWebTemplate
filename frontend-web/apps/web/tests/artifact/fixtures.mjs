@@ -73,8 +73,8 @@ async function provisionFixtures(accounts) {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'idempotency-key': randomUUID() },
       body: JSON.stringify({
-        email: account.username,
-        name: 'V2 Go QA',
+        emailTxt: account.username,
+        userNm: 'V2 Go QA',
         password: account.password,
       }),
     });

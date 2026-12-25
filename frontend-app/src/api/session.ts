@@ -62,20 +62,18 @@ function task(value: unknown) {
 }
 
 function profile(value: Record<string, unknown>) {
-  const { userNo, userId, userNm, userEml, roleCd, notifyEmail, notifySms, notifyPush } = value;
+  const { userId, userNm, emailTxt, roleCd, emailNotifyYn, smsNotifyYn, pushNotifyYn } = value;
   if (
-    typeof userNo !== 'number' ||
-    !Number.isSafeInteger(userNo) ||
     typeof userId !== 'string' ||
-    !(userNm === null || typeof userNm === 'string') ||
-    !(userEml === null || typeof userEml === 'string') ||
-    !(roleCd === null || typeof roleCd === 'string') ||
-    typeof notifyEmail !== 'boolean' ||
-    typeof notifySms !== 'boolean' ||
-    typeof notifyPush !== 'boolean'
+    typeof userNm !== 'string' ||
+    typeof emailTxt !== 'string' ||
+    typeof roleCd !== 'string' ||
+    typeof emailNotifyYn !== 'boolean' ||
+    typeof smsNotifyYn !== 'boolean' ||
+    typeof pushNotifyYn !== 'boolean'
   )
     throw new Failure(badResponse);
-  return { userNo, userId, userNm, userEml, roleCd, notifyEmail, notifySms, notifyPush };
+  return { userId, userNm, emailTxt, roleCd, emailNotifyYn, smsNotifyYn, pushNotifyYn };
 }
 
 // A session belongs to one sign-in only. Never reuse a capability across accounts.
@@ -356,13 +354,13 @@ export class Session {
   }
   async update(fields: {
     userNm?: string | null;
-    notifyEmail?: boolean | null;
-    notifySms?: boolean | null;
-    notifyPush?: boolean | null;
+    emailNotifyYn?: boolean | null;
+    smsNotifyYn?: boolean | null;
+    pushNotifyYn?: boolean | null;
   }) {
-    const { userNm, notifyEmail, notifySms, notifyPush } = fields;
+    const { userNm, emailNotifyYn, smsNotifyYn, pushNotifyYn } = fields;
     const { result } = await this.authorized('POST', 'profile/me/update', 200, {
-      body: { userNm, notifyEmail, notifySms, notifyPush },
+      body: { userNm, emailNotifyYn, smsNotifyYn, pushNotifyYn },
     });
     return profile(result);
   }
@@ -373,15 +371,19 @@ export class Registration {
   constructor(http: Transport) {
     this.http = http;
   }
-  async signup({ name, email, password }: { name: string; email: string; password: string }, key: string) {
+  async signup(
+    { userNm, emailTxt, password }: { userNm: string; emailTxt: string; password: string },
+    key: string,
+  ) {
     const response = await this.http.request('POST', 'auth/signup', 201, {
-      body: { name, email, password },
+      body: { userNm, emailTxt, password },
       key,
-      account: email,
+      account: emailTxt,
     });
-    const { userId, userNm } = success(response).result;
-    if (typeof userId !== 'string' || typeof userNm !== 'string') throw new Failure(badResponse);
-    return { result: { userId, userNm } };
+    const { result } = success(response);
+    if (typeof result.userId !== 'string' || typeof result.userNm !== 'string')
+      throw new Failure(badResponse);
+    return { result: { userId: result.userId, userNm: result.userNm } };
   }
   async request(email: string) {
     const response = await this.http.request('POST', 'auth/password-reset/request', 200, {

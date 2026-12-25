@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/settings/ProfileSettings.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: 보호 프로필 및 알림 설정의 읽기·저장 경계
  */
 
@@ -93,18 +93,14 @@ const ProfileSettings = ({ isNotifications }: ProfileSettingsProps): JSX.Element
       ) : null}
       {profileResult && isNotifications ? (
         <NotificationsForm
-          notifyEmail={profileResult.notifyEmail}
-          notifySms={profileResult.notifySms}
-          notifyPush={profileResult.notifyPush}
+          emailNotifyYn={profileResult.emailNotifyYn}
+          smsNotifyYn={profileResult.smsNotifyYn}
+          pushNotifyYn={profileResult.pushNotifyYn}
           onSave={handleSaveProfile}
         />
       ) : null}
       {profileResult && !isNotifications ? (
-        <ProfileForm
-          userLabel={profileResult.userEml ?? profileResult.userId}
-          profileName={profileResult.userNm ?? ''}
-          onSave={handleSaveProfile}
-        />
+        <ProfileForm userLabel={profileResult.emailTxt} profileName={profileResult.userNm} onSave={handleSaveProfile} />
       ) : null}
       {saveErrorMessage ? <Alert tone="error">{saveErrorMessage}</Alert> : null}
     </>

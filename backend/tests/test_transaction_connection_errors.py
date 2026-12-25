@@ -90,13 +90,13 @@ def testFailedRowValuesNeverReachTheTraceback():
         async with app.router.lifespan_context(app):
             manager = getManager()
             assert manager is not None
-            insert = "INSERT INTO T_USER (USER_ID, USER_PW) VALUES (:userId, :userPw)"
+            insert = "INSERT INTO T_USER (USER_ID, PASSWORD_HASH_TXT, USER_NM, EMAIL_TXT) VALUES (:userId, :passwordHashTxt, '시험', :userId)"
             with pytest.raises(DBAPIError) as missing:
-                await manager.execute(insert, {"userId": userId, "userPw": None})
+                await manager.execute(insert, {"userId": userId, "passwordHashTxt": None})
             with pytest.raises(DBAPIError) as duplicate:
                 async with manager.transaction():
                     for _ in range(2):
-                        await manager.execute(insert, {"userId": userId, "userPw": passwordHash})
+                        await manager.execute(insert, {"userId": userId, "passwordHashTxt": passwordHash})
         return missing.value, duplicate.value
 
     missing, duplicate = asyncio.run(exercise())

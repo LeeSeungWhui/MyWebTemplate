@@ -131,14 +131,13 @@ test.each([
       status: true,
       message: '',
       result: {
-        userNo: 1,
         userId: 'member',
         userNm: '테스트',
-        userEml: null,
-        roleCd: null,
-        notifyEmail: false,
-        notifySms: false,
-        notifyPush: false,
+        emailTxt: 'user@example.invalid',
+        roleCd: 'user',
+        emailNotifyYn: false,
+        smsNotifyYn: false,
+        pushNotifyYn: false,
       },
     });
   });

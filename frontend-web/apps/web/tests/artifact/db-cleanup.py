@@ -26,7 +26,7 @@ async def snapshot(connection):
         "postgresVersion": await connection.fetchval("SHOW server_version_num"),
         "users": await connection.fetchval("SELECT count(*) FROM T_USER"),
         "argon2idDemo": await connection.fetchval(
-            "SELECT count(*) FROM T_USER WHERE USER_ID = 'demo@demo.demo' AND USER_PW LIKE '$argon2id$%'"
+            "SELECT count(*) FROM T_USER WHERE USER_ID = 'demo@demo.demo' AND PASSWORD_HASH_TXT LIKE '$argon2id$%'"
         ),
         "otherConnections": await connection.fetchval(
             "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()"
@@ -80,7 +80,7 @@ async def run(operation):
             if not ACCOUNT.fullmatch(account):
                 raise ValueError("invalid password state fixture")
             row = await connection.fetchrow(
-                """SELECT AUTH_VERSION AS version, USER_PW LIKE '$argon2id$%' AS "isArgon2id",
+                """SELECT AUTH_VERSION_CNT AS version, PASSWORD_HASH_TXT LIKE '$argon2id$%' AS "isArgon2id",
                           (SELECT count(*) FROM T_BFF_SESSION WHERE USER_ID = $1) AS sessions,
                           (SELECT count(*) FROM T_PASSWORD_RESET_TOKEN
                             WHERE USER_ID = $1 AND USE_DT IS NULL) AS "activeResets",

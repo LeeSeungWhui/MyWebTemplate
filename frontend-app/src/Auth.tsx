@@ -93,7 +93,10 @@ export function Auth({
             passwordRef,
           );
           if (password === undefined) return;
-          await registration.signup({ name: signupName, email, password }, attempt.id(randomUUID));
+          await registration.signup(
+            { userNm: signupName, emailTxt: email, password },
+            attempt.id(randomUUID),
+          );
         } else {
           await registration.request(email);
         }

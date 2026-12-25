@@ -31,7 +31,7 @@
         <ol class="flow-steps">
           <li><strong>STEP 1 · 탭 전환 (<code>/dashboard/settings</code>)</strong>URL 쿼리 <code>?tab=profile|notifications|security</code>에 따라 ‘프로필’, ‘알림 설정’, ‘비밀번호 변경’ 3개 탭을 전환한다. 잘못되었거나 중복된 <code>tab</code> 값은 <code>?tab=profile</code>로 교체(<code>replace</code>) 이동한다. 구 System 탭은 영구 제거했다.</li>
           <li><strong>STEP 2 · 프로필 저장</strong>표시 이름(<code>userNm</code>)을 2~80자로 수정해 저장하면 <code>T_USER</code>에 영속화되고 “설정을 저장했습니다.” 토스트와 <code>GET_PROFILE</code> 무효화가 일어난다.</li>
-          <li><strong>STEP 3 · 알림 설정 저장</strong>이메일(<code>notifyEmail</code>)·문자(<code>notifySms</code>)·푸시(<code>notifyPush</code>) 수신 스위치를 전환해 저장한다.</li>
+          <li><strong>STEP 3 · 알림 설정 저장</strong>이메일(<code>emailNotifyYn</code>)·문자(<code>smsNotifyYn</code>)·푸시(<code>pushNotifyYn</code>) 수신 스위치를 전환해 저장한다.</li>
           <li><strong>STEP 4 · 비밀번호 변경</strong>현재 비밀번호·새 비밀번호·새 비밀번호 확인을 검증하고 변경 요청을 전송한다. 성공 시 모든 기기 세션이 무효화되고 폼을 초기화한 뒤 신원 변경 알림을 보내고 <code>/login</code>으로 이동한다.</li>
         </ol>
       </section>
@@ -46,7 +46,7 @@
             <tbody>
               <tr>
                 <td>영속화 경계</td>
-                <td><code>userNm</code>, <code>notifyEmail</code>, <code>notifySms</code>, <code>notifyPush</code>는 프로세스 메모리가 아니라 DB <code>T_USER</code> 테이블에 저장한다. 보안 탭에서는 <code>GET_PROFILE</code> 로더를 생략한다.</td>
+                <td><code>userNm</code>, <code>emailNotifyYn</code>, <code>smsNotifyYn</code>, <code>pushNotifyYn</code>는 프로세스 메모리가 아니라 DB <code>T_USER</code> 테이블에 저장한다. 보안 탭에서는 <code>GET_PROFILE</code> 로더를 생략한다.</td>
                 <td>새로고침·재로그인 후에도 저장된 사용자 설정이 동일하게 복원되어야 한다. 계정 정보 조회 실패 시 “계정 정보를 불러오지 못했습니다.”와 ‘다시 시도’를 표시한다.</td>
               </tr>
               <tr>
@@ -71,7 +71,7 @@
               </tr>
               <tr>
                 <td>비밀번호 변경 성공 후처리</td>
-                <td>성공 시 폼 초기화, 신원 변경 알림(<code>identityChanges.notify</code>), <code>/login</code> 이동. 서버는 <code>auth_version</code> 증가·미사용 재설정 토큰 무효화·모든 웹 세션 삭제를 수행한다.</td>
+                <td>성공 시 폼 초기화, 신원 변경 알림(<code>identityChanges.notify</code>), <code>/login</code> 이동. 서버는 <code>auth_version_cnt</code> 증가·미사용 재설정 토큰 무효화·모든 웹 세션 삭제를 수행한다.</td>
                 <td>BFF는 비밀번호 변경 HTTP 200에서만 <code>__Host-sid</code> 쿠키를 만료시킨다. 400·429·네트워크 실패에서는 쿠키를 유지한다.</td>
               </tr>
               <tr>
