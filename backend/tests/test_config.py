@@ -42,10 +42,12 @@ def testRejectsUnresolvedPublicAddress(tmp_path, section, field, value):
     ("invalid", "Unsupported database target type"),
 ])
 def testDatabaseTypeDiagnostic(tmp_path, dbType, reason):
+    from db.target import configuredDatabaseUrl
+
     path = tmp_path / "driver.ini"
     path.write_text(f"[DATABASE]\ntype = {dbType}\ndatabase = example_test\n", encoding="utf-8")
     with pytest.raises(RuntimeError, match=f"{reason}.*type = postgresql"):
-        Config.getDatabaseTargets(Config.loadConfig(str(path)))
+        configuredDatabaseUrl(Config.loadConfig(str(path))["DATABASE"])
 
 
 @pytest.mark.parametrize("mode, group", [("PROD", "live"), ("DEV", "local"), ("TEST", "local")])
@@ -84,44 +86,6 @@ def testSelectedProjectOriginsAndRuntimeCache(tmp_path, monkeypatch, mode, group
     assert runtimeProject() == changed
 
 
-@pytest.mark.parametrize("appEnv, runtime, env, allowed", [
-    ("test", "TEST", "", True), ("TEST", "CI", "", True), ("ci", "TEST", "", False),
-    ("test", "DEV", "", False), ("test", "PROD", "", False), ("test", "TEST", "dev", False),
-    ("test", "", "unknown", False), ("", "TEST", "", False),
-])
-def testSqliteRequiresExplicitTestAcrossAllCallers(tmp_path, monkeypatch, appEnv, runtime, env, allowed):
-    from db.target import configuredDatabaseUrl, explicitDatabaseUrl
-    from lib.Database import DatabaseManager
-
-    path = tmp_path / "mode.ini"
-    path.write_text(f"[SERVER]\nruntime={runtime}\n[DATABASE]\ntype=sqlite\ndatabase=:memory:\n", encoding="utf-8")
-    monkeypatch.setenv("BACKEND_CONFIG", str(path))
-    monkeypatch.setenv("APP_ENV", appEnv)
-    monkeypatch.setenv("ENV", env)
-    config = Config.loadConfig(str(path))
-    url = "sqlite:///:memory:"
-    if allowed:
-        assert Config.getDatabaseTargets(config) == {"database": url}
-        assert configuredDatabaseUrl(config["DATABASE"]).drivername == "sqlite+aiosqlite"
-        assert explicitDatabaseUrl(url).drivername == "sqlite+aiosqlite"
-        assert DatabaseManager(url).dialectName == "sqlite"
-    else:
-        for resolve in (
-            lambda: Config.getDatabaseTargets(config), lambda: configuredDatabaseUrl(config["DATABASE"]),
-            lambda: explicitDatabaseUrl(url), lambda: DatabaseManager(url),
-        ):
-            with pytest.raises(RuntimeError, match="SQLite requires APP_ENV=test"):
-                resolve()
-
-
-def testUppercaseTestEnvironmentAllowsOnlyTestSqlite(monkeypatch, tmp_path):
-    monkeypatch.setenv("APP_ENV", "TEST")
-    monkeypatch.delenv("MYWEB_ALLOW_NON_TEST_DB", raising=False)
-    assert Config.asyncDatabaseDriver("sqlite") == "sqlite+aiosqlite"
-    with pytest.raises(RuntimeError, match="Non-test database target"):
-        Config.ensureAllowedDatabaseTarget("sqlite", str(tmp_path / "live.sqlite"))
-
-
 def testSamePathConcurrentAccessPublishesOneSnapshot(tmp_path, monkeypatch):
     configPath = tmp_path / "same.ini"
     writeConfig(configPath, "same")
@@ -151,7 +115,7 @@ def testSamePathConcurrentAccessPublishesOneSnapshot(tmp_path, monkeypatch):
     assert results[0]["TEST"]["value"] == "same"
 
 
-def testRuntimeReloadAndPathChangesAreRejectedWithoutMutation(tmp_path):
+def testRuntimePathChangeIsRejectedWithoutMutation(tmp_path):
     firstPath = tmp_path / "first.ini"
     secondPath = tmp_path / "second.ini"
     writeConfig(firstPath, "first")
@@ -160,10 +124,6 @@ def testRuntimeReloadAndPathChangesAreRejectedWithoutMutation(tmp_path):
 
     with pytest.raises(RuntimeError, match="restart the process"):
         Config.getConfig(str(secondPath))
-    with pytest.raises(RuntimeError, match="restart the process"):
-        Config.getConfig(str(firstPath), forceReload=True)
-    with pytest.raises(RuntimeError, match="restart the process"):
-        Config.reloadConfig()
 
     assert Config.configCache is firstConfig
     assert Config.configCachePath == Config.resolvePath(str(firstPath))
@@ -200,41 +160,33 @@ def testConcurrentDifferentPathNeverReturnsWrongConfiguration(tmp_path, monkeypa
     assert Config.configCachePath == Config.resolvePath(str(firstPath))
 
 
+@pytest.mark.parametrize("dbType", ["mysql", "mariadb", "sqlite"])
+@pytest.mark.parametrize("target", ["backend_test", "backend", ":memory:"])
+def testOtherDatabasesAreRefusedEvenWithApproval(monkeypatch, dbType, target):
+    from sqlalchemy.engine import URL
+    from db.target import explicitDatabaseUrl
+    from lib.Database import DatabaseManager
+
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("MYWEB_ALLOW_NON_TEST_DB", "1")
+    url = URL.create(dbType, database=target)
+    for refuse in (
+        lambda: Config.ensureAllowedDatabaseTarget(dbType, target), lambda: DatabaseManager(url),
+        lambda: explicitDatabaseUrl(url),
+    ):
+        with pytest.raises(RuntimeError, match="Unsupported database target type"):
+            refuse()
+
+
 @pytest.mark.parametrize("appEnv", ["dev", "test", "prod", None, "unknown"])
-@pytest.mark.parametrize("dbType", ["postgresql", "mysql", "mariadb", "sqlite"])
-def testSharedDatabaseGuardUsesTargetAndExactApproval(monkeypatch, tmp_path, appEnv, dbType):
+def testSharedDatabaseGuardUsesTargetAndExactApproval(monkeypatch, appEnv):
     if appEnv is None:
         monkeypatch.delenv("APP_ENV", raising=False)
     else:
         monkeypatch.setenv("APP_ENV", appEnv)
-    testTarget = str(tmp_path / "backend_test.sqlite") if dbType == "sqlite" else "backend_test"
-    liveTarget = str(tmp_path / "backend.sqlite") if dbType == "sqlite" else "backend"
-    if dbType in {"mysql", "mariadb"} or (dbType == "sqlite" and appEnv != "test"):
-        from lib.Database import DatabaseManager
-        from db.target import explicitDatabaseUrl
-        from sqlalchemy.engine import URL
-
-        monkeypatch.setenv("MYWEB_ALLOW_NON_TEST_DB", "1")
-        for target in (testTarget, liveTarget):
-            with pytest.raises(RuntimeError, match="Unsupported database target type"):
-                Config.ensureAllowedDatabaseTarget(dbType, target)
-            with pytest.raises(RuntimeError, match="Unsupported database target type"):
-                DatabaseManager(URL.create(dbType, database=target))
-            with pytest.raises(RuntimeError, match="Unsupported database target type"):
-                explicitDatabaseUrl(URL.create(dbType, database=target))
-        return
     monkeypatch.setenv("MYWEB_ALLOW_NON_TEST_DB", "true")
-    Config.ensureAllowedDatabaseTarget(dbType, testTarget)
+    Config.ensureAllowedDatabaseTarget("postgresql", "backend_test")
     with pytest.raises(RuntimeError, match="MYWEB_ALLOW_NON_TEST_DB=1"):
-        Config.ensureAllowedDatabaseTarget(dbType, liveTarget)
+        Config.ensureAllowedDatabaseTarget("postgresql", "backend")
     monkeypatch.setenv("MYWEB_ALLOW_NON_TEST_DB", "1")
-    Config.ensureAllowedDatabaseTarget(dbType, liveTarget)
-
-
-def testSqliteMemoryIsIsolatedButATestNamedSymlinkToLiveIsNot(monkeypatch, tmp_path):
-    monkeypatch.delenv("MYWEB_ALLOW_NON_TEST_DB", raising=False)
-    Config.ensureAllowedDatabaseTarget("sqlite", ":memory:")
-    link = tmp_path / "data_test.db"
-    link.symlink_to(tmp_path / "data.db")
-    with pytest.raises(RuntimeError, match="Non-test database target"):
-        Config.ensureAllowedDatabaseTarget("sqlite", str(link))
+    Config.ensureAllowedDatabaseTarget("postgresql", "backend")

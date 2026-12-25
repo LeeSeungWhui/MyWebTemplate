@@ -48,7 +48,7 @@
             <tbody>
               <tr>
                 <td>웹 BFF 세션 저장소</td>
-                <td>웹은 내부 루프백 세션 리스너(dev 4102 / prod 4002, 고정 포트, OpenAPI 없음)와 <code>BffSessionStore</code>의 PostgreSQL AEAD 저장소를 사용한다. 세션 쿠키는 <code>__Host-sid</code>(<code>Path=/; Secure; HttpOnly; SameSite=Lax</code>, Domain 없음), 값은 43자 base64url이다. 절대 수명 8시간(로그인 유지 7일) / 유휴 30분(로그인 유지 24시간), 내부 access 토큰은 최대 5분. 쿠키 <code>Max-Age</code>는 로그인 유지가 참일 때만 설정한다.</td>
+                <td>웹은 내부 루프백 세션 리스너(dev 4102 / prod 4002, 고정 포트, OpenAPI 없음)와 <code>BffSessionService</code>의 PostgreSQL AEAD 저장소를 사용한다. 세션 쿠키는 <code>__Host-sid</code>(<code>Path=/; Secure; HttpOnly; SameSite=Lax</code>, Domain 없음), 값은 43자 base64url이다. 절대 수명 8시간(로그인 유지 7일) / 유휴 30분(로그인 유지 24시간), 내부 access 토큰은 최대 5분. 쿠키 <code>Max-Age</code>는 로그인 유지가 참일 때만 설정한다.</td>
                 <td>장기 세션 남은 시간 ≤30초 시 행 잠금 + generation 검사로 내부 토큰을 1회 회전한다(웹 리프레시 재생 유예 없음). 폐기된 리프레시 재사용 시 해당 패밀리 세션을 삭제하고 <code>FAMILY</code> 폐기를 7일 기록한다. AEAD 키 변경으로 행을 읽지 못하면 세션을 폐기(<code>401</code>)하며 로그아웃/전체 폐기는 <code>204</code>다. 저장소 장애는 <code>503</code>이고 쿠키를 유지한다.</td>
               </tr>
               <tr>

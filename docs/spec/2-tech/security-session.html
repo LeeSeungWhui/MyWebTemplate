@@ -71,7 +71,7 @@
             </tbody>
           </table>
         </div>
-        <p class="muted">대응 플랜 문서: <a href="../1-plan/auth.html">인증 · 세션 · 비밀번호</a>, <a href="../1-plan/app.html">Expo 앱</a>. 구현 심볼은 <a href="./shared-backend.html#mod-bff-session-store">BffSessionStore</a>, <a href="./shared-backend.html#mod-auth">Auth</a>.</p>
+        <p class="muted">대응 플랜 문서: <a href="../1-plan/auth.html">인증 · 세션 · 비밀번호</a>, <a href="../1-plan/app.html">Expo 앱</a>. 구현 심볼은 <a href="./shared-backend.html#mod-bff-session-service">BffSessionService</a>, <a href="./shared-backend.html#mod-auth">Auth</a>.</p>
       </section>
 
       <section class="spec-section" id="bff-session">
@@ -130,7 +130,7 @@
               </tr>
               <tr>
                 <td>App refresh grace</td>
-                <td><code>t_refresh_grace</code>와 <code>RefreshGraceCache</code>. 기본 10초, 최대 30초, 5,000행 상한. 동시 refresh single-flight와 재생 응답 보존. <code>runtimeState.lockRefreshGraceCapacity</code> advisory lock + trim.</td>
+                <td><code>t_refresh_grace</code>와 <code>RefreshGraceStore</code>. 기본 10초, 최대 30초, 5,000행 상한. 동시 refresh single-flight와 재생 응답 보존. <code>runtimeState.lockRefreshGraceCapacity</code> advisory lock + trim.</td>
                 <td>상태 저장소 사용 불가 503 <code>DB_503_NOT_READY</code>; 만료 재사용 401 <code>AUTH_401_REFRESH_INVALID</code>.</td>
               </tr>
               <tr>

@@ -167,8 +167,8 @@ def parsePositiveInt(rawValue: object) -> int | None:
 def getSqlWarnThresholdFromConfig() -> int | None:
     """
     설명: config. ini 기반 SQL 경고 임계치(sql_warn_threshold) 조회
-    우선순위 섹션: OBSERVABILITY > SERVER > DATABASE > DATABASE_*
-    갱신일: 2026-02-22
+    우선순위 섹션: OBSERVABILITY > SERVER > DATABASE
+    갱신일: 2026-12-25
     """
     try:
         config = getConfig()
@@ -176,9 +176,7 @@ def getSqlWarnThresholdFromConfig() -> int | None:
         logger.warning(json.dumps({"event": "sql_warn.config_unavailable", "errorType": type(exc).__name__}))
         return None
 
-    sectionNames = ["OBSERVABILITY", "SERVER", "DATABASE"]
-    sectionNames.extend(name for name in config.sections() if name.startswith("DATABASE_"))
-    for sectionName in sectionNames:
+    for sectionName in ("OBSERVABILITY", "SERVER", "DATABASE"):
         rawValue = config.get(sectionName, "sql_warn_threshold", fallback=None)
         parsed = parsePositiveInt(rawValue)
         if parsed is not None:

@@ -29,7 +29,6 @@ ROW = {"dataNo": 1, **CREATE, "dataDesc": "원문", "amt": 2.5, "tagJson": '["�
 class DashboardStore:
     """Simulate query results and savepoints; all application decisions stay in the real service."""
 
-    dialectName = "postgresql"
 
     def __init__(self):
         self.rows = {}
@@ -112,6 +111,14 @@ class DashboardStore:
                 return None
             del self.rows[binds["dataNo"]]
             return {"dataNo": binds["dataNo"]}
+        if query == "dashboard.update":
+            row = self.owned(binds)
+            if row is None:
+                return None
+            for name in ("dataNm", "dataDesc", "statCd", "amt", "tagJson"):
+                if binds["set" + name[0].upper() + name[1:]]:
+                    row[name] = binds[name]
+            return row.copy()
         assert query == "dashboard.createReturning"
         self.inserts += 1
         dataNo = max(self.rows, default=0) + 1
@@ -120,7 +127,7 @@ class DashboardStore:
         self.rows[dataNo] = binds["userId"], row
         self.inserted.set()
         await self.release.wait()
-        return {"dataNo": dataNo}
+        return row.copy()
 
     async def executeQuery(self, query, binds):
         if query == "idempotency.deleteExpired":
@@ -129,19 +136,9 @@ class DashboardStore:
             self.events.append("cleanup")
             return
         assert self.activeTask is asyncio.current_task()
-        if query == "idempotency.completeEntry":
-            entry = self.entries[binds["scopeType"], binds["idempotencyKey"]]
-            entry.update(statusCd="done", responseJson=binds["responseJson"])
-            return
-        assert query == "dashboard.update"
-        self.binds[query] = binds
-        row = self.owned(binds)
-        if row is None:
-            return 0
-        for name in ("dataNm", "dataDesc", "statCd", "amt", "tagJson"):
-            if binds["set" + name[0].upper() + name[1:]]:
-                row[name] = binds[name]
-        return 1
+        assert query == "idempotency.completeEntry"
+        entry = self.entries[binds["scopeType"], binds["idempotencyKey"]]
+        entry.update(statusCd="done", responseJson=binds["responseJson"])
 
 
 @pytest.fixture
@@ -405,7 +402,9 @@ ROW_FAULTS = {"missing": None, "extra": "private-value", "wrong-target": 2, "uns
 
 @pytest.mark.parametrize(("operation", "fault"), [
     (operation, fault) for operation in ("plain", "keyed", "update", "delete", "replay") for fault in ROW_FAULTS
-    if operation != "delete" or fault not in ("amount", "status")
+    if not (operation == "delete" and fault in ("amount", "status"))
+    # A new row has no requested number to compare with.
+    and not (operation in ("plain", "keyed") and fault == "wrong-target")
 ])
 def testInvalidRowsRollBackBeforeAnyResponseAndAllowRetry(client, store, monkeypatch, operation, fault):
     if operation in ("update", "delete"):
@@ -422,7 +421,7 @@ def testInvalidRowsRollBackBeforeAnyResponseAndAllowRetry(client, store, monkeyp
 
     async def invalid(query, binds):
         row = await fetch(query, binds)
-        if query not in ("dashboard.detail", "dashboard.deleteReturning", "idempotency.getEntry"):
+        if query not in ("dashboard.createReturning", "dashboard.update", "dashboard.deleteReturning", "idempotency.getEntry"):
             return row
         result = json.loads(row["responseJson"]) if operation == "replay" else row.copy()
         if fault == "missing":

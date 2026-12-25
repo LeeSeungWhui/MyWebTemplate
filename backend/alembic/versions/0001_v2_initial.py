@@ -15,11 +15,7 @@ depends_on = None
 def upgrade() -> None:
     op.create_table(
         "t_data",
-        sa.Column(
-            "data_no",
-            sa.BigInteger().with_variant(sa.Integer(), "sqlite"),
-            nullable=False,
-        ),
+        sa.Column("data_no", sa.BigInteger(), nullable=False),
         sa.Column("user_id", sa.Text(), nullable=False),
         sa.Column("data_nm", sa.Text(), nullable=False),
         sa.Column("data_desc", sa.Text(), nullable=True),
@@ -58,11 +54,7 @@ def upgrade() -> None:
     )
     op.create_table(
         "t_sample_admin_user",
-        sa.Column(
-            "user_no",
-            sa.BigInteger().with_variant(sa.Integer(), "sqlite"),
-            nullable=False,
-        ),
+        sa.Column("user_no", sa.BigInteger(), nullable=False),
         sa.Column("user_nm", sa.Text(), nullable=False),
         sa.Column("user_eml", sa.Text(), nullable=False),
         sa.Column("role_cd", sa.Text(), nullable=False),
@@ -106,11 +98,7 @@ def upgrade() -> None:
     )
     op.create_table(
         "t_sample_form_submit",
-        sa.Column(
-            "form_no",
-            sa.BigInteger().with_variant(sa.Integer(), "sqlite"),
-            nullable=False,
-        ),
+        sa.Column("form_no", sa.BigInteger(), nullable=False),
         sa.Column("user_nm", sa.Text(), nullable=False),
         sa.Column("user_eml", sa.Text(), nullable=False),
         sa.Column("phone_txt", sa.Text(), nullable=False),
@@ -132,11 +120,7 @@ def upgrade() -> None:
     )
     op.create_table(
         "t_sample_task",
-        sa.Column(
-            "task_no",
-            sa.BigInteger().with_variant(sa.Integer(), "sqlite"),
-            nullable=False,
-        ),
+        sa.Column("task_no", sa.BigInteger(), nullable=False),
         sa.Column("data_nm", sa.Text(), nullable=False),
         sa.Column("data_desc", sa.Text(), nullable=True),
         sa.Column("owner_nm", sa.Text(), nullable=True),
@@ -153,9 +137,7 @@ def upgrade() -> None:
     )
     op.create_table(
         "t_test_transaction",
-        sa.Column(
-            "id", sa.BigInteger().with_variant(sa.Integer(), "sqlite"), nullable=False
-        ),
+        sa.Column("id", sa.BigInteger(), nullable=False),
         sa.Column("value", sa.Text(), nullable=True),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("value"),
@@ -170,11 +152,7 @@ def upgrade() -> None:
     )
     op.create_table(
         "t_user",
-        sa.Column(
-            "user_no",
-            sa.BigInteger().with_variant(sa.Integer(), "sqlite"),
-            nullable=False,
-        ),
+        sa.Column("user_no", sa.BigInteger(), nullable=False),
         sa.Column("user_id", sa.Text(), nullable=False),
         sa.Column("user_pw", sa.Text(), nullable=False),
         sa.Column("user_nm", sa.Text(), nullable=True),
@@ -238,7 +216,6 @@ def upgrade() -> None:
         ["user_id"],
         unique=True,
         postgresql_where=sa.text("used_at_ms IS NULL"),
-        sqlite_where=sa.text("used_at_ms IS NULL"),
     )
 
 

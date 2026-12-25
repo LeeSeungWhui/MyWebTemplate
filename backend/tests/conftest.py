@@ -75,8 +75,7 @@ def resetIntegrationDbState() -> None:
         return
     from lib import Database as DB
 
-    DB.dbManagers.clear()
-    DB.setPrimaryDbName("main_db")
+    DB.primaryManager = None
     asyncio.run(resetPgFixtures(pgTestSettings, demoPasswordHash))
 
 

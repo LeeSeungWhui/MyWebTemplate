@@ -1,46 +1,51 @@
-"""Private ASGI app; run from backend with `python -m internal.session_router`."""
+"""
+파일명: backend/internal/BffSessionServer.py
+작성자: LSH
+갱신일: 2026-12-25
+설명: Web BFF 전용 비공개 세션 서버. backend에서 `python -m internal.BffSessionServer`로 실행
+"""
 
 import argparse
 import re
 from configparser import ConfigParser
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from pathlib import Path
-from urllib.parse import urlsplit
 
 import uvicorn
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.engine import URL
 from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
+from db.target import configuredDatabaseUrl
 from lib import Database as DB
-from lib.BffSessionStore import BffSessionStore, SessionKeys, databaseNow
-from lib.Config import configureAuth, getConfig, getDatabasePoolSettings, getDatabaseTargets, resolvePath, resolveRuntimeMode
+from lib.Auth import configureAuth
+from lib.Config import getConfig, getDatabasePoolSettings, getQueryDir, resolveRuntimeMode
 from lib.JsonPayloadRoute import InvalidJsonBody, JsonPayloadRoute, checkKeys, readFlag, readJsonObject, readText
-from lib.Logger import logger
+from lib.Logger import configureLogger, logger
 from lib.Middleware import resolveRequestId
+from lib.QueryRegistry import loadQueries
 from lib.RateLimit import reserveRateLimit
-from lib.RefreshGraceCache import RefreshGraceStore
 from lib.RequestContext import resetRequestId, setRequestId
 from lib.RequestTrust import LOOPBACK_PEERS, consumeHopNonce, peerIp, requireHopKeyring, verifyRequestHop
 from lib.Response import successResponse
 from lib.RuntimeState import RuntimeStateConfigurationError
 from lib.ServiceError import INTERNAL_ERROR_CODE, ServiceError, buildServiceErrorResponse, httpErrorCode
 from service import AuthService
+from service.BffSessionService import BffSessionService, SessionKeys, databaseNow
 
 LOOPBACK_HOST = "127.0.0.1"
 PRIVATE_PREFIX = "/internal/bff-session"
 SID_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
-def validateSessionConfiguration(config: ConfigParser) -> tuple[str, str, SessionKeys] | None:
-    """Share the supervisor and worker preflight; dev can expose unhealthy readiness."""
-    dbName = config.get("DATABASE", "name", fallback="main_db")
-    target = getDatabaseTargets(config).get(dbName, "")
+def validateSessionConfiguration(config: ConfigParser) -> tuple[URL, SessionKeys] | None:
+    """설명: 감독 프로세스와 워커가 함께 쓰는 기동 전 검사. 운영이 아니면 None을 반환해 readiness로 알린다. 갱신일: 2026-12-25"""
+    dbUrl = configuredDatabaseUrl(config["DATABASE"])
     try:
-        keys = SessionKeys.fromEnvironment(urlsplit(target).scheme, config.get("AUTH", "secret_key", fallback=""))
+        keys = SessionKeys.fromEnvironment(config.get("AUTH", "secret_key", fallback=""))
         requireHopKeyring()
     except RuntimeStateConfigurationError as exc:
         if resolveRuntimeMode(config) == "PROD":
@@ -48,12 +53,13 @@ def validateSessionConfiguration(config: ConfigParser) -> tuple[str, str, Sessio
         logger.error("private session runtime configuration invalid: %s", exc)
         return None
     configureAuth(config)
-    return dbName, target, keys
+    return dbUrl, keys
 
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    """Validate keys and target first; own only the primary application pool."""
+    """설명: 키와 DB 대상을 먼저 검사한 뒤 커넥션 풀 하나를 열고 종료 때 닫음. 갱신일: 2026-12-25"""
+    configureLogger()
     config = getConfig()
     validated = validateSessionConfiguration(config)
     if validated is None:
@@ -63,18 +69,15 @@ async def lifespan(application: FastAPI):
         finally:
             del application.state.runtimeConfigInvalid
         return
-    dbName, target, keys = validated
-    queryDir = config.get("DATABASE", "query_dir", fallback="query") or "query"
-    DB.setQueryConfig(str(Path(resolvePath(queryDir.removeprefix("backend/"))).resolve()), False, 0)
-    DB.loadQueries()
-    db = DB.DatabaseManager(target, poolSettings=getDatabasePoolSettings(config, "DATABASE"))
-    DB.setPrimaryDbName(dbName)
+    dbUrl, keys = validated
+    loadQueries(getQueryDir(config))
+    db = DB.DatabaseManager(dbUrl, poolSettings=getDatabasePoolSettings(config, "DATABASE"))
     try:
-        await DB.dbManagers.start(dbName, db)
-        application.state.sessionStore = BffSessionStore(db, keys, graceStore=RefreshGraceStore(db))
+        await DB.startManager(db)
+        application.state.sessionService = BffSessionService(keys)
         yield
     finally:
-        await DB.dbManagers.close()
+        await DB.closeManager()
 
 
 class SessionPayloadRoute(JsonPayloadRoute):
@@ -159,8 +162,8 @@ async def login(request: Request):
     username = AuthService.normalizeLoginUsername(credentials["username"])
     async with reserveRateLimit(request, username, "auth.login", keepCodeList=("AUTH_401_INVALID",)):
         userId, authVersion = await AuthService.authenticateUser(credentials)
-        store: BffSessionStore = request.app.state.sessionStore
-        session = await store.create(userId, authVersion, rememberMe)
+        sessions: BffSessionService = request.app.state.sessionService
+        session = await sessions.create(userId, authVersion, rememberMe)
         if session is None:
             raise ServiceError("AUTH_401_SESSION_INVALID")
     sid, expiresIn = session
@@ -172,8 +175,8 @@ async def login(request: Request):
 async def authorize(request: Request):
     """Return a short Bearer without disclosing refresh credentials."""
     sid = await readSid(request)
-    store: BffSessionStore = request.app.state.sessionStore
-    result = await store.authorize(sid)
+    sessions: BffSessionService = request.app.state.sessionService
+    result = await sessions.authorize(sid)
     if result is None:
         raise ServiceError("AUTH_401_SESSION_INVALID")
     accessToken, expiresIn = result
@@ -184,8 +187,8 @@ async def authorize(request: Request):
 async def logout(request: Request) -> Response:
     """Revoke one session, including an idempotent retry of a completed logout."""
     sid = await readSid(request)
-    store: BffSessionStore = request.app.state.sessionStore
-    await store.logout(sid)
+    sessions: BffSessionService = request.app.state.sessionService
+    await sessions.logout(sid)
     return Response(status_code=204)
 
 
@@ -193,8 +196,8 @@ async def logout(request: Request) -> Response:
 async def revokeAll(request: Request) -> Response:
     """Require a live session and revoke all sessions belonging to its account."""
     sid = await readSid(request)
-    store: BffSessionStore = request.app.state.sessionStore
-    if not await store.revokeAll(sid):
+    sessions: BffSessionService = request.app.state.sessionService
+    if not await sessions.revokeAll(sid):
         raise ServiceError("AUTH_401_SESSION_INVALID")
     return Response(status_code=204)
 
@@ -209,8 +212,7 @@ async def healthz():
 async def readyz(request: Request):
     """Require a usable signing keyring before probing the session pool."""
     requireHopKeyring()
-    store: BffSessionStore = request.app.state.sessionStore
-    await databaseNow(store.db)
+    await databaseNow(DB.requireManager())
     return successResponse(result={"status": "up", "db": "up"})
 
 
@@ -225,11 +227,12 @@ def main() -> None:
     args = parser.parse_args()
     if args.workers < 1:
         parser.error("--workers must be positive")
+    configureLogger()
     config = getConfig()
     port = 4002 if resolveRuntimeMode(config) == "PROD" else 4102
     # Uvicorn's multiprocess supervisor binds before workers start their ASGI lifespans.
     validateSessionConfiguration(config)
-    uvicorn.run("internal.session_router:app", host=args.host, port=port, workers=args.workers, proxy_headers=False, access_log=False)
+    uvicorn.run("internal.BffSessionServer:app", host=args.host, port=port, workers=args.workers, proxy_headers=False, access_log=False)
 
 
 if __name__ == "__main__":

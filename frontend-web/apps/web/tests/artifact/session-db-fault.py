@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 import uvicorn
 
-from internal import session_router
+from internal import BffSessionServer
 from lib import Database as DB
 from lib.Config import getConfig
 
@@ -16,7 +16,7 @@ config = getConfig()
 if config["DATABASE"]["database"] != "mywebtemplate_test" or config["DATABASE"]["host"] != "127.0.0.1":
     raise RuntimeError("unexpected test pool target")
 config["DATABASE"].update(pool_size="1", max_overflow="0", pool_timeout="0.25")
-original_lifespan = session_router.app.router.lifespan_context
+original_lifespan = BffSessionServer.app.router.lifespan_context
 
 
 @asynccontextmanager
@@ -30,5 +30,5 @@ async def blocked_pool(app):
             yield
 
 
-session_router.app.router.lifespan_context = blocked_pool
-uvicorn.run(session_router.app, host="127.0.0.1", port=4102, proxy_headers=False, access_log=False)
+BffSessionServer.app.router.lifespan_context = blocked_pool
+uvicorn.run(BffSessionServer.app, host="127.0.0.1", port=4102, proxy_headers=False, access_log=False)

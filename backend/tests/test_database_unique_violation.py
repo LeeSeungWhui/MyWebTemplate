@@ -1,7 +1,5 @@
 """Exercise driver codes, localized errors and cyclic exception chains without a DB."""
 
-import sqlite3
-
 import asyncpg
 import pytest
 from sqlalchemy.exc import IntegrityError
@@ -17,35 +15,19 @@ class UniqueViolationError(Exception):
     """An adapter that preserves the driver type name but not the SQLSTATE."""
 
 
-class SqliteUniqueError(Exception):
-    sqlite_errorcode = sqlite3.SQLITE_CONSTRAINT_UNIQUE
-
-
-class SqlitePrimaryKeyError(Exception):
-    sqlite_errorcode = sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY
-
-
-class SqliteNotNullError(Exception):
-    sqlite_errorcode = sqlite3.SQLITE_CONSTRAINT_NOTNULL
-
-
 @pytest.mark.parametrize(
     ("error", "expected"),
     [
         (asyncpg.UniqueViolationError("중복된 키 값이 고유 제약 조건을 위반함"), True),
         (PgCodeError("고유 제약 조건 위반"), True),
         (UniqueViolationError("고유 제약 조건 위반"), True),
-        (SqliteUniqueError("고유 제약 조건 위반"), True),
-        (SqlitePrimaryKeyError("기본 키 제약 조건 위반"), True),
         (RuntimeError("duplicate key"), True),
         (RuntimeError("duplicate entry"), False),
-        (RuntimeError("UNIQUE constraint failed"), True),
         (RuntimeError("violates unique constraint"), True),
         (asyncpg.ForeignKeyViolationError("외래 키 제약 조건 위반"), False),
         (asyncpg.NotNullViolationError("널 값 금지 위반"), False),
         (asyncpg.CheckViolationError("검사 제약 조건 위반"), False),
         (Exception("validation", "duplicate key is the column's display label"), False),
-        (SqliteNotNullError("NOT NULL: unique constraint failed is the label"), False),
         (None, False),
     ],
 )

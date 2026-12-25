@@ -807,8 +807,6 @@ def testLoginDbBackendNotRunningReturns503(monkeypatch):
     from service import AuthService
 
     class FakeDb:
-        dialectName = "postgresql"
-
         async def fetchOneQuery(self, queryName, bindValues=None):
             raise ServiceError("DB_503_NOT_READY")
 

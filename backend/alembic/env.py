@@ -12,6 +12,7 @@ from sqlalchemy.pool import NullPool
 from db.metadata import metadata
 from db.target import configuredDatabaseUrl, explicitDatabaseUrl, quotePostgresqlRole
 from lib.Config import loadConfig
+from lib.Logger import configureLogger
 
 
 def migrationTarget() -> tuple[URL, str | None]:
@@ -32,14 +33,10 @@ def migrationTarget() -> tuple[URL, str | None]:
         "DATABASE_MIGRATOR" if "DATABASE_MIGRATOR" in backendConfig else "DATABASE"
     )
     url = configuredDatabaseUrl(backendConfig[section])
-    if (
-        section != "DATABASE_MIGRATOR"
-        or url.get_backend_name() != "postgresql"
-        or "DATABASE" not in backendConfig
-    ):
+    if section != "DATABASE_MIGRATOR" or "DATABASE" not in backendConfig:
         return url, None
     appUrl = configuredDatabaseUrl(backendConfig["DATABASE"])
-    if appUrl.get_backend_name() != "postgresql" or url.username == appUrl.username:
+    if url.username == appUrl.username:
         return url, None
     if (url.host, url.port, url.database) != (
         appUrl.host,
@@ -84,6 +81,7 @@ async def migrateOnline(url: URL, appRole: str | None) -> None:
         await engine.dispose()
 
 
+configureLogger()
 url, appRole = migrationTarget()
 if context.is_offline_mode():
     context.configure(

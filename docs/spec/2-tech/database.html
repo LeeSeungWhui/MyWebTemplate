@@ -15,7 +15,7 @@
       <div class="page-head">
         <div>
           <h1>DB / ERD 명세</h1>
-          <p class="page-sub">PostgreSQL 17 단일 스토어. Alembic 4개 리비전의 11개 테이블 + <code>alembic_version</code>, 물리 컬럼명·타입·NULL·키·인덱스, 62개 명명 SQL 쿼리, 역할·가드·무-DDL 경계.</p>
+          <p class="page-sub">PostgreSQL 17 단일 스토어. Alembic 4개 리비전의 11개 테이블 + <code>alembic_version</code>, 물리 컬럼명·타입·NULL·키·인덱스, 59개 명명 SQL 쿼리, 역할·가드·무-DDL 경계.</p>
         </div>
         <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
@@ -40,7 +40,7 @@
             <p>데모 테이블 <code>t_sample_task</code>, <code>t_sample_admin_user</code>, <code>t_sample_form_submit</code>, <code>t_sample_config</code>, <code>t_test_transaction</code>을 삭제한다. <code>downgrade()</code>는 <code>NotImplementedError</code>로 거부한다.</p>
           </div>
         </div>
-        <p class="muted">타입 표기: <code>bigserial</code>은 PostgreSQL <code>BigInteger</code> PK(테스트 SQLite에서는 Integer 변형), <code>ts</code>는 <code>timestamp without time zone</code>, <code>tstz</code>는 <code>timestamptz</code>, <code>CT</code>는 <code>CURRENT_TIMESTAMP</code>, <code>NN</code>은 <code>NOT NULL</code>이다. 전체 테이블에 <strong>CHECK 제약은 없다</strong>.</p>
+        <p class="muted">타입 표기: <code>bigserial</code>은 PostgreSQL <code>BigInteger</code> PK, <code>ts</code>는 <code>timestamp without time zone</code>, <code>tstz</code>는 <code>timestamptz</code>, <code>CT</code>는 <code>CURRENT_TIMESTAMP</code>, <code>NN</code>은 <code>NOT NULL</code>이다. 전체 테이블에 <strong>CHECK 제약은 없다</strong>.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -141,8 +141,8 @@
       </section>
 
       <section class="spec-section" id="queries">
-        <h2><span class="sec-num">3</span> 명명 SQL 쿼리 62개 (7파일)</h2>
-        <p><code>backend/query/*.sql</code> 파일은 <code>-- name: &lt;key&gt;</code> 형식으로 명명 쿼리를 선언하고 <code>SqlLoader.py</code>가 중복을 거부하며 로드한다. 개수: <strong>auth 15 + bffSession 14 + runtimeState 13 + dashboard 10 + common 3 + profile 3 + idempotency 4 = 62</strong>.</p>
+        <h2><span class="sec-num">3</span> 명명 SQL 쿼리 59개 (7파일)</h2>
+        <p><code>backend/query/*.sql</code> 파일은 <code>-- name: &lt;key&gt;</code> 형식으로 명명 쿼리를 선언하고 <code>QueryRegistry.py</code>가 중복을 거부하며 로드한다. 개수: <strong>auth 15 + bffSession 14 + runtimeState 13 + dashboard 7 + common 3 + profile 3 + idempotency 4 = 59</strong>.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -197,13 +197,10 @@
               <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.list</code> :1</td><td>소유자 범위 페이지: 검색·상태·6정렬·tie <code>data_no DESC</code>.</td></tr>
               <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.listCount</code> :28</td><td>같은 필터 총건수.</td></tr>
               <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.detail</code> :40</td><td>소유한 행 1건.</td></tr>
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.create</code> :52</td><td>SQLite 경로 insert.</td></tr>
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.createReturning</code> :69</td><td>insert returning <code>data_no</code>.</td></tr>
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.update</code> :87</td><td>set-flag 부분 갱신.</td></tr>
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.delete</code> :97</td><td>SQLite 경로 delete.</td></tr>
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.deleteReturning</code> :103</td><td>delete returning <code>data_no</code>.</td></tr>
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.sqliteAffectedRows</code> :110</td><td>SQLite <code>CHANGES()</code>.</td></tr>
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.statusSummary</code> :113</td><td>상태별 count·sum.</td></tr>
+              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.createReturning</code> :52</td><td>insert returning 전체 행 7개 컬럼.</td></tr>
+              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.update</code> :76</td><td>set-flag 부분 갱신, returning 전체 행 7개 컬럼.</td></tr>
+              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.deleteReturning</code> :93</td><td>delete returning <code>data_no</code>.</td></tr>
+              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.statusSummary</code> :100</td><td>상태별 count·sum.</td></tr>
 
               <tr class="sql-query" data-file="common"><td>common.sql</td><td><code>common.ping</code> :4</td><td><code>/readyz</code> DB 프로브(<code>t_user</code>).</td></tr>
               <tr class="sql-query" data-file="common"><td>common.sql</td><td><code>common.userAccessLogInsert</code> :9</td><td>접근 로그 행 삽입.</td></tr>
@@ -231,17 +228,17 @@
               <tr>
                 <td>역할 분리</td>
                 <td><code>myweb_migrator</code>는 DDL 소유(public schema owner), <code>myweb_app</code>은 DML만 가진다. 앱 역할에는 테이블 SELECT/INSERT/UPDATE/DELETE와 시퀀스 USAGE/SELECT만 부여하고 <code>alembic_version</code> 권한은 없다.</td>
-                <td><code>config.example.ini:18,33</code>; <code>alembic/env.py:53-62</code>; <code>backend.yml</code></td>
+                <td><code>config.example.ini:18,33</code>; <code>alembic/env.py:50-59</code>; <code>backend.yml</code></td>
               </tr>
               <tr>
                 <td>마이그레이션 실행</td>
                 <td>CI는 <code>reset_test_schema</code> → <code>alembic upgrade head</code> → <code>alembic check</code> → 시드. 배포·PROD migrator는 <code>reset_test_schema</code>를 실행하지 않고 <code>alembic upgrade head</code> → <code>alembic check</code> → 시드만 수행한다. 앱 시작 시 마이그레이션/DDL 없음.</td>
-                <td><code>deploy/systemd/mywebtemplate-migrator.service:12-14</code>; <code>server.py:86-164</code></td>
+                <td><code>deploy/systemd/mywebtemplate-migrator.service:12-14</code>; <code>server.py:79-129</code></td>
               </tr>
               <tr>
                 <td>대상 가드</td>
-                <td><code>ensureAllowedDatabaseTarget</code>은 테스트 런타임을 포함한 모든 런타임에서 DB 이름(또는 SQLite 파일 stem)이 <code>_test</code>로 끝나지 않으면 <code>MYWEB_ALLOW_NON_TEST_DB=1</code>이 없을 때 거부한다(<code>:memory:</code> 예외). SQLite는 테스트 런타임 전용. 네트워크 DB 이름에 <code>/?#%</code> 금지, URL 쿼리 옵션 거부, IPv6/역할 인용 검증.</td>
-                <td><code>Config.py:94-111</code>, <code>db/target.py:13-70</code></td>
+                <td><code>ensureAllowedDatabaseTarget</code>은 테스트 런타임을 포함한 모든 런타임에서 PostgreSQL만 허용하고, DB 이름이 <code>_test</code>로 끝나지 않으면 <code>MYWEB_ALLOW_NON_TEST_DB=1</code>이 없을 때 거부한다. 서버·Alembic·시드가 같은 <code>configuredDatabaseUrl</code>을 쓴다. DB 이름에 <code>/?#%</code> 금지, URL 쿼리 옵션 거부, IPv6/역할 인용 검증.</td>
+                <td><code>Config.py:67-88</code>, <code>db/target.py:17-55</code></td>
               </tr>
               <tr>
                 <td>테스트 스키마 리셋</td>
@@ -260,8 +257,8 @@
               </tr>
               <tr>
                 <td>비동기 엔진</td>
-                <td>SQLAlchemy 2.1 async + <code>asyncpg</code> (PostgreSQL) / 테스트 <code>aiosqlite</code>. Alembic target은 <code>BACKEND_CONFIG</code> 필수, <code>[DATABASE_MIGRATOR]</code> 우선, 두 섹션 host/port/database 동일성 검증, <code>NullPool</code>, <code>compare_server_default=true</code>.</td>
-                <td><code>alembic/env.py:17-50</code>, <code>db/target.py</code></td>
+                <td>SQLAlchemy 2.1 async + <code>asyncpg</code>(PostgreSQL 전용). Alembic target은 <code>BACKEND_CONFIG</code> 필수, <code>[DATABASE_MIGRATOR]</code> 우선, 두 섹션 host/port/database 동일성 검증, <code>NullPool</code>, <code>compare_server_default=true</code>.</td>
+                <td><code>alembic/env.py:18-47</code>, <code>db/target.py</code></td>
               </tr>
             </tbody>
           </table>

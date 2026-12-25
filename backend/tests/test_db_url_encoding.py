@@ -1,85 +1,38 @@
+"""Resolve the configured PostgreSQL target without losing or re-parsing credentials."""
+
 from configparser import ConfigParser
-import os
-import sys
+
+import pytest
+from sqlalchemy.engine import make_url
+
+from db.target import configuredDatabaseUrl
 
 
-baseDir = os.path.dirname(os.path.dirname(__file__))
-if baseDir not in sys.path:
-    sys.path.insert(0, baseDir)
+def target(**fields: str):
+    config = ConfigParser(interpolation=None)
+    config.read_dict({"DATABASE": {"type": "postgresql", "database": "sample_test", **fields}})
+    return configuredDatabaseUrl(config["DATABASE"])
 
 
-def testPostgresUrlRoundTripsReservedUserInfo():
-    from lib.Config import buildNetworkDbUrl
+@pytest.mark.parametrize(("user", "password"), [("demo@user", "p@ss:wo/rd+space ok"), ("team:user", "!:@%2F")])
+def testCredentialsRoundTripReservedCharacters(user, password):
+    url = target(user=user, password=password)
 
-    dbUrl = buildNetworkDbUrl(
-        scheme="postgresql",
-        host="localhost",
-        port="5432",
-        database="sample_db",
-        user="demo@user",
-        password="p@ss:wo/rd+space ok",
-    )
-
-    from sqlalchemy.engine import make_url
-
-    assert make_url(dbUrl).username == "demo@user"
-    assert make_url(dbUrl).password == "p@ss:wo/rd+space ok"
+    assert (url.username, url.password) == (user, password)
+    parsed = make_url(url.render_as_string(hide_password=False))
+    assert (parsed.username, parsed.password, parsed.host, parsed.database) == (user, password, "localhost", "sample_test")
+    assert password not in str(url)
 
 
-def testBuildPostgresqlUrlEncodesUserInfo():
-    from lib.Config import buildNetworkDbUrl
+@pytest.mark.parametrize("host", ["::1", "[::1]"])
+def testIpv6HostIsAcceptedWithOrWithoutBrackets(host):
+    url = target(host=host, port="5433")
 
-    dbUrl = buildNetworkDbUrl(
-        scheme="postgresql",
-        host="127.0.0.1",
-        port="5432",
-        database="appdb",
-        user="team:user",
-        password="!:@",
-    )
-
-    assert dbUrl == "postgresql://team%3Auser:%21%3A%40@127.0.0.1:5432/appdb"
+    assert (url.drivername, url.host, url.port) == ("postgresql+asyncpg", "::1", 5433)
+    assert "@[::1]:5433/" in target(host=host, port="5433", user="app").render_as_string()
 
 
-def testBuildPostgresqlUrlWrapsIpv6Host():
-    from lib.Config import buildNetworkDbUrl
-
-    dbUrl = buildNetworkDbUrl(
-        scheme="postgresql",
-        host="::1",
-        port="5432",
-        database="appdb",
-        user="demo",
-        password="secret",
-    )
-
-    assert dbUrl == "postgresql://demo:secret@[::1]:5432/appdb"
-
-
-def testBuildPostgresqlUrlKeepsBracketedIpv6Host():
-    from lib.Config import buildNetworkDbUrl
-
-    dbUrl = buildNetworkDbUrl(
-        scheme="postgresql",
-        host="[::1]",
-        port="5432",
-        database="appdb",
-        user="demo",
-        password="secret",
-    )
-
-    assert dbUrl == "postgresql://demo:secret@[::1]:5432/appdb"
-
-
-def testDatabaseTargetsExcludeMigratorEvenWhenItUsesThePrimaryName():
-    from sqlalchemy.engine import make_url
-    from lib.Config import getDatabaseTargets
-
-    config = ConfigParser()
-    config.read_dict({
-        "DATABASE": {"name": "main_db", "type": "postgresql", "database": "sample_test", "user": "app"},
-        "DATABASE_MIGRATOR": {"name": "main_db", "type": "postgresql", "database": "sample_test", "user": "migrator"},
-    })
-    urls = getDatabaseTargets(config)
-    assert list(urls) == ["main_db"]
-    assert make_url(urls["main_db"]).username == "app"
+@pytest.mark.parametrize("database", ["live/sample_test", "live?database=sample_test", "live#sample_test", "live%2Fsample_test"])
+def testDatabaseNameCannotCarryUrlSyntax(database):
+    with pytest.raises(RuntimeError, match="plain database name"):
+        target(database=database)

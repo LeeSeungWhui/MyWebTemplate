@@ -374,7 +374,6 @@ async def writeUserAccessLog(
     latencyMs: int,
     sqlCount: int,
     clientIp: Optional[str],
-    dbName: Optional[str] = None,
 ) -> None:
     """
     설명: 인증 사용자 접근 로그를 T_USER_LOG에 저장
@@ -387,8 +386,7 @@ async def writeUserAccessLog(
     if not userId:
         return
 
-    targetDbName = (dbName or "").strip() or DB.getPrimaryDbName()
-    db = DB.getManager(targetDbName)
+    db = DB.getManager()
     if not db:
         return
 
@@ -412,7 +410,6 @@ async def writeUserAccessLog(
             json.dumps(
                 {
                     "event": "db.user_log.insert.failed",
-                    "dbName": targetDbName,
                     "requestId": requestId,
                     "usernameMasked": maskUserIdentifierForLog(userId),
                     "error": type(e).__name__,
@@ -439,7 +436,6 @@ async def writeUserAccessLog(
             json.dumps(
                 {
                     "event": "db.user_log.location_update.failed",
-                    "dbName": targetDbName,
                     "requestId": requestId,
                     "usernameMasked": maskUserIdentifierForLog(userId),
                     "error": type(e).__name__,

@@ -10,7 +10,7 @@ Group=myweb
 WorkingDirectory=${BACKEND_DIR}
 EnvironmentFile=${ENV_FILE_SESSION}
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
-ExecStart=${BACKEND_PYTHON} -m internal.session_router --host 127.0.0.1 --workers ${MYWEB_SESSION_WORKERS}
+ExecStart=${BACKEND_PYTHON} -m internal.BffSessionServer --host 127.0.0.1 --workers ${MYWEB_SESSION_WORKERS}
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true

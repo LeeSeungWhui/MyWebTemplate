@@ -233,26 +233,6 @@ def parseDataNo(rawResult: Any) -> Optional[int]:
     return None
 
 
-def parseAffectedRowCount(rawResult: Any) -> Optional[int]:
-    """
-    설명: DB execute 결과에서 변경 행 수 후보를 추출
-    반환값: 0 이상 정수 또는 드라이버 결과를 판별할 수 없으면 None
-    갱신일: 2026-07-11
-    """
-    if isinstance(rawResult, bool):
-        return None
-    if isinstance(rawResult, int):
-        return rawResult if rawResult >= 0 else None
-    if isinstance(rawResult, float) and rawResult.is_integer():
-        value = int(rawResult)
-        return value if value >= 0 else None
-    if isinstance(rawResult, str):
-        text = rawResult.strip()
-        if text.isdigit():
-            return int(text)
-    return None
-
-
 def buildCreatePayload(payload: Dict[str, Any]) -> Dict[str, Any]:
     """
     설명: 신규 등록 payload를 DB insert 바인딩 형태로 구성하 매퍼
@@ -411,23 +391,12 @@ async def createDataTemplate(
 
 async def insertDataTemplate(insertPayload: Dict[str, Any]) -> Dict[str, Any]:
     """
-    설명: 신규 업무 한 행을 저장하고 같은 트랜잭션에서 다시 읽음. 호출자가 연 트랜잭션 안에서만 사용
-    실패 동작: 저장된 행을 번호로 확인하지 못하면 DASH_500_CREATE_FAILED
+    설명: 신규 업무 한 행을 저장. 호출자가 연 트랜잭션 안에서만 사용
     반환값: DB가 저장한 행의 공개 표현
     갱신일: 2026-12-25
     """
-    db = DB.requireManager()
-    if db.dialectName == "postgresql":
-        insertedRow = await db.fetchOneQuery("dashboard.createReturning", insertPayload)
-        if insertedRow is None or insertedRow.keys() != {"dataNo"}:
-            raise ServiceError("DASH_500_CREATE_FAILED")
-        dataNo = parseDataNo(insertedRow["dataNo"])
-    else:
-        dataNo = parseDataNo(await db.executeQuery("dashboard.create", insertPayload))
-    if dataNo is None:
-        raise ServiceError("DASH_500_CREATE_FAILED")
-    row = await db.fetchOneQuery("dashboard.detail", {"dataNo": dataNo, "userId": insertPayload["userId"]})
-    if row is None or row["dataNo"] != dataNo:
+    row = await DB.requireManager().fetchOneQuery("dashboard.createReturning", insertPayload)
+    if row is None:
         raise ServiceError("DASH_500_CREATE_FAILED")
     return convertDashboardRow(row)
 
@@ -451,11 +420,7 @@ async def saveDataTemplate(nextPayload: Dict[str, Any]) -> Dict[str, Any]:
     실패 동작: 대상이 없으면 DASH_404_NOT_FOUND, 저장된 행이 계약과 다르면 롤백 후 ValueError
     갱신일: 2026-12-25
     """
-    db = DB.requireManager()
-    updatedResult = await db.executeQuery("dashboard.update", nextPayload)
-    if parseAffectedRowCount(updatedResult) == 0:
-        raise ServiceError("DASH_404_NOT_FOUND")
-    row = await db.fetchOneQuery("dashboard.detail", {"dataNo": nextPayload["dataNo"], "userId": nextPayload["userId"]})
+    row = await DB.requireManager().fetchOneQuery("dashboard.update", nextPayload)
     if row is None:
         raise ServiceError("DASH_404_NOT_FOUND")
     if row["dataNo"] != nextPayload["dataNo"]:
@@ -471,19 +436,12 @@ async def deleteDataTemplate(dataNo: int, userId: str) -> Dict[str, Any]:
     반환값: 삭제한 업무 번호
     갱신일: 2026-12-25
     """
-    db = DB.requireManager()
     deleteBinds = {"dataNo": dataNo, "userId": normalizeUserId(userId)}
-    if db.dialectName == "postgresql":
-        deletedRow = await db.fetchOneQuery("dashboard.deleteReturning", deleteBinds)
-        if deletedRow is None:
-            raise ServiceError("DASH_404_NOT_FOUND")
-        if deletedRow.keys() != {"dataNo"} or parseDataNo(deletedRow["dataNo"]) != dataNo:
-            raise ValueError("Wrong dashboard delete target")
-    else:
-        await db.executeQuery("dashboard.delete", deleteBinds)
-        affectedRow = await db.fetchOneQuery("dashboard.sqliteAffectedRows")
-        if affectedRow is None or parseAffectedRowCount(affectedRow["affectedRows"]) != 1:
-            raise ServiceError("DASH_404_NOT_FOUND")
+    row = await DB.requireManager().fetchOneQuery("dashboard.deleteReturning", deleteBinds)
+    if row is None:
+        raise ServiceError("DASH_404_NOT_FOUND")
+    if row.keys() != {"dataNo"} or parseDataNo(row["dataNo"]) != dataNo:
+        raise ValueError("Wrong dashboard delete target")
     return {"dataNo": dataNo}
 
 

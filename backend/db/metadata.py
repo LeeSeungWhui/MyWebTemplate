@@ -23,15 +23,10 @@ from sqlalchemy import (
 metadata = MetaData()
 
 
-def serialType() -> BigInteger:
-    """Use BIGSERIAL on PostgreSQL and SQLite's integer rowid for local tests."""
-    return BigInteger().with_variant(Integer(), "sqlite")
-
-
 user = Table(
     "t_user",
     metadata,
-    Column("user_no", serialType(), primary_key=True),
+    Column("user_no", BigInteger, primary_key=True),
     Column("user_id", Text, nullable=False, unique=True),
     Column("user_pw", Text, nullable=False),
     Column("user_nm", Text),
@@ -63,7 +58,7 @@ userLog = Table(
 dashboardData = Table(
     "t_data",
     metadata,
-    Column("data_no", serialType(), primary_key=True),
+    Column("data_no", BigInteger, primary_key=True),
     Column("user_id", Text, nullable=False),
     Column("data_nm", Text, nullable=False),
     Column("data_desc", Text),
@@ -114,7 +109,6 @@ Index(
     passwordResetToken.c.user_id,
     unique=True,
     postgresql_where=passwordResetToken.c.used_at_ms.is_(None),
-    sqlite_where=passwordResetToken.c.used_at_ms.is_(None),
 )
 Index("ix_password_reset_expires", passwordResetToken.c.expires_at_ms)
 

@@ -1,4 +1,3 @@
-import asyncio
 import math
 import os
 import sys
@@ -46,7 +45,6 @@ def testDashboardUpdateSqlKeepsOmittedColumnsAndOwnerScope():
     assert "dashboard.findCreatedCandidate" not in queryText
     assert 'RETURNING DATA_NO AS "dataNo"' in queryText
     assert 'dashboard.deleteReturning' in queryText
-    assert 'SELECT CHANGES() AS "affectedRows"' in queryText
 
 
 def testProfileNotificationPayloadUsesIndependentPresenceFlags():
@@ -109,46 +107,3 @@ def testDashboardAmountRejectsNonFiniteValues(rawAmount):
     with pytest.raises(ServiceError) as amountError:
         DashboardService.normalizeAmount(rawAmount)
     assert amountError.value.code == "DASH_422_INVALID_INPUT"
-
-
-def testDashboardDeleteRejectsZeroAffectedRows(monkeypatch):
-    from lib import Database as DB
-    from lib.ServiceError import ServiceError
-    from service import DashboardService
-
-    class FakeTransaction:
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-    class FakeDb:
-        dialectName = "sqlite"
-        def transaction(self, **kwargs):
-            return FakeTransaction()
-
-        async def executeQuery(self, queryName, binds):
-            assert queryName == "dashboard.delete"
-            assert binds == {"dataNo": 77, "userId": "demo@demo.demo"}
-            return None
-
-        async def fetchOneQuery(self, queryName, binds=None):
-            assert queryName == "dashboard.sqliteAffectedRows"
-            assert binds is None
-            return {"affectedRows": 0}
-
-    fakeDb = FakeDb()
-    monkeypatch.setattr(DB, "getManager", lambda _name=None: fakeDb)
-
-    with pytest.raises(ServiceError) as deleteError:
-        asyncio.run(DashboardService.deleteDataTemplate(77, userId="demo@demo.demo"))
-    assert deleteError.value.code == "DASH_404_NOT_FOUND"
-
-
-def testDriverQualifiedSqliteManagerUsesTheSqliteDialect():
-    from lib.Database import DatabaseManager
-
-    assert DatabaseManager("sqlite+aiosqlite:///:memory:").dialectName == "sqlite"
-
-

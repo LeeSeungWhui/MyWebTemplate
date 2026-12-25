@@ -41,8 +41,8 @@
           <h3><span class="method-badge get">GET</span> <code>/readyz</code></h3>
           <table>
             <tbody>
-              <tr><th>contract</th><td>auth: 공개. input: 없음. success: <code>200</code> <code>result {ok, db?, dbTimeoutMs?, dbTargets?, dbLatencyMs?}</code>. 반환 주석이 없어 암묵 응답 모델이 없다. errors: <code>G</code>, <code>503 OBS_503_NOT_READY</code> with <code>result</code>.</td></tr>
-              <tr><th>wire</th><td><code>CommonRouter.py:28</code> → <code>CommonService.py:69</code> → 환경변수 <code>MAINTENANCE_MODE</code> 검사(켜지면 503) → <code>requireRuntimeStateConfiguration(manager.dialectName)</code> → <code>common.ping</code>(<code>manager.fetchOneQuery</code>, timeout <code>READYZ_TIMEOUT_MS</code> 기본 300ms). <code>runtimeState.now</code> 미호출. 읽는 테이블: <code>t_user</code>.</td></tr>
+              <tr><th>contract</th><td>auth: 공개. input: 없음. success: <code>200</code> <code>result {ok, db?, dbTimeoutMs?, dbLatencyMs?}</code>. 반환 주석이 없어 암묵 응답 모델이 없다. errors: <code>G</code>, <code>503 OBS_503_NOT_READY</code> with <code>result</code>.</td></tr>
+              <tr><th>wire</th><td><code>CommonRouter.py:28</code> → <code>CommonService.py:69</code> → 환경변수 <code>MAINTENANCE_MODE</code> 검사(켜지면 503) → <code>requireRuntimeStateConfiguration()</code> → <code>common.ping</code>(<code>manager.fetchOneQuery</code>, timeout <code>READYZ_TIMEOUT_MS</code> 기본 300ms). <code>runtimeState.now</code> 미호출. 읽는 테이블: <code>t_user</code>.</td></tr>
               <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>, <a href="../2-tech/shared-backend.html#mod-service-error">ServiceError</a>(<code>OBS_503_NOT_READY</code>), <a href="../2-tech/shared-backend.html#mod-runtime-state">RuntimeState</a>.</td></tr>
               <tr><th>consumer</th><td>없음 (운영/로컬 헬스 체크; App은 서버 기동/DB를 직접 시작하지 않는다).</td></tr>
               <tr><th>edge</th><td>DB 미준비·타임아웃·유지보수 모드에서 503 <code>OBS_503_NOT_READY</code>(안전 봉투). <code>/healthz</code>와 달리 DB를 실제로 확인한다. App Web Preview은 로컬 API <code>4101</code>의 <code>/readyz</code>가 응답하는지 확인한다.</td></tr>

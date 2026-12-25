@@ -78,17 +78,13 @@ async def readyz() -> dict[str, Any]:
         raise ServiceError("OBS_503_NOT_READY", result={"ok": False})
 
     timeoutMs = parseReadyzTimeoutMs()
-    primary = DB.getPrimaryDbName()
-    manager = DB.getManager(primary)
-    result: dict[str, Any] = {
-        "ok": False, "db": "down", "dbTimeoutMs": timeoutMs,
-        "dbTargets": [primary] if manager is not None else [],
-    }
+    manager = DB.getManager()
+    result: dict[str, Any] = {"ok": False, "db": "down", "dbTimeoutMs": timeoutMs}
     if manager is None:
         raise ServiceError("OBS_503_NOT_READY", result=result)
 
     try:
-        requireRuntimeStateConfiguration(manager.dialectName)
+        requireRuntimeStateConfiguration()
     except RuntimeStateConfigurationError:
         result["db"] = "skipped"
         raise ServiceError("OBS_503_NOT_READY", result=result) from None

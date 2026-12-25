@@ -175,7 +175,7 @@ async function setSessionMode(mode) {
     return;
   }
   const fault = mode === 'db-fault';
-  const args = fault ? [join(app, 'tests/artifact/session-db-fault.py')] : ['-m', 'internal.session_router'];
+  const args = fault ? [join(app, 'tests/artifact/session-db-fault.py')] : ['-m', 'internal.BffSessionServer'];
   session = start(python, args, backendDir, { ...backendEnv, PYTHONPATH: backendDir });
   await awaitHttp(session, sessionOrigin + (fault ? '/healthz' : '/readyz'), `session listener (${mode})`);
   if (fault) await awaitHttp(session, `${sessionOrigin}/readyz`, 'exhausted PostgreSQL pool', 503);

@@ -22,7 +22,7 @@ from fastapi.testclient import TestClient
 
 from conftest import pgAppSettings, pgTestSettings
 from db_support import connectPg
-from lib.BffSessionStore import SessionKeys, sessionAad
+from service.BffSessionService import SessionKeys, sessionAad
 from lib.RequestTrust import canonicalHop, hopSignature
 
 PREFIX = "/internal/bff-session"
@@ -46,10 +46,14 @@ def signed(key, path, *, aud="bff-session", ip="198.51.100.1", tsOffset=0):
 
 @pytest.fixture
 def privatePreflightConfig(monkeypatch):
-    from internal import session_router
+    from internal import BffSessionServer
 
     config = ConfigParser()
-    config.read_dict({"SERVER": {"runtime": "TEST"}, "AUTH": {"secret_key": "Private-test-1:" + secrets.token_hex(32)}})
+    config.read_dict({
+        "SERVER": {"runtime": "TEST"},
+        "DATABASE": {"type": "postgresql", "database": "session_test"},
+        "AUTH": {"secret_key": "Private-test-1:" + secrets.token_hex(32)},
+    })
     monkeypatch.setenv("APP_ENV", "test")
     monkeypatch.delenv("ENV", raising=False)
     monkeypatch.delenv("ALLOW_WEAK_AUTH_SECRET", raising=False)
@@ -59,15 +63,14 @@ def privatePreflightConfig(monkeypatch):
     monkeypatch.setenv("MYWEB_INTERNAL_HOP_KID", "smoke")
     monkeypatch.setenv("MYWEB_INTERNAL_HOP_SECRET", b64(secrets.token_bytes(32)))
     monkeypatch.delenv("MYWEB_INTERNAL_HOP_KEYS_JSON", raising=False)
-    monkeypatch.setattr(session_router, "getConfig", lambda: config)
-    monkeypatch.setattr(session_router, "getDatabaseTargets", lambda _: {"main_db": "postgresql:///session_test"})
-    monkeypatch.setattr(session_router.DB, "DatabaseManager", lambda *a, **kw: pytest.fail("opened a DB pool"))
+    monkeypatch.setattr(BffSessionServer, "getConfig", lambda: config)
+    monkeypatch.setattr(BffSessionServer.DB, "DatabaseManager", lambda *a, **kw: pytest.fail("opened a DB pool"))
     return config
 
 
-@pytest.mark.parametrize("failure", ("tag", "kid", "aead", "same-key", "dialect"))
+@pytest.mark.parametrize("failure", ("tag", "kid", "aead", "same-key"))
 def testProdStartupPreflightRejectsBeforeOpeningAnyPool(monkeypatch, privatePreflightConfig, failure):
-    from internal import session_router
+    from internal import BffSessionServer
     from lib.RuntimeState import RuntimeStateConfigurationError
 
     monkeypatch.setenv("APP_ENV", "prod")
@@ -77,13 +80,11 @@ def testProdStartupPreflightRejectsBeforeOpeningAnyPool(monkeypatch, privatePref
         monkeypatch.setenv("MYWEB_SESSION_AEAD_KID", "!")
     elif failure == "aead":
         monkeypatch.setenv("MYWEB_SESSION_AEAD_KEY", b64(secrets.token_bytes(31)))
-    elif failure == "same-key":
+    else:
         sharedKey = b64(secrets.token_bytes(32))
         privatePreflightConfig["AUTH"]["secret_key"] = sharedKey
         monkeypatch.setenv("MYWEB_SESSION_AEAD_KEY", sharedKey)
-    else:
-        monkeypatch.setattr(session_router, "getDatabaseTargets", lambda _: {"main_db": "sqlite:///session_test"})
-    with pytest.raises(RuntimeStateConfigurationError), TestClient(session_router.app):
+    with pytest.raises(RuntimeStateConfigurationError), TestClient(BffSessionServer.app):
         pytest.fail("invalid configuration started")
 
 
@@ -94,11 +95,11 @@ def testProdStartupPreflightRejectsBeforeOpeningAnyPool(monkeypatch, privatePref
     ("jwt-short", "AUTH secret_key is too weak"),
 ))
 def testProdMultiprocessRejectsMisconfiguredKeysBeforeBinding(monkeypatch, privatePreflightConfig, failure, message):
-    from internal import session_router
+    from internal import BffSessionServer
 
     monkeypatch.setenv("APP_ENV", "prod")
-    monkeypatch.setattr(sys, "argv", ["session_router", "--workers", "2"])
-    monkeypatch.setattr(session_router.uvicorn, "run", lambda *a, **kw: pytest.fail("Uvicorn would bind the listener"))
+    monkeypatch.setattr(sys, "argv", ["BffSessionServer", "--workers", "2"])
+    monkeypatch.setattr(BffSessionServer.uvicorn, "run", lambda *a, **kw: pytest.fail("Uvicorn would bind the listener"))
     if failure == "hop-missing":
         monkeypatch.delenv("MYWEB_INTERNAL_HOP_SECRET")
     elif failure == "hop-keyset-no-active":
@@ -108,26 +109,26 @@ def testProdMultiprocessRejectsMisconfiguredKeysBeforeBinding(monkeypatch, priva
     else:
         privatePreflightConfig["AUTH"]["secret_key"] = "too short"
     with pytest.raises(RuntimeError, match=message):
-        session_router.main()
+        BffSessionServer.main()
 
 
 @pytest.mark.parametrize("setting", ("MYWEB_INTERNAL_HOP_SECRET", "MYWEB_SESSION_AEAD_KEY"))
 def testPrivateDevWithMissingKeyIsUnreadyAndDoesNotDiscardSid(monkeypatch, privatePreflightConfig, setting):
-    from internal import session_router
+    from internal import BffSessionServer
 
     monkeypatch.delenv(setting)
-    with TestClient(session_router.app, client=("127.0.0.1", 52000)) as client:
+    with TestClient(BffSessionServer.app, client=("127.0.0.1", 52000)) as client:
         expect(client.get("/healthz"), 200)
         expect(client.get("/readyz"), 503, "AUTH_503_RUNTIME_CONFIG")
         expect(client.post(PREFIX + "/authorize", json={"sid": "A" * 43}), 503, "AUTH_503_RUNTIME_CONFIG")
 
 
 def testPrivateProdLaunchesOnlyAfterCheckingKeys(monkeypatch, privatePreflightConfig):
-    from internal import session_router
+    from internal import BffSessionServer
     from lib.Auth import AuthConfig
 
     monkeypatch.setenv("APP_ENV", "prod")
-    monkeypatch.setattr(sys, "argv", ["session_router", "--workers", "2"])
+    monkeypatch.setattr(sys, "argv", ["BffSessionServer", "--workers", "2"])
     # Exercise the same active-key selection used by readiness and inbound hops.
     monkeypatch.setenv("MYWEB_INTERNAL_HOP_KEYS_JSON", json.dumps({
         kid: b64(secrets.token_bytes(32)) for kid in ("smoke", "prior")
@@ -142,30 +143,30 @@ def testPrivateProdLaunchesOnlyAfterCheckingKeys(monkeypatch, privatePreflightCo
         assert AuthConfig.strictSecretValidation and AuthConfig.runtime == "PROD"
         launches.append((app, kwargs))
 
-    monkeypatch.setattr(session_router.uvicorn, "run", launch)
-    session_router.main()
-    assert launches == [("internal.session_router:app", {
+    monkeypatch.setattr(BffSessionServer.uvicorn, "run", launch)
+    BffSessionServer.main()
+    assert launches == [("internal.BffSessionServer:app", {
         "host": "127.0.0.1", "port": 4002, "workers": 2, "proxy_headers": False, "access_log": False,
     })]
 
 
 def testPrivateEntrypointRejectsNonLoopbackBind(monkeypatch):
-    from internal.session_router import main
+    from internal.BffSessionServer import main
 
-    monkeypatch.setattr(sys, "argv", ["session_router", "--host", "0.0.0.0"])
+    monkeypatch.setattr(sys, "argv", ["BffSessionServer", "--host", "0.0.0.0"])
     with pytest.raises(SystemExit, match="2"):
         main()
 
 
 def testPrivateSignedRequestFailsClosedWithoutPostgres(monkeypatch):
-    from internal import session_router
+    from internal import BffSessionServer
 
     key = secrets.token_bytes(32)
     monkeypatch.setenv("MYWEB_INTERNAL_HOP_KID", "smoke")
     monkeypatch.setenv("MYWEB_INTERNAL_HOP_SECRET", b64(key))
     monkeypatch.delenv("MYWEB_INTERNAL_HOP_KEYS_JSON", raising=False)
-    monkeypatch.setattr(session_router.DB, "getManager", lambda: None)
-    client = TestClient(session_router.app, client=("127.0.0.1", 52000))
+    monkeypatch.setattr(BffSessionServer.DB, "getManager", lambda: None)
+    client = TestClient(BffSessionServer.app, client=("127.0.0.1", 52000))
     try:
         path = PREFIX + "/authorize"
         response = client.post(path, headers=signed(key, path), json={"sid": "A" * 43})
@@ -188,11 +189,11 @@ config['AUTH']['secret_key'] = os.environ.pop('MYWEB_TEST_SIGNING_KEY')
 if kind == 'private':
     config['DATABASE'].update(pool_size='1', max_overflow='0', pool_timeout='0.25')
     if not bind:
-        from internal.session_router import main
+        from internal.BffSessionServer import main
         sys.argv = sys.argv[:1]
         main()
     else:
-        uvicorn.run('internal.session_router:app', fd=int(bind[0]), proxy_headers=False, access_log=False)
+        uvicorn.run('internal.BffSessionServer:app', fd=int(bind[0]), proxy_headers=False, access_log=False)
 else:
     args = {'host': '127.0.0.1', 'port': int(bind[0])} if len(bind) == 1 else {'fd': int(bind[1])}
     uvicorn.run('server:app', **args, proxy_headers=False, access_log=False)
@@ -296,7 +297,7 @@ def testLoopbackListenersUseEncryptedSessionsAndOnePgRotation(monkeypatch):
     monkeypatch.delenv("MYWEB_INTERNAL_HOP_KEYS_JSON", raising=False)
     monkeypatch.setenv("AUTH_RATE_LIMIT", "2")
     jwtSecret = secrets.token_hex(32)
-    keys = SessionKeys.fromEnvironment("postgresql", jwtSecret)
+    keys = SessionKeys.fromEnvironment(jwtSecret)
     env = dict(os.environ, BACKEND_CONFIG="config.test.ini", APP_ENV="test", MYWEB_TEST_SIGNING_KEY=jwtSecret)
     env.pop("ENV", None)
     env.pop("MYWEB_ALLOW_NON_TEST_DB", None)

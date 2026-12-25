@@ -99,7 +99,7 @@ def testUserAccessLogPersistsBaseRowBeforeLocationEnrichment(monkeypatch, ipGeoL
         events.append(("resolve", {"clientIp": clientIp, "requestId": requestId}))
         return ("US / California", "IP_GEO_REMOTE")
 
-    monkeypatch.setattr(userAccessLog.DB, "getManager", lambda dbName: FakeDb())
+    monkeypatch.setattr(userAccessLog.DB, "getManager", lambda: FakeDb())
     monkeypatch.setattr(ipGeoLookup, "resolveIpLocation", fakeResolve)
     monkeypatch.setattr(userAccessLog.logger, "warning", lambda message: None)
 
@@ -114,7 +114,6 @@ def testUserAccessLogPersistsBaseRowBeforeLocationEnrichment(monkeypatch, ipGeoL
             latencyMs=20,
             sqlCount=1,
             clientIp="8.8.8.8",
-            dbName="test",
         )
     )
 
@@ -146,7 +145,7 @@ def testBaseInsertFailureStopsLocationLookup(monkeypatch, ipGeoLookup):
         resolved = True
         return ("PUBLIC_IP", "IP_PUBLIC")
 
-    monkeypatch.setattr(userAccessLog.DB, "getManager", lambda dbName: FailingDb())
+    monkeypatch.setattr(userAccessLog.DB, "getManager", lambda: FailingDb())
     monkeypatch.setattr(ipGeoLookup, "resolveIpLocation", fakeResolve)
     monkeypatch.setattr(userAccessLog.logger, "warning", lambda message: None)
 
@@ -161,7 +160,6 @@ def testBaseInsertFailureStopsLocationLookup(monkeypatch, ipGeoLookup):
             latencyMs=20,
             sqlCount=1,
             clientIp="8.8.8.8",
-            dbName="test",
         )
     )
 

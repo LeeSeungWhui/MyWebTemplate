@@ -22,14 +22,14 @@ def testAlembicRefusesNonTestBeforeEngineCreation(
         monkeypatch.delenv("APP_ENV", raising=False)
     else:
         monkeypatch.setenv("APP_ENV", appEnv)
-    target = str(tmp_path / "unapproved.sqlite") if dbType == "sqlite" else "unapproved"
+    target = "unapproved"
     if source == "explicit":
         monkeypatch.delenv("BACKEND_CONFIG", raising=False)
         config.attributes["database_url"] = URL.create(dbType, database=target)
     else:
         backendConfig = tmp_path / "config.test.ini"
         appSection = (
-            "[DATABASE]\ntype = sqlite\ndatabase = :memory:\n"
+            "[DATABASE]\ntype = postgresql\ndatabase = app_test\n"
             if source == "DATABASE_MIGRATOR"
             else ""
         )
@@ -45,12 +45,9 @@ def testAlembicRefusesNonTestBeforeEngineCreation(
     monkeypatch.setattr(sqlalchemyAsync, "create_async_engine", unexpectedEngine)
     handler = getattr(command, operation)
     args = ("head",) if operation == "upgrade" else ()
-    unsupported = dbType in {"mysql", "mariadb"} or (dbType == "sqlite" and appEnv != "test")
-    reason = "Unsupported database target type" if unsupported else "Non-test database target requires MYWEB_ALLOW_NON_TEST_DB=1"
+    reason = "Unsupported database target type" if dbType != "postgresql" else "Non-test database target requires MYWEB_ALLOW_NON_TEST_DB=1"
     with pytest.raises(RuntimeError, match=reason):
         handler(config, *args)
-    if dbType == "sqlite":
-        assert not Path(target).exists()
 
 
 @pytest.mark.parametrize(
@@ -58,7 +55,6 @@ def testAlembicRefusesNonTestBeforeEngineCreation(
     [
         "postgresql+asyncpg://localhost/allowed_test?database=unapproved",
         "mysql+aiomysql://localhost/allowed_test?db=unapproved",
-        "sqlite+aiosqlite:///file:unapproved.sqlite?uri=true",
     ],
 )
 def testExplicitUrlCannotOverrideGuardedTarget(rawUrl):

@@ -5,16 +5,12 @@
 
 from __future__ import annotations
 
+from configparser import ConfigParser, SectionProxy
 from dataclasses import dataclass
 from email.message import EmailMessage
 import smtplib
 import ssl
-from typing import Protocol
 from urllib.parse import urlencode, urlparse
-
-
-class PasswordResetSender(Protocol):
-    def send(self, recipient: str, resetLink: str) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -46,15 +42,13 @@ class SmtpPasswordResetSender:
         )
 
         tlsContext = ssl.create_default_context()
-        smtpClass = smtplib.SMTP_SSL if self.config.useSsl else smtplib.SMTP
-        smtpOptions = {
-            "host": self.config.smtpHost,
-            "port": self.config.smtpPort,
-            "timeout": 10,
-        }
-        if self.config.useSsl:
-            smtpOptions["context"] = tlsContext
-        with smtpClass(**smtpOptions) as smtp:
+        host, port = self.config.smtpHost, self.config.smtpPort
+        smtpClient = (
+            smtplib.SMTP_SSL(host=host, port=port, timeout=10, context=tlsContext)
+            if self.config.useSsl
+            else smtplib.SMTP(host=host, port=port, timeout=10)
+        )
+        with smtpClient as smtp:
             if self.config.useTls and not self.config.useSsl:
                 smtp.starttls(context=tlsContext)
             if self.config.smtpUsername:
@@ -63,10 +57,10 @@ class SmtpPasswordResetSender:
 
 
 mailConfig = PasswordResetMailConfig()
-mailSender: PasswordResetSender | None = None
+mailSender: SmtpPasswordResetSender | None = None
 
 
-def _readBoolean(section, key: str, fallback: bool) -> bool:
+def _readBoolean(section: SectionProxy, key: str, fallback: bool) -> bool:
     try:
         return bool(section.getboolean(key, fallback=fallback))
     except Exception:
@@ -93,11 +87,10 @@ def _normalizePublicOrigin(value: str, *, requireHttps: bool) -> str:
     return raw
 
 
-def configurePasswordResetMail(config, *, runtime: str) -> PasswordResetMailConfig:
+def configurePasswordResetMail(config: ConfigParser, *, runtime: str) -> PasswordResetMailConfig:
     global mailConfig, mailSender
     section = config["PASSWORD_RESET"] if "PASSWORD_RESET" in config else None
-    enabled = _readBoolean(section, "enabled", False) if section is not None else False
-    if not enabled:
+    if section is None or not _readBoolean(section, "enabled", False):
         mailConfig = PasswordResetMailConfig()
         mailSender = None
         return mailConfig
@@ -140,11 +133,6 @@ def configurePasswordResetMail(config, *, runtime: str) -> PasswordResetMailConf
         raise ValueError("PASSWORD_RESET production SMTP requires TLS or SSL")
     mailSender = SmtpPasswordResetSender(mailConfig)
     return mailConfig
-
-
-def setPasswordResetSender(sender: PasswordResetSender | None) -> None:
-    global mailSender
-    mailSender = sender
 
 
 def buildPasswordResetLink(rawToken: str) -> str:

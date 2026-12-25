@@ -5,10 +5,12 @@
 설명: JWT 발급/검증과 인증 공통 설정
 """
 
-from datetime import datetime, timezone
 import asyncio
-from math import isfinite
+import os
 import uuid
+from configparser import ConfigParser
+from datetime import datetime, timezone
+from math import isfinite
 
 import jwt
 from fastapi import Depends, Request
@@ -16,6 +18,7 @@ from fastapi.security import OAuth2PasswordBearer
 from jwt import PyJWTError as JWTError
 from lib.Logger import logger
 from lib import Database as DB
+from lib.Config import resolveRuntimeMode
 from lib.ServiceError import ServiceError
 from pydantic import BaseModel
 from pwdlib import PasswordHash
@@ -218,6 +221,61 @@ def parseAuthExpireSeconds(value: object, *, tokenType: str) -> int:
             f"AUTH {tokenType} expiry must be at least 60 seconds and minute-aligned"
         )
     return validateAuthExpireMinutes(value // 60, tokenType=tokenType)
+
+
+def configureAuth(config: ConfigParser) -> None:
+    """설명: [AUTH] 설정을 검사해 공개 API와 비공개 세션 서버에 같은 JWT 정책을 적용. 잘못된 설정은 기동 거부. 갱신일: 2026-12-25"""
+    authConfig = config["AUTH"]
+    runtime = resolveRuntimeMode(config)
+
+    # Refresh 토큰 회전 직후 경합(동시 탭/네트워크 재시도)을 완화하기 위한 유예 시간(ms)
+    try:
+        refreshGraceMs = authConfig.getint("refresh_grace_ms", 10_000)
+    except ValueError:
+        raise ValueError("Invalid AUTH refresh_grace_ms setting.") from None
+    secretKey = authConfig.get("secret_key", "")
+    tokenEnable = authConfig.getboolean("token_enable", True)
+    allowWeakAuthSecretRequested = str(os.getenv("ALLOW_WEAK_AUTH_SECRET", "")).strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    try:
+        runtime, strictSecretValidation = resolveAuthRuntimePolicy(
+            runtime=runtime,
+            tokenEnable=tokenEnable,
+            allowWeakAuthSecret=allowWeakAuthSecretRequested,
+        )
+        accessExpireMinutes = parseAuthExpireSeconds(
+            authConfig.getint("token_expire", 3600),
+            tokenType="access",
+        )
+        refreshExpireMinutes = parseAuthExpireSeconds(
+            authConfig.getint("refresh_expire", 3600 * 24 * 7),
+            tokenType="refresh",
+        )
+    except (TypeError, ValueError) as error:
+        raise RuntimeError(f"invalid AUTH configuration: {error}") from error
+
+    if strictSecretValidation and not isStrongAuthSecret(secretKey):
+        raise RuntimeError(
+            "AUTH secret_key is too weak. Use 32+ chars strong random secret and restart."
+        )
+    if tokenEnable and not strictSecretValidation and not isStrongAuthSecret(secretKey):
+        logger.warning(
+            "weak AUTH secret_key allowed for TEST/CI runtime only."
+        )
+    AuthConfig.initConfig(
+        secretKey=secretKey,
+        accessExpireMinutes=accessExpireMinutes,
+        refreshExpireMinutes=refreshExpireMinutes,
+        refreshGraceMs=refreshGraceMs,
+        tokenEnable=tokenEnable,
+        strictSecretValidation=strictSecretValidation,
+        runtime=runtime,
+        allowWeakAuthSecret=allowWeakAuthSecretRequested,
+    )
 
 
 def decodeAuthToken(token: str, *, expectedTokenType: str) -> dict:

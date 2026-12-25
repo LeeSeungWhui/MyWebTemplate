@@ -108,8 +108,9 @@ def resolvePgTestSettings(baseDir: str, section: str = "DATABASE") -> tuple[dict
 
 
 @asynccontextmanager
-async def connectPg(settings: dict[str, Any]):
-    """Open one test-only connection and always release it."""
+async def connectPg(settings: dict[str, Any] | None):
+    """설명: 테스트 전용 연결 하나를 열고 항상 닫음. 승인된 DB 설정이 없으면 연결하지 않는다. 갱신일: 2026-12-25"""
+    assert settings is not None, "approved test database settings are required"
     connection = await asyncpg.connect(
         host=settings["host"],
         port=settings["port"],
@@ -123,7 +124,7 @@ async def connectPg(settings: dict[str, Any]):
     finally:
         await connection.close()
 
-async def executePgAsync(settings: dict[str, Any], sql: str, *args: Any) -> str:
+async def executePgAsync(settings: dict[str, Any] | None, sql: str, *args: Any) -> str:
     """
     설명: 단일 SQL 실행 결과 문자열을 비동기로 반환
     부작용: 새 asyncpg 연결을 열고 SQL을 실행한 뒤 즉시 닫는다.
@@ -134,7 +135,7 @@ async def executePgAsync(settings: dict[str, Any], sql: str, *args: Any) -> str:
         return await connection.execute(sql, *args)
 
 
-async def fetchRowPgAsync(settings: dict[str, Any], sql: str, *args: Any) -> asyncpg.Record | None:
+async def fetchRowPgAsync(settings: dict[str, Any] | None, sql: str, *args: Any) -> asyncpg.Record | None:
     """
     설명: 단일 행 조회를 비동기로 실행
     반환값: 조회된 첫 행 또는 None
@@ -144,7 +145,7 @@ async def fetchRowPgAsync(settings: dict[str, Any], sql: str, *args: Any) -> asy
         return await connection.fetchrow(sql, *args)
 
 
-async def fetchValPgAsync(settings: dict[str, Any], sql: str, *args: Any) -> Any:
+async def fetchValPgAsync(settings: dict[str, Any] | None, sql: str, *args: Any) -> Any:
     """
     설명: 단일 스칼라 값 조회를 비동기로 실행
     반환값: 첫 컬럼 값 또는 None
@@ -154,7 +155,7 @@ async def fetchValPgAsync(settings: dict[str, Any], sql: str, *args: Any) -> Any
         return await connection.fetchval(sql, *args)
 
 
-def executePg(settings: dict[str, Any], sql: str, *args: Any) -> str:
+def executePg(settings: dict[str, Any] | None, sql: str, *args: Any) -> str:
     """
     설명: executePgAsync를 동기 테스트 코드에서 바로 호출할 수 있게 래핑
     반환값: asyncpg execute 결과 문자열
@@ -163,7 +164,7 @@ def executePg(settings: dict[str, Any], sql: str, *args: Any) -> str:
     return asyncio.run(executePgAsync(settings, sql, *args))
 
 
-def fetchRowPg(settings: dict[str, Any], sql: str, *args: Any) -> asyncpg.Record | None:
+def fetchRowPg(settings: dict[str, Any] | None, sql: str, *args: Any) -> asyncpg.Record | None:
     """
     설명: fetchRowPgAsync를 동기 테스트 코드에서 호출할 수 있게 래핑
     반환값: 조회된 첫 행 또는 None
@@ -172,7 +173,7 @@ def fetchRowPg(settings: dict[str, Any], sql: str, *args: Any) -> asyncpg.Record
     return asyncio.run(fetchRowPgAsync(settings, sql, *args))
 
 
-def fetchValPg(settings: dict[str, Any], sql: str, *args: Any) -> Any:
+def fetchValPg(settings: dict[str, Any] | None, sql: str, *args: Any) -> Any:
     """
     설명: fetchValPgAsync를 동기 테스트 코드에서 호출할 수 있게 래핑
     반환값: 조회된 첫 컬럼 값 또는 None

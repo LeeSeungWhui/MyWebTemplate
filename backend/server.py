@@ -12,33 +12,28 @@ import pkgutil
 from collections.abc import Sequence
 from configparser import ConfigParser
 from contextlib import AsyncExitStack, asynccontextmanager
-from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.engine import URL
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import router
+from db.target import configuredDatabaseUrl
 from lib import Database as DB
+from lib.Auth import configureAuth
 from lib.Config import (
-    configureAuth,
     getConfig,
-    getDatabaseTargets,
     getDatabasePoolSettings,
     getOpenApiServers,
+    getQueryDir,
     isApiDocsEnabled,
     resolveRuntimeMode,
 )
-from lib.Database import (
-    DatabaseManager,
-    loadQueries,
-    startWatchingQueryFolder,
-    setQueryConfig,
-)
-from lib.Logger import logger
+from lib.Database import DatabaseManager
+from lib.Logger import configureLogger, logger
 from lib.Middleware import (
     RequestLogMiddleware,
     SecurityHeadersMiddleware,
@@ -48,90 +43,61 @@ from lib.Middleware import (
 from lib.OriginPolicy import getOriginPolicy
 from lib.PasswordResetMail import configurePasswordResetMail
 from lib.Project import runtimeProject
+from lib.QueryRegistry import loadQueries
+from lib.QueryWatcher import QueryWatcher
 from lib.RequestContext import resetRequestId, setRequestId
 from lib.RuntimeState import requireRuntimeStateConfiguration
 from lib.ServiceError import INTERNAL_ERROR_CODE, ServiceError, buildServiceErrorResponse, httpErrorCode
 from lib.UserAccessLog import IpGeoLookup
 
-sqlObserver = None
+queryWatcher: QueryWatcher | None = None
 
 
 async def onShutdown():
     """
     설명: 애플리케이션 종료 시 DB 연결과 쿼리 워처 리소스 정리
-    처리 규칙: 등록된 DB 매니저마다 disconnect를 호출하고, 워처 스레드는 stop/join으로 종료
+    처리 규칙: 기본 DB 풀을 닫고 쿼리 감시 스레드가 끝날 때까지 대기
     부작용: 전역 DB 커넥션과 파일 감시 스레드를 해제
     갱신일: 2026-02-24
     """
-    global sqlObserver
+    global queryWatcher
 
-    await DB.dbManagers.close()
+    await DB.closeManager()
 
-    if sqlObserver:
+    if queryWatcher is not None:
         try:
-            sqlObserver.stop()
+            queryWatcher.close()
         except Exception:
-            logger.exception("query observer stop failed during shutdown")
-        try:
-            sqlObserver.join()
-        except Exception:
-            logger.exception("query observer join failed during shutdown")
-        sqlObserver = None
+            logger.exception("query watcher close failed during shutdown")
+        queryWatcher = None
 
 # ---------------------------------------------------------------------------
 # 스타트업 작업
 # ---------------------------------------------------------------------------
 
 
-async def onStartup(config: ConfigParser, dbTargets: dict[str, str]) -> None:
-    """Initialize validated DB clients, query watching and legacy authentication."""
+async def onStartup(config: ConfigParser, dbUrl: URL) -> None:
+    """설명: 기본 DB, 쿼리 등록부, 인증과 메일 설정을 순서대로 준비. DB 연결 실패는 readiness가 알린다. 갱신일: 2026-12-25"""
     logger.info("database connect start")
-    global sqlObserver
+    global queryWatcher
 
-    DB.setPrimaryDbName(config.get("DATABASE", "name", fallback="main_db"))
-    sectionByName = {
-        config.get(section, "name", fallback=section.lower()): section
-        for section in config.sections()
-        if section.startswith("DATABASE") and section != "DATABASE_MIGRATOR"
-    }
-    poolByName = {name: getDatabasePoolSettings(config, sectionByName[name]) for name in dbTargets}
-    for dbName, dbUrl in dbTargets.items():
-        if dbUrl.startswith("sqlite:///") and dbUrl != "sqlite:///:memory:":
-            Path(dbUrl[len("sqlite:///"):]).parent.mkdir(parents=True, exist_ok=True)
-        try:
-            manager = DatabaseManager(dbUrl, poolSettings=poolByName[dbName])
-            await DB.dbManagers.start(dbName, manager)
-            logger.info(f"database connected: {dbName}")
-        except Exception as exc:
-            logger.error(f"database connect failed ({dbName}): {type(exc).__name__}")
-
-    logger.info("database connect done")
-    logger.info("query load start")
-
-    baseDir = os.path.dirname(__file__)
-    repoRoot = os.path.dirname(baseDir)
-    queryDirRaw = config.get("DATABASE", "query_dir", fallback="query") or "query"
-    if not os.path.isabs(queryDirRaw):
-        norm = queryDirRaw.replace("\\", "/")
-        if norm.startswith("backend/"):
-            queryDirAbs = os.path.join(repoRoot, queryDirRaw)
-        else:
-            queryDirAbs = os.path.join(baseDir, queryDirRaw)
-    else:
-        queryDirAbs = queryDirRaw
+    manager = DatabaseManager(dbUrl, poolSettings=getDatabasePoolSettings(config, "DATABASE"))
+    try:
+        await DB.startManager(manager)
+        logger.info("database connected")
+    except Exception as exc:
+        logger.error(f"database connect failed: {type(exc).__name__}")
 
     try:
-        queryWatch = config.getboolean("DATABASE", "query_watch", fallback=True)
-        queryWatchDebounceMs = config.getint("DATABASE", "query_watch_debounce_ms", fallback=150)
+        watch = config.getboolean("DATABASE", "query_watch", fallback=True)
+        debounceMs = config.getint("DATABASE", "query_watch_debounce_ms", fallback=150)
     except ValueError:
         raise RuntimeError("Invalid DATABASE query watcher settings.") from None
-
-    setQueryConfig(queryDirAbs, queryWatch, queryWatchDebounceMs)
-
-    loadQueries()
-    logger.info("query load done")
-    sqlObserver = startWatchingQueryFolder()
-    if sqlObserver:
+    queryDir = getQueryDir(config)
+    loadQueries(queryDir)
+    if watch:
+        queryWatcher = QueryWatcher(queryDir, debounceMs)
+        queryWatcher.start()
         logger.info("query watcher started")
     configureAuth(config)
     runtime = resolveRuntimeMode(config)
@@ -147,20 +113,19 @@ async def onStartup(config: ConfigParser, dbTargets: dict[str, str]) -> None:
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    """Preflight all DB targets and clean up in dependency order, even if startup fails."""
+    """설명: 연결 전에 DB 대상과 비밀값을 검사하고, 기동에 실패해도 의존 순서대로 정리. 갱신일: 2026-12-25"""
+    configureLogger()
     runtimeConfig = getConfig()
-    dbTargets = getDatabaseTargets(runtimeConfig)
+    dbUrl = configuredDatabaseUrl(runtimeConfig["DATABASE"])
     if resolveRuntimeMode(runtimeConfig) == "PROD":
-        primaryName = runtimeConfig.get("DATABASE", "name", fallback="main_db")
-        primaryScheme = urlsplit(dbTargets.get(primaryName, "")).scheme
-        requireRuntimeStateConfiguration(primaryScheme.partition("+")[0])
+        requireRuntimeStateConfiguration()
     ipGeoLookup = IpGeoLookup()
     application.state.ipGeoLookup = ipGeoLookup
     async with AsyncExitStack() as cleanup:
         cleanup.push_async_callback(onShutdown)
         cleanup.push_async_callback(ipGeoLookup.close)
         cleanup.push_async_callback(drainUserAccessLogTasks)
-        await onStartup(runtimeConfig, dbTargets)
+        await onStartup(runtimeConfig, dbUrl)
         yield
 
 # ---------------------------------------------------------------------------
@@ -198,13 +163,10 @@ app.add_middleware(RequestLogMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 
 # 라우터 로딩
-logger.info("router load start")
-
 for _, moduleName, _ in pkgutil.iter_modules(router.__path__, router.__name__ + "."):
     module = importlib.import_module(moduleName)
     if hasattr(module, "router"):
         app.include_router(module.router)
-logger.info("router load done")
 
 
 @app.exception_handler(ServiceError)

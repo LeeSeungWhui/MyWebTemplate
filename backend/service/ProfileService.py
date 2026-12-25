@@ -1,14 +1,13 @@
 """
 파일명: backend/service/ProfileService.py
 작성자: LSH
-갱신일: 2026-12-22
+갱신일: 2026-12-25
 설명: 프로필 조회/수정 서비스 로직
 """
 
 from typing import Any
 
 from lib import Database as DB
-from lib.Casing import convertKeysToCamelCase
 from lib.ServiceError import ServiceError
 from lib.Transaction import transaction
 
@@ -67,18 +66,17 @@ def convertProfileRow(row: dict[str, Any]) -> dict[str, Any]:
     실패 동작: 열 누락·추가는 값을 담지 않은 출력 오류(500)
     갱신일: 2026-12-22
     """
-    source = convertKeysToCamelCase(row)
     result = {
-        "userNo": source["userNo"],
-        "userId": source["userId"],
-        "userNm": source["userNm"],
-        "userEml": source["userEml"],
-        "roleCd": source["roleCd"],
-        "notifyEmail": bool(source["notifyEmail"]),
-        "notifySms": bool(source["notifySms"]),
-        "notifyPush": bool(source["notifyPush"]),
+        "userNo": row["userNo"],
+        "userId": row["userId"],
+        "userNm": row["userNm"],
+        "userEml": row["userEml"],
+        "roleCd": row["roleCd"],
+        "notifyEmail": bool(row["notifyEmail"]),
+        "notifySms": bool(row["notifySms"]),
+        "notifyPush": bool(row["notifyPush"]),
     }
-    if len(source) != len(result):
+    if len(row) != len(result):
         raise ValueError("Invalid profile row")
     return result
 

@@ -52,7 +52,7 @@ async def consumeRateLimit(
     """
     manager = DB.requireManager()
     try:
-        secret = requireRuntimeStateConfiguration(manager.dialectName)
+        secret = requireRuntimeStateConfiguration()
     except RuntimeStateConfigurationError as error:
         raise ServiceError("AUTH_503_RUNTIME_CONFIG") from error
     keys = _keys(request, username, namespace, secret)

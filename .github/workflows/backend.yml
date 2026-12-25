@@ -161,7 +161,7 @@ jobs:
                   print(f"{name}={value}", file=output)
           PY
 
-      - name: Ruff and ty (no diagnostics beyond the checked-in baseline)
+      - name: Ruff and ty (no diagnostics)
         working-directory: backend
         run: |
           source ../env.sh >/dev/null

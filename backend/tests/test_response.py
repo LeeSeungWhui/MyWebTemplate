@@ -1,5 +1,7 @@
 """공통 응답 헬퍼의 직렬화 계약 회귀 테스트."""
 
+from typing import Any, cast
+
 import pytest
 
 from lib.RequestContext import resetRequestId, setRequestId
@@ -69,13 +71,13 @@ def testErrorMessageIsTrimmedAndLimitedByUnicodeCodePoint():
 
 def testErrorResponseRejectsMissingCode():
     with pytest.raises(TypeError):
-        errorResponse()  # type: ignore[call-arg]
+        cast(Any, errorResponse)()
 
 
 @pytest.mark.parametrize("code", [None, 1, object()])
 def testErrorResponseRejectsNonStringCode(code):
     with pytest.raises(TypeError, match="code must be a string"):
-        errorResponse(code=code)  # type: ignore[arg-type]
+        errorResponse(code=code)
 
 
 @pytest.mark.parametrize("code", ["", " ", "\t\n"])

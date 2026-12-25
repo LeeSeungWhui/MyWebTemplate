@@ -1,7 +1,7 @@
 """
 파일명: backend/lib/Logger.py
 작성자: LSH
-갱신일: 2025-09-07
+갱신일: 2026-12-25
 설명: 콘솔/파일 로거 설정. 포맷은 JSON 라인(ts/level/requestId/msg 등)
 """
 
@@ -113,21 +113,19 @@ def _attachFileHandler(targetLogger: logging.Logger, logLevel: int, formatter: l
         return
 
 
-def _configureLogger() -> logging.Logger:
+def configureLogger() -> None:
     """
-    설명: 콘솔 핸들러는 항상 연결하고, 파일 핸들러는 쓰기 가능할 때만 추가한다.
-    갱신일: 2026-06-22
+    설명: 콘솔 핸들러를 연결하고, 쓰기 가능하면 LOG_DIR에 로그 파일을 추가. 다시 불러도 핸들러는 늘지 않는다
+    처리 규칙: import에는 부작용이 없다. 앱 lifespan과 CLI 진입점이 직접 호출
+    갱신일: 2026-12-25
     """
     logLevel = resolveLogLevel()
     logger.setLevel(logLevel)
     jsonFormatter = JsonLineFormatter()
 
-    consoleHandler = None
-    for handler in logger.handlers:
-        if getattr(handler, "_myweb_console_handler", False):
-            consoleHandler = handler
-            break
-
+    consoleHandler = next(
+        (handler for handler in logger.handlers if getattr(handler, "_myweb_console_handler", False)), None,
+    )
     if consoleHandler is None:
         consoleHandler = logging.StreamHandler()
         setattr(consoleHandler, "_myweb_console_handler", True)
@@ -136,7 +134,3 @@ def _configureLogger() -> logging.Logger:
     consoleHandler.setFormatter(jsonFormatter)
 
     _attachFileHandler(logger, logLevel, jsonFormatter)
-    return logger
-
-
-_configureLogger()

@@ -222,8 +222,6 @@ def testReadyzFail503(monkeypatch):
     import server
 
     class FailingMgr:
-        dialectName = "postgresql"
-
         def __init__(self, dbUrl, **_options):
             pass
 
@@ -246,23 +244,11 @@ def testReadyzFail503(monkeypatch):
         assert j["result"]["db"] == "down"
 
 
-def testReadyzNoDbManagersReturns503(monkeypatch):
+def testReadyzWithoutManagerReturns503(monkeypatch):
     from service import CommonService
-
-    class EmptyDbRegistry:
-        dbManagers = {}
-
-        @staticmethod
-        def getPrimaryDbName():
-            return "main_db"
-
-        @staticmethod
-        def getManager(_name):
-            return None
-
-    monkeypatch.setattr(CommonService, "DB", EmptyDbRegistry, raising=False)
-
     from server import app
+
+    monkeypatch.setattr(CommonService.DB, "getManager", lambda: None)
     with TestClient(app) as client:
         response = client.get("/readyz")
         assert response.status_code == 503
@@ -270,12 +256,10 @@ def testReadyzNoDbManagersReturns503(monkeypatch):
         assert j["status"] is False
         assert j["result"]["ok"] is False
         assert j["result"]["db"] == "down"
-        assert j["result"]["dbTargets"] == []
 
 
 class ReadyzManagerFixture:
     def __init__(self, dbUrl, **_options):
-        self.dialectName = dbUrl.partition(":")[0].partition("+")[0]
         self.lastQueryName = None
 
     async def connect(self):
@@ -367,12 +351,12 @@ def testValidationExceptionHandlerAddsNoStoreFor422():
 
 
 @pytest.mark.backend_db_free
-def testReadyzRejectsNonPostgresManagerBeforePing(monkeypatch):
+def testReadyzSkipsThePingWithoutTheStateKey(monkeypatch):
     import server
 
-    # Simulate an Oracle-style manager without creating an Oracle connection.
-    mgr = ReadyzManagerFixture("oracle+cx_oracle://")
+    mgr = ReadyzManagerFixture("postgresql://")
     monkeypatch.delenv("MAINTENANCE_MODE", raising=False)
+    monkeypatch.delenv("MYWEB_STATE_TAG_SECRET", raising=False)
     monkeypatch.setattr(server, "DatabaseManager", lambda _url, **_options: mgr)
 
     with TestClient(server.app) as client:

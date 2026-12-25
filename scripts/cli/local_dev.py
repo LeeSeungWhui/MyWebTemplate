@@ -372,7 +372,7 @@ def serve(server, local):
     services = [
         (4101, [PYTHON, "-m", "uvicorn", "server:app", "--host", LOOPBACK, "--port", "4101",
                 "--no-proxy-headers", "--no-access-log"], BACKEND, api),
-        (4102, [PYTHON, "-m", "internal.session_router"], BACKEND, session),
+        (4102, [PYTHON, "-m", "internal.BffSessionServer"], BACKEND, session),
         (4100, ["node", "dist/prod/nitro/server/index.mjs"], WEB / "apps/web", core),
         (4110, ["node", "dist/prod/nitro/server/index.mjs"], WEB / "apps/showcase", showcase),
         (4443, ["node", ROOT / "scripts/cli/local_tls.mjs"], STATE, {**BASE, "PUBLIC_ORIGIN": local["core"]}),

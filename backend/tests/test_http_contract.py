@@ -260,19 +260,20 @@ def testReadyzAndDashboardDelete(api, monkeypatch):
 
 @pytest.fixture
 def privateApi(monkeypatch, refund):
-    from internal import session_router
+    from internal import BffSessionServer
     from service import AuthService
 
     store = SimpleNamespace(create=AsyncMock(return_value=(SID, 60)), authorize=AsyncMock(return_value=("access", 60)),
                             logout=AsyncMock(), revokeAll=AsyncMock(return_value=True), db=None)
     hop = SimpleNamespace(clientIp="127.0.0.1")
-    monkeypatch.setattr(session_router, "verifyRequestHop", lambda request, *, aud, nowDt: hop)
-    monkeypatch.setattr(session_router, "consumeHopNonce", AsyncMock())
-    monkeypatch.setattr(session_router, "databaseNow", AsyncMock())
-    monkeypatch.setattr(session_router, "requireHopKeyring", lambda: None)
+    monkeypatch.setattr(BffSessionServer, "verifyRequestHop", lambda request, *, aud, nowDt: hop)
+    monkeypatch.setattr(BffSessionServer, "consumeHopNonce", AsyncMock())
+    monkeypatch.setattr(BffSessionServer, "databaseNow", AsyncMock())
+    monkeypatch.setattr(BffSessionServer.DB, "primaryManager", object())
+    monkeypatch.setattr(BffSessionServer, "requireHopKeyring", lambda: None)
     monkeypatch.setattr(AuthService, "authenticateUser", AsyncMock(return_value=("user", 1)))
-    monkeypatch.setattr(session_router.app.state, "sessionStore", store, raising=False)
-    client = TestClient(session_router.app, client=("127.0.0.1", 1234))
+    monkeypatch.setattr(BffSessionServer.app.state, "sessionService", store, raising=False)
+    client = TestClient(BffSessionServer.app, client=("127.0.0.1", 1234))
     yield client, store
     client.close()
 
@@ -435,8 +436,6 @@ class _FakeServiceTransaction:
 
 
 class _FakeServiceDb:
-    dialectName = "postgresql"
-
     def __init__(self, profileRow):
         self.profileRow = profileRow
         self.executed = []
@@ -456,8 +455,7 @@ class _FakeServiceDb:
 def _installServiceDb(monkeypatch, db):
     from lib import Database as DB
 
-    monkeypatch.setattr(DB, "getManager", lambda name=None: db)
-    monkeypatch.setitem(DB.dbManagers, "main_db", db)
+    monkeypatch.setattr(DB, "primaryManager", db)
 
 
 def testRealProfileServicePreservesExactKeys(api, monkeypatch):

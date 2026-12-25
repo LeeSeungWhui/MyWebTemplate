@@ -29,14 +29,14 @@ def testProfileLookupDoesNotRunSchemaDdl(monkeypatch):
             assert queryName == "profile.me"
             assert params == {"userId": "demo@demo.demo"}
             return {
-                "USER_NO": 1,
-                "USER_ID": "demo@demo.demo",
-                "USER_NM": "Demo User",
-                "USER_EML": "demo@demo.demo",
-                "ROLE_CD": "user",
-                "NOTIFY_EMAIL": 1,
-                "NOTIFY_SMS": 0,
-                "NOTIFY_PUSH": 1,
+                "userNo": 1,
+                "userId": "demo@demo.demo",
+                "userNm": "Demo User",
+                "userEml": "demo@demo.demo",
+                "roleCd": "user",
+                "notifyEmail": 1,
+                "notifySms": 0,
+                "notifyPush": 1,
             }
 
         async def executeQuery(self, queryName, params=None):

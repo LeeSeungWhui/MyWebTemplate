@@ -258,7 +258,7 @@ def testReadyzReportsExhaustionAndDisconnect(monkeypatch):
 
     async def verify():
         async with app.router.lifespan_context(app):
-            manager = DB.dbManagers["main_db"]
+            manager = DB.requireManager()
             assert await manager.fetchOne("SELECT CURRENT_USER AS u") == {
                 "u": "myweb_app"
             }

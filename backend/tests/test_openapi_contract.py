@@ -69,7 +69,7 @@ def testOpenapiContractMatchesNativeAppAndHttpEndpoint(publicApiClient):
 
 
 def testMountedRoutesUseNoBodyOrResponseModel():
-    from internal.session_router import app as privateApp
+    from internal.BffSessionServer import app as privateApp
     from server import app
 
     for owner, expected in ((app, len(PUBLIC_OPERATIONS)), (privateApp, 6)):
@@ -378,7 +378,7 @@ def testCorsAllowsOnlyGetAndPost():
 
 
 def testPrivateSessionRoutesUseOnlyGetOrPost():
-    from internal.session_router import app as privateApp
+    from internal.BffSessionServer import app as privateApp
 
     methods = {
         method
@@ -406,15 +406,15 @@ def testFormerWriteMethodsAreRejected(publicApiClient, method, path, allow):
 
 @pytest.fixture
 def privateApiClient(monkeypatch):
-    from internal import session_router
+    from internal import BffSessionServer
 
     def verify(request, *, aud, nowDt):
         assert aud == "bff-session"
         return SimpleNamespace(clientIp="127.0.0.1")
 
-    monkeypatch.setattr(session_router, "verifyRequestHop", verify)
-    monkeypatch.setattr(session_router, "consumeHopNonce", AsyncMock())
-    client = TestClient(session_router.app, client=("127.0.0.1", 1234))
+    monkeypatch.setattr(BffSessionServer, "verifyRequestHop", verify)
+    monkeypatch.setattr(BffSessionServer, "consumeHopNonce", AsyncMock())
+    client = TestClient(BffSessionServer.app, client=("127.0.0.1", 1234))
     try:
         yield client
     finally:

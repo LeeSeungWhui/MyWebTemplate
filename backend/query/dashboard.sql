@@ -49,23 +49,6 @@ SELECT DATA_NO AS "dataNo"
  WHERE DATA_NO = :dataNo
    AND USER_ID = :userId;
 
--- name: dashboard.create
-INSERT INTO T_DATA
-     ( USER_ID
-     , DATA_NM
-     , DATA_DESC
-     , STAT_CD
-     , AMT
-     , TAG_JSON
-     )
-VALUES ( :userId
-       , :dataNm
-       , :dataDesc
-       , :statCd
-       , :amt
-       , :tagJson
-       );
-
 -- name: dashboard.createReturning
 INSERT INTO T_DATA
      ( USER_ID
@@ -82,7 +65,13 @@ VALUES ( :userId
        , :amt
        , :tagJson
        )
-RETURNING DATA_NO AS "dataNo";
+RETURNING DATA_NO AS "dataNo"
+        , DATA_NM AS "dataNm"
+        , DATA_DESC AS "dataDesc"
+        , STAT_CD AS "statCd"
+        , AMT AS "amt"
+        , TAG_JSON AS "tagJson"
+        , REG_DT AS "regDt";
 
 -- name: dashboard.update
 UPDATE T_DATA
@@ -92,13 +81,14 @@ UPDATE T_DATA
      , AMT = CASE WHEN :setAmt THEN :amt ELSE AMT END
      , TAG_JSON = CASE WHEN :setTagJson THEN :tagJson ELSE TAG_JSON END
  WHERE DATA_NO = :dataNo
-   AND USER_ID = :userId;
-
--- name: dashboard.delete
-DELETE
-  FROM T_DATA
- WHERE DATA_NO = :dataNo
-   AND USER_ID = :userId;
+   AND USER_ID = :userId
+RETURNING DATA_NO AS "dataNo"
+        , DATA_NM AS "dataNm"
+        , DATA_DESC AS "dataDesc"
+        , STAT_CD AS "statCd"
+        , AMT AS "amt"
+        , TAG_JSON AS "tagJson"
+        , REG_DT AS "regDt";
 
 -- name: dashboard.deleteReturning
 DELETE
@@ -106,9 +96,6 @@ DELETE
  WHERE DATA_NO = :dataNo
    AND USER_ID = :userId
 RETURNING DATA_NO AS "dataNo";
-
--- name: dashboard.sqliteAffectedRows
-SELECT CHANGES() AS "affectedRows";
 
 -- name: dashboard.statusSummary
 SELECT STAT_CD AS "statCd"

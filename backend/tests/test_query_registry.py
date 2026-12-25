@@ -1,18 +1,19 @@
 import asyncio
 import tempfile
 from pathlib import Path
-import time
 
 import pytest
+
+from lib.QueryRegistry import loadQueries, queryRegistry, scanSqlQueries
+from lib.SqlLexer import validateBindParameters
+from lib.SqlLog import renderQueryForLog
 
 
 def writeSql(path: Path, content: str) -> None:
     path.write_text(content, encoding="utf-8")
 
 
-def testSqlLoaderParsesNamedBlocks():
-    from lib.SqlLoader import loadSqlQueries
-
+def testQueryRegistryParsesNamedBlocks():
     with tempfile.TemporaryDirectory() as tempDir:
         tmpPath = Path(tempDir)
         (tmpPath / "sub").mkdir(parents=True)
@@ -32,16 +33,14 @@ SELECT 1;
 """,
         )
 
-        queries = loadSqlQueries(str(tmpPath))
+        queries, _, _ = scanSqlQueries(str(tmpPath))
         assert "member.selectById" in queries
         assert "member.insert" in queries
         assert "other.ping" in queries
         assert ":id" in queries["member.selectById"]
 
 
-def testSqlLoaderDuplicateNamesRaises():
-    from lib.SqlLoader import loadSqlQueries
-
+def testQueryRegistryRejectsDuplicateNames():
     with tempfile.TemporaryDirectory() as tempDir:
         tmpPath = Path(tempDir)
         writeSql(
@@ -58,69 +57,32 @@ SELECT 2;
         )
         raised = False
         try:
-            loadSqlQueries(str(tmpPath))
+            scanSqlQueries(str(tmpPath))
         except Exception:
             raised = True
         assert raised, "duplicate keys should fail-fast"
 
 
-def testBindParameterEnforcement():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager("postgresql://ignored:ignored@127.0.0.1:5432/ignored")
-
-    try:
-        import pytest  # raises 컨텍스트 사용 가능 시 활용
-    except Exception:
-        pytest = None
-
-    if pytest:
-        with pytest.raises(ValueError):
-            manager.validateBindParameters("SELECT * FROM t WHERE id = :id", {})
-    else:
-        raised = False
-        try:
-            manager.validateBindParameters("SELECT * FROM t WHERE id = :id", {})
-        except ValueError:
-            raised = True
-        assert raised
-
-
-def testBindParameterEnforcementMoreCases():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager("postgresql://ignored:ignored@127.0.0.1:5432/ignored")
-
-    raisedExtraParam = False
-    try:
-        manager.validateBindParameters("SELECT * FROM t WHERE id = :id", {"id": 1, "x": 2})
-    except ValueError:
-        raisedExtraParam = True
-    assert raisedExtraParam
-
-    raisedNoBinds = False
-    try:
-        manager.validateBindParameters("SELECT 1", {"id": 1})
-    except ValueError:
-        raisedNoBinds = True
-    assert raisedNoBinds
-
-    manager.validateBindParameters("SELECT * FROM t WHERE a=:a AND b=:b", {"a": 1, "b": 2})
+@pytest.mark.parametrize(("query", "values", "code"), [
+    ("SELECT * FROM t WHERE id = :id", {}, "DB_400_PARAM_MISSING"),
+    ("SELECT * FROM t WHERE id = :id", {"id": 1, "x": 2}, "DB_400_PARAM_UNUSED"),
+    ("SELECT 1", {"id": 1}, "DB_400_BIND_REQUIRED"),
+])
+def testBindNamesMustMatchExactly(query, values, code):
+    with pytest.raises(ValueError, match=code):
+        validateBindParameters(query, values)
+    validateBindParameters("SELECT * FROM t WHERE a=:a AND b=:b", {"a": 1, "b": 2})
 
 
 def testInlineLiteralPredicateRequiresBindsForRawSql():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager("postgresql://ignored:ignored@127.0.0.1:5432/ignored")
-
     with pytest.raises(ValueError):
-        manager.validateBindParameters(
+        validateBindParameters(
             "SELECT * FROM T_USER WHERE USER_ID = 'demo@demo.demo'",
             None,
         )
 
     with pytest.raises(ValueError):
-        manager.validateBindParameters(
+        validateBindParameters(
             "SELECT * FROM T_USER WHERE USER_NO IN (1, 2, 3)",
             None,
         )
@@ -133,11 +95,7 @@ def testInlineLiteralGuardRejectsDirectNamedStaticSqlAndDoesNotExecute():
     query = "SELECT * FROM T_USER WHERE USER_ID = 'demo@demo.demo'"
 
     with pytest.raises(ValueError):
-        manager.validateBindParameters(
-            query,
-            None,
-            queryName="user.demoLookup",
-        )
+        validateBindParameters(query, None)
 
     calls: list[str] = []
 
@@ -160,14 +118,9 @@ def testInlineLiteralGuardRejectsDirectNamedStaticSqlAndDoesNotExecute():
 
 
 def testInlineLiteralGuardAllowsSafeRawStatements():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager("postgresql://ignored:ignored@127.0.0.1:5432/ignored")
-
     safeQueries = [
         "SELECT 1",
         "CREATE TABLE IF NOT EXISTS T_TEMP (ID INTEGER PRIMARY KEY)",
-        "PRAGMA journal_mode=WAL",
         "SAVEPOINT unit_sp",
         "ROLLBACK TO SAVEPOINT unit_sp",
         "RELEASE SAVEPOINT unit_sp",
@@ -176,15 +129,15 @@ def testInlineLiteralGuardAllowsSafeRawStatements():
     ]
 
     for query in safeQueries:
-        manager.validateBindParameters(query, None)
+        validateBindParameters(query, None)
 
 
-def testInlineLiteralGuardAllowsRegistrySourcedStaticSql():
+def testInlineLiteralGuardAllowsRegistrySourcedStaticSql(monkeypatch):
     from lib.Database import DatabaseManager
 
     manager = DatabaseManager("postgresql://ignored:ignored@127.0.0.1:5432/ignored")
     query = "SELECT * FROM T_USER WHERE USER_ID = 'demo@demo.demo'"
-    manager.queryManager.setAll({"user.demoLookup": query}, {}, {})
+    monkeypatch.setattr(queryRegistry, "queries", {"user.demoLookup": query})
 
     calls = []
 
@@ -201,11 +154,8 @@ def testInlineLiteralGuardAllowsRegistrySourcedStaticSql():
 
 
 def testSqlRenderedLiteralMasksSensitiveParams():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager("postgresql://ignored:ignored@127.0.0.1:5432/ignored")
     fakeJwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW1vQGRlbW8uZGVtbyJ9.sig1234567890123456789012"
-    rendered = manager.renderQueryForLog(
+    rendered = renderQueryForLog(
         "SELECT :password AS pw, :email AS eml, :title AS ttl, :refreshToken AS rt",
         {
             "password": "SuperSecret!234",
@@ -223,10 +173,7 @@ def testSqlRenderedLiteralMasksSensitiveParams():
 
 
 def testSqlRenderedLiteralMasksSensitiveNestedPayload():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager("postgresql://ignored:ignored@127.0.0.1:5432/ignored")
-    rendered = manager.renderQueryForLog(
+    rendered = renderQueryForLog(
         "SELECT :payload AS payload",
         {
             "payload": {
@@ -244,11 +191,8 @@ def testSqlRenderedLiteralMasksSensitiveNestedPayload():
 
 
 def testSqlRenderedLiteralMasksSensitiveNestedListValues():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager("postgresql://ignored:ignored@127.0.0.1:5432/ignored")
     fakeJwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJvd25lckBleGFtcGxlLmNvbSJ9.sig1234567890123456789012"
-    rendered = manager.renderQueryForLog(
+    rendered = renderQueryForLog(
         "SELECT :payload AS payload",
         {
             "payload": ["owner@example.com", "visible-text", fakeJwt]
@@ -261,69 +205,7 @@ def testSqlRenderedLiteralMasksSensitiveNestedListValues():
     assert "***" in rendered
 
 
-def testConfigTogglesDisablesWatchdog():
-    from lib.Database import setQueryConfig, startWatchingQueryFolder
-
-    with tempfile.TemporaryDirectory() as tempDir:
-        setQueryConfig(tempDir, False, 50)
-        observer = startWatchingQueryFolder()
-        assert observer is None
-
-
-def testHotReloadSuccess():
-    from lib.Database import setQueryConfig, loadQueries, startWatchingQueryFolder, QueryManager
-
-    with tempfile.TemporaryDirectory() as tempDir:
-        tmpPath = Path(tempDir)
-        setQueryConfig(tempDir, True, 50)
-        loadQueries()  # 초기 빈 상태 로딩
-        observer = startWatchingQueryFolder()
-        try:
-            writeSql(
-                tmpPath / "hot.sql",
-                """-- name: hot.select
-SELECT 1;
-""",
-            )
-            time.sleep(0.4)
-            queries = QueryManager.getInstance().queries
-            assert "hot.select" in queries
-        finally:
-            if observer:
-                observer.stop()
-                observer.join()
-
-
-def testHotReloadFailureKeepsLastGoodVersion():
-    from lib.Database import setQueryConfig, loadQueries, startWatchingQueryFolder, QueryManager
-
-    with tempfile.TemporaryDirectory() as tempDir:
-        tmpPath = Path(tempDir)
-        queryFile = tmpPath / "q.sql"
-        writeSql(
-            queryFile,
-            """-- name: ok.name
-SELECT 1;
-""",
-        )
-
-        setQueryConfig(tempDir, True, 50)
-        loadQueries()
-        observer = startWatchingQueryFolder()
-        try:
-            assert "ok.name" in QueryManager.getInstance().queries
-            writeSql(
-                queryFile,
-                """-- name: ok.name
-SELECT 1;
--- name: ok.name
-SELECT 2;
-""",
-            )
-            time.sleep(0.4)
-            queries = QueryManager.getInstance().queries
-            assert "ok.name" in queries
-        finally:
-            if observer:
-                observer.stop()
-                observer.join()
+def testMissingQueryFolderFailsInsteadOfServingNothing(tmp_path):
+    with pytest.raises(FileNotFoundError, match="query directory not found"):
+        loadQueries(str(tmp_path / "typo"))
+    assert not (tmp_path / "typo").exists()

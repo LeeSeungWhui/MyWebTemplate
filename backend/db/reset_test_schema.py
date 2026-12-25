@@ -10,7 +10,7 @@ from sqlalchemy.pool import NullPool
 
 from db.target import configuredDatabaseUrl, quotePostgresqlRole
 from lib.Config import loadConfig, resolvePath
-from lib.Logger import logger
+from lib.Logger import configureLogger, logger
 
 APPROVAL_ENV = "MYWEB_TEST_DB_MUTATION_APPROVED"
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
@@ -103,6 +103,7 @@ async def resetTestSchema() -> None:
 
 def main() -> int:
     """Report only safe diagnostics: driver and INI errors may contain secrets."""
+    configureLogger()
     try:
         asyncio.run(resetTestSchema())
     except ResetRefused as error:

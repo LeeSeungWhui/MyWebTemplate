@@ -84,9 +84,9 @@
 ├─ run.py · run.sh     로컬 실행 진입점
 ├─ router/             HTTP 경로 · 인증 · 입력 · 응답 봉투
 ├─ service/            업무 규칙 · 소유자 조건 · 트랜잭션
-├─ query/              이름 붙은 SQL (.sql 7개 · 쿼리 62개)
-├─ lib/                공통 모듈 24개 (OriginPolicy 포함)
-├─ internal/           BFF 전용 세션 리스너 (별도 프로세스)
+├─ query/              이름 붙은 SQL (.sql 7개 · 쿼리 59개)
+├─ lib/                공통 모듈 25개 (OriginPolicy 포함)
+├─ internal/           BFF 전용 세션 리스너 BffSessionServer.py (별도 프로세스)
 ├─ db/                 metadata · 대상 DB 보호 · 테스트 초기화
 ├─ alembic/versions/   스키마 변경 이력 (0001~0004)
 └─ tests/              계약 · 서비스 · PG17 통합 테스트</code></pre>
@@ -124,7 +124,7 @@
               </tr>
               <tr>
                 <td><code>lib/</code></td>
-                <td>DB·인증·보안·로깅 등 공통 모듈 24개</td>
+                <td>DB·인증·보안·로깅 등 공통 모듈 25개</td>
                 <td><code>lib</code></td>
                 <td><code>service</code>·<code>router</code>·<code>internal</code> import</td>
               </tr>
@@ -150,7 +150,9 @@
           <strong>V2-032 U3 적용 완료:</strong> <code>lib/OriginPolicy.py</code>가 <code>[CORS]</code> origin 정책과 Web <code>Origin</code>/<code>Referer</code> 검증을 단독 소유하고, <code>lib/ServiceError.py</code>·<code>lib/I18n.py</code>·<code>server.py</code>가 단일 오류 레지스트리·ko/en 카탈로그·안전 응답 빌더를 이룬다. <code>lib/RateLimit.py</code>는 예약·환급(<code>keepCodeList</code>)을 분리하고 <code>lib/RequestTrust.py</code>는 검증(<code>verifyRequestHop</code>)과 nonce 소비(<code>consumeHopNonce</code>)를 분리한다.
         </div>
         <ul>
-          <li>세션·레이트리밋·멱등성처럼 상태를 다루는 <code>lib</code> 모듈도 이름 붙은 쿼리를 실행한다.</li>
+          <li>레이트리밋·멱등성·리프레시 유예처럼 상태를 다루는 <code>lib</code> 모듈도 이름 붙은 쿼리를 실행한다.</li>
+          <li>DB 모듈은 역할별로 나뉜다: <code>Database.py</code>(풀·트랜잭션·실행), <code>SqlLexer.py</code>(바인드·리터럴 검사), <code>SqlLog.py</code>(마스킹 로그), <code>QueryRegistry.py</code>(SQL 파일 로드), <code>QueryWatcher.py</code>(핫 리로드).</li>
+          <li>모듈을 import하는 것만으로 로그 파일·폴더나 DB 연결이 생기지 않는다. 앱 lifespan과 CLI 진입점이 <code>configureLogger()</code>를 부른다.</li>
           <li>서비스는 <code>@transaction()</code>으로만 트랜잭션을 열고 저장된 행을 커밋 전에 검사한다. 라우터는 커밋된 결과로 응답을 만든다. <code>lib</code>의 상태 저장 모듈은 <code>DatabaseManager.transaction()</code>을 직접 쓴다.</li>
           <li>새 라우터는 <code>router/</code>에 두면 등록된다. 실행 모드에 따라 빠지는 라우터는 없다.</li>
         </ul>

@@ -453,8 +453,7 @@ def testPasswordChangeMismatchPerformsNoMutation(monkeypatch):
             raise AssertionError("password mismatch must not supersede reset tokens")
 
     manager = FakeManager()
-    monkeypatch.setitem(AuthService.DB.dbManagers, "main_db", manager)
-    AuthService.DB.setPrimaryDbName("main_db")
+    monkeypatch.setattr(AuthService.DB, "primaryManager", manager)
 
     changed = asyncio.run(
         AuthService.changePasswordInTransaction(
@@ -508,8 +507,7 @@ def testPasswordChangeUpdatesVersionAndRevokesResetTokensAndSessions(monkeypatch
                 assert values["scopeCd"] == "USER" and values["reasonCd"] == "PASSWORD_CHANGE"
 
     manager = FakeManager()
-    monkeypatch.setitem(AuthService.DB.dbManagers, "main_db", manager)
-    AuthService.DB.setPrimaryDbName("main_db")
+    monkeypatch.setattr(AuthService.DB, "primaryManager", manager)
 
     changed = asyncio.run(
         AuthService.changePasswordInTransaction(
@@ -548,6 +546,7 @@ def testPasswordChangeSupersedeFailureRollsBackPasswordAndAuthVersion(monkeypatc
 
         async def __aexit__(self, excType, exc, traceback):
             if excType is not None:
+                assert self.snapshot is not None
                 (
                     self.manager.currentHash,
                     self.manager.authVersion,
@@ -588,8 +587,7 @@ def testPasswordChangeSupersedeFailureRollsBackPasswordAndAuthVersion(monkeypatc
 
     manager = FakeManager()
     originalHash = manager.currentHash
-    monkeypatch.setitem(AuthService.DB.dbManagers, "main_db", manager)
-    AuthService.DB.setPrimaryDbName("main_db")
+    monkeypatch.setattr(AuthService.DB, "primaryManager", manager)
 
     with pytest.raises(RuntimeError, match="reset token supersession failed"):
         asyncio.run(
@@ -658,8 +656,7 @@ def testPasswordChangeConcurrentSameCurrentPasswordAllowsOnlyOneSuccess(monkeypa
 
     async def runConcurrent():
         manager = FakeManager(asyncio.Lock(), await hashPassword("current-password"))
-        monkeypatch.setitem(AuthService.DB.dbManagers, "main_db", manager)
-        AuthService.DB.setPrimaryDbName("main_db")
+        monkeypatch.setattr(AuthService.DB, "primaryManager", manager)
         results = await asyncio.gather(
             AuthService.changePasswordInTransaction(
                 "user@example.com",
@@ -778,8 +775,7 @@ def testPasswordResetConditionalConsumeAllowsOnlyOneConcurrentCompletion(monkeyp
 
     async def runConcurrent():
         manager = FakeManager(asyncio.Lock())
-        monkeypatch.setitem(AuthService.DB.dbManagers, "main_db", manager)
-        AuthService.DB.setPrimaryDbName("main_db")
+        monkeypatch.setattr(AuthService.DB, "primaryManager", manager)
         return manager, await asyncio.gather(
             AuthService.completePasswordResetInTransaction("a" * 64, "newpassword123", 1000),
             AuthService.completePasswordResetInTransaction("a" * 64, "newpassword123", 1000),
@@ -838,8 +834,7 @@ def testPasswordResetConcurrentRequestsLeaveOnlyLatestTokenActive(monkeypatch):
 
     async def runConcurrent():
         manager = FakeManager(asyncio.Lock())
-        monkeypatch.setitem(AuthService.DB.dbManagers, "main_db", manager)
-        AuthService.DB.setPrimaryDbName("main_db")
+        monkeypatch.setattr(AuthService.DB, "primaryManager", manager)
         results = await asyncio.gather(
             AuthService.createPasswordResetTokenInTransaction(
                 "user@example.com", "a" * 64, 1000, 2000
@@ -917,8 +912,7 @@ def testPasswordResetRequestAndCompletionRaceFinishesWithoutDeadlock(monkeypatch
 
     async def runRace():
         manager = FakeManager(asyncio.Lock())
-        monkeypatch.setitem(AuthService.DB.dbManagers, "main_db", manager)
-        AuthService.DB.setPrimaryDbName("main_db")
+        monkeypatch.setattr(AuthService.DB, "primaryManager", manager)
         results = await asyncio.wait_for(
             asyncio.gather(
                 AuthService.completePasswordResetInTransaction(
@@ -939,7 +933,7 @@ def testPasswordResetRequestAndCompletionRaceFinishesWithoutDeadlock(monkeypatch
     assert manager.used is False
 
 
-def testPasswordResetMailUsesFixedOriginAndInjectedSender():
+def testPasswordResetMailUsesFixedOriginAndInjectedSender(monkeypatch):
     from lib import PasswordResetMail
 
     config = ConfigParser(interpolation=None)
@@ -960,7 +954,7 @@ def testPasswordResetMailUsesFixedOriginAndInjectedSender():
         def send(self, recipient, resetLink):
             sent.append((recipient, resetLink))
 
-    PasswordResetMail.setPasswordResetSender(CaptureSender())
+    monkeypatch.setattr(PasswordResetMail, "mailSender", CaptureSender())
     rawToken = "B+/ ?="
     assert PasswordResetMail.sendPasswordReset("user@example.com", rawToken) is True
     assert sent == [

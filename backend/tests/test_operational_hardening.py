@@ -35,42 +35,30 @@ def testShutdownCleanupContinuesAfterResourceFailures(monkeypatch):
     events = []
 
     class FakeManager:
-        def __init__(self, name, shouldFail=False):
-            self.name = name
-            self.shouldFail = shouldFail
-
         async def disconnect(self):
-            events.append(f"disconnect:{self.name}")
-            if self.shouldFail:
-                raise RuntimeError("disconnect failed")
+            events.append("disconnect")
+            raise RuntimeError("disconnect failed")
 
-    class FakeObserver:
-        def stop(self):
-            events.append("observer:stop")
-            raise RuntimeError("stop failed")
+    class FakeWatcher:
+        def close(self):
+            events.append("watcher:close")
+            raise RuntimeError("close failed")
 
-        def join(self):
-            events.append("observer:join")
-
-    registry = server.DB.DatabaseRegistry()
-    monkeypatch.setitem(registry, "first", FakeManager("first", shouldFail=True))
-    monkeypatch.setitem(registry, "second", FakeManager("second"))
-    monkeypatch.setattr(server.DB, "dbManagers", registry)
-    monkeypatch.setattr(server, "sqlObserver", FakeObserver())
+    monkeypatch.setattr(server.DB, "primaryManager", FakeManager())
+    monkeypatch.setattr(server, "queryWatcher", FakeWatcher())
 
     asyncio.run(server.onShutdown())
 
-    assert events == [
-        "disconnect:first",
-        "disconnect:second",
-        "observer:stop",
-        "observer:join",
-    ]
+    assert events == ["disconnect", "watcher:close"]
+    assert server.DB.getManager() is None and server.queryWatcher is None
 
 
 @pytest.mark.parametrize("appEnv", ["dev", "test", "prod", None, "unknown"])
-@pytest.mark.parametrize("dbType", ["postgresql", "mysql", "mariadb", "sqlite"])
-def testLifespanRejectsNonTestTargetBeforeAnyConnection(monkeypatch, tmp_path, appEnv, dbType):
+@pytest.mark.parametrize(("dbType", "database", "reason"), [
+    ("postgresql", "live", "Non-test database target"),
+    ("sqlite", "live_test", "Unsupported database target type"),
+])
+def testLifespanRejectsForbiddenTargetBeforeAnyConnection(monkeypatch, appEnv, dbType, database, reason):
     import server
 
     if appEnv is None:
@@ -79,17 +67,9 @@ def testLifespanRejectsNonTestTargetBeforeAnyConnection(monkeypatch, tmp_path, a
         monkeypatch.setenv("APP_ENV", appEnv)
     monkeypatch.delenv("MYWEB_ALLOW_NON_TEST_DB", raising=False)
     config = ConfigParser()
-    config["DATABASE"] = {"type": "postgresql", "database": "first_test"}
-    forbiddenTarget = str(tmp_path / "live.db") if dbType == "sqlite" else "live"
-    config["DATABASE_SECOND"] = {"type": dbType, "database": forbiddenTarget}
+    config["DATABASE"] = {"type": dbType, "database": database}
     monkeypatch.setattr(server, "getConfig", lambda: config)
-
-    def unexpectedDb(*args):
-        pytest.fail("startup attempted to initialize a DB before validating all targets")
-
-    monkeypatch.setattr(server, "DatabaseManager", unexpectedDb)
-    unsupported = dbType in {"mysql", "mariadb"} or (dbType == "sqlite" and appEnv != "test")
-    reason = "Unsupported database target type" if unsupported else "Non-test database target"
+    monkeypatch.setattr(server, "DatabaseManager", lambda *args, **kwargs: pytest.fail("startup opened a forbidden DB"))
     with pytest.raises(RuntimeError, match=reason):
         with TestClient(server.app):
             pytest.fail("the lifespan unexpectedly started")
@@ -127,8 +107,6 @@ def testLifespanCleansUpOnShutdownAndStartupFailure(monkeypatch, failStartup):
     events = []
 
     class DbFixture:
-        dialectName = "postgresql"
-
         def __init__(self, dbUrl, **_options):
             pass
 
@@ -143,11 +121,14 @@ def testLifespanCleansUpOnShutdownAndStartupFailure(monkeypatch, failStartup):
             events.append("disconnect")
 
     class WatcherFixture:
-        def stop(self):
-            events.append("stop")
+        def __init__(self, queryDir, debounceMs):
+            pass
 
-        def join(self):
-            events.append("join")
+        def start(self):
+            events.append("watch")
+
+        def close(self):
+            events.append("unwatch")
 
     def configureMail(*args, **kwargs):
         if failStartup:
@@ -155,20 +136,21 @@ def testLifespanCleansUpOnShutdownAndStartupFailure(monkeypatch, failStartup):
 
     monkeypatch.delenv("MAINTENANCE_MODE", raising=False)
     monkeypatch.setattr(server, "DatabaseManager", DbFixture)
-    monkeypatch.setattr(server, "startWatchingQueryFolder", WatcherFixture)
+    monkeypatch.setattr(server, "QueryWatcher", WatcherFixture)
+    monkeypatch.setitem(server.getConfig()["DATABASE"], "query_watch", "true")
     monkeypatch.setattr(server, "configurePasswordResetMail", configureMail)
 
     if failStartup:
         with pytest.raises(RuntimeError, match="invalid PASSWORD_RESET configuration"):
             with TestClient(server.app):
                 pytest.fail("startup failure unexpectedly allowed the app to serve")
-        assert events == ["connect", "disconnect", "stop", "join"]
+        assert events == ["connect", "watch", "disconnect", "unwatch"]
     else:
         with TestClient(server.app) as client:
             assert client.get("/healthz").status_code == 200
             assert client.get("/readyz").status_code == 200
-            assert events == ["connect", "ping"]
-        assert events == ["connect", "ping", "disconnect", "stop", "join"]
+            assert events == ["connect", "watch", "ping"]
+        assert events == ["connect", "watch", "ping", "disconnect", "unwatch"]
 
 
 def testInvalidRefreshGraceSettingFailsStartup(monkeypatch):
@@ -178,7 +160,7 @@ def testInvalidRefreshGraceSettingFailsStartup(monkeypatch):
     config.read_dict({
         "AUTH": {"refresh_grace_ms": "invalid"},
         "DATABASE": {
-            "name": "main_db", "type": "postgresql", "database": "grace_test",
+            "type": "postgresql", "database": "grace_test",
             "host": "127.0.0.1", "query_watch": "false",
         },
     })

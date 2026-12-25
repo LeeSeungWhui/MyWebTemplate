@@ -28,16 +28,15 @@ from lib.Auth import (
     verifyPassword,
 )
 from lib import Database as DB
-from lib.BffSessionStore import BFF_FAMILY_CLAIM, rejectBffRefresh, revokeUserSessions
-from lib.Casing import convertKeysToCamelCase
 from lib.Idempotency import runIdempotentWrite
 from lib.Logger import logger
 from lib.Masking import maskUserIdentifierForLog
 from lib import PasswordResetMail
-from lib.RefreshGraceCache import RefreshGraceStore, RefreshReplay
+from lib.RefreshGraceStore import RefreshGraceStore, RefreshReplay
 from lib.RequestContext import getRequestId
 from lib.ServiceError import ServiceError
 from lib.Transaction import transaction
+from service.BffSessionService import BFF_FAMILY_CLAIM, rejectBffRefresh, revokeUserSessions
 
 # 리프레시 토큰 상태 타입
 TOKEN_STATE_REVOKED = "revoked"
@@ -148,12 +147,11 @@ async def createPasswordResetTokenInTransaction(
     expiresAtMs: int,
 ) -> str | None:
     db = DB.requireManager()
-    userRow = await db.fetchOneQuery("auth.userForPasswordReset", {"email": email})
-    if not userRow:
+    user = await db.fetchOneQuery("auth.userForPasswordReset", {"email": email})
+    if not user:
         return None
-    user = convertKeysToCamelCase(userRow)
-    userId = user.get("userId")
-    recipient = user.get("userEml") or userId
+    userId = user["userId"]
+    recipient = user["userEml"] or userId
     if not isinstance(userId, str) or not userId.strip():
         return None
     if not isinstance(recipient, str) or not recipient.strip():
@@ -264,15 +262,11 @@ async def changePasswordInTransaction(
     반환값: 현재 비밀번호가 일치해 변경되면 True, 사용자/비밀번호 불일치면 False
     """
     db = DB.requireManager()
-    lockedUserRow = await db.fetchOneQuery(
+    lockedUser = await db.fetchOneQuery(
         "auth.userForPasswordChange",
         {"userId": userId},
     )
-    if not lockedUserRow:
-        return False
-    lockedUser = convertKeysToCamelCase(lockedUserRow)
-    storedPassword = lockedUser.get("passwordHash") or lockedUser.get("userPw") or ""
-    if not await verifyPassword(currentPassword, storedPassword if isinstance(storedPassword, str) else None):
+    if not lockedUser or not await verifyPassword(currentPassword, lockedUser["userPw"]):
         return False
     updated = await db.fetchOneQuery(
         "auth.updatePasswordAndAuthVersion",
@@ -323,16 +317,13 @@ async def changePassword(userId: str | None, payload: dict) -> dict:
 @transaction()
 async def completePasswordResetInTransaction(tokenHash: str, newPassword: str, nowMs: int) -> bool:
     db = DB.requireManager()
-    ownerRow = await db.fetchOneQuery(
+    owner = await db.fetchOneQuery(
         "auth.passwordResetTokenOwner",
         {"tokenHash": tokenHash, "nowMs": nowMs},
     )
-    if not ownerRow:
+    if not owner:
         return False
-    owner = convertKeysToCamelCase(ownerRow)
-    userId = owner.get("userId")
-    if not isinstance(userId, str) or not userId.strip():
-        return False
+    userId = owner["userId"]
     lockedUser = await db.fetchOneQuery(
         "auth.userForPasswordResetById",
         {"userId": userId},
@@ -345,9 +336,7 @@ async def completePasswordResetInTransaction(tokenHash: str, newPassword: str, n
     )
     if not consumed:
         return False
-    consumedToken = convertKeysToCamelCase(consumed)
-    consumedUserId = consumedToken.get("userId")
-    if not isinstance(consumedUserId, str) or consumedUserId.strip() != userId.strip():
+    if consumed["userId"] != userId:
         raise ServiceError("AUTH_400_RESET_INVALID_OR_EXPIRED")
     updated = await db.fetchOneQuery(
         "auth.updatePasswordAndAuthVersion",
@@ -464,11 +453,7 @@ async def signupInTransaction(name: str, email: str, password: str) -> dict:
     created = await db.fetchOneQuery("auth.userByUsername", {"u": email})
     if not created:
         raise RuntimeError("inserted user row was not found")
-    createdUser = convertKeysToCamelCase(created)
-    return {
-        "userId": createdUser.get("userId") or email,
-        "userNm": createdUser.get("userNm") or name,
-    }
+    return {"userId": created["userId"], "userNm": created["userNm"]}
 
 
 @transaction()
@@ -532,7 +517,7 @@ async def refresh(refreshToken: str) -> dict:
         auditLog("auth.refresh", None, False, {"reason": "invalid_refresh"})
         raise ServiceError("AUTH_401_REFRESH_INVALID")
     if BFF_FAMILY_CLAIM in payload:
-        await rejectBffRefresh(DB.requireManager(), payload)
+        await rejectBffRefresh(payload)
         raise ServiceError("AUTH_401_REFRESH_INVALID")
     tokenPayload, isReplay = await rotateRefreshInTransaction(payload)
     auditLog("auth.refresh", payload["sub"], True, {"grace": isReplay})

@@ -59,7 +59,7 @@ async def runIdempotentWrite(
         return await _writeOnce(write, accept)
     manager = DB.requireManager()
     try:
-        secret = requireRuntimeStateConfiguration(manager.dialectName)
+        secret = requireRuntimeStateConfiguration()
     except RuntimeStateConfigurationError as error:
         raise ServiceError("IDEMPOTENCY_503_RUNTIME_CONFIG") from error
     digest = buildIdempotencyPayloadDigest(scopeId, payload, secret=secret if sensitive else None)

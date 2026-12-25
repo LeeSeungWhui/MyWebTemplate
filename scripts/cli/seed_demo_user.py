@@ -2,7 +2,7 @@
 """
 파일명: scripts/cli/seed_demo_user.py
 작성자: LSH
-갱신일: 2026-04-08
+갱신일: 2026-12-25
 설명: Alembic 스키마 기반 Argon2id 데모 사용자 시드(DML 전용)
 """
 
@@ -23,38 +23,23 @@ if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
 
-def resolveQueryDir(config: ConfigParser) -> str:
-    """
-    설명: config 기준 쿼리 디렉터리 절대경로를 계산
-    반환값: SQL query 디렉터리 절대경로
-    갱신일: 2026-04-08
-    """
-    queryDirRaw = (config["DATABASE"].get("query_dir") or "query").strip()
-    if os.path.isabs(queryDirRaw):
-        return queryDirRaw
-    return os.path.join(BACKEND_DIR, queryDirRaw)
-
-
 async def runSeed(args: argparse.Namespace, config: ConfigParser) -> int:
     """
     설명: Alembic이 제공한 스키마에만 데모 사용자 DML을 실행한다.
     """
     from db.target import configuredDatabaseUrl
     from lib import Database as DB
-    from lib.Database import DatabaseManager, loadQueries, setQueryConfig
+    from lib.Config import getQueryDir
+    from lib.Database import DatabaseManager
+    from lib.QueryRegistry import loadQueries
     from service import AuthService
 
     dbUrl = configuredDatabaseUrl(config["DATABASE"])
-    queryDir = resolveQueryDir(config)
-    setQueryConfig(queryDir, False, 150)
-    loadQueries()
-
-    dbName = config["DATABASE"].get("name", "main_db")
-    DB.setPrimaryDbName(dbName)
+    loadQueries(getQueryDir(config))
 
     manager = DatabaseManager(dbUrl)
     try:
-        await DB.dbManagers.start(dbName, manager)
+        await DB.startManager(manager)
         result = await AuthService.ensureSeedUser(
             {
                 "name": args.name,
@@ -64,7 +49,7 @@ async def runSeed(args: argparse.Namespace, config: ConfigParser) -> int:
             }
         )
     finally:
-        await DB.dbManagers.close()
+        await DB.closeManager()
 
     print(f"seed_demo_user: action={result['action']}")
     return 0
@@ -112,9 +97,11 @@ def main() -> int:
     args = parser.parse_args()
     from asyncpg import PostgresError
     from lib.Config import loadConfig, resolveRuntimeMode
+    from lib.Logger import configureLogger
     from lib.ServiceError import ServiceError
     from sqlalchemy.exc import SQLAlchemyError
 
+    configureLogger()
     try:
         configPath = os.getenv("BACKEND_CONFIG")
         if not configPath:

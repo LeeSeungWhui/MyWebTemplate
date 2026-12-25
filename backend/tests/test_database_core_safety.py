@@ -2,6 +2,10 @@ import asyncio
 
 import pytest
 
+from lib.QueryRegistry import queryRegistry
+from lib.SqlLexer import extractPlaceholders, validateBindParameters
+from lib.SqlLog import renderQueryForLog
+
 
 DATABASE_URL = "postgresql://ignored:ignored@127.0.0.1:5432/ignored"
 
@@ -25,12 +29,12 @@ def test_raw_sql_rejects_mixed_bind_and_inline_literal_before_driver_call():
     assert driverCalls == []
 
 
-def test_named_query_preserves_static_literal_execution_with_bind_values():
+def test_named_query_preserves_static_literal_execution_with_bind_values(monkeypatch):
     from lib.Database import DatabaseManager
 
     manager = DatabaseManager(DATABASE_URL)
     query = "SELECT * FROM account WHERE tenant_id = :tenant_id AND status = 'active'"
-    manager.queryManager.setAll({"account.active": query}, {}, {})
+    monkeypatch.setattr(queryRegistry, "queries", {"account.active": query})
     driverCalls: list[tuple[str, dict[str, object] | None]] = []
 
     async def fakeExecute(*, query: str, values: dict[str, object] | None, operation: str):
@@ -44,9 +48,6 @@ def test_named_query_preserves_static_literal_execution_with_bind_values():
 
 
 def test_placeholder_extraction_ignores_quoted_text_and_sql_comments():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager(DATABASE_URL)
     query = """
         SELECT ':single', ':escaped '' :still_fake', "column:identifier"
         FROM account
@@ -55,27 +56,21 @@ def test_placeholder_extraction_ignores_quoted_text_and_sql_comments():
         /* :block_comment */
     """
 
-    assert manager.extractPlaceholders(query) == {"tenant_id"}
-    manager.validateBindParameters(query, {"tenant_id": 7})
+    assert extractPlaceholders(query) == {"tenant_id"}
+    validateBindParameters(query, {"tenant_id": 7})
 
 
 def test_placeholder_extraction_ignores_dollar_and_escape_string_lookalikes():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager(DATABASE_URL)
     query = r"""
         SELECT $$:dollar_fake$$, $tag$:tagged_fake$tag$,
                E'escaped quote \':escape_fake', :actual
     """
 
-    assert manager.extractPlaceholders(query) == {"actual"}
-    manager.validateBindParameters(query, {"actual": 1})
+    assert extractPlaceholders(query) == {"actual"}
+    validateBindParameters(query, {"actual": 1})
 
 
 def test_nested_block_comments_hide_placeholder_and_predicate_lookalikes():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager(DATABASE_URL)
     query = """
         SELECT * FROM account
         /* outer :outer_fake WHERE status = 'blocked'
@@ -85,18 +80,15 @@ def test_nested_block_comments_hide_placeholder_and_predicate_lookalikes():
         WHERE tenant_id = :tenant_id
     """
 
-    assert manager.extractPlaceholders(query) == {"tenant_id"}
-    manager.validateBindParameters(query, {"tenant_id": 1})
+    assert extractPlaceholders(query) == {"tenant_id"}
+    validateBindParameters(query, {"tenant_id": 1})
 
 
 def test_placeholder_extraction_does_not_concatenate_across_removed_segments():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager(DATABASE_URL)
     query = "SELECT :value/* separator */value_alias"
 
-    assert manager.extractPlaceholders(query) == {"value"}
-    manager.validateBindParameters(query, {"value": 1})
+    assert extractPlaceholders(query) == {"value"}
+    validateBindParameters(query, {"value": 1})
 
 
 @pytest.mark.parametrize(
@@ -130,14 +122,11 @@ def test_placeholder_extraction_does_not_concatenate_across_removed_segments():
     ),
 )
 def test_inline_literal_guard_covers_predicate_comparisons_in_like_and_between(query):
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager(DATABASE_URL)
-    placeholders = manager.extractPlaceholders(query)
+    placeholders = extractPlaceholders(query)
     values = {placeholder: 1 for placeholder in placeholders} or None
 
     with pytest.raises(ValueError, match="DB_400_INLINE_LITERAL_UNSAFE"):
-        manager.validateBindParameters(query, values)
+        validateBindParameters(query, values)
 
 
 @pytest.mark.parametrize(
@@ -149,17 +138,10 @@ def test_inline_literal_guard_covers_predicate_comparisons_in_like_and_between(q
     ),
 )
 def test_bind_only_predicate_accepts_static_pagination_clause_literals(query):
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager(DATABASE_URL)
-
-    manager.validateBindParameters(query, {"tenant_id": 1})
+    validateBindParameters(query, {"tenant_id": 1})
 
 
 def test_on_conflict_is_not_treated_as_join_predicate_region():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager(DATABASE_URL)
     query = """
         INSERT INTO account(id, status)
         VALUES(:id, :status)
@@ -167,22 +149,16 @@ def test_on_conflict_is_not_treated_as_join_predicate_region():
         WHERE account.id = :id
     """
 
-    manager.validateBindParameters(query, {"id": 1, "status": "active"})
+    validateBindParameters(query, {"id": 1, "status": "active"})
 
 
 def test_bound_cast_with_nontrivial_target_remains_accepted():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager(DATABASE_URL)
     query = "SELECT * FROM account WHERE status = CAST(:status AS pg_catalog.text[])"
 
-    manager.validateBindParameters(query, {"status": "active"})
+    validateBindParameters(query, {"status": "active"})
 
 
 def test_inline_literal_guard_ignores_comment_and_quoted_region_false_positives():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager(DATABASE_URL)
     query = """
         SELECT "WHERE hidden = 'quoted'" FROM account
         WHERE tenant_id = :tenant_id
@@ -190,7 +166,7 @@ def test_inline_literal_guard_ignores_comment_and_quoted_region_false_positives(
         /* HAVING COUNT(*) > 99 */
     """
 
-    manager.validateBindParameters(query, {"tenant_id": 1})
+    validateBindParameters(query, {"tenant_id": 1})
 
 
 @pytest.mark.parametrize("managerMethod", ("execute", "fetchOne", "fetchAll"))
@@ -291,16 +267,13 @@ def test_reset_sql_count_isolates_parent_from_already_created_child_context():
 
 
 def test_static_sql_literals_follow_default_and_reveal_masking_policy():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager(DATABASE_URL)
     jwtValue = "header.payload.signature0123456789"
     query = (
         "SELECT 'ordinary text', 'owner@example.com', "
         f"'{jwtValue}', 'Bearer secret-token', :title"
     )
 
-    masked = manager.renderQueryForLog(query, {"title": "bound ordinary"}, False)
+    masked = renderQueryForLog(query, {"title": "bound ordinary"}, False)
     assert "ordinary text" not in masked
     assert "owner@example.com" not in masked
     assert jwtValue not in masked
@@ -308,7 +281,7 @@ def test_static_sql_literals_follow_default_and_reveal_masking_policy():
     assert "bound ordinary" not in masked
     assert masked.count("'***'") == 5
 
-    revealed = manager.renderQueryForLog(query, {"title": "bound ordinary"}, True)
+    revealed = renderQueryForLog(query, {"title": "bound ordinary"}, True)
     assert "'ordinary text'" in revealed
     assert "'bound ordinary'" in revealed
     assert "owner@example.com" not in revealed
@@ -318,19 +291,16 @@ def test_static_sql_literals_follow_default_and_reveal_masking_policy():
 
 
 def test_default_log_rendering_masks_static_numeric_literals_but_not_bound_rendering():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager(DATABASE_URL)
     query = "SELECT 42 AS positive, -7.5 AS negative, 6.02e+23 AS exponent, :bound AS bound"
 
-    masked = manager.renderQueryForLog(query, {"bound": 9}, False)
+    masked = renderQueryForLog(query, {"bound": 9}, False)
     assert "42" not in masked
     assert "7.5" not in masked
     assert "6.02e+23" not in masked
     assert "9" not in masked
     assert masked.count("?") == 4
 
-    revealed = manager.renderQueryForLog(query, {"bound": 9}, True)
+    revealed = renderQueryForLog(query, {"bound": 9}, True)
     assert "42" in revealed
     assert "-7.5" in revealed
     assert "6.02e+23" in revealed
@@ -338,12 +308,9 @@ def test_default_log_rendering_masks_static_numeric_literals_but_not_bound_rende
 
 
 def test_default_log_rendering_masks_prefixed_and_underscored_numeric_tokens_only():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager(DATABASE_URL)
     query = "SELECT 0xCA_FE, 0b1010_0101, 0o7_55, 1_000_000, column0, :value_1"
 
-    masked = manager.renderQueryForLog(query, {"value_1": 9}, False)
+    masked = renderQueryForLog(query, {"value_1": 9}, False)
     assert "0xCA_FE" not in masked
     assert "0b1010_0101" not in masked
     assert "0o7_55" not in masked
@@ -352,7 +319,7 @@ def test_default_log_rendering_masks_prefixed_and_underscored_numeric_tokens_onl
     assert ":value_1" not in masked
     assert masked.count("?") == 5
 
-    revealed = manager.renderQueryForLog(query, {"value_1": 9}, True)
+    revealed = renderQueryForLog(query, {"value_1": 9}, True)
     assert "0xCA_FE" in revealed
     assert "0b1010_0101" in revealed
     assert "0o7_55" in revealed
@@ -362,9 +329,6 @@ def test_default_log_rendering_masks_prefixed_and_underscored_numeric_tokens_onl
 
 
 def test_dollar_and_escape_static_literals_follow_default_and_reveal_masking():
-    from lib.Database import DatabaseManager
-
-    manager = DatabaseManager(DATABASE_URL)
     jwtValue = "header.payload.signature0123456789"
     query = (
         "SELECT $$ordinary dollar$$, E'ordinary escape', "
@@ -372,7 +336,7 @@ def test_dollar_and_escape_static_literals_follow_default_and_reveal_masking():
         f"$jwt${jwtValue}$jwt$, E'Bearer secret-token'"
     )
 
-    masked = manager.renderQueryForLog(query, None, False)
+    masked = renderQueryForLog(query, None, False)
     assert "ordinary dollar" not in masked
     assert "ordinary escape" not in masked
     assert "owner@example.com" not in masked
@@ -380,7 +344,7 @@ def test_dollar_and_escape_static_literals_follow_default_and_reveal_masking():
     assert "Bearer secret-token" not in masked
     assert masked.count("'***'") == 5
 
-    revealed = manager.renderQueryForLog(query, None, True)
+    revealed = renderQueryForLog(query, None, True)
     assert "$$ordinary dollar$$" in revealed
     assert "E'ordinary escape'" in revealed
     assert "owner@example.com" not in revealed

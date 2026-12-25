@@ -193,7 +193,7 @@ def test_concurrent_refresh_replays_one_rotation_and_logout_is_idempotent(monkey
 
 
 def test_refresh_grace_has_global_cap_and_exact_expiry(monkeypatch):
-    from lib import Database as DB, RefreshGraceCache
+    from lib import Database as DB, RefreshGraceStore
     from lib.Auth import AuthConfig, createRefreshToken
     from server import app
     from service import AuthService
@@ -203,7 +203,7 @@ def test_refresh_grace_has_global_cap_and_exact_expiry(monkeypatch):
             manager = DB.getManager()
             assert manager is not None
             monkeypatch.setattr(AuthConfig, "refreshGraceMs", 100)
-            monkeypatch.setattr(RefreshGraceCache, "MAX_REFRESH_GRACE_ENTRIES", 2)
+            monkeypatch.setattr(RefreshGraceStore, "MAX_REFRESH_GRACE_ENTRIES", 2)
             now = AuthService.readCurrentEpochMs()
             monkeypatch.setattr(AuthService, "readCurrentEpochMs", lambda: now)
             tokens = [createRefreshToken({"sub": "demo@demo.demo"}).accessToken for _ in range(3)]
