@@ -19,11 +19,7 @@ startedAt = datetime.now(timezone.utc)
 
 
 def versionInfo() -> Dict[str, str]:
-    """
-    설명: 버전/시작 시각 메타 정보를 반환. 호출 맥락의 제약을 기준으로 동작 기준 확정
-    반환값: version/gitSha/startedAt를 포함한 진단용 메타 dict를 반환
-    갱신일: 2026-02-24
-    """
+    """설명: 배포 버전·커밋·프로세스 시작 시각. 환경변수가 없으면 dev와 unknown. 갱신일: 2026-12-25"""
     version = os.getenv("APP_VERSION", "dev")
     gitSha = os.getenv("GIT_SHA", "unknown")
     return {
@@ -34,12 +30,7 @@ def versionInfo() -> Dict[str, str]:
 
 
 def parseReadyzTimeoutMs(defaultValue: int = 300) -> int:
-    """
-    설명: READYZ_TIMEOUT_MS 환경변수를 readiness timeout(ms) 정수로 파싱
-    처리 규칙: 숫자가 아니거나 0 이하 값이면 defaultValue로 폴백
-    반환값: 양수 timeout(ms) 정수
-    갱신일: 2026-03-02
-    """
+    """설명: READYZ_TIMEOUT_MS로 정한 준비 확인 제한 시간(ms). 양의 정수가 아니면 defaultValue. 갱신일: 2026-12-25"""
     rawValue = os.getenv("READYZ_TIMEOUT_MS", str(defaultValue))
     try:
         timeoutMs = int(str(rawValue).strip())
@@ -51,12 +42,7 @@ def parseReadyzTimeoutMs(defaultValue: int = 300) -> int:
 
 
 async def healthz(_: Dict | None = None) -> Dict[str, str | int | bool]:
-    """
-    설명: 프로세스 기동 상태와 업타임 정보를 반환. 호출 맥락의 제약을 기준으로 동작 기준 확정
-    처리 규칙: 현재 UTC 시각 기준으로 startedAt과의 차이를 계산해 uptimeSeconds를 생성
-    반환값: ok/version/gitSha/startedAt/uptimeSeconds를 포함한 헬스 payload dict
-    갱신일: 2026-02-28
-    """
+    """설명: DB와 무관한 프로세스 상태, 버전 정보, 기동 후 지난 초. 갱신일: 2026-12-25"""
     now = datetime.now(timezone.utc)
     uptimeSeconds = int((now - startedAt).total_seconds())
     return {
@@ -68,9 +54,9 @@ async def healthz(_: Dict | None = None) -> Dict[str, str | int | bool]:
 
 async def readyz() -> dict[str, Any]:
     """
-    설명: 레디니스 체크. DB 핑 및 타임아웃/지표를 포함해 관측성 확장
-    실패 동작: 유지보수, 런타임 상태 저장소 설정 오류 또는 DB ping 실패는 상태 payload를 담은 OBS_503_NOT_READY
-    반환값: 준비된 상태 payload
+    설명: 런타임 상태 설정과 기본 DB의 응답을 제한 시간 안에 확인
+    실패 동작: 점검 모드, 잘못된 설정, DB 무응답은 상태 정보를 담은 OBS_503_NOT_READY
+    반환값: DB 지연 시간을 포함한 준비 상태
     갱신일: 2026-12-25
     """
     maintenance = os.getenv("MAINTENANCE_MODE", "false").lower() in ("1", "true", "yes")

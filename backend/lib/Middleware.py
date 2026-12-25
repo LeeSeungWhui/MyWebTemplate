@@ -1,8 +1,8 @@
 """
 파일명: backend/lib/Middleware.py
 작성자: LSH
-갱신일: 2026-02-25
-설명: 요청ID 전파 및 구조적 접근 로그 미들웨어
+갱신일: 2026-12-25
+설명: 요청 ID 전파, 보안 헤더, 구조화한 접근 로그 미들웨어
 """
 
 import asyncio
@@ -40,6 +40,7 @@ _pendingAccessLogTasks: set[asyncio.Task[None]] = set()
 
 
 class AccessLogFields(TypedDict):
+    """설명: 접근 로그 한 건에 저장할 요청 정보. 갱신일: 2026-12-25"""
     username: str
     requestId: str
     method: str
@@ -51,18 +52,19 @@ class AccessLogFields(TypedDict):
 
 
 def resolveRequestId(rawRequestId: object) -> str:
-    """Preserve canonical UUIDv4 request IDs and replace all other inputs."""
+    """설명: 표준 UUIDv4 요청 ID만 그대로 쓰고, 나머지는 새로 발급. 갱신일: 2026-12-25"""
     if isinstance(rawRequestId, str) and REQUEST_ID_PATTERN.fullmatch(rawRequestId):
         return rawRequestId
     return str(uuid.uuid4())
 
 
 def getAccessLogPendingTaskCap() -> int:
-    """접근 로그 백그라운드 태스크의 동시 보존 상한을 조회한다."""
+    """설명: 동시에 대기할 수 있는 접근 로그 작업 수. 잘못된 설정은 기본값을 쓴다. 갱신일: 2026-12-25"""
     return parsePositiveInt(os.getenv("ACCESS_LOG_PENDING_TASK_CAP")) or DEFAULT_ACCESS_LOG_PENDING_TASK_CAP
 
 
 def _finishAccessLogTask(task: asyncio.Task[None]) -> None:
+    """설명: 끝난 접근 로그 작업을 목록에서 빼고, 실패했으면 오류 종류만 기록. 갱신일: 2026-12-25"""
     if task not in _pendingAccessLogTasks:
         return
     _pendingAccessLogTasks.discard(task)
@@ -86,7 +88,11 @@ def _finishAccessLogTask(task: asyncio.Task[None]) -> None:
 
 
 def scheduleUserAccessLog(ipGeoLookup: IpGeoLookup, **kwargs: Unpack[AccessLogFields]) -> bool:
-    """상한 내에서 접근 로그 태스크를 강한 참조로 보존한다."""
+    """
+    설명: 접근 로그 저장을 백그라운드 작업으로 등록하고 완료까지 참조를 보관
+    실패 동작: 대기 상한을 넘거나 작업을 만들 수 없으면 로그만 남기고 False. 응답은 막지 않는다
+    갱신일: 2026-12-25
+    """
     cap = getAccessLogPendingTaskCap()
     if len(_pendingAccessLogTasks) >= cap:
         logger.warning(
@@ -124,7 +130,7 @@ def scheduleUserAccessLog(ipGeoLookup: IpGeoLookup, **kwargs: Unpack[AccessLogFi
 
 
 async def drainUserAccessLogTasks(timeout: float = 5.0) -> None:
-    """보존 중인 접근 로그 태스크를 기다리고 제한시간 뒤 남은 태스크를 취소한다."""
+    """설명: 종료할 때 남은 접근 로그 작업을 기다리고, 제한 시간이 지나면 취소. 갱신일: 2026-12-25"""
     pending = set(_pendingAccessLogTasks)
     if not pending:
         return
@@ -148,11 +154,7 @@ async def drainUserAccessLogTasks(timeout: float = 5.0) -> None:
 
 
 def parsePositiveInt(rawValue: object) -> int | None:
-    """
-    설명: 양의 정수 값만 파싱해서 반환. 호출 맥락의 제약을 기준으로 동작 기준 확정
-    반환값: 1 이상 정수면 해당 값, 그 외 입력은 None
-    갱신일: 2026-02-22
-    """
+    """설명: 양의 정수로 해석. 그 밖의 값은 None. 갱신일: 2026-12-25"""
     if rawValue is None:
         return None
     try:
@@ -165,11 +167,7 @@ def parsePositiveInt(rawValue: object) -> int | None:
 
 
 def getSqlWarnThresholdFromConfig() -> int | None:
-    """
-    설명: config. ini 기반 SQL 경고 임계치(sql_warn_threshold) 조회
-    우선순위 섹션: OBSERVABILITY > SERVER > DATABASE
-    갱신일: 2026-12-25
-    """
+    """설명: config.ini에서 처음 찾은 SQL 경고 임계치. 설정을 읽을 수 없거나 값이 없으면 None. 갱신일: 2026-12-25"""
     try:
         config = getConfig()
     except (OSError, ConfigError) as exc:
@@ -200,16 +198,12 @@ def getSqlWarnThreshold() -> int:
 
 
 def resolveClientIp(request: Request) -> str | None:
-    """Read the client identity established before route dispatch."""
+    """설명: 라우팅 전에 확정한 클라이언트 주소. 아직 없으면 연결 상대의 주소. 갱신일: 2026-12-25"""
     return getattr(request.state, "trustedClientIp", None) or peerIp(request)
 
 
 def resolveAuthUsername(request: Request) -> str | None:
-    """
-    설명: 인증 의존성에서 주입한 request. state. authUsername 값을 조회. 호출 맥락의 제약을 기준으로 동작 기준 확정
-    반환값: 공백 제거 후 유효 문자열 username 또는 None
-    갱신일: 2026-02-22
-    """
+    """설명: 인증 의존성이 기록한 사용자 식별자. 없거나 공백이면 None. 갱신일: 2026-12-25"""
     raw = getattr(request.state, "authUsername", None)
     if isinstance(raw, str) and raw.strip():
         return raw
@@ -252,30 +246,26 @@ def applyDefaultSecurityHeaders(response: StarletteResponse) -> StarletteRespons
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
-    """
-    설명: 모든 HTTP 응답에 기본 보안 헤더를 부여하는 미들웨어
-    갱신일: 2026-06-24
-    """
+    """설명: 모든 HTTP 응답에 기본 보안 헤더를 붙이는 미들웨어. 갱신일: 2026-12-25"""
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> StarletteResponse:
+        """설명: 다음 처리의 응답에 보안 헤더 기본값을 추가. 갱신일: 2026-12-25"""
         response = await call_next(request)
         return applyDefaultSecurityHeaders(response)
 
 
 class RequestLogMiddleware:
-    """
-    설명: Request-Id 생성/전파 및 구조적 JSON 접근 로그 기록
-    갱신일: 2025-11-12
-    """
+    """설명: 요청 ID와 클라이언트 주소를 확정하고 접근 로그를 남기는 미들웨어. 갱신일: 2026-12-25"""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """
-        설명: 요청 처리 시간/상태/경로 등을 수집하여 INFO 레벨로 로그 출력
-        부작용: X-Request-Id 헤더 주입, 구조적 access 로그 기록, 인증 사용자 접근로그 백그라운드 적재를 수행
-        갱신일: 2025-11-12
+        설명: 요청 ID와 클라이언트 주소를 정하고, 요청이 끝나면 접근 로그를 한 줄 기록
+        실패 동작: 클라이언트 주소나 내부 Hop을 신뢰할 수 없으면 라우팅하지 않고 오류를 응답
+        부작용: 응답에 X-Request-Id를 붙이고, 인증된 요청은 T_USER_LOG 저장 작업을 등록
+        갱신일: 2026-12-25
         """
         if scope["type"] != "http":
             await self.app(scope, receive, send)

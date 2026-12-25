@@ -39,7 +39,7 @@ def watcher(monkeypatch, tmp_path):
     return QueryWatcher.QueryWatcher(str(tmp_path), 50)
 
 
-def test_debounce_retains_multiple_changed_sql_paths_and_full_scans(
+def testDebounceRetainsMultipleChangedSqlPathsAndFullScans(
     watcher, monkeypatch, tmp_path
 ):
     first = tmp_path / "first.sql"
@@ -70,7 +70,7 @@ def test_debounce_retains_multiple_changed_sql_paths_and_full_scans(
     assert queryRegistry.queries["second.value"] == "SELECT 20;"
 
 
-def test_deletion_followed_by_another_change_removes_deleted_queries(
+def testDeletionFollowedByAnotherChangeRemovesDeletedQueries(
     watcher, tmp_path
 ):
     deleted = tmp_path / "deleted.sql"
@@ -90,7 +90,7 @@ def test_deletion_followed_by_another_change_removes_deleted_queries(
     assert str(deleted) not in queryRegistry.fileToNames
 
 
-def test_failed_batch_requeues_all_paths_for_full_scan_recovery(
+def testFailedBatchRequeuesAllPathsForFullScanRecovery(
     watcher, tmp_path
 ):
     first = tmp_path / "first.sql"
@@ -122,7 +122,7 @@ def test_failed_batch_requeues_all_paths_for_full_scan_recovery(
     assert watcher.pendingFiles == set()
 
 
-def test_concurrent_reload_publication_uses_latest_published_snapshot(
+def testConcurrentReloadPublicationUsesLatestPublishedSnapshot(
     watcher, monkeypatch, tmp_path
 ):
     first = tmp_path / "first.sql"
@@ -186,7 +186,7 @@ def test_concurrent_reload_publication_uses_latest_published_snapshot(
     assert queryRegistry.queries["second.value"] == "SELECT 20;"
 
 
-def test_only_sql_file_changes_schedule_a_reload(watcher, monkeypatch):
+def testOnlySqlFileChangesScheduleAReload(watcher, monkeypatch):
     changedPaths: list[str] = []
     monkeypatch.setattr(watcher, "scheduleReload", changedPaths.append)
 
@@ -203,7 +203,7 @@ def test_only_sql_file_changes_schedule_a_reload(watcher, monkeypatch):
     assert changedPaths == ["/queries/created.sql", "/queries/deleted.sql", "/queries/changed.SQL"]
 
 
-def test_failed_partial_reload_keeps_last_good_queries(watcher, tmp_path):
+def testFailedPartialReloadKeepsLastGoodQueries(watcher, tmp_path):
     queryFile = tmp_path / "query.sql"
     writeSql(queryFile, "query.value", "SELECT 1;")
     loadQueries(str(tmp_path))
@@ -216,7 +216,7 @@ def test_failed_partial_reload_keeps_last_good_queries(watcher, tmp_path):
     assert queryRegistry.fileToNames == {str(queryFile): {"query.value"}}
 
 
-def test_folder_watch_publishes_edits_and_stops_with_close(monkeypatch, tmp_path):
+def testFolderWatchPublishesEditsAndStopsWithClose(monkeypatch, tmp_path):
     for name in ("queries", "nameToFile", "fileToNames"):
         monkeypatch.setattr(queryRegistry, name, {})
     published = threading.Event()

@@ -1,1 +1,6 @@
-"""Backend database schema and migration target configuration."""
+"""
+파일명: backend/db/__init__.py
+작성자: LSH
+갱신일: 2026-12-25
+설명: DB 스키마 정의와 접속 대상 설정 패키지
+"""

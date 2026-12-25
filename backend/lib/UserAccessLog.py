@@ -1,8 +1,8 @@
 """
 파일명: backend/lib/UserAccessLog.py
 작성자: LSH
-갱신일: 2026-02-25
-설명: 인증 사용자 접근 로그를 DB 테이블(T_USER_LOG)에 적재
+갱신일: 2026-12-25
+설명: 인증 사용자의 접근 로그를 T_USER_LOG에 저장하고 IP 위치를 보강
 """
 
 from __future__ import annotations
@@ -33,27 +33,20 @@ IP_GEO_PROVIDER_TARGET = "ipwho.is"
 
 @dataclass(frozen=True, slots=True)
 class IpGeoCacheEntry:
+    """설명: 위치 조회 결과 하나와 만료 시각. 갱신일: 2026-12-25"""
     location: str
     expiresAtMs: int
 
 
 def parseBool(rawValue: object, defaultValue: bool = False) -> bool:
-    """
-    설명: 다양한 입력값을 bool로 파싱
-    처리 규칙: 문자열은 소문자 정규화 후 truthy 집합(1/true/yes/on)으로 판별
-    반환값: 파싱 실패/None 입력 시 defaultValue를 반환
-    갱신일: 2026-02-22
-    """
+    """설명: 1·true·yes·on만 참으로 해석. None은 defaultValue. 갱신일: 2026-12-25"""
     if rawValue is None:
         return defaultValue
     return str(rawValue).strip().lower() in {"1", "true", "yes", "on"}
 
 
 def parsePositiveInt(rawValue: object, defaultValue: int) -> int:
-    """
-    설명: 양의 정수만 허용해 파싱하고, 실패 시 기본값 반환
-    갱신일: 2026-02-22
-    """
+    """설명: 양의 정수로 해석. 그 밖의 값은 defaultValue. 갱신일: 2026-12-25"""
     try:
         value = int(str(rawValue).strip())
         if value <= 0:
@@ -64,7 +57,7 @@ def parsePositiveInt(rawValue: object, defaultValue: int) -> int:
 
 
 def parseOptionalPositiveInt(rawValue: object) -> Optional[int]:
-    """설명: 양의 정수를 파싱하고 유효하지 않으면 None을 반환"""
+    """설명: 양의 정수로 해석. 그 밖의 값은 None. 갱신일: 2026-12-25"""
     try:
         value = int(str(rawValue).strip())
         return value if value > 0 else None
@@ -73,7 +66,7 @@ def parseOptionalPositiveInt(rawValue: object) -> Optional[int]:
 
 
 def getIpGeoConfig() -> ConfigParser | None:
-    """Report unreadable optional telemetry settings without exposing config contents."""
+    """설명: 위치 조회에 쓸 설정. 읽을 수 없으면 오류 종류만 기록하고 None. 갱신일: 2026-12-25"""
     try:
         return getConfig()
     except (OSError, ConfigError) as exc:
@@ -82,11 +75,7 @@ def getIpGeoConfig() -> ConfigParser | None:
 
 
 def getIpGeoEnabled() -> bool:
-    """
-    설명: IP 위치 추정 기능 on/off 판단 규칙(환경변수 우선)을 담당하는 설정 조회 유틸
-    우선순위: 환경변수(IP_GEO_ENABLED) > config(OBSERVABILITY.ip_geo_enabled)
-    갱신일: 2026-02-22
-    """
+    """설명: 외부 IP 위치 조회 사용 여부. 환경변수, [OBSERVABILITY] 순서로 읽고 둘 다 없으면 끔. 갱신일: 2026-12-25"""
     envValue = os.getenv("IP_GEO_ENABLED")
     if envValue is not None:
         return parseBool(envValue, False)
@@ -96,9 +85,9 @@ def getIpGeoEnabled() -> bool:
 
 def getIpGeoTimeoutMs() -> int:
     """
-    설명: 외부 IP 위치 조회 타임아웃(ms) 결정 규칙(환경변수 우선) 유틸
-    우선순위: 환경변수 > OBSERVABILITY(ms) > IP 위치 정책(초) > 공통 정책(초)
-    갱신일: 2026-07-11
+    설명: 외부 위치 조회 제한 시간(ms). 100ms보다 짧게 줄이지 않는다
+    처리 규칙: 환경변수, [OBSERVABILITY], [API_POLICY.ipGeoLookup], [API_POLICY] 순서로 처음 찾은 값
+    갱신일: 2026-12-25
     """
     envValue = os.getenv("IP_GEO_TIMEOUT_MS")
     if envValue is not None:
@@ -118,11 +107,7 @@ def getIpGeoTimeoutMs() -> int:
 
 
 def getIpGeoCacheTtlSec() -> int:
-    """
-    설명: IP 위치 조회 캐시 TTL(초) 결정 규칙(환경변수 우선) 유틸
-    우선순위: 환경변수(IP_GEO_CACHE_TTL_SEC) > config(OBSERVABILITY.ip_geo_cache_ttl_sec)
-    갱신일: 2026-02-22
-    """
+    """설명: 위치 캐시 수명(초). 환경변수, [OBSERVABILITY] 순서로 읽고 잘못된 값은 기본값을 쓴다. 갱신일: 2026-12-25"""
     envValue = os.getenv("IP_GEO_CACHE_TTL_SEC")
     if envValue is not None:
         return parsePositiveInt(envValue, 3600)
@@ -133,11 +118,7 @@ def getIpGeoCacheTtlSec() -> int:
 
 
 def getIpGeoCacheMaxEntries() -> int:
-    """
-    설명: IP 위치 캐시 최대 항목 수 결정 규칙(환경변수 우선) 유틸
-    우선순위: 환경변수(IP_GEO_CACHE_MAX_ENTRIES) > config(OBSERVABILITY.ip_geo_cache_max_entries)
-    갱신일: 2026-07-11
-    """
+    """설명: 위치 캐시의 최대 항목 수. 환경변수, [OBSERVABILITY] 순서로 처음 찾은 양의 정수이며 없으면 기본값. 갱신일: 2026-12-25"""
     envValue = os.getenv("IP_GEO_CACHE_MAX_ENTRIES")
     if envValue is not None:
         parsedEnvValue = parseOptionalPositiveInt(envValue)
@@ -151,17 +132,11 @@ def getIpGeoCacheMaxEntries() -> int:
 
 
 def normalizeIp(clientIp: Optional[str]) -> Optional[str]:
-    """
-    설명: 원본 클라이언트 IP 문자열 표준화(공백/브래킷 제거) 유틸
-    처리 규칙: 공백/대괄호([::1])를 제거하고 비어 있으면 None으로 반환
-    반환값: 정규화된 IP 문자열 또는 None을 반환
-    갱신일: 2026-02-22
-    """
+    """설명: 주소의 공백과 IPv6 대괄호를 제거. 비어 있으면 None. 갱신일: 2026-12-25"""
     rawIp = (clientIp or "").strip()
     if not rawIp:
         return None
 
-    # IPv6 bracket 제거([::1] 형태 대비)
     if rawIp.startswith("[") and rawIp.endswith("]"):
         rawIp = rawIp[1:-1]
     return rawIp or None
@@ -169,9 +144,9 @@ def normalizeIp(clientIp: Optional[str]) -> Optional[str]:
 
 def classifyIpLocal(ipValue: str) -> tuple[str, str]:
     """
-    설명: 사설/루프백/예약 IP 여부 분류
-    반환: (위치텍스트, 소스)
-    갱신일: 2026-02-22
+    설명: 외부에 묻지 않고 판별할 수 있는 주소 종류
+    반환값: 위치 표시와 판별 근거. 공인 주소는 PUBLIC_IP
+    갱신일: 2026-12-25
     """
     try:
         addr = ipaddress.ip_address(ipValue)
@@ -193,12 +168,7 @@ def classifyIpLocal(ipValue: str) -> tuple[str, str]:
 
 
 def buildLocationText(geoJson: dict) -> str:
-    """
-    설명: 외부 IP 위치 조회 결과를 로그 저장용 위치 문자열로 조합하 포매터
-    처리 규칙: country/region/city를 순서대로 조합하고 값이 없으면 PUBLIC_IP를 사용
-    반환값: 로그 적재용 위치 문자열을 반환
-    갱신일: 2026-02-22
-    """
+    """설명: 조회 결과를 국가 / 지역 / 도시 순서로 조합. 모두 비어 있으면 PUBLIC_IP. 갱신일: 2026-12-25"""
     countryCode = str(geoJson.get("country_code") or "").strip()
     countryName = str(geoJson.get("country") or "").strip()
     regionName = str(geoJson.get("region") or "").strip()
@@ -219,10 +189,10 @@ def buildLocationText(geoJson: dict) -> str:
 
 async def getIpGeoFromRemote(ipValue: str, requestId: Optional[str] = None) -> Optional[dict]:
     """
-    설명: 외부 API(ipwho.is) 호출로 공인 IP의 대략 위치를 가져오는 원격 조회 함수
-    처리 규칙: 200 응답 + success=true dict일 때만 결과를 채택
-    실패 동작: 타임아웃/비정상 응답/파싱 실패 시 None을 반환
-    갱신일: 2026-02-22
+    설명: 공인 IP의 대략적인 위치를 ipwho.is에서 조회
+    처리 규칙: 200이 아니거나 success가 false면 None
+    실패 동작: 연결과 해석 오류는 주소 없이 종류만 기록하고 그대로 전파
+    갱신일: 2026-12-25
     """
     timeoutMs = getIpGeoTimeoutMs()
     timeoutSec = max(0.1, timeoutMs / 1000.0)
@@ -291,14 +261,14 @@ async def getIpGeoFromRemote(ipValue: str, requestId: Optional[str] = None) -> O
 
 
 class IpGeoLookup:
-    """Own an app's expiring telemetry cache and remote work on its event loop."""
+    """설명: 앱 하나의 위치 캐시와 진행 중인 조회. 같은 이벤트 루프에서만 쓴다. 갱신일: 2026-12-25"""
 
     def __init__(self) -> None:
         self.cache: dict[str, IpGeoCacheEntry] = {}
         self.inFlight: dict[str, asyncio.Task[tuple[str, str]]] = {}
 
     def sweepCache(self, nowMs: int, maxEntries: int) -> None:
-        """Expire stale entries and evict earliest expiry first, breaking ties by IP."""
+        """설명: 만료 항목을 지우고, 그래도 상한을 넘으면 먼저 만료될 항목부터 제거. 갱신일: 2026-12-25"""
         expiredKeys = [key for key, entry in self.cache.items() if entry.expiresAtMs <= nowMs]
         for key in expiredKeys:
             del self.cache[key]
@@ -309,7 +279,7 @@ class IpGeoLookup:
                 del self.cache[key]
 
     async def close(self) -> None:
-        """Cancel shielded lookups left after access log tasks drain and release cached IPs."""
+        """설명: 남은 조회를 취소하고 캐시를 비움. 접근 로그 작업이 모두 끝난 뒤에 부른다. 갱신일: 2026-12-25"""
         taskList = tuple(self.inFlight.values())
         for task in taskList:
             task.cancel()
@@ -319,7 +289,7 @@ class IpGeoLookup:
         self.cache.clear()
 
     async def fetchAndCache(self, ipValue: str, requestId: str | None, maxEntries: int) -> tuple[str, str]:
-        """Publish successful remote results before releasing the single-flight slot."""
+        """설명: 위치를 조회해 캐시에 넣고 진행 중 표시를 해제. 실패는 로그만 남기고 PUBLIC_IP로 본다. 갱신일: 2026-12-25"""
         try:
             geoJson = await getIpGeoFromRemote(ipValue, requestId=requestId)
             if not geoJson:
@@ -341,7 +311,12 @@ class IpGeoLookup:
             del self.inFlight[ipValue]
 
     async def resolveIpLocation(self, clientIp: str | None, requestId: str | None = None) -> tuple[str | None, str | None]:
-        """Classify local IPs directly and coalesce concurrent misses for the same public IP."""
+        """
+        설명: 접근 로그에 남길 위치와 판별 근거
+        처리 규칙: 사설 주소는 바로 분류하고, 같은 공인 IP의 동시 조회는 하나로 합친다
+        반환값: 주소가 없으면 두 값 모두 None
+        갱신일: 2026-12-25
+        """
         ipValue = normalizeIp(clientIp)
         if not ipValue:
             return (None, None)
@@ -376,11 +351,10 @@ async def writeUserAccessLog(
     clientIp: Optional[str],
 ) -> None:
     """
-    설명: 인증 사용자 접근 로그를 T_USER_LOG에 저장
-    처리 규칙: 기본 접근 로그를 먼저 저장하고, 위치 정보는 성공한 기본 행에 best-effort로 보강
-    실패 동작: INSERT/위치 보강 실패는 warning 로그만 남기고 요청 흐름에는 예외를 전파하지 않음
-    부작용: T_USER_LOG 테이블에 접근 로그 레코드를 적재
-    갱신일: 2026-02-22
+    설명: 인증 사용자의 접근 로그를 T_USER_LOG에 먼저 저장하고, 성공한 행에만 IP 위치를 보강
+    처리 규칙: PostgreSQL이 저장할 수 없는 경로의 NUL은 %00으로 되돌려 기록을 잃지 않는다
+    실패 동작: 저장과 보강 실패는 경고 로그만 남기고 요청에는 전파하지 않는다
+    갱신일: 2026-12-25
     """
     userId = (username or "").strip()
     if not userId:
@@ -395,7 +369,7 @@ async def writeUserAccessLog(
         "userId": userId,
         "reqId": (requestId or "").strip() or None,
         "reqMethodCd": (method or "").strip() or "UNKNOWN",
-        "reqPathTxt": (path or "").strip() or "/",
+        "reqPathTxt": (path or "").replace("\x00", "%00").strip() or "/",
         "resCd": int(statusCode),
         "latencyMsCnt": max(0, int(latencyMs)),
         "sqlCnt": max(0, int(sqlCount)),

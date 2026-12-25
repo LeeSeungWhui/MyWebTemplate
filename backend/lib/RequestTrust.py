@@ -1,4 +1,9 @@
-"""Validate signed internal hops before trusting forwarded client identity."""
+"""
+파일명: backend/lib/RequestTrust.py
+작성자: LSH
+갱신일: 2026-12-25
+설명: 내부 Hop 서명 검증과 신뢰할 수 있는 클라이언트 주소 판정
+"""
 
 import base64
 import hashlib
@@ -29,7 +34,7 @@ B64URL_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 
 @dataclass(frozen=True)
 class RequestHop:
-    """A verified signature whose nonce still has to be consumed."""
+    """설명: 서명 검증을 마쳤지만 nonce는 아직 소비하지 않은 내부 Hop. 갱신일: 2026-12-25"""
 
     clientIp: str
     keyId: str
@@ -38,7 +43,7 @@ class RequestHop:
 
 
 def canonicalIp(value: str | None) -> str | None:
-    """Return IPv4 or RFC 5952 IPv6, with mapped IPv4 unwrapped."""
+    """설명: 주소를 IPv4나 RFC 5952 IPv6 표기 하나로 통일. IPv4로 매핑된 IPv6는 IPv4로 바꾸고, 주소가 아니면 None. 갱신일: 2026-12-25"""
     if not value or "%" in value:
         return None
     try:
@@ -49,22 +54,27 @@ def canonicalIp(value: str | None) -> str | None:
 
 
 def peerIp(request: Request) -> str | None:
-    """Read the transport peer, never an application header."""
+    """설명: 실제 연결 상대의 주소. 요청 헤더는 보지 않는다. 갱신일: 2026-12-25"""
     return canonicalIp(request.client.host if request.client else None)
 
 
 def hasReservedHopHeaders(request: Request) -> bool:
-    """Select the strict signature path for any header in the reserved namespace."""
+    """설명: 내부 Hop 전용 헤더가 하나라도 있는지 확인. 있으면 서명 검증을 건너뛸 수 없다. 갱신일: 2026-12-25"""
     return any(name.lower().startswith(b"x-myweb-") for name, _ in request.scope["headers"])
 
 
 def isTrustedProxyRequest(request: Request) -> bool:
-    """Trust ordinary forwarding only from an explicitly enabled loopback proxy."""
+    """설명: 전달 헤더를 믿어도 되는 요청인지 확인. 명시적으로 허용한 루프백 프록시만 해당. 갱신일: 2026-12-25"""
     return os.getenv("MYWEB_TRUST_LOOPBACK_PROXY") == "1" and peerIp(request) in LOOPBACK_PEERS
 
 
 def getTrustedForwardedIp(request: Request) -> str | None:
-    """Prefer one valid X-Real-IP; otherwise select the rightmost non-loopback XFF entry."""
+    """
+    설명: 신뢰 프록시가 전달한 클라이언트 주소
+    처리 규칙: X-Real-IP 하나를 우선하고, 없으면 X-Forwarded-For에서 루프백이 아닌 가장 오른쪽 주소
+    반환값: 신뢰할 수 없는 연결이거나 형식이 깨졌으면 None
+    갱신일: 2026-12-25
+    """
     trustedProxy = isTrustedProxyRequest(request)
     if hasReservedHopHeaders(request) or not trustedProxy:
         return None
@@ -81,18 +91,18 @@ def getTrustedForwardedIp(request: Request) -> str | None:
 
 
 def canonicalHop(aud: str, method: str, target: str, clientIp: str, requestId: str, ts: int, nonce: str) -> str:
-    """Build the interoperable v1 UTF-8 signature input."""
+    """설명: BFF와 똑같이 만드는 Hop v1 서명 원문. 바꾸면 계약 벡터와 BFF도 함께 고친다. 갱신일: 2026-12-25"""
     return "\n".join(("v1", aud, method.upper(), target, clientIp, requestId, str(ts), nonce))
 
 
 def hopSignature(key: bytes, canonical: str) -> str:
-    """Encode the SHA-256 HMAC in unpadded base64url."""
+    """설명: HMAC-SHA256을 패딩 없는 base64url로 인코딩. 갱신일: 2026-12-25"""
     mac = hmac.digest(key, canonical.encode("utf-8"), hashlib.sha256)
     return base64.urlsafe_b64encode(mac).decode("ascii").rstrip("=")
 
 
 def decodeHopKey(value: object) -> bytes | None:
-    """Accept only canonical unpadded base64url secrets with 256 bits or more."""
+    """설명: 패딩 없는 표준 base64url로 적은 32바이트 이상의 비밀 키를 해석. 그 밖에는 None. 갱신일: 2026-12-25"""
     if not isinstance(value, str) or not B64URL_PATTERN.fullmatch(value):
         return None
     try:
@@ -105,6 +115,7 @@ def decodeHopKey(value: object) -> bytes | None:
 
 
 def _parseHopKeySet(rawKeys: str) -> dict[str, object] | None:
+    """설명: 키셋 JSON을 해석. JSON 객체가 아니면 None. 갱신일: 2026-12-25"""
     try:
         keys = json.loads(rawKeys)
     except (ValueError, RecursionError):
@@ -114,6 +125,7 @@ def _parseHopKeySet(rawKeys: str) -> dict[str, object] | None:
 
 @lru_cache(maxsize=1)
 def _validatedHopKeyring(activeKid: str, rawKeys: str | None, singleKey: str | None) -> Mapping[str, bytes]:
+    """설명: 활성 키를 포함한 모든 키를 검사하고 정상 결과를 재사용. 문제가 있으면 RuntimeStateConfigurationError. 갱신일: 2026-12-25"""
     if not KID_PATTERN.fullmatch(activeKid):
         raise RuntimeStateConfigurationError("invalid MYWEB_INTERNAL_HOP_KID")
     entries = {activeKid: singleKey} if rawKeys is None else _parseHopKeySet(rawKeys)
@@ -129,7 +141,7 @@ def _validatedHopKeyring(activeKid: str, rawKeys: str | None, singleKey: str | N
 
 
 def requireHopKeyring() -> Mapping[str, bytes]:
-    """Require the active BFF signing key and validate every accepted keyring entry."""
+    """설명: 환경변수의 Hop 키를 모두 검사해 반환. 키셋이 있으면 단일 키보다 우선. 갱신일: 2026-12-25"""
     rawKeys = os.getenv("MYWEB_INTERNAL_HOP_KEYS_JSON")
     return _validatedHopKeyring(
         os.getenv("MYWEB_INTERNAL_HOP_KID", ""), rawKeys,
@@ -138,6 +150,7 @@ def requireHopKeyring() -> Mapping[str, bytes]:
 
 
 def _keyForKid(kid: str) -> bytes | None:
+    """설명: kid에 맞는 키 하나. 전체 검사를 거치지 않은 키셋에서 읽으므로 없거나 잘못되면 None. 갱신일: 2026-12-25"""
     rawKeys = os.getenv("MYWEB_INTERNAL_HOP_KEYS_JSON")
     if rawKeys is not None:
         keys = _parseHopKeySet(rawKeys)
@@ -148,6 +161,11 @@ def _keyForKid(kid: str) -> bytes | None:
 
 
 def _readSignedHop(request: Request, aud: str, nowDt: datetime, keyring: Mapping[str, bytes] | None) -> RequestHop | None:
+    """
+    설명: 루프백 연결, 헤더 형식, 허용 시각, 서명을 차례로 확인
+    반환값: 하나라도 맞지 않으면 이유 없이 None
+    갱신일: 2026-12-25
+    """
     if peerIp(request) not in LOOPBACK_PEERS:
         return None
     fields = [request.headers.getlist(name) for name in (*HOP_HEADERS, "x-request-id")]

@@ -1,4 +1,9 @@
-"""Atomic PostgreSQL authentication rate limits shared by all API workers."""
+"""
+파일명: backend/lib/RateLimit.py
+작성자: LSH
+갱신일: 2026-12-25
+설명: 모든 API 워커가 함께 쓰는 PostgreSQL 인증 요청 한도
+"""
 
 import hashlib
 import hmac
@@ -23,7 +28,7 @@ NAMESPACE_PATTERN = re.compile(r"[a-z0-9][a-z0-9._-]{0,47}")
 
 
 def parseRateLimitLimit(defaultValue: int = 5) -> int:
-    """Read the per-minute authentication limit from the established setting."""
+    """설명: AUTH_RATE_LIMIT로 정한 허용 횟수. 잘못된 값은 defaultValue. 갱신일: 2026-12-25"""
     try:
         value = int(os.getenv("AUTH_RATE_LIMIT", str(defaultValue)))
     except ValueError:
@@ -32,6 +37,7 @@ def parseRateLimitLimit(defaultValue: int = 5) -> int:
 
 
 def _keys(request: Request, username: str | None, namespace: str, secret: bytes) -> list[str]:
+    """설명: IP와 계정을 원문 대신 저장할 HMAC 버킷 이름으로 변환. 행을 항상 같은 순서로 잠그도록 정렬한다. 갱신일: 2026-12-25"""
     if not NAMESPACE_PATTERN.fullmatch(namespace):
         raise ValueError("invalid rate-limit namespace")
     clientIp = getattr(request.state, "trustedClientIp", None) or getTrustedForwardedIp(request) or peerIp(request) or "unknown"

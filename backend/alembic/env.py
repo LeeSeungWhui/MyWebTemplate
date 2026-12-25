@@ -1,4 +1,4 @@
-"""Alembic runner: only guarded, explicitly configured database targets."""
+"""Alembic 실행기: 보호 정책을 통과한 명시 설정 DB 대상에만 마이그레이션을 적용한다."""
 
 import asyncio
 import os
@@ -16,7 +16,7 @@ from lib.Logger import configureLogger
 
 
 def migrationTarget() -> tuple[URL, str | None]:
-    """Resolve the guarded migration URL and any accompanying app role for ACLs."""
+    """보호 정책을 통과한 마이그레이션 URL과 ACL 회수용 앱 역할을 해석한다."""
     config = context.config
     rawUrl = config.attributes.get("database_url") or config.get_main_option(
         "sqlalchemy.url"
@@ -48,7 +48,7 @@ def migrationTarget() -> tuple[URL, str | None]:
 
 
 def versionHooks(appRole: str | None):
-    """Revoke inherited default grants only on actual revision application."""
+    """실제 리비전 적용 시에만 alembic_version 테이블의 기본 권한을 회수한다."""
     if appRole is None:
         return ()
     revoke = DDL(f"REVOKE ALL ON TABLE public.alembic_version FROM PUBLIC, {appRole}")
@@ -60,7 +60,7 @@ def versionHooks(appRole: str | None):
 
 
 def migrate(connection: Connection, appRole: str | None) -> None:
-    """Run versioned DDL and drift checks on the guarded connection."""
+    """보호된 연결에서 버전 관리 DDL과 메타데이터 드리프트 검사를 실행한다."""
     context.configure(
         connection=connection,
         target_metadata=metadata,
@@ -72,7 +72,7 @@ def migrate(connection: Connection, appRole: str | None) -> None:
 
 
 async def migrateOnline(url: URL, appRole: str | None) -> None:
-    """Avoid retaining any migration-role connections beyond the command."""
+    """마이그레이션 역할 연결을 명령 종료 이후 남기지 않고 비동기 마이그레이션을 실행한다."""
     engine = create_async_engine(url, poolclass=NullPool, hide_parameters=True)
     try:
         async with engine.connect() as connection:

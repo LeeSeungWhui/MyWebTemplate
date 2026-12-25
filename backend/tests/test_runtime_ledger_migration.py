@@ -27,7 +27,7 @@ def toEpochMs(value: datetime) -> int:
     return (value - datetime.fromtimestamp(0, timezone.utc)) // timedelta(milliseconds=1)
 
 
-def test_upgrade_keeps_instants_and_still_rejects_revoked_refresh_tokens(monkeypatch):
+def testUpgradeKeepsInstantsAndStillRejectsRevokedRefreshTokens(monkeypatch):
     config = getConfig()
     AuthConfig.initConfig(
         secretKey=config["AUTH"]["secret_key"], accessExpireMinutes=60, refreshExpireMinutes=7 * 24 * 60,
@@ -143,7 +143,7 @@ def test_upgrade_keeps_instants_and_still_rejects_revoked_refresh_tokens(monkeyp
     asyncio.run(verify())
 
 
-def test_runtime_ledger_revision_refuses_downgrade():
+def testRuntimeLedgerRevisionRefusesDowngrade():
     script = SCRIPTS.get_revision("0005_runtime_ledgers")
     assert script is not None and script.down_revision == "0004_drop_demo_tables"
     with pytest.raises(NotImplementedError, match="pg_dump"):

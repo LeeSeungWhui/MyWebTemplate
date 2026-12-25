@@ -1,4 +1,9 @@
-"""Reset public and restore the app's ACLs on an explicitly approved test database."""
+"""
+파일명: backend/db/reset_test_schema.py
+작성자: LSH
+갱신일: 2026-12-25
+설명: 명시적으로 승인한 테스트 DB의 public 스키마를 비우고 앱 역할 권한을 복구
+"""
 
 import asyncio
 import os
@@ -17,11 +22,16 @@ LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
 class ResetRefused(RuntimeError):
-    """A reset precondition failed; its message contains no configuration values."""
+    """설명: 초기화 전제 조건 위반. 문구에 설정값을 담지 않는다. 갱신일: 2026-12-25"""
 
 
 def resetTarget() -> tuple[URL, str, str]:
-    """Validate both roles and the effective target before creating an engine."""
+    """
+    설명: 엔진을 만들기 전에 접속 대상과 두 역할을 검사
+    실패 동작: 승인 변수, 전용 설정, _test 이름, 루프백, 역할 분리 중 하나라도 어긋나면 ResetRefused
+    반환값: 마이그레이터 URL, 마이그레이터 역할, 앱 역할
+    갱신일: 2026-12-25
+    """
     if os.getenv(APPROVAL_ENV) != "1":
         raise ResetRefused(f"{APPROVAL_ENV}=1 is required.")
     configPath = os.getenv("BACKEND_CONFIG")
@@ -65,7 +75,11 @@ def resetTarget() -> tuple[URL, str, str]:
 
 
 async def resetTestSchema() -> None:
-    """Verify the connected identity and atomically recreate public with test-role grants."""
+    """
+    설명: 접속한 DB와 역할을 다시 확인한 뒤 public 스키마를 한 트랜잭션에서 지우고 새로 만듦
+    부작용: 테스트 DB의 모든 테이블이 사라지고, 앱 역할은 이후 테이블의 DML 권한만 얻는다
+    갱신일: 2026-12-25
+    """
     url, migratorRole, appRole = resetTarget()
     engine = create_async_engine(
         url, poolclass=NullPool, hide_parameters=True, connect_args={"timeout": 5}
@@ -73,7 +87,7 @@ async def resetTestSchema() -> None:
     try:
         async with engine.begin() as connection:
             result = await connection.exec_driver_sql(
-                "SELECT CURRENT_DATABASE() AS database, CURRENT_USER AS role"
+                "SELECT CURRENT_CATALOG AS database, CURRENT_USER AS role"
             )
             identity = result.mappings().one()
             database, role = identity["database"], identity["role"]
@@ -102,7 +116,12 @@ async def resetTestSchema() -> None:
 
 
 def main() -> int:
-    """Report only safe diagnostics: driver and INI errors may contain secrets."""
+    """
+    설명: 명령행 진입점. 승인된 테스트 DB만 초기화
+    실패 동작: 드라이버와 INI 오류에는 비밀값이 있을 수 있어 종류만 출력
+    반환값: 성공은 0, 거부와 실패는 1
+    갱신일: 2026-12-25
+    """
     configureLogger()
     try:
         asyncio.run(resetTestSchema())

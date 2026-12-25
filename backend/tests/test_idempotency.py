@@ -10,21 +10,21 @@ from lib.Idempotency import buildIdempotencyPayloadDigest, normalizeIdempotencyK
 from lib.ServiceError import ServiceError
 
 
-def test_key_validation():
+def testKeyValidation():
     assert normalizeIdempotencyKey(None) is None
     assert normalizeIdempotencyKey("  idem-key:1234  ") == "idem-key:1234"
     with pytest.raises(ServiceError, match="IDEMPOTENCY_422_INVALID_INPUT"):
         normalizeIdempotencyKey("short")
 
 
-def test_digest_compares_normalized_payload_and_scope():
+def testDigestComparesNormalizedPayloadAndScope():
     left = buildIdempotencyPayloadDigest("scopeA", {"b": 2, "a": 1})
     assert left == buildIdempotencyPayloadDigest("scopeA", {"a": 1, "b": 2})
     assert left != buildIdempotencyPayloadDigest("scopeB", {"a": 1, "b": 2})
 
 
 @pytest.mark.backend_integration
-def test_postgres_concurrent_signup_replays_one_committed_write(monkeypatch):
+def testPostgresConcurrentSignupReplaysOneCommittedWrite(monkeypatch):
     from server import app
     from service import AuthService
 
@@ -72,7 +72,7 @@ def test_postgres_concurrent_signup_replays_one_committed_write(monkeypatch):
 
 
 @pytest.mark.backend_integration
-def test_postgres_journal_completion_failure_rolls_back_signup(monkeypatch):
+def testPostgresJournalCompletionFailureRollsBackSignup(monkeypatch):
     from server import app
     from service import AuthService
 
@@ -92,7 +92,7 @@ def test_postgres_journal_completion_failure_rolls_back_signup(monkeypatch):
                 patch.setattr(manager, "executeQuery", failCompletion)
                 with pytest.raises(ServiceError, match="DB_503_NOT_READY"):
                     await AuthService.signup(payload, "journal-rollback")
-            assert await manager.fetchOneQuery("auth.userByUsername", {"u": payload["emailTxt"]}) is None
+            assert await manager.fetchOneQuery("auth.userByUsername", {"userId": payload["emailTxt"]}) is None
             assert await manager.fetchOne("SELECT COUNT(*) AS count FROM T_REQUEST_IDEMPOTENCY") == {"count": 0}
             assert (await AuthService.signup(payload, "journal-rollback"))["userId"] == payload["emailTxt"]
 
@@ -100,7 +100,7 @@ def test_postgres_journal_completion_failure_rolls_back_signup(monkeypatch):
 
 
 @pytest.mark.backend_integration
-def test_postgres_task_write_commits_all_or_nothing(monkeypatch):
+def testPostgresTaskWriteCommitsAllOrNothing(monkeypatch):
     from lib.Auth import createAccessToken
     from server import app
     from service import TaskService

@@ -27,7 +27,7 @@ SYNTHETIC_PASSWORD = "synthetic-test-password"
     pytest.param("한" * 10, "postgresql", "MYWEB_STATE_TAG_SECRET", id="short-utf8-key"),
     pytest.param("한" * 10 + "ab", "sqlite", "Unsupported database target type", id="non-postgres"),
 ))
-def test_production_startup_rejects_invalid_runtime_state_before_connection(monkeypatch, secret, dbType, reason):
+def testProductionStartupRejectsInvalidRuntimeStateBeforeConnection(monkeypatch, secret, dbType, reason):
     import server
     from lib.RuntimeState import RuntimeStateConfigurationError
 
@@ -46,7 +46,7 @@ def test_production_startup_rejects_invalid_runtime_state_before_connection(monk
 
 
 @pytest.mark.backend_integration
-def test_missing_state_key_distinguishes_readyz_and_auth_from_database_failure(monkeypatch, caplog):
+def testMissingStateKeyDistinguishesReadyzAndAuthFromDatabaseFailure(monkeypatch, caplog):
     from server import app
 
     async def verify():
@@ -82,7 +82,7 @@ def test_missing_state_key_distinguishes_readyz_and_auth_from_database_failure(m
 
 
 @pytest.mark.parametrize("damagedHash", DAMAGED_ARGON2)
-def test_pwdlib_invalid_argon2_returns_false_without_logging_input(damagedHash, caplog):
+def testPwdlibInvalidArgon2ReturnsFalseWithoutLoggingInput(damagedHash, caplog):
     assert asyncio.run(verifyPassword(SYNTHETIC_PASSWORD, damagedHash)) is False
     assert any("password hash verification failed:" in message for message in caplog.messages)
     leaked = damagedHash in caplog.text or SYNTHETIC_PASSWORD in caplog.text
@@ -91,7 +91,7 @@ def test_pwdlib_invalid_argon2_returns_false_without_logging_input(damagedHash, 
 
 @pytest.mark.backend_integration
 @pytest.mark.parametrize("damagedHash", DAMAGED_ARGON2)
-def test_login_keeps_failed_reservation_on_invalid_argon2(monkeypatch, damagedHash):
+def testLoginKeepsFailedReservationOnInvalidArgon2(monkeypatch, damagedHash):
     from server import app
 
     async def verify():

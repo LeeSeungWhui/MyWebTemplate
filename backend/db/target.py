@@ -45,7 +45,7 @@ def explicitDatabaseUrl(rawUrl: str | URL) -> URL:
 
 
 def quotePostgresqlRole(role: str | None) -> str:
-    """Validate a PostgreSQL role before interpolating it as a quoted DDL identifier."""
+    """설명: DDL에 넣을 역할 이름을 검사해 큰따옴표로 감쌈. 영문자·숫자·밑줄 63자를 벗어나면 ValueError. 갱신일: 2026-12-25"""
     if (
         not role
         or len(role) > 63

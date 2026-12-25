@@ -149,7 +149,7 @@ def testResetRechecksConnectedIdentityBeforeIssuingDdl(
     )
     with pytest.raises(reset.ResetRefused, match="Connected database or role"):
         asyncio.run(reset.resetTestSchema())
-    assert issued == ["SELECT CURRENT_DATABASE() AS database, CURRENT_USER AS role"]
+    assert issued == ["SELECT CURRENT_CATALOG AS database, CURRENT_USER AS role"]
     assert disposed == [True]
 
 
@@ -180,7 +180,7 @@ def testResetExecutesSixOrderedStatementsWithQuotedRoles(resetConfig, monkeypatc
 
     assert events == [
         "begin",
-        "SELECT CURRENT_DATABASE() AS database, CURRENT_USER AS role",
+        "SELECT CURRENT_CATALOG AS database, CURRENT_USER AS role",
         "DROP SCHEMA public CASCADE",
         'CREATE SCHEMA public AUTHORIZATION "FixtureMigrator"',
         "REVOKE ALL ON SCHEMA public FROM PUBLIC",

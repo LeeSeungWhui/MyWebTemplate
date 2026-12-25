@@ -49,9 +49,9 @@ def readCurrentDt() -> datetime:
 
 def auditLog(event: str, username: str | None, success: bool, meta: dict[str, Any] | None = None) -> None:
     """
-    설명: 로그인/리프레시/로그아웃 등 인증 이벤트 감사 로그 기록
-    부작용: 구조화된 JSON 로그를 남기며, 로깅 실패는 인증 흐름을 차단하지 않는
-    갱신일: 2025-12-03
+    설명: 로그인·갱신·로그아웃 같은 인증 이벤트를 JSON 감사 로그로 기록
+    처리 규칙: 계정 식별자는 마스킹하고, 기록에 실패해도 인증 흐름을 막지 않는다
+    갱신일: 2026-12-25
     """
     try:
         maskedUsername = maskUserIdentifierForLog(username)
@@ -67,8 +67,6 @@ def auditLog(event: str, username: str | None, success: bool, meta: dict[str, An
             auditEntry.update(meta)
         logger.info(json.dumps(auditEntry, ensure_ascii=False))
     except Exception:
-
-        # 로깅 실패가 인증 흐름을 막지 않도록 방어
         try:
             logger.info("auth_audit_fallback %s %s %s %s", event, maskUserIdentifierForLog(username), success, meta)
         except Exception:
@@ -98,11 +96,7 @@ def normalizeLoginUsername(rawValue: Any) -> str | None:
 
 
 async def me(user):
-    """
-    설명: 인증 컨텍스트 사용자 객체를 API 응답용 최소 payload로 매핑하 로직
-    반환값: username 필드를 포함한 사용자 식별 payload dict
-    갱신일: 2026-02-25
-    """
+    """설명: 인증된 사용자의 식별자만 담은 공개 결과. 갱신일: 2026-12-25"""
     return {"username": user.username}
 
 
@@ -119,6 +113,7 @@ async def login(credentials: dict) -> dict:
 
 
 def hashPasswordResetToken(rawToken: str) -> str:
+    """설명: 원문 대신 저장할 재설정 토큰의 SHA-256. 갱신일: 2026-12-25"""
     return hashlib.sha256(rawToken.encode("utf-8")).hexdigest()
 
 
@@ -129,6 +124,11 @@ async def createPasswordResetTokenInTransaction(
     insertDt: datetime,
     expireDt: datetime,
 ) -> str | None:
+    """
+    설명: 사용자 행을 잠그고 남은 토큰을 무효로 바꾼 뒤 새 토큰의 해시를 저장
+    반환값: 메일을 받을 주소. 계정이 없으면 아무것도 쓰지 않고 None
+    갱신일: 2026-12-25
+    """
     db = DB.requireManager()
     user = await db.fetchOneQuery("auth.userForPasswordReset", {"email": email})
     if not user:
@@ -151,10 +151,16 @@ async def createPasswordResetTokenInTransaction(
 
 
 def deliverPasswordResetMail(recipient: str, rawToken: str) -> bool:
+    """설명: 재설정 메일을 발송. 메일이 꺼져 있으면 보내지 않고 False. 갱신일: 2026-12-25"""
     return PasswordResetMail.sendPasswordReset(recipient, rawToken)
 
 
 async def processPasswordResetRequest(email: str) -> None:
+    """
+    설명: 응답을 보낸 뒤 토큰을 저장하고, 커밋이 끝나면 별도 스레드에서 메일을 발송
+    실패 동작: 모든 예외를 로그로만 남긴다. 계정 존재와 발송 결과는 요청자에게 드러나지 않는다
+    갱신일: 2026-12-25
+    """
     rawToken = secrets.token_urlsafe(32)
     tokenHashId = hashPasswordResetToken(rawToken)
     nowDt = readCurrentDt()
@@ -236,8 +242,10 @@ async def changePasswordInTransaction(
     useDt: datetime,
 ) -> bool:
     """
-    설명: 현재 사용자 row를 잠근 뒤 비밀번호 검증, hash/auth-version 갱신, reset token 대체를 원자 처리
-    반환값: 현재 비밀번호가 일치해 변경되면 True, 사용자/비밀번호 불일치면 False
+    설명: 사용자 행을 잠그고 현재 비밀번호를 확인한 뒤 해시와 인증 버전을 갱신
+    부작용: 남은 재설정 토큰을 무효로 바꾸고 Web 세션을 모두 폐기
+    반환값: 계정이 없거나 현재 비밀번호가 다르면 아무것도 쓰지 않고 False
+    갱신일: 2026-12-25
     """
     db = DB.requireManager()
     lockedUser = await db.fetchOneQuery(
@@ -294,6 +302,12 @@ async def changePassword(userId: str | None, payload: dict) -> dict:
 
 @transaction()
 async def completePasswordResetInTransaction(tokenHashId: str, newPassword: str, nowDt: datetime) -> bool:
+    """
+    설명: 사용자 행을 잠근 뒤 토큰을 한 번만 소비하고 해시와 인증 버전을 갱신
+    부작용: 이 계정의 Web 세션을 모두 폐기
+    반환값: 만료됐거나 이미 쓴 토큰이면 아무것도 쓰지 않고 False
+    갱신일: 2026-12-25
+    """
     db = DB.requireManager()
     owner = await db.fetchOneQuery(
         "auth.passwordResetTokenOwner",
@@ -359,7 +373,7 @@ def isValidEmail(value: str) -> bool:
 
 
 def isDuplicateUserConstraintError(error: Exception) -> bool:
-    """Recognize an insert conflict without depending on the database locale."""
+    """설명: 저장 실패가 이미 있는 계정과의 UNIQUE 충돌인지 판별. 갱신일: 2026-12-25"""
     return DB.isUniqueViolationError(error)
 
 
@@ -408,7 +422,7 @@ async def signupInTransaction(userNm: str, emailTxt: str, password: str) -> dict
     """
     db = DB.requireManager()
 
-    exists = await db.fetchOneQuery("auth.userByUsername", {"u": emailTxt})
+    exists = await db.fetchOneQuery("auth.userByUsername", {"userId": emailTxt})
     if exists:
         raise ServiceError("AUTH_409_USER_EXISTS")
 
@@ -428,7 +442,7 @@ async def signupInTransaction(userNm: str, emailTxt: str, password: str) -> dict
         if isDuplicateUserConstraintError(insertError):
             raise ServiceError("AUTH_409_USER_EXISTS") from insertError
         raise
-    created = await db.fetchOneQuery("auth.userByUsername", {"u": emailTxt})
+    created = await db.fetchOneQuery("auth.userByUsername", {"userId": emailTxt})
     if not created:
         raise RuntimeError("inserted user row was not found")
     return {"userId": created["userId"], "userNm": created["userNm"]}
@@ -437,10 +451,10 @@ async def signupInTransaction(userNm: str, emailTxt: str, password: str) -> dict
 @transaction()
 async def ensureSeedUser(payload: dict) -> dict:
     """
-    설명: 명시적으로 실행되는 데모/샘플 사용자 시드 upsert 수행
-    반환값: action/userId/userNm/roleCd를 포함한 시드 결과 dict
-    실패 동작: 입력 오류와 DB 미준비를 ServiceError로 반환
-    갱신일: 2026-04-08
+    설명: 시드 스크립트가 직접 실행할 때만 데모 계정을 추가하거나 갱신
+    실패 동작: 입력 오류는 AUTH_422_INVALID_INPUT, DB 미준비는 DB_503_NOT_READY
+    반환값: 추가·갱신 여부를 알리는 action과 계정 정보. 비밀번호 해시는 담지 않는다
+    갱신일: 2026-12-25
     """
     rawName = payload.get("userNm")
     rawEmail = payload.get("emailTxt")
@@ -467,7 +481,7 @@ async def ensureSeedUser(payload: dict) -> dict:
         "emailTxt": emailTxt,
         "roleCd": roleCd,
     }
-    existing = await db.fetchOneQuery("auth.userByUsername", {"u": emailTxt})
+    existing = await db.fetchOneQuery("auth.userByUsername", {"userId": emailTxt})
     if existing:
         await db.executeQuery("auth.updateUserSeed", userParams)
         action = "updated"
@@ -566,7 +580,7 @@ async def authenticateUser(credentials: dict) -> tuple[str, int]:
     """
     username = normalizeLoginUsername(credentials["username"])
     try:
-        user = await DB.requireManager().fetchOneQuery("auth.userByUsername", {"u": username})
+        user = await DB.requireManager().fetchOneQuery("auth.userByUsername", {"userId": username})
     except ServiceError as error:
         auditLog("auth.login", username, False, {"reason": error.code.lower()})
         raise
@@ -592,9 +606,9 @@ def issueTokens(
     username: str, remember: bool = False, authVersion: int = 0, *, replay: RefreshReplay | None = None,
 ) -> dict:
     """
-    설명: 사용자/remember 조건을 반영한 Access/Refresh 토큰 페이로드 구성 로직
-    반환값: access/refresh 토큰 문자열과 만료 정보를 포함한 dict
-    갱신일: 2026-02-22
+    설명: 계정에 묶인 액세스·리프레시 토큰 쌍을 발급
+    처리 규칙: replay를 주면 처음 발급한 시각·수명·jti를 써서 같은 토큰을 다시 만든다
+    갱신일: 2026-12-25
     """
     claims = {
         "sub": username,

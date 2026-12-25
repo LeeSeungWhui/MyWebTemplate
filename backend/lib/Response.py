@@ -2,7 +2,7 @@
 파일명: backend/lib/Response.py
 작성자: LSH
 갱신일: 2026-12-25
-설명: 공통 응답 스키마/헬퍼. { status, message, result, code. , requestId }
+설명: 공통 응답 봉투 { status, message, result, code?, requestId? }와 OpenAPI 응답 정의
 """
 
 import re
@@ -21,12 +21,12 @@ UNSAFE_ERROR_MESSAGE_PATTERN = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff<>]|
 
 
 def isSafeErrorCode(code: object) -> bool:
-    """Accept only curated upper-snake error codes."""
+    """설명: 공개 오류 코드 형식인지 확인. 영문 대문자로 시작하는 대문자·숫자·밑줄만 허용. 갱신일: 2026-12-25"""
     return isinstance(code, str) and SAFE_ERROR_CODE_PATTERN.fullmatch(code) is not None
 
 
 def isSafeErrorMessage(message: object) -> bool:
-    """Accept bounded user-facing text without control characters, markup or internals."""
+    """설명: 사용자에게 보여도 되는 문구인지 확인. 제어 문자, 마크업, 내부 예외 표현이 있으면 False. 갱신일: 2026-12-25"""
     if not isinstance(message, str):
         return False
     value = message.strip(MESSAGE_WHITESPACE)
@@ -38,7 +38,7 @@ def isSafeErrorMessage(message: object) -> bool:
 
 
 def successResponse(result: Any = None, message: str = "success") -> Dict[str, Any]:
-    """Build the public success envelope."""
+    """설명: 공개 성공 봉투를 구성. 목록은 이름 있는 필드에 담아야 하며 list를 그대로 넘기면 TypeError. 갱신일: 2026-12-25"""
     if isinstance(result, list):
         raise TypeError("Use a named result field for lists")
     response = {
@@ -53,12 +53,7 @@ def successResponse(result: Any = None, message: str = "success") -> Dict[str, A
 
 
 def errorResponse(message: str = DEFAULT_ERROR_MESSAGE, result: Any = None, *, code: str) -> Dict[str, Any]:
-    """
-    설명: 표준 에러 응답 본문 생성. 안전한 오류 코드와 사용자용 메시지가 필수
-    처리 규칙: status=false 고정이며 현재 requestId를 함께 포함
-    반환값: API 에러 응답 규격(dict) 객체를 반환
-    갱신일: 2026-12-12
-    """
+    """설명: 공개 오류 봉투를 구성. 현재 요청 ID를 함께 담고, 안전하지 않은 코드와 문구는 ValueError. 갱신일: 2026-12-25"""
     if not isinstance(code, str):
         raise TypeError("code must be a string")
     if not code.strip():
@@ -83,7 +78,7 @@ def errorResponse(message: str = DEFAULT_ERROR_MESSAGE, result: Any = None, *, c
 
 
 def apiErrorResponses(*statuses: int) -> dict[int | str, dict[str, Any]]:
-    """Describe alternate HTTP responses without FastAPI's raw validation schema."""
+    """설명: OpenAPI에 표시할 오류 응답의 상태와 헤더. FastAPI 기본 검증 스키마는 넣지 않는다. 갱신일: 2026-12-25"""
     responses: dict[int | str, dict[str, Any]] = {}
     for status in statuses:
         headers = dict(NO_STORE_HEADERS)
@@ -96,7 +91,7 @@ def apiErrorResponses(*statuses: int) -> dict[int | str, dict[str, Any]]:
 
 
 def apiResponses(*errors: int, status: int = 200) -> dict[int | str, dict[str, Any]]:
-    """Document the status and headers of the JSON success response and its errors."""
+    """설명: OpenAPI에 표시할 JSON 성공 응답과 오류 응답의 상태·헤더. 갱신일: 2026-12-25"""
     return {
         status: {"headers": NO_STORE_HEADERS},
         **apiErrorResponses(*errors),

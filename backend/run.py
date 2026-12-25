@@ -1,8 +1,8 @@
 """
 파일명: backend/run.py
 작성자: LSH
-갱신일: 2026-02-24
-설명: 로컬 실행 엔트리. config.ini를 읽어 uvicorn 기동
+갱신일: 2026-12-25
+설명: 로컬 실행 진입점. config.ini의 [SERVER] 설정으로 uvicorn을 기동
 """
 
 import uvicorn
@@ -11,11 +11,7 @@ from lib.Config import getConfig
 
 
 def loadConfig():
-    """
-    설명: 실행 시점 설정(config.ini) 로딩
-    반환값: ConfigParser 인스턴스를 반환하며, 이후 uvicorn 포트/옵션 계산에 사용
-    갱신일: 2026-02-24
-    """
+    """설명: 실행 전에 config.ini를 읽음. 프로젝트 주소 참조까지 치환된 설정이다. 갱신일: 2026-12-25"""
     return getConfig()
 
 

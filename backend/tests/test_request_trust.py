@@ -16,7 +16,7 @@ VECTORS = Path(__file__).resolve().parents[2] / "docs/contracts/hop-signature-v1
 
 
 @pytest.mark.parametrize("vector", json.loads(VECTORS.read_text(encoding="utf-8"))["vectors"], ids=lambda v: v["name"])
-def test_shared_hop_signature_vectors(vector):
+def testSharedHopSignatureVectors(vector):
     value = vector["input"]
     assert resolveRequestId(value["requestId"]) == value["requestId"]
     ip = canonicalIp(value["clientIp"])
@@ -35,7 +35,7 @@ def request(peer, headers):
                     "query_string": b"", "headers": headers, "client": (peer, 1)})
 
 
-def test_forwarding_requires_enabled_loopback_and_prefers_valid_real_ip(monkeypatch):
+def testForwardingRequiresEnabledLoopbackAndPrefersValidRealIp(monkeypatch):
     headers = [(b"x-real-ip", b"::ffff:198.51.100.20"), (b"x-forwarded-for", b"192.0.2.101")]
     monkeypatch.delenv("MYWEB_TRUST_LOOPBACK_PROXY", raising=False)
     assert asyncio.run(resolveRequestClientIp(request("127.0.0.1", headers))) == "127.0.0.1"
@@ -49,7 +49,7 @@ def test_forwarding_requires_enabled_loopback_and_prefers_valid_real_ip(monkeypa
 
 
 @pytest.mark.parametrize("name", [b"x-myweb-client-ip", b"x-myweb-unknown"])
-def test_any_reserved_hop_header_requires_full_signature_even_on_trusted_proxy(monkeypatch, name):
+def testAnyReservedHopHeaderRequiresFullSignatureEvenOnTrustedProxy(monkeypatch, name):
     monkeypatch.setenv("MYWEB_TRUST_LOOPBACK_PROXY", "1")
     headers = [(name, b"192.0.2.7"), (b"x-real-ip", b"192.0.2.7")]
     with pytest.raises(ServiceError) as caught:
@@ -58,7 +58,7 @@ def test_any_reserved_hop_header_requires_full_signature_even_on_trusted_proxy(m
 
 
 @pytest.mark.parametrize(("offset", "accepted"), [(-31, False), (-30, True), (30, True), (31, False)])
-def test_hop_timestamp_allows_exactly_thirty_seconds_of_skew(monkeypatch, offset, accepted):
+def testHopTimestampAllowsExactlyThirtySecondsOfSkew(monkeypatch, offset, accepted):
     nowSec, key, nonce = 1_796_691_600, b"k" * 32, "0" * 32
     monkeypatch.setenv("MYWEB_INTERNAL_HOP_KEYS_JSON", json.dumps({"unit": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s"}))
     ip, requestId = "192.0.2.10", "123e4567-e89b-42d3-a456-426614174000"
@@ -77,7 +77,7 @@ def test_hop_timestamp_allows_exactly_thirty_seconds_of_skew(monkeypatch, offset
         verifyRequestHop(request("127.0.0.1", headers), aud="public-api", nowDt=nowDt)
 
 
-def test_canonical_v4_request_id_is_preserved_and_other_ids_replaced():
+def testCanonicalV4RequestIdIsPreservedAndOtherIdsReplaced():
     valid = "123e4567-e89b-42d3-a456-426614174000"
     assert resolveRequestId(valid) == valid
     for invalid in (valid.upper(), valid.replace("-4", "-7"), "not-a-uuid", None):

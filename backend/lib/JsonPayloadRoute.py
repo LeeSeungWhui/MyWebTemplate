@@ -23,7 +23,7 @@ UNSTORABLE_TEXT_PATTERN = re.compile("[\x00\ud800-\udfff]")
 
 
 class InvalidJsonBody(Exception):
-    """본문 입력 오류. 값을 담지 않으며 트랜잭션을 열기 전에만 던진다(이후에 던지면 422와 함께 커밋된다)."""
+    """설명: 본문 입력 오류. 어떤 값이 틀렸는지 담지 않으며 라우트가 도메인 422로 바꾼다. 갱신일: 2026-12-25"""
 
 
 def isJsonMediaType(value: str) -> bool:
@@ -134,7 +134,7 @@ def readOptional[T](payload: dict[str, Any], key: str, read: Callable[[object], 
 
 
 async def requireEmptyRequest(request: Request) -> None:
-    """Reject body framing or payload bytes without requiring a media type for empty POSTs."""
+    """설명: 빈 본문만 허용. 본문을 알리는 헤더나 실제 바이트가 있으면 415이며 Content-Length: 0은 허용. 갱신일: 2026-12-25"""
     if "transfer-encoding" in request.headers or request.headers.getlist("content-length") not in ([], ["0"]):
         raise HTTPException(status_code=415)
     async for chunk in request.stream():
@@ -143,7 +143,7 @@ async def requireEmptyRequest(request: Request) -> None:
 
 
 class JsonPayloadRoute(APIRoute):
-    """본문 입력 오류만 도메인 코드의 422로 바꾼다. URL 오류와 출력 오류는 건드리지 않는다."""
+    """설명: 본문 입력 오류만 bodyErrorCode의 422로 변환. URL 오류와 출력 오류는 건드리지 않는다. 갱신일: 2026-12-25"""
 
     bodyErrorCode = "VALID_422_REQUEST"
 

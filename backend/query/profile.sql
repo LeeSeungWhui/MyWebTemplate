@@ -18,9 +18,9 @@ UPDATE T_USER
      , UPDATE_DT = CURRENT_TIMESTAMP
  WHERE USER_ID = :userId
 RETURNING USER_ID AS "userId"
-     , USER_NM AS "userNm"
-     , EMAIL_TXT AS "emailTxt"
-     , ROLE_CD AS "roleCd"
-     , EMAIL_NOTIFY_YN AS "emailNotifyYn"
-     , SMS_NOTIFY_YN AS "smsNotifyYn"
-     , PUSH_NOTIFY_YN AS "pushNotifyYn";
+        , USER_NM AS "userNm"
+        , EMAIL_TXT AS "emailTxt"
+        , ROLE_CD AS "roleCd"
+        , EMAIL_NOTIFY_YN AS "emailNotifyYn"
+        , SMS_NOTIFY_YN AS "smsNotifyYn"
+        , PUSH_NOTIFY_YN AS "pushNotifyYn";

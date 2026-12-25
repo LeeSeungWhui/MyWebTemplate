@@ -489,6 +489,22 @@ def testRealProfileServicePreservesExactKeys(api, monkeypatch):
     assert db.executed == [("profile.updateMe", binds)]
 
 
+@pytest.mark.parametrize("changes", [{}, {"userNm": " A "}, {"userNm": "A" * 81}, {"userNm": 1, "smsNotifyYn": True}])
+def testInvalidProfileUpdateNeverOpensTransaction(monkeypatch, changes):
+    from service import ProfileService
+
+    class ClosedDb:
+        def transaction(self, isolation=None):
+            raise AssertionError("invalid input opened a transaction")
+
+        async def fetchOneQuery(self, query, binds=None):
+            raise AssertionError("invalid input reached the database")
+
+    _installServiceDb(monkeypatch, ClosedDb())
+    with pytest.raises(ServiceError, match="AUTH_422_INVALID_INPUT"):
+        asyncio.run(ProfileService.updateMyProfile(SimpleNamespace(username="fixture"), changes))
+
+
 @pytest.mark.parametrize("variant", ["missing", "extra", "null", "integer"])
 def testRealProfileServiceRejectsMalformedRows(api, monkeypatch, variant):
     from service import ProfileService

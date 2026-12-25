@@ -10,7 +10,7 @@ from lib.SqlLog import renderQueryForLog
 DATABASE_URL = "postgresql://ignored:ignored@127.0.0.1:5432/ignored"
 
 
-def test_raw_sql_rejects_mixed_bind_and_inline_literal_before_driver_call():
+def testRawSqlRejectsMixedBindAndInlineLiteralBeforeDriverCall():
     from lib.Database import DatabaseManager
 
     manager = DatabaseManager(DATABASE_URL)
@@ -29,7 +29,7 @@ def test_raw_sql_rejects_mixed_bind_and_inline_literal_before_driver_call():
     assert driverCalls == []
 
 
-def test_named_query_preserves_static_literal_execution_with_bind_values(monkeypatch):
+def testNamedQueryPreservesStaticLiteralExecutionWithBindValues(monkeypatch):
     from lib.Database import DatabaseManager
 
     manager = DatabaseManager(DATABASE_URL)
@@ -47,7 +47,7 @@ def test_named_query_preserves_static_literal_execution_with_bind_values(monkeyp
     assert driverCalls == [(query, {"tenant_id": 7})]
 
 
-def test_placeholder_extraction_ignores_quoted_text_and_sql_comments():
+def testPlaceholderExtractionIgnoresQuotedTextAndSqlComments():
     query = """
         SELECT ':single', ':escaped '' :still_fake', "column:identifier"
         FROM account
@@ -60,7 +60,7 @@ def test_placeholder_extraction_ignores_quoted_text_and_sql_comments():
     validateBindParameters(query, {"tenant_id": 7})
 
 
-def test_placeholder_extraction_ignores_dollar_and_escape_string_lookalikes():
+def testPlaceholderExtractionIgnoresDollarAndEscapeStringLookalikes():
     query = r"""
         SELECT $$:dollar_fake$$, $tag$:tagged_fake$tag$,
                E'escaped quote \':escape_fake', :actual
@@ -70,7 +70,7 @@ def test_placeholder_extraction_ignores_dollar_and_escape_string_lookalikes():
     validateBindParameters(query, {"actual": 1})
 
 
-def test_nested_block_comments_hide_placeholder_and_predicate_lookalikes():
+def testNestedBlockCommentsHidePlaceholderAndPredicateLookalikes():
     query = """
         SELECT * FROM account
         /* outer :outer_fake WHERE status = 'blocked'
@@ -84,7 +84,7 @@ def test_nested_block_comments_hide_placeholder_and_predicate_lookalikes():
     validateBindParameters(query, {"tenant_id": 1})
 
 
-def test_placeholder_extraction_does_not_concatenate_across_removed_segments():
+def testPlaceholderExtractionDoesNotConcatenateAcrossRemovedSegments():
     query = "SELECT :value/* separator */value_alias"
 
     assert extractPlaceholders(query) == {"value"}
@@ -121,7 +121,7 @@ def test_placeholder_extraction_does_not_concatenate_across_removed_segments():
         'SELECT * FROM account WHERE CAST(\'active\' AS "CustomType") = status',
     ),
 )
-def test_inline_literal_guard_covers_predicate_comparisons_in_like_and_between(query):
+def testInlineLiteralGuardCoversPredicateComparisonsInLikeAndBetween(query):
     placeholders = extractPlaceholders(query)
     values = {placeholder: 1 for placeholder in placeholders} or None
 
@@ -137,11 +137,11 @@ def test_inline_literal_guard_covers_predicate_comparisons_in_like_and_between(q
         "SELECT * FROM account WHERE tenant_id = :tenant_id ORDER BY created_at LIMIT 10 OFFSET 5",
     ),
 )
-def test_bind_only_predicate_accepts_static_pagination_clause_literals(query):
+def testBindOnlyPredicateAcceptsStaticPaginationClauseLiterals(query):
     validateBindParameters(query, {"tenant_id": 1})
 
 
-def test_on_conflict_is_not_treated_as_join_predicate_region():
+def testOnConflictIsNotTreatedAsJoinPredicateRegion():
     query = """
         INSERT INTO account(id, status)
         VALUES(:id, :status)
@@ -152,13 +152,13 @@ def test_on_conflict_is_not_treated_as_join_predicate_region():
     validateBindParameters(query, {"id": 1, "status": "active"})
 
 
-def test_bound_cast_with_nontrivial_target_remains_accepted():
+def testBoundCastWithNontrivialTargetRemainsAccepted():
     query = "SELECT * FROM account WHERE status = CAST(:status AS pg_catalog.text[])"
 
     validateBindParameters(query, {"status": "active"})
 
 
-def test_inline_literal_guard_ignores_comment_and_quoted_region_false_positives():
+def testInlineLiteralGuardIgnoresCommentAndQuotedRegionFalsePositives():
     query = """
         SELECT "WHERE hidden = 'quoted'" FROM account
         WHERE tenant_id = :tenant_id
@@ -170,7 +170,7 @@ def test_inline_literal_guard_ignores_comment_and_quoted_region_false_positives(
 
 
 @pytest.mark.parametrize("managerMethod", ("execute", "fetchOne", "fetchAll"))
-def test_sql_count_increments_once_before_failed_driver_call(managerMethod):
+def testSqlCountIncrementsOnceBeforeFailedDriverCall(managerMethod):
     from lib.Database import DatabaseManager, getSqlCount, resetSqlCount
 
     manager = DatabaseManager(DATABASE_URL)
@@ -190,7 +190,7 @@ def test_sql_count_increments_once_before_failed_driver_call(managerMethod):
     assert getSqlCount() == 1
 
 
-def test_sql_count_is_shared_across_asyncio_gather_children():
+def testSqlCountIsSharedAcrossAsyncioGatherChildren():
     from lib.Database import DatabaseManager, getSqlCount, resetSqlCount
 
     manager = DatabaseManager(DATABASE_URL)
@@ -212,7 +212,7 @@ def test_sql_count_is_shared_across_asyncio_gather_children():
     assert asyncio.run(runGather()) == 2
 
 
-def test_first_sql_count_read_initializes_counter_shared_by_gather_children():
+def testFirstSqlCountReadInitializesCounterSharedByGatherChildren():
     from lib.Database import DatabaseManager, getSqlCount, sqlCountVar
 
     manager = DatabaseManager(DATABASE_URL)
@@ -235,7 +235,7 @@ def test_first_sql_count_read_initializes_counter_shared_by_gather_children():
     assert asyncio.run(runFromUninitializedContext()) == 2
 
 
-def test_reset_sql_count_isolates_parent_from_already_created_child_context():
+def testResetSqlCountIsolatesParentFromAlreadyCreatedChildContext():
     from lib.Database import DatabaseManager, getSqlCount, resetSqlCount
 
     manager = DatabaseManager(DATABASE_URL)
@@ -266,7 +266,7 @@ def test_reset_sql_count_isolates_parent_from_already_created_child_context():
     assert asyncio.run(runResetIsolation()) == (1, 0)
 
 
-def test_static_sql_literals_follow_default_and_reveal_masking_policy():
+def testStaticSqlLiteralsFollowDefaultAndRevealMaskingPolicy():
     jwtValue = "header.payload.signature0123456789"
     query = (
         "SELECT 'ordinary text', 'owner@example.com', "
@@ -290,7 +290,7 @@ def test_static_sql_literals_follow_default_and_reveal_masking_policy():
     assert revealed.count("'***'") == 3
 
 
-def test_default_log_rendering_masks_static_numeric_literals_but_not_bound_rendering():
+def testDefaultLogRenderingMasksStaticNumericLiteralsButNotBoundRendering():
     query = "SELECT 42 AS positive, -7.5 AS negative, 6.02e+23 AS exponent, :bound AS bound"
 
     masked = renderQueryForLog(query, {"bound": 9}, False)
@@ -307,7 +307,7 @@ def test_default_log_rendering_masks_static_numeric_literals_but_not_bound_rende
     assert "9 AS bound" in revealed
 
 
-def test_default_log_rendering_masks_prefixed_and_underscored_numeric_tokens_only():
+def testDefaultLogRenderingMasksPrefixedAndUnderscoredNumericTokensOnly():
     query = "SELECT 0xCA_FE, 0b1010_0101, 0o7_55, 1_000_000, column0, :value_1"
 
     masked = renderQueryForLog(query, {"value_1": 9}, False)
@@ -328,7 +328,7 @@ def test_default_log_rendering_masks_prefixed_and_underscored_numeric_tokens_onl
     assert "9" in revealed
 
 
-def test_dollar_and_escape_static_literals_follow_default_and_reveal_masking():
+def testDollarAndEscapeStaticLiteralsFollowDefaultAndRevealMasking():
     jwtValue = "header.payload.signature0123456789"
     query = (
         "SELECT $$ordinary dollar$$, E'ordinary escape', "

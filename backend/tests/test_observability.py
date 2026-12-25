@@ -119,6 +119,25 @@ def testUserAccessLogPersistsToDb():
     assert int(row[2]) == 200
 
 
+def testUserAccessLogPersistsPathWithNul():
+    """PostgreSQL text cannot hold NUL, so an unescaped path would silently lose the audit row."""
+    from server import app
+
+    with TestClient(app) as client:
+        login = client.post("/api/v1/auth/app/login", json={"username": "demo@demo.demo", "password": "password123"})
+        headers = {"Authorization": f"Bearer {login.json()['result']['accessToken']}"}
+        response = client.post("/api/v1/task/1%00/delete", headers=headers)
+        assert response.status_code == 422
+
+    row = fetchRowPg(
+        pgTestSettings,
+        "SELECT RES_CD FROM T_USER_LOG WHERE USER_ID = $1 AND REQ_PATH_TXT = $2",
+        "demo@demo.demo",
+        "/api/v1/task/1%00/delete",
+    )
+    assert row is not None and row[0] == 422
+
+
 def testUserAccessLogIgnoresForwardedIpWhenProxyHeadersUntrusted(monkeypatch):
     from server import app
 

@@ -50,11 +50,7 @@ def normalizeSort(sortValue: Optional[str]) -> str:
 
 
 def normalizeStatus(statusValue: Optional[str]) -> str:
-    """
-    설명: 상태 필터 문자열을 허용 상태 집합(ALLOWED_STATUS) 기준으로 정규화하 유틸
-    반환값: 빈 문자열 또는 허용 상태값, 허용 외 입력은 ServiceError를 발생시킨
-    갱신일: 2026-02-22
-    """
+    """설명: 상태의 공백과 대소문자를 정리. 생략은 빈 문자열, 모르는 상태는 TASK_422_INVALID_INPUT. 갱신일: 2026-12-25"""
     candidate = str(statusValue or "").strip().lower()
     if not candidate:
         return ""
@@ -134,11 +130,7 @@ def convertTaskRow(row: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def normalizeTitle(rawTitle: Any) -> str:
-    """
-    설명: 제목 필드 길이/타입 제약을 검증하는 정규화 단계
-    반환값: 공백 제거된 제목 문자열, 형식 위반 시 ServiceError를 발생시킨
-    갱신일: 2026-02-22
-    """
+    """설명: 업무명의 앞뒤 공백을 제거하고 길이를 검사. 비었거나 200자를 넘으면 TASK_422_INVALID_INPUT. 갱신일: 2026-12-25"""
     if not isinstance(rawTitle, str):
         raise ServiceError("TASK_422_INVALID_INPUT")
     title = rawTitle.strip()
@@ -148,11 +140,7 @@ def normalizeTitle(rawTitle: Any) -> str:
 
 
 def normalizeDescription(rawDescription: Any) -> str:
-    """
-    설명: 설명 필드의 타입/널 입력을 처리하는 정규화 단계
-    반환값: 공백 제거된 설명 문자열(null 입력 시 빈 문자열)
-    갱신일: 2026-02-22
-    """
+    """설명: 설명의 앞뒤 공백을 제거. null은 빈 문자열, 문자열이 아니면 TASK_422_INVALID_INPUT. 갱신일: 2026-12-25"""
     if rawDescription is None:
         return ""
     if not isinstance(rawDescription, str):
@@ -193,11 +181,7 @@ def parseTaskId(rawResult: Any) -> Optional[int]:
 
 
 def buildCreatePayload(payload: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    설명: 신규 등록 payload를 DB insert 바인딩 형태로 구성하 매퍼
-    반환값: DB insert 바인딩에 바로 사용할 정규화 payload dict
-    갱신일: 2026-02-22
-    """
+    """설명: 등록 입력을 모두 검사해 INSERT 바인드로 구성. 생략한 설명·금액·태그는 빈 값이나 0. 갱신일: 2026-12-25"""
     taskNm = normalizeTitle(payload["taskNm"])
     taskSt = normalizeStatus(payload["taskSt"])
     if not taskSt:

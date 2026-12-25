@@ -54,12 +54,7 @@ queryWatcher: QueryWatcher | None = None
 
 
 async def onShutdown():
-    """
-    설명: 애플리케이션 종료 시 DB 연결과 쿼리 워처 리소스 정리
-    처리 규칙: 기본 DB 풀을 닫고 쿼리 감시 스레드가 끝날 때까지 대기
-    부작용: 전역 DB 커넥션과 파일 감시 스레드를 해제
-    갱신일: 2026-02-24
-    """
+    """설명: 기본 DB 풀을 닫고 쿼리 감시 스레드가 끝날 때까지 대기. 감시 종료 실패는 로그만 남긴다. 갱신일: 2026-12-25"""
     global queryWatcher
 
     await DB.closeManager()
@@ -70,10 +65,6 @@ async def onShutdown():
         except Exception:
             logger.exception("query watcher close failed during shutdown")
         queryWatcher = None
-
-# ---------------------------------------------------------------------------
-# 스타트업 작업
-# ---------------------------------------------------------------------------
 
 
 async def onStartup(config: ConfigParser, dbUrl: URL) -> None:
@@ -128,13 +119,8 @@ async def lifespan(application: FastAPI):
         await onStartup(runtimeConfig, dbUrl)
         yield
 
-# ---------------------------------------------------------------------------
-# 애플리케이션 설정
-# ---------------------------------------------------------------------------
 
-# 설정은 한 번만 로드해 재사용
 config = getConfig()
-
 docsEnabled = isApiDocsEnabled(config)
 runtimeMode = resolveRuntimeMode(config)
 app = FastAPI(
@@ -158,11 +144,9 @@ app.add_middleware(
     allow_headers=["*"]
 )
 
-# 요청 로그 및 request id 전파 미들웨어
 app.add_middleware(RequestLogMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 
-# 라우터 로딩
 for _, moduleName, _ in pkgutil.iter_modules(router.__path__, router.__name__ + "."):
     module = importlib.import_module(moduleName)
     if hasattr(module, "router"):
@@ -201,7 +185,7 @@ async def globalExceptionHandler(request: Request, exc: Exception):
 
 
 def sanitizeValidationErrors(errors: Sequence[dict]) -> list[dict[str, Any]]:
-    """Expose only structural diagnostics; body field names can be input too."""
+    """설명: 검증 오류에서 위치·문구·종류만 남김. 본문 필드명도 사용자가 보낸 값이라 응답에 싣지 않는다. 갱신일: 2026-12-25"""
     return [
         {"loc": ["body"], "msg": "Invalid request body", "type": error["type"]}
         if error["loc"] and error["loc"][0] == "body"

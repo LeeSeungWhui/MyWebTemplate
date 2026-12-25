@@ -15,12 +15,7 @@ router = APIRouter(tags=["common"])
 
 @router.get("/healthz", responses=apiResponses())
 async def healthz(response: Response):
-    """
-    설명: 프로세스 헬스 체크 응답을 반환. 호출 맥락의 제약을 기준으로 동작 기준 확정
-    처리 규칙: service 결과를 표준 successResponse로 감싼 뒤 no-store 헤더를 강제
-    반환값: status=200 JSONResponse를 반환
-    갱신일: 2026-02-24
-    """
+    """설명: DB와 무관한 프로세스 생존과 버전 정보. 캐시하지 않는다. 갱신일: 2026-12-25"""
     response.headers["Cache-Control"] = "no-store"
     return successResponse(result=await CommonService.healthz())
 

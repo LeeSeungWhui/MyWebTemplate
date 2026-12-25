@@ -29,8 +29,8 @@
           <table>
             <tbody>
               <tr><th>contract</th><td>auth: 없음(공개). rate/idem: 없음. input: 없음. success: <code>200</code> <code>result {ok, version, gitSha, startedAt, uptimeSeconds}</code>. 반환 주석이 없어 암묵 응답 모델이 없다. errors: <code>G</code>, <code>405</code>.</td></tr>
-              <tr><th>wire</th><td><code>CommonRouter.py:16</code> → <code>CommonService.py:53</code> → DB/telemetry 없음(<code>APP_VERSION</code>·<code>GIT_SHA</code>·시작 시각/가동 시간은 프로세스 값). service 내부에서 <code>healthz</code> 응답을 만든다.</td></tr>
-              <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-response">Response</a>, <a href="../2-tech/shared-backend.html#mod-i18n">I18n</a>, <a href="../2-tech/shared-backend.html#mod-config">Config</a>. 호출 서비스 기준 <code>CommonService:53</code>.</td></tr>
+              <tr><th>wire</th><td><code>CommonRouter.py:16</code> → <code>CommonService.py:44</code> → DB/telemetry 없음(<code>APP_VERSION</code>·<code>GIT_SHA</code>·시작 시각/가동 시간은 프로세스 값). service 내부에서 <code>healthz</code> 응답을 만든다.</td></tr>
+              <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-response">Response</a>, <a href="../2-tech/shared-backend.html#mod-i18n">I18n</a>, <a href="../2-tech/shared-backend.html#mod-config">Config</a>. 호출 서비스 기준 <code>CommonService:44</code>.</td></tr>
               <tr><th>consumer</th><td>없음 (Web/App 화면 호출 없음; 운영 헬스 프로브).</td></tr>
               <tr><th>edge</th><td>DB가 내려가도 프로세스 생존 시 200을 반환한다. <code>version</code>/<code>gitSha</code>는 빌드 환경값이며 없으면 기본값. 응답 봉투 포함.</td></tr>
             </tbody>
@@ -42,7 +42,7 @@
           <table>
             <tbody>
               <tr><th>contract</th><td>auth: 공개. input: 없음. success: <code>200</code> <code>result {ok, db?, dbTimeoutMs?, dbLatencyMs?}</code>. 반환 주석이 없어 암묵 응답 모델이 없다. errors: <code>G</code>, <code>503 OBS_503_NOT_READY</code> with <code>result</code>.</td></tr>
-              <tr><th>wire</th><td><code>CommonRouter.py:28</code> → <code>CommonService.py:69</code> → 환경변수 <code>MAINTENANCE_MODE</code> 검사(켜지면 503) → <code>requireRuntimeStateConfiguration()</code> → <code>common.ping</code>(<code>manager.fetchOneQuery</code>, timeout <code>READYZ_TIMEOUT_MS</code> 기본 300ms). <code>runtimeState.now</code> 미호출. 읽는 테이블: <code>t_user</code>.</td></tr>
+              <tr><th>wire</th><td><code>CommonRouter.py:23</code> → <code>CommonService.py:55</code> → 환경변수 <code>MAINTENANCE_MODE</code> 검사(켜지면 503) → <code>requireRuntimeStateConfiguration()</code> → <code>common.ping</code>(<code>manager.fetchOneQuery</code>, timeout <code>READYZ_TIMEOUT_MS</code> 기본 300ms). <code>runtimeState.now</code> 미호출. 읽는 테이블: <code>t_user</code>.</td></tr>
               <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>, <a href="../2-tech/shared-backend.html#mod-service-error">ServiceError</a>(<code>OBS_503_NOT_READY</code>), <a href="../2-tech/shared-backend.html#mod-runtime-state">RuntimeState</a>.</td></tr>
               <tr><th>consumer</th><td>없음 (운영/로컬 헬스 체크; App은 서버 기동/DB를 직접 시작하지 않는다).</td></tr>
               <tr><th>edge</th><td>DB 미준비·타임아웃·유지보수 모드에서 503 <code>OBS_503_NOT_READY</code>(안전 봉투). <code>/healthz</code>와 달리 DB를 실제로 확인한다. App Web Preview은 로컬 API <code>4101</code>의 <code>/readyz</code>가 응답하는지 확인한다.</td></tr>

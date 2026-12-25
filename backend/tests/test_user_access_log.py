@@ -133,6 +133,23 @@ def testUserAccessLogPersistsBaseRowBeforeLocationEnrichment(monkeypatch, ipGeoL
     }
 
 
+def testUserAccessLogEscapesNulInPath(monkeypatch, ipGeoLookup):
+    inserted = []
+
+    class FakeDb:
+        async def executeQuery(self, queryName, values):
+            inserted.append(values["reqPathTxt"])
+
+    monkeypatch.setattr(userAccessLog.DB, "getManager", lambda: FakeDb())
+    for path in ("/api/v1/task/a\x00b", "\x00"):
+        asyncio.run(userAccessLog.writeUserAccessLog(
+            ipGeoLookup=ipGeoLookup, username="person@example.com", requestId="request-nul", method="GET",
+            path=path, statusCode=404, latencyMs=1, sqlCount=0, clientIp=None,
+        ))
+
+    assert inserted == ["/api/v1/task/a%00b", "%00"]
+
+
 def testBaseInsertFailureStopsLocationLookup(monkeypatch, ipGeoLookup):
     resolved = False
 

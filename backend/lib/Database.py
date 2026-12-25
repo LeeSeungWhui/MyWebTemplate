@@ -33,7 +33,7 @@ UNAVAILABLE_SQLSTATE_CLASSES = ("08", "53", "57")
 
 @contextmanager
 def mapUnavailableDatabase() -> Generator[None]:
-    """Translate connection, resource and shutdown failures without recoding ordinary SQL errors."""
+    """설명: 연결·자원 부족·종료 오류만 DB_503_NOT_READY로 변환. 일반 SQL 오류는 행 값을 지운 뒤 그대로 전파. 갱신일: 2026-12-25"""
     try:
         yield
     except (PoolTimeoutError, OSError) as error:
@@ -61,7 +61,11 @@ def dropRowValues(error: BaseException | None) -> None:
 
 
 def isUniqueViolationError(error: BaseException | None) -> bool:
-    """Prefer the nearest driver error's metadata over localized or echoed SQL text."""
+    """
+    설명: 예외 사슬에서 UNIQUE 위반인지 판별
+    처리 규칙: 드라이버에 가까운 예외의 SQLSTATE를 우선하고, 어디에도 없을 때만 문구로 판단
+    갱신일: 2026-12-25
+    """
     if error is None:
         return False
 
@@ -83,7 +87,7 @@ def isUniqueViolationError(error: BaseException | None) -> bool:
         if type(current).__name__ == "UniqueViolationError":
             return True
 
-        # LIFO: unwrap the driver first, then explicit cause, then implicit context.
+        # 나중에 넣은 것부터 꺼내므로 드라이버 예외, 명시적 원인, 암시적 맥락 순서로 검사한다.
         for linked in (current.__context__, current.__cause__, getattr(current, "orig", None)):
             if isinstance(linked, BaseException):
                 pending.append(linked)
@@ -100,12 +104,11 @@ def isUniqueViolationError(error: BaseException | None) -> bool:
 
 primaryManager: DatabaseManager | None = None
 
-# 요청 단위 SQL 카운터(ContextVar)
 sqlCountVar: contextvars.ContextVar[list[int] | None] = contextvars.ContextVar("sql_count", default=None)
 
 
 def getSqlCount() -> int:
-    """Read the count, seeding a shared counter before any child tasks are spawned."""
+    """설명: 현재 요청의 SQL 실행 수. 카운터가 없으면 만들어 이후 자식 작업과 함께 쓴다. 갱신일: 2026-12-25"""
     counter = sqlCountVar.get()
     if counter is None:
         counter = [0]
@@ -138,7 +141,7 @@ def getManager() -> DatabaseManager | None:
 
 
 def requireManager() -> DatabaseManager:
-    """설명: 기본 저장소 미준비 시 공통 503 오류 반환. 갱신일: 2026-12-13"""
+    """설명: 등록된 기본 DB. 기동 전이나 종료 뒤에는 DB_503_NOT_READY. 갱신일: 2026-12-25"""
     manager = getManager()
     if manager is None:
         raise ServiceError("DB_503_NOT_READY")
@@ -146,7 +149,7 @@ def requireManager() -> DatabaseManager:
 
 
 def incSqlCount(n: int = 1) -> None:
-    """설명: 현재 컨텍스트 SQL 카운터 증 부작용: sqlCountVar 값 n만큼 증가. 갱신일: 2025-11-12"""
+    """설명: 현재 요청의 SQL 실행 수를 n만큼 늘림. 갱신일: 2026-12-25"""
     counter = sqlCountVar.get()
     if counter is None:
         counter = [0]
@@ -155,16 +158,15 @@ def incSqlCount(n: int = 1) -> None:
 
 
 def resetSqlCount() -> None:
-    """설명: 현재 컨텍스트 SQL 카운터 0 초기화 부작용: sqlCountVar 값 0으로 재설정. 갱신일: 2026-02-22"""
-    # 새 mutable counter를 발급해 이후 컨텍스트를 기존 child task와 분리한다.
+    """설명: 새 카운터로 바꿔 실행 수를 0으로 되돌림. 앞서 만든 자식 작업은 이전 카운터를 계속 쓴다. 갱신일: 2026-12-25"""
     sqlCountVar.set([0])
 
 
 class DatabaseManager:
-    """Lifespan-owned async pool and named-query execution."""
+    """설명: 앱 수명 동안 유지하는 비동기 커넥션 풀과 이름 있는 쿼리 실행기. 갱신일: 2026-12-25"""
 
     def __init__(self, databaseUrl: str | URL, *, poolSettings: DatabasePoolSettings | None = None):
-        """Refuse any driver but PostgreSQL without opening a connection."""
+        """설명: 접속 대상과 풀 설정만 보관. PostgreSQL이 아닌 주소는 연결을 시도하지 않고 거부. 갱신일: 2026-12-25"""
         url = make_url(databaseUrl)
         self._url = url.set(drivername=asyncDatabaseDriver(url.get_backend_name()))
         self.databaseUrl = self._url.render_as_string(hide_password=True)
@@ -175,7 +177,7 @@ class DatabaseManager:
         )
 
     async def connect(self) -> None:
-        """Open and probe the pool; dispose it if startup fails or is cancelled."""
+        """설명: 커넥션 풀을 만들고 한 번 조회해 확인. 실패하거나 취소되면 풀을 닫고 예외를 전파. 갱신일: 2026-12-25"""
         if self.engine is not None:
             return
         engine = create_async_engine(
@@ -191,18 +193,18 @@ class DatabaseManager:
         logger.info(f"Connected to database {self.databaseUrl}")
 
     async def disconnect(self) -> None:
-        """Dispose of all idle pool connections at lifespan shutdown."""
+        """설명: 커넥션 풀을 닫음. 이후 실행은 DB_503_NOT_READY. 갱신일: 2026-12-25"""
         engine, self.engine = self.engine, None
         if engine is not None:
             await engine.dispose()
 
     def activeConnection(self) -> AsyncConnection | None:
-        """Return this task's transaction connection, never a parent's inherited connection."""
+        """설명: 현재 작업이 연 트랜잭션의 커넥션. 부모 작업에게서 물려받은 커넥션은 쓰지 않고 None. 갱신일: 2026-12-25"""
         context = self.connectionContext.get()
         return context[1] if context is not None and context[0] is asyncio.current_task() else None
 
     def requireEngine(self) -> AsyncEngine:
-        """Map use before or after lifespan to the standard not-ready error."""
+        """설명: 연결된 엔진. 기동 전이나 종료 뒤에는 DB_503_NOT_READY. 갱신일: 2026-12-25"""
         if self.engine is None:
             raise ServiceError("DB_503_NOT_READY")
         return self.engine
@@ -234,9 +236,10 @@ class DatabaseManager:
 
     @asynccontextmanager
     async def statementConnection(self) -> AsyncGenerator[AsyncConnection]:
-        """Reuse an enclosing transaction or commit the standalone statement on success.
-
-        Row-returning statements can also write (e.g. INSERT ... RETURNING).
+        """
+        설명: 열린 트랜잭션이 있으면 그 커넥션을 쓰고, 없으면 문장 하나를 독립 트랜잭션으로 커밋
+        처리 규칙: INSERT … RETURNING처럼 행을 읽는 문장도 쓰기일 수 있으므로 조회도 커밋한다
+        갱신일: 2026-12-25
         """
         active = self.activeConnection()
         if active is not None:
@@ -246,7 +249,7 @@ class DatabaseManager:
                 yield connection
 
     async def _run(self, *, query: str, values: dict[str, Any] | None, operation: str) -> Any:
-        """Execute with SQLAlchemy's bound parameters and consume results before releasing the connection."""
+        """설명: 값은 바인드로만 전달하고, 커넥션을 돌려주기 전에 결과를 모두 읽음. 갱신일: 2026-12-25"""
         with mapUnavailableDatabase():
             async with self.statementConnection() as connection:
                 result = await connection.execute(text(escapeLiteralColons(query)), values)
@@ -260,7 +263,7 @@ class DatabaseManager:
     async def _execute(
         self, operation: str, query: str, values: dict[str, Any] | None, queryName: str | None,
     ) -> Any:
-        """Apply validation, masked logging and accounting uniformly to each statement."""
+        """설명: 모든 문장에 바인드 검사, 마스킹한 로그, 실행 수 집계를 똑같이 적용. 갱신일: 2026-12-25"""
         validateBindParameters(query, values, allowStaticLiteral=operation.endswith("Query"))
         mode = operation.removesuffix("Query")
         logQuery(mode, query, values, queryName)
@@ -274,25 +277,25 @@ class DatabaseManager:
         return result
 
     async def execute(self, query: str, values: dict[str, Any] | None = None, queryName: str | None = None) -> Any:
-        """Execute raw SQL with checked binds and return the affected row count."""
+        """설명: SQL을 실행하고 영향받은 행 수를 반환. 조건절에 직접 쓴 값은 거부. 갱신일: 2026-12-25"""
         return await self._execute("execute", query, values, queryName)
 
     async def fetchOne(self, query: str, values: dict[str, Any] | None = None, queryName: str | None = None) -> dict[str, Any] | None:
-        """Return the first raw-query row as a plain dictionary, or None."""
+        """설명: 첫 행을 dict로 반환. 행이 없으면 None. 갱신일: 2026-12-25"""
         return await self._execute("fetchOne", query, values, queryName)
 
     async def fetchAll(self, query: str, values: dict[str, Any] | None = None, queryName: str | None = None) -> list[dict[str, Any]]:
-        """Return all raw-query rows as plain dictionaries."""
+        """설명: 모든 행을 dict 목록으로 반환. 갱신일: 2026-12-25"""
         return await self._execute("fetchAll", query, values, queryName)
 
     async def executeQuery(self, queryName: str, values: dict[str, Any] | None = None) -> Any:
-        """Execute a registered write with its named bind values."""
+        """설명: 등록된 쿼리를 실행하고 영향받은 행 수를 반환. 갱신일: 2026-12-25"""
         return await self._execute("executeQuery", queryRegistry.requireQuery(queryName), values, queryName)
 
     async def fetchOneQuery(self, queryName: str, values: dict[str, Any] | None = None) -> dict[str, Any] | None:
-        """Read one row using a registered query key."""
+        """설명: 등록된 쿼리의 첫 행을 dict로 반환. 행이 없으면 None. 갱신일: 2026-12-25"""
         return await self._execute("fetchOneQuery", queryRegistry.requireQuery(queryName), values, queryName)
 
     async def fetchAllQuery(self, queryName: str, values: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-        """Read all rows using a registered query key."""
+        """설명: 등록된 쿼리의 모든 행을 dict 목록으로 반환. 갱신일: 2026-12-25"""
         return await self._execute("fetchAllQuery", queryRegistry.requireQuery(queryName), values, queryName)

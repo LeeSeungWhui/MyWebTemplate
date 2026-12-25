@@ -1,4 +1,9 @@
-"""Journal idempotent service writes and replay responses in PostgreSQL."""
+"""
+파일명: backend/lib/Idempotency.py
+작성자: LSH
+갱신일: 2026-12-25
+설명: 쓰기를 한 번만 실행하고 같은 요청에는 저장한 결과를 재생하는 PostgreSQL 멱등 원장
+"""
 
 import hashlib
 import hmac
@@ -18,7 +23,7 @@ IDEMPOTENCY_KEY_PATTERN = re.compile(r"[A-Za-z0-9._:-]{8,120}")
 
 
 def normalizeIdempotencyKey(rawValue: str | None) -> str | None:
-    """Reject malformed idempotency keys before opening a transaction."""
+    """설명: 멱등성 키의 앞뒤 공백을 제거하고 형식을 검사. 잘못된 키는 트랜잭션을 열기 전에 IDEMPOTENCY_422_INVALID_INPUT. 갱신일: 2026-12-25"""
     if rawValue is None:
         return None
     if not isinstance(rawValue, str) or not IDEMPOTENCY_KEY_PATTERN.fullmatch(rawValue.strip()):
@@ -27,11 +32,12 @@ def normalizeIdempotencyKey(rawValue: str | None) -> str | None:
 
 
 def _json(payload: dict[str, Any]) -> str:
+    """설명: 키 순서와 관계없이 같은 값이면 같은 문자열이 되는 JSON 직렬화. 갱신일: 2026-12-25"""
     return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
 def buildIdempotencyPayloadDigest(scopeId: str, payload: dict[str, Any], *, secret: bytes | None = None) -> str:
-    """Use a keyed digest when the payload contains a password or other secret."""
+    """설명: 같은 키로 온 두 요청의 본문이 같은지 비교할 다이제스트. 비밀번호가 든 본문은 secret으로 HMAC을 만든다. 갱신일: 2026-12-25"""
     raw = f"{scopeId}:{_json(payload)}".encode("utf-8")
     if secret is None:
         return hashlib.sha256(raw).hexdigest()

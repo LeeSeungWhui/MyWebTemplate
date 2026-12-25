@@ -23,13 +23,18 @@ configCacheLock = RLock()
 
 
 class DatabasePoolSettings(TypedDict):
+    """설명: SQLAlchemy 커넥션 풀의 크기와 대기 시간. 갱신일: 2026-12-25"""
     pool_size: int
     max_overflow: int
     pool_timeout: float
 
 
 def getDatabasePoolSettings(config: ConfigParser, section: str) -> DatabasePoolSettings:
-    """Resolve per-database queue pool settings using SQLAlchemy's default sizing."""
+    """
+    설명: DB 구역의 커넥션 풀 설정을 읽음. 생략한 값은 SQLAlchemy 기본값
+    실패 동작: 범위를 벗어난 값은 구역 이름만 담은 ValueError
+    갱신일: 2026-12-25
+    """
     try:
         size = config.getint(section, "pool_size", fallback=5)
         overflow = config.getint(section, "max_overflow", fallback=10)
@@ -56,7 +61,7 @@ def effectiveListSize(config: ConfigParser, requested: int, *, section: str = "A
 
 
 def getOpenApiServers(config: ConfigParser) -> list[dict[str, str]]:
-    """Use the configured public backend URL and any additional advertised servers."""
+    """설명: OpenAPI 문서에 표시할 공개 서버 주소. 설정한 대표 주소가 없으면 로컬 4001. 갱신일: 2026-12-25"""
     section = config["SERVER"]
     primary = section.get("backendHost") or section.get("base_url") or section.get("host") or ""
     urls = dict.fromkeys(url for candidate in (primary, *section.get("servers", "").split(","))
@@ -89,7 +94,11 @@ def ensureAllowedDatabaseTarget(dbType: str, database: str | None) -> str:
 
 
 def resolveRuntimeMode(config: RawConfigParser) -> str:
-    """Resolve one security mode; PROD, unknown, and DEV veto test-only allowances."""
+    """
+    설명: APP_ENV, ENV, [SERVER] runtime을 하나의 보안 모드로 확정
+    처리 규칙: 모두 비었거나 PROD·모르는 값이 하나라도 있으면 PROD, 아니면 하나라도 DEV일 때 DEV
+    갱신일: 2026-12-25
+    """
     modes = tuple(mode.strip().upper() for mode in (
         os.getenv("APP_ENV", ""), os.getenv("ENV", ""), config.get("SERVER", "runtime", fallback=""),
     ) if mode.strip())
@@ -99,12 +108,12 @@ def resolveRuntimeMode(config: RawConfigParser) -> str:
 
 
 def isApiDocsEnabled(config: ConfigParser) -> bool:
-    """Expose API docs only in a known non-production mode."""
+    """설명: 운영이 아닌 실행 모드에서만 API 문서를 공개. 갱신일: 2026-12-25"""
     return resolveRuntimeMode(config) != "PROD"
 
 
 def runtimeConfigChangeError(reason: str) -> RuntimeError:
-    """설명: 런타임 설정 변경 거부 예외 생성 반환값: 프로세스 재시작 안내 RuntimeError. 갱신일: 2026-07-11"""
+    """설명: 초기화한 뒤 설정을 바꾸려 할 때 던질 RuntimeError. 문구로 프로세스 재시작을 안내. 갱신일: 2026-12-25"""
     return RuntimeError(
         f"{reason}. Runtime configuration is immutable after initialization; "
         "restart the process to apply configuration changes."
@@ -112,16 +121,12 @@ def runtimeConfigChangeError(reason: str) -> RuntimeError:
 
 
 def backendDir() -> str:
-    """
-    설명: 현재 모듈(__file__) 기준으로 계산한 backend 루트 절대 경로
-    처리 규칙: 입력값을 검증하고 실패 시 예외/기본값 경로로 수렴
-    갱신일: 2026-02-24
-    """
+    """설명: 작업 디렉터리와 무관한 backend의 절대 경로. 갱신일: 2026-12-25"""
     return os.path.dirname(os.path.dirname(__file__))
 
 
 def resolvePath(filename: str) -> str:
-    """설명: 설정 파일 경로를 backend 기준 절대 경로로 해석 반환값: 절대 경로 문자열. 갱신일: 2026-02-24"""
+    """설명: 상대 경로를 backend 기준 절대 경로로 변환. 절대 경로는 그대로 둔다. 갱신일: 2026-12-25"""
     if os.path.isabs(filename):
         return filename
     return os.path.join(backendDir(), filename)
@@ -145,7 +150,6 @@ def loadConfig(filename: str) -> ConfigParser:
 
     config = ConfigParser(interpolation=None)
 
-    # 설정 파일 경로는 backend 기준으로 계산한다.
     configPath = resolvePath(filename)
     with open(configPath, "r", encoding="utf-8") as f:
         config.read_file(f)

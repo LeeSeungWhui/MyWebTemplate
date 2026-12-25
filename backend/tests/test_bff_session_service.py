@@ -252,11 +252,12 @@ async def waitForLocks(db, *queryMarkers):
         while True:
             queries = await db.fetch("""
                 SELECT PID, QUERY FROM PG_STAT_ACTIVITY
-                 WHERE DATNAME = CURRENT_DATABASE() AND USENAME = CURRENT_USER AND WAIT_EVENT_TYPE = 'Lock'
+                 WHERE DATNAME = CURRENT_CATALOG AND USENAME = CURRENT_USER AND WAIT_EVENT_TYPE = 'Lock'
             """)
-            matching = {row["pid"] for row in queries if any(marker in row["query"] for marker in queryMarkers)}
+            waiting = {row["pid"]: " ".join(row["query"].split()) for row in queries}
+            matching = {pid for pid, query in waiting.items() if any(marker in query for marker in queryMarkers)}
             if len(matching) >= len(queryMarkers) and all(
-                any(marker in row["query"] for row in queries) for marker in queryMarkers
+                any(marker in query for query in waiting.values()) for marker in queryMarkers
             ):
                 return
             await asyncio.sleep(0.02)
@@ -428,7 +429,7 @@ def testLoopbackListenersUseEncryptedSessionsAndOnePgRotation(monkeypatch):
                     )
                     first = requests.create_task(private("authorize", {"sid": sid}))
                     second = requests.create_task(private("authorize", {"sid": sid}, base=privateWorkerUrl))
-                    await waitForLocks(inspect, 'SELECT SESSION_ID AS "sessionId"', "WHERE USER_ID = (SELECT USER_ID")
+                    await waitForLocks(inspect, 'SELECT SESSION_ID AS "sessionId"', "WHERE USER_ID = ( SELECT USER_ID")
             for response in (first.result(), second.result()):
                 expect(response, 200)
                 result = response.json()["result"]

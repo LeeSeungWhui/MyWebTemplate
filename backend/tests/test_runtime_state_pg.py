@@ -82,7 +82,7 @@ def signedHeaders(key, method, target, ip, *, skew=0, audience="public-api"):
     }
 
 
-def test_two_workers_share_rate_buckets_and_consume_hop_once():
+def testTwoWorkersShareRateBucketsAndConsumeHopOnce():
     key = secrets.token_bytes(32)
     encoded = base64.urlsafe_b64encode(key).decode().rstrip("=")
     env = {**os.environ, "APP_ENV": "test", "MYWEB_TEST_SIGNING_KEY": testSigningKey, "AUTH_RATE_LIMIT": "1",
@@ -121,7 +121,7 @@ def test_two_workers_share_rate_buckets_and_consume_hop_once():
         assert row is not None and tuple(row) == (4, True)
 
 
-def test_concurrent_refresh_replays_one_rotation_and_logout_is_idempotent(monkeypatch):
+def testConcurrentRefreshReplaysOneRotationAndLogoutIsIdempotent(monkeypatch):
     from lib import Database as DB
     from lib.Auth import createRefreshToken
     from server import app
@@ -193,7 +193,7 @@ def test_concurrent_refresh_replays_one_rotation_and_logout_is_idempotent(monkey
     asyncio.run(verify())
 
 
-def test_refresh_grace_has_global_cap_and_exact_expiry(monkeypatch):
+def testRefreshGraceHasGlobalCapAndExactExpiry(monkeypatch):
     from lib import Database as DB, RefreshGraceStore
     from lib.Auth import AuthConfig, createRefreshToken
     from server import app
@@ -222,7 +222,7 @@ def test_refresh_grace_has_global_cap_and_exact_expiry(monkeypatch):
     asyncio.run(verify())
 
 
-def test_rate_limit_release_cannot_refund_a_new_window(monkeypatch):
+def testRateLimitReleaseCannotRefundANewWindow(monkeypatch):
     from lib import Database as DB
     from lib.RateLimit import consumeRateLimit, reserveRateLimit
     from server import app
@@ -247,7 +247,7 @@ def test_rate_limit_release_cannot_refund_a_new_window(monkeypatch):
     asyncio.run(verify())
 
 
-def test_password_change_rate_limit_denies_before_second_service_call(monkeypatch):
+def testPasswordChangeRateLimitDeniesBeforeSecondServiceCall(monkeypatch):
     from lib.Auth import createAccessToken
     from server import app
     from service import AuthService
@@ -280,7 +280,7 @@ def test_password_change_rate_limit_denies_before_second_service_call(monkeypatc
     asyncio.run(verify())
 
 
-def test_rate_limit_namespaces_use_disjoint_hmac_buckets(monkeypatch):
+def testRateLimitNamespacesUseDisjointHmacBuckets(monkeypatch):
     from lib import Database as DB
     from lib.RateLimit import consumeRateLimit
     from server import app
@@ -307,7 +307,7 @@ def test_rate_limit_namespaces_use_disjoint_hmac_buckets(monkeypatch):
     asyncio.run(verify())
 
 
-def test_signed_hop_nonce_unavailable_returns_503_and_recovers(monkeypatch):
+def testSignedHopNonceUnavailableReturns503AndRecovers(monkeypatch):
     from lib import Database as DB
     from server import app
 
@@ -337,7 +337,7 @@ def test_signed_hop_nonce_unavailable_returns_503_and_recovers(monkeypatch):
     asyncio.run(verify())
 
 
-def test_rate_limit_rejection_of_second_bucket_rolls_back_first(monkeypatch):
+def testRateLimitRejectionOfSecondBucketRollsBackFirst(monkeypatch):
     from lib import Database as DB
     from lib.RateLimit import consumeRateLimit
     from server import app

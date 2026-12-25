@@ -16,6 +16,7 @@ from service import AuthService
 
 
 class AuthPayloadRoute(JsonPayloadRoute):
+    """설명: 인증 본문 오류를 AUTH_422_INVALID_INPUT으로 응답. 갱신일: 2026-12-25"""
     bodyErrorCode = "AUTH_422_INVALID_INPUT"
 
 
@@ -28,11 +29,7 @@ WEB_ORIGIN_PARAMETERS = {"parameters": [
 
 
 def appTokenResult(tokenPayload: dict) -> dict:
-    """
-    설명: 앱(JSON token) 계약에서 사용하는 토큰 페어 응답 매퍼
-    반환값: access/refresh 토큰과 만료 정보를 포함한 앱 전용 결과
-    갱신일: 2026-02-25
-    """
+    """설명: App에 공개할 토큰 쌍과 만료 초. 내부 항목은 싣지 않는다. 갱신일: 2026-12-25"""
     return {
         "accessToken": tokenPayload["accessToken"],
         "refreshToken": tokenPayload["refreshToken"],
@@ -182,11 +179,7 @@ async def appLogout(request: Request):
 
 @router.get("/me", responses=apiResponses(401, 503))
 async def me(response: Response, user=Depends(getCurrentUser)):
-    """
-    설명: 인증 컨텍스트 사용자 정보를 표준 successResponse로 감싸 반환하는 조회 엔드포인트
-    반환값: successResponse(result=userProfile) 형태의 no-store JSONResponse
-    갱신일: 2026-02-22
-    """
+    """설명: 인증된 사용자의 식별자 조회. 캐시하지 않는다. 갱신일: 2026-12-25"""
     result = await AuthService.me(user)
     response.headers["Cache-Control"] = "no-store"
     return successResponse(result=result)

@@ -174,37 +174,37 @@
               <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.updatePasswordAndAuthVersion</code> :85</td><td>새 해시 갱신, <code>auth_version_cnt + 1</code>.</td></tr>
               <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.updateUserSeed</code> :93</td><td>시드 전용 사용자 갱신.</td></tr>
               <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.deleteExpiredTokenRevocations</code> :102</td><td>만료된 <code>t_token_revocation</code> 정리.</td></tr>
-              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.claimRefresh</code> :106</td><td>refresh jti 1회 클레임.</td></tr>
-              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.revokeRefresh</code> :117</td><td>폐기된 jti upsert.</td></tr>
+              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.claimRefresh</code> :107</td><td>refresh jti 1회 클레임.</td></tr>
+              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.revokeRefresh</code> :118</td><td>폐기된 jti upsert.</td></tr>
 
               <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.lockUser</code> :1</td><td>사용자 잠금, <code>auth_version_cnt</code> 읽기.</td></tr>
               <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.lockSessionUser</code> :7</td><td>세션 소유자 먼저 잠금.</td></tr>
-              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.insertSession</code> :13</td><td>세션 행 생성.</td></tr>
-              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.lockSession</code> :18</td><td>세션 잠금·조회.</td></tr>
-              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.touchSession</code> :26</td><td>유휴 만료 연장.</td></tr>
-              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.rotateSession</code> :31</td><td>generation 일치 시 암호문 교체.</td></tr>
-              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.deleteSession</code> :38</td><td>세션 1건 삭제.</td></tr>
-              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.deleteFamilySessions</code> :41</td><td>토큰 패밀리 전체 삭제.</td></tr>
-              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.deleteUserSessions</code> :44</td><td>사용자 모든 세션 삭제.</td></tr>
-              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.incrementUserAuthVersion</code> :47</td><td><code>auth_version_cnt + 1</code>.</td></tr>
-              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.recordRevocation</code> :53</td><td>폐기 기록 upsert, 늦은 만료 유지.</td></tr>
-              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.readRevocation</code> :60</td><td>활성 폐기 여부 확인.</td></tr>
-              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.pruneSessions</code> :65</td><td>만료 ≤32건 삭제, <code>SKIP LOCKED</code>.</td></tr>
-              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.pruneRevocations</code> :73</td><td>만료 ≤32건 삭제, <code>SKIP LOCKED</code>.</td></tr>
+              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.insertSession</code> :17</td><td>세션 행 생성.</td></tr>
+              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.lockSession</code> :38</td><td>세션 잠금·조회.</td></tr>
+              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.touchSession</code> :51</td><td>유휴 만료 연장.</td></tr>
+              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.rotateSession</code> :57</td><td>generation 일치 시 암호문 교체.</td></tr>
+              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.deleteSession</code> :68</td><td>세션 1건 삭제.</td></tr>
+              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.deleteFamilySessions</code> :73</td><td>토큰 패밀리 전체 삭제.</td></tr>
+              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.deleteUserSessions</code> :79</td><td>사용자 모든 세션 삭제.</td></tr>
+              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.incrementUserAuthVersion</code> :84</td><td><code>auth_version_cnt + 1</code>.</td></tr>
+              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.recordRevocation</code> :90</td><td>폐기 기록 upsert, 늦은 만료 유지.</td></tr>
+              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.readRevocation</code> :108</td><td>활성 폐기 여부 확인.</td></tr>
+              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.pruneSessions</code> :115</td><td>만료 ≤32건 삭제, <code>SKIP LOCKED</code>.</td></tr>
+              <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.pruneRevocations</code> :127</td><td>만료 ≤32건 삭제, <code>SKIP LOCKED</code>.</td></tr>
 
               <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.now</code> :1</td><td>DB 시계.</td></tr>
               <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.consumeHopNonce</code> :4</td><td>nonce 1회 삽입.</td></tr>
-              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.pruneHopNonces</code> :10</td><td>만료 ≤32건 삭제.</td></tr>
-              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.reserveRateLimit</code> :18</td><td>원자적 윈도우 upsert.</td></tr>
-              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.rateLimitExpiry</code> :36</td><td><code>Retry-After</code>용 만료 시각.</td></tr>
-              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.releaseRateLimit</code> :41</td><td>같은 윈도우에서 환급.</td></tr>
-              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.pruneRateLimits</code> :49</td><td>만료 ≤32건 삭제.</td></tr>
-              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.lockRefreshGraceCapacity</code> :57</td><td>Advisory 트랜잭션 잠금.</td></tr>
-              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.pruneRefreshGrace</code> :60</td><td>만료 유예 삭제.</td></tr>
-              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.trimRefreshGrace</code> :63</td><td>행 수 상한 유지.</td></tr>
-              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.insertRefreshGrace</code> :70</td><td>재생 설명자 저장.</td></tr>
-              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.readRefreshGrace</code> :75</td><td>유효 설명자 읽기.</td></tr>
-              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.deleteRefreshGrace</code> :81</td><td>설명자 삭제.</td></tr>
+              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.pruneHopNonces</code> :17</td><td>만료 ≤32건 삭제.</td></tr>
+              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.reserveRateLimit</code> :31</td><td>원자적 윈도우 upsert.</td></tr>
+              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.rateLimitExpiry</code> :67</td><td><code>Retry-After</code>용 만료 시각.</td></tr>
+              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.releaseRateLimit</code> :72</td><td>같은 윈도우에서 환급.</td></tr>
+              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.pruneRateLimits</code> :80</td><td>만료 ≤32건 삭제.</td></tr>
+              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.lockRefreshGraceCapacity</code> :92</td><td>Advisory 트랜잭션 잠금.</td></tr>
+              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.pruneRefreshGrace</code> :95</td><td>만료 유예 삭제.</td></tr>
+              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.trimRefreshGrace</code> :100</td><td>행 수 상한 유지.</td></tr>
+              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.insertRefreshGrace</code> :110</td><td>재생 설명자 저장.</td></tr>
+              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.readRefreshGrace</code> :129</td><td>유효 설명자 읽기.</td></tr>
+              <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.deleteRefreshGrace</code> :139</td><td>설명자 삭제.</td></tr>
 
               <tr class="sql-query" data-file="task"><td>task.sql</td><td><code>task.list</code> :1</td><td>소유자 범위 페이지: 검색·상태·6정렬·tie <code>task_id DESC</code>.</td></tr>
               <tr class="sql-query" data-file="task"><td>task.sql</td><td><code>task.listCount</code> :29</td><td>같은 필터 총건수.</td></tr>
@@ -214,9 +214,9 @@
               <tr class="sql-query" data-file="task"><td>task.sql</td><td><code>task.deleteReturning</code> :98</td><td>delete returning <code>task_id</code>.</td></tr>
               <tr class="sql-query" data-file="task"><td>task.sql</td><td><code>task.statusSummary</code> :105</td><td>상태별 <code>taskCnt</code>·<code>taskAmtSum</code>.</td></tr>
 
-              <tr class="sql-query" data-file="common"><td>common.sql</td><td><code>common.ping</code> :4</td><td><code>/readyz</code> DB 프로브(<code>t_user</code>).</td></tr>
-              <tr class="sql-query" data-file="common"><td>common.sql</td><td><code>common.userAccessLogInsert</code> :9</td><td>접근 로그 행 삽입.</td></tr>
-              <tr class="sql-query" data-file="common"><td>common.sql</td><td><code>common.userAccessLogLocationUpdate</code> :37</td><td>IP 위치 갱신.</td></tr>
+              <tr class="sql-query" data-file="common"><td>common.sql</td><td><code>common.ping</code> :1</td><td><code>/readyz</code> DB 프로브(<code>t_user</code>).</td></tr>
+              <tr class="sql-query" data-file="common"><td>common.sql</td><td><code>common.userAccessLogInsert</code> :6</td><td>접근 로그 행 삽입.</td></tr>
+              <tr class="sql-query" data-file="common"><td>common.sql</td><td><code>common.userAccessLogLocationUpdate</code> :33</td><td>IP 위치 갱신.</td></tr>
               <tr class="sql-query" data-file="profile"><td>profile.sql</td><td><code>profile.me</code> :1</td><td>프로필 행.</td></tr>
               <tr class="sql-query" data-file="profile"><td>profile.sql</td><td><code>profile.updateMe</code> :12</td><td>전달한 이름·알림만 바꾸고 저장된 행 전체를 <code>RETURNING</code>으로 반환.</td></tr>
               <tr class="sql-query" data-file="idempotency"><td>idempotency.sql</td><td><code>idempotency.deleteExpired</code> :1</td><td>만료 행 정리.</td></tr>
@@ -244,17 +244,17 @@
               <tr>
                 <td>마이그레이션 실행</td>
                 <td>CI는 <code>reset_test_schema</code> → <code>alembic upgrade head</code> → <code>alembic check</code> → 시드. 배포·PROD migrator는 <code>reset_test_schema</code>를 실행하지 않고 <code>alembic upgrade head</code> → <code>alembic check</code> → 시드만 수행한다. 앱 시작 시 마이그레이션/DDL 없음.</td>
-                <td><code>deploy/systemd/mywebtemplate-migrator.service:12-14</code>; <code>server.py:79-129</code></td>
+                <td><code>deploy/systemd/mywebtemplate-migrator.service:12-14</code>; <code>server.py:70-120</code></td>
               </tr>
               <tr>
                 <td>대상 가드</td>
                 <td><code>ensureAllowedDatabaseTarget</code>은 테스트 런타임을 포함한 모든 런타임에서 PostgreSQL만 허용하고, DB 이름이 <code>_test</code>로 끝나지 않으면 <code>MYWEB_ALLOW_NON_TEST_DB=1</code>이 없을 때 거부한다. 서버·Alembic·시드가 같은 <code>configuredDatabaseUrl</code>을 쓴다. DB 이름에 <code>/?#%</code> 금지, URL 쿼리 옵션 거부, IPv6/역할 인용 검증.</td>
-                <td><code>Config.py:67-88</code>, <code>db/target.py:17-55</code></td>
+                <td><code>Config.py:72-93</code>, <code>db/target.py:17-55</code></td>
               </tr>
               <tr>
                 <td>테스트 스키마 리셋</td>
                 <td><code>resetTarget</code>은 <code>MYWEB_TEST_DB_MUTATION_APPROVED=1</code>, <code>config.ini</code>가 아닌 명시 설정, 두 섹션 모두 PostgreSQL, 이름이 <code>_test</code>, 루프백, 역할 분리, 동일 엔드포인트를 연결 전후로 재확인한다.</td>
-                <td><code>db/reset_test_schema.py:23-64</code></td>
+                <td><code>db/reset_test_schema.py:28-74</code></td>
               </tr>
               <tr>
                 <td>런타임 DDL 0</td>

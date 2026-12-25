@@ -26,12 +26,12 @@ from pwdlib.exceptions import PwdlibError
 from pwdlib.hashers.argon2 import Argon2Hasher
 
 _PASSWORD_HASH = PasswordHash((Argon2Hasher(),))
-# A valid precomputed Argon2id hash with the same cost as newly stored hashes.
+# 새로 저장하는 해시와 비용이 같은 Argon2id 더미. 계정이 없을 때도 같은 시간이 걸리게 한다.
 _DUMMY_HASH = "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRmb3J0ZXN0cw$YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE"
 
 
 def isUtf8Password(value: str) -> bool:
-    """Reject malformed Unicode before handing it to a password hasher."""
+    """설명: UTF-8로 바꿀 수 없는 비밀번호를 해시 함수에 넘기기 전에 가려냄. 갱신일: 2026-12-25"""
     try:
         value.encode("utf-8")
     except UnicodeError:
@@ -40,12 +40,17 @@ def isUtf8Password(value: str) -> bool:
 
 
 async def hashPassword(plain: str) -> str:
-    """Create an Argon2id password hash off the event loop."""
+    """설명: 이벤트 루프를 막지 않도록 별도 스레드에서 Argon2id 해시를 생성. 갱신일: 2026-12-25"""
     return await asyncio.to_thread(_PASSWORD_HASH.hash, plain.encode("utf-8"))
 
 
 async def verifyPassword(plain: str, stored: str | None) -> bool:
-    """Perform a same-cost dummy verification when the account does not exist."""
+    """
+    설명: 비밀번호를 저장된 Argon2id 해시와 대조
+    처리 규칙: 해시가 없어도 같은 비용의 더미를 검사해 응답 시간으로 계정 존재를 드러내지 않는다
+    실패 동작: 손상된 해시는 종류만 로그에 남기고 False
+    갱신일: 2026-12-25
+    """
     if not isUtf8Password(plain):
         return False
     candidate = stored if stored and stored.startswith("$argon2id$") else None
@@ -64,24 +69,25 @@ REFRESH_TOKEN_EXPIRE_MAX_MINUTES = 90 * 24 * 60
 
 
 class Token(BaseModel):
+    """설명: 발급한 JWT와 남은 수명(초). 갱신일: 2026-12-25"""
     accessToken: str
     tokenType: str = "bearer"
     expiresIn: int
 
 
 class TokenData(BaseModel):
+    """설명: 인증을 통과한 요청의 사용자 식별자. 갱신일: 2026-12-25"""
     username: str | None = None
 
 
 class AuthConfig:
-
-    # JWT 시크릿은 배포 환경에서 강한 랜덤 키를 사용해야 한다.
+    """설명: 기동할 때 한 번 정해지는 프로세스 공통 JWT 정책. 검사를 거치는 initConfig로만 바꾼다. 갱신일: 2026-12-25"""
     secretKey: str | None = None
     algorithm: str = "HS256"
     accessTokenExpireMinutes: int = 60
     refreshTokenExpireMinutes: int = 60 * 24 * 7
 
-    # refresh 토큰 회전 직후, 동일 refresh 토큰 재시도(탭 경합/네트워크 재시도)를 허용하는 유예 시간(ms)
+    # 회전 직후 같은 리프레시 토큰의 재시도(동시 탭, 네트워크 재전송)를 허용하는 시간(ms)
     refreshGraceMs: int = 10_000
     tokenEnable: bool = True
     strictSecretValidation: bool = False
@@ -228,7 +234,6 @@ def configureAuth(config: ConfigParser) -> None:
     authConfig = config["AUTH"]
     runtime = resolveRuntimeMode(config)
 
-    # Refresh 토큰 회전 직후 경합(동시 탭/네트워크 재시도)을 완화하기 위한 유예 시간(ms)
     try:
         refreshGraceMs = authConfig.getint("refresh_grace_ms", 10_000)
     except ValueError:
@@ -298,7 +303,7 @@ def decodeAuthToken(token: str, *, expectedTokenType: str) -> dict:
             leeway=0,
             options={
                 "require": ["exp", "iat", "jti", "sub"],
-                # Permit the existing iat-only skew without extending token expiry.
+                # 시계 오차는 iat에만 허용하고 만료 시각은 늘리지 않는다.
                 "verify_iat": False,
             },
         )
@@ -343,11 +348,7 @@ async def readCurrentAuthVersion(username: str) -> int | None:
 
 
 def bindAuthUsernameToRequestState(request: Request, username: str | None) -> None:
-    """
-    설명: 인증된 사용자 식별자를 request. state에 바인딩(미들웨어 접근 로그용)
-    부작용: request.state.authUsername 속성이 설정
-    갱신일: 2026-02-22
-    """
+    """설명: 인증된 사용자 식별자를 request.state.authUsername에 기록. 접근 로그 미들웨어가 읽는다. 갱신일: 2026-12-25"""
     request.state.authUsername = username
 
 
@@ -357,10 +358,10 @@ def createAccessToken(
     notAfterSec: int | None = None,
 ) -> Token:
     """
-    설명: 페이로드에 만료(exp)를 추가해 JWT 액세스/리프레시 토큰 생성
-    처리 규칙: notAfterSec 지정 시 JWT 만료와 응답 TTL을 그 절대 시각으로 제한
-    반환값: 인코딩된 JWT와 expiresIn 값을 포함한 Token 모델
-    갱신일: 2026-02-26
+    설명: 서명한 JWT를 발급. tokenType에 따라 액세스·리프레시 수명을 적용
+    처리 규칙: notAfterSec을 주면 JWT 만료와 응답 수명을 그 절대 시각으로 제한
+    실패 동작: 비밀 키가 없거나 약하면 예외, 절대 시각이 이미 지났으면 ValueError
+    갱신일: 2026-12-25
     """
     if not AuthConfig.secretKey:
         raise Exception("SECRET_KEY가 설정되지 않았습니다.")
@@ -388,7 +389,6 @@ def createAccessToken(
         if expireSec <= nowSec:
             raise ValueError("token deadline must follow issuance")
 
-    # 표준 클레임: exp, iat, jti, typ
     toEncode.update(
         {
             "exp": expireSec,
@@ -404,11 +404,7 @@ def createAccessToken(
 
 
 def createRefreshToken(data: dict) -> Token:
-    """
-    설명: 리프레시 토큰을 생성. 호출 맥락의 제약을 기준으로 동작 기준 확정
-    반환값: typ=refresh와 refresh 만료시간이 반영된 Token 모델
-    갱신일: 2026-02-24
-    """
+    """설명: 설정한 리프레시 수명과 typ=refresh를 적용한 토큰을 발급. 갱신일: 2026-12-25"""
     return createAccessToken(
         data,
         tokenType="refresh",
@@ -422,7 +418,6 @@ async def getCurrentUser(request: Request, token: str | None = Depends(oauth2Sch
     실패 동작: 토큰 없음·무효·버전 불일치는 AUTH_401_UNAUTHORIZED, 서버 설정 오류와 DB 미준비는 503
     갱신일: 2026-12-25
     """
-    # 테스트용 인증 비활성화는 TEST/CI에서만 허용한다.
     if not AuthConfig.tokenEnable:
         if AuthConfig.runtime not in AUTH_TEST_RUNTIMES:
             logger.error("AuthConfig token authentication disabled outside TEST/CI")

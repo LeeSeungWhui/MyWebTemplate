@@ -14,6 +14,7 @@ from service import ProfileService
 
 
 class ProfilePayloadRoute(JsonPayloadRoute):
+    """설명: 프로필 본문 오류를 AUTH_422_INVALID_INPUT으로 응답. 갱신일: 2026-12-25"""
     bodyErrorCode = "AUTH_422_INVALID_INPUT"
 
 
@@ -22,11 +23,7 @@ router = APIRouter(prefix="/api/v1/profile", tags=["profile"], route_class=Profi
 
 @router.get("/me", responses=apiResponses(401, 404, 503))
 async def getMyProfile(response: Response, user=Depends(getCurrentUser)):
-    """
-    설명: 인증 사용자 프로필을 조회
-    반환값: successResponse(result=profile) 형태의 JSON 본문을 반환
-    갱신일: 2026-12-25
-    """
+    """설명: 인증 사용자의 프로필과 알림 설정 조회. 캐시하지 않는다. 갱신일: 2026-12-25"""
     result = await ProfileService.getMyProfile(user)
     response.headers["Cache-Control"] = "no-store"
     return successResponse(result=result)
@@ -35,8 +32,9 @@ async def getMyProfile(response: Response, user=Depends(getCurrentUser)):
 @router.post("/me/update", responses=apiResponses(400, 401, 404, 413, 422, 503))
 async def updateMyProfile(request: Request, response: Response, user=Depends(getCurrentUser)):
     """
-    설명: 인증 사용자 프로필 수정
-    처리 규칙: None 필드는 제외한 payload만 서비스로 전달
+    설명: 인증 사용자의 이름과 알림 설정 수정
+    처리 규칙: null과 생략은 기존 값을 유지
+    실패 동작: 바꿀 항목이 없거나 이름이 잘못되면 AUTH_422_INVALID_INPUT
     갱신일: 2026-12-25
     """
     payload = await readJsonObject(request)

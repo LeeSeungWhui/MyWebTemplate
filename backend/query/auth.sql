@@ -6,7 +6,7 @@ SELECT USER_ID AS "userId"
      , ROLE_CD AS "roleCd"
      , AUTH_VERSION_CNT AS "authVersionCnt"
   FROM T_USER
- WHERE USER_ID = :u;
+ WHERE USER_ID = :userId;
 
 -- name: auth.userAuthVersion
 SELECT AUTH_VERSION_CNT AS "authVersionCnt"
@@ -100,7 +100,8 @@ UPDATE T_USER
  WHERE USER_ID = :userId;
 
 -- name: auth.deleteExpiredTokenRevocations
-DELETE FROM T_TOKEN_REVOCATION
+DELETE
+  FROM T_TOKEN_REVOCATION
  WHERE EXPIRE_DT <= :nowDt;
 
 -- name: auth.claimRefresh
