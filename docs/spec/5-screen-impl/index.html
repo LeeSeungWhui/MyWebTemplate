@@ -49,10 +49,10 @@
             <thead><tr><th class="col-s">페이지</th><th>대상</th><th class="col-l">요약</th></tr></thead>
             <tbody>
               <tr><td><a href="./scr-01-landing.html">scr-01-landing.html</a></td><td>root + SCR-01 <code>/</code></td><td>테마 초기화, <code>GET_SESSION</code>, <code>LOGOUT</code>, <code>ThemeToggle</code>, <code>identityChanges</code>.</td></tr>
-              <tr><td><a href="./scr-02-auth.html">scr-02-auth.html</a></td><td>SCR-02~05 + 보호 셸 가드</td><td>LOGIN·SIGNUP·REQUEST_RESET·COMPLETE_RESET, <code>returnTo/next</code>, <code>consumeResetLink</code>, 폼 검증/포커스.</td></tr>
+              <tr><td><a href="./scr-02-auth.html">scr-02-auth.html</a></td><td>SCR-02~05 + 보호 셸 가드</td><td>LOGIN·SIGNUP·REQUEST_RESET·COMPLETE_RESET, <code>returnTo</code>, <code>consumeResetLink</code>, 폼 검증/포커스.</td></tr>
               <tr><td><a href="./scr-03-dashboard.html">scr-03-dashboard.html</a></td><td>SCR-06 <code>/dashboard</code></td><td>GET_STATS + LIST_TASKS 병렬 로드, 요약 <code>&lt;dl&gt;</code>, ProtectedError/Pending, 캐시 무효화.</td></tr>
               <tr><td><a href="./scr-04-tasks.html">scr-04-tasks.html</a></td><td>SCR-07 <code>/dashboard/tasks</code></td><td>검색/필터/페이지, GET_TASK, CREATE/UPDATE/DELETE, V2-028 파서 3파일, 초안·포커스·무효화.</td></tr>
-              <tr><td><a href="./scr-05-settings.html">scr-05-settings.html</a></td><td>SCR-08 <code>/dashboard/settings</code></td><td>탭 정규화, GET_PROFILE, UPDATE_PROFILE, CHANGE_PASSWORD, 폼 3종, 성공/실패·로그아웃.</td></tr>
+              <tr><td><a href="./scr-05-settings.html">scr-05-settings.html</a></td><td>SCR-08 <code>/dashboard/settings</code></td><td>탭 정규화, GET_PROFILE, UPDATE_PROFILE, CHANGE_PASSWORD, REVOKE_ALL, 폼 3종, 성공/실패·로그아웃.</td></tr>
               <tr><td><a href="./scr-06-showcase.html">scr-06-showcase.html</a></td><td>SCR-09~17 Showcase</td><td>9개 라우트, API 0, 로컬 컴포넌트/폼, 카탈로그 33섹션·격리/CSP.</td></tr>
               <tr><td><a href="./app.html">app.html</a></td><td>SCR-18~28 Expo App</td><td>게이트 overlay, 15개 App 작업, SecureStore, 검증·초점·에러, 홈~카탈로그 wiring.</td></tr>
             </tbody>
@@ -77,7 +77,7 @@
               <tr><td>protected shell</td><td>GET_SESSION fresh</td><td>–</td><td>LOGOUT</td><td>–</td></tr>
               <tr><td>SCR-06</td><td>GET_STATS, LIST_TASKS</td><td>GET_STATS, LIST_TASKS</td><td>–</td><td>–</td></tr>
               <tr><td>SCR-07</td><td>LIST_TASKS</td><td>LIST_TASKS, GET_TASK</td><td>CREATE (+key), UPDATE, DELETE</td><td><code>taskFilterValidation</code>, <code>taskValidation</code></td></tr>
-              <tr><td>SCR-08</td><td>GET_PROFILE (security 제외)</td><td>GET_PROFILE</td><td>UPDATE_PROFILE, CHANGE_PASSWORD</td><td><code>profileSchema</code>, <code>notificationSchema</code>, <code>passwordValidation</code></td></tr>
+              <tr><td>SCR-08</td><td>GET_PROFILE (security 제외)</td><td>GET_PROFILE</td><td>UPDATE_PROFILE, CHANGE_PASSWORD, REVOKE_ALL</td><td><code>profileSchema</code>, <code>notificationSchema</code>, <code>passwordValidation</code></td></tr>
               <tr><td>SCR-09~17</td><td>no-op</td><td>none</td><td>none</td><td>Showcase crud/form/<code>/component</code> 로컬만; fixtures + 메모리</td></tr>
               <tr><td>SCR-18 홈</td><td>–</td><td>–</td><td>App 7 (logout)</td><td>–</td></tr>
               <tr><td>SCR-19~22</td><td>–</td><td>App 6 after login</td><td>App 4 / 1+key / 2 / 3</td><td><code>check*</code> in <code>model.ts</code></td></tr>
@@ -89,7 +89,7 @@
             </tbody>
           </table>
         </div>
-        <p class="muted">업무 쓰기 후 Web은 <code>LIST_TASKS</code> 전체, <code>GET_STATS</code> exact, 선택 <code>GET_TASK</code> exact를 무효화한다. 모든 Web/App 작업의 API 블록·화면 앵커는 <a href="./web-runtime.html#web-operations">Web 작업 16개</a>와 <a href="./app-assets.html#app-ops-assets">App 작업 15개</a> 표에 1:1로 연결되어 있다. <code>REVOKE_ALL</code>은 <strong>UI 없음</strong>이다.</p>
+        <p class="muted">업무 쓰기 후 Web은 <code>LIST_TASKS</code> 전체, <code>GET_STATS</code> exact, 선택 <code>GET_TASK</code> exact를 무효화한다. 모든 Web/App 작업의 API 블록·화면 앵커는 <a href="./web-runtime.html#web-operations">Web 작업 16개</a>와 <a href="./app-assets.html#app-ops-assets">App 작업 15개</a> 표에 1:1로 연결되어 있다.</p>
       </section>
 
       <section class="spec-section" id="operation-coverage">
@@ -97,7 +97,7 @@
         <div class="grid-2">
           <div class="info-box">
             <h3>Web 16 (모두 <a href="./web-runtime.html#web-operations">web-runtime</a>)</h3>
-            <p><code>GET_SESSION</code>, <code>LOGIN</code>, <code>LOGOUT</code>, <code>REVOKE_ALL</code>(<strong>UI 없음</strong>), <code>SIGNUP</code>, <code>REQUEST_RESET</code>, <code>COMPLETE_RESET</code>, <code>CHANGE_PASSWORD</code>, <code>GET_PROFILE</code>, <code>UPDATE_PROFILE</code>, <code>GET_STATS</code>, <code>LIST_TASKS</code>, <code>GET_TASK</code>, <code>CREATE_TASK</code>, <code>UPDATE_TASK</code>, <code>DELETE_TASK</code>.</p>
+            <p><code>GET_SESSION</code>, <code>LOGIN</code>, <code>LOGOUT</code>, <code>REVOKE_ALL</code>, <code>SIGNUP</code>, <code>REQUEST_RESET</code>, <code>COMPLETE_RESET</code>, <code>CHANGE_PASSWORD</code>, <code>GET_PROFILE</code>, <code>UPDATE_PROFILE</code>, <code>GET_STATS</code>, <code>LIST_TASKS</code>, <code>GET_TASK</code>, <code>CREATE_TASK</code>, <code>UPDATE_TASK</code>, <code>DELETE_TASK</code>.</p>
             <p>각 행은 <a href="../3-api-impl/web-bff.html">BFF 퍼사드 블록</a>, 백엔드 엔드포인트 블록, <a href="../4-screen/index.html">4-screen</a> 화면 앵커를 함께 가진다.</p>
           </div>
           <div class="info-box">

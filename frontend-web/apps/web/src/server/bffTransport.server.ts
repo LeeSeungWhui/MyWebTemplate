@@ -9,42 +9,13 @@ import '@tanstack/react-start/server-only';
 
 import { getRequestIP } from '@tanstack/react-start/server';
 import { CHANGE_PASSWORD } from '../features/auth/authOperations.ts';
+import { bffError, copyRetryAfter, isTimeoutError, readSafeError } from './bffError.server.ts';
 import { createHopHeaders, resolveClientIp } from './hopSignature.server.ts';
 import { logBffFailure } from './logger.server.ts';
 import { PUBLIC_ORIGIN, resolveBffTarget } from './originPolicy.server.ts';
-import {
-  authorizeSession,
-  expireSid,
-  isSafeMessage,
-  loginSession,
-  readSid,
-  revokeSession,
-} from './sessionAuth.server.ts';
+import { authorizeSession, expireSid, loginSession, readSid, revokeSession } from './sessionAuth.server.ts';
 
-const SAFE_ERROR_CODE = /^[A-Z][A-Z0-9_]{2,63}$/;
-const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
-/** 승인된 업스트림 오류 봉투 */
-interface SafeError {
-  /** 승인된 오류 코드 */
-  code: string;
-  /** 안전한 사용자 문구 */
-  message: string;
-  /** 상관된 요청 식별자 */
-  requestId: string;
-}
-
-/** 업스트림 오류 봉투 판독 값 */
-interface UpstreamErrorEnvelope {
-  /** 오류 봉투 상태 */
-  status?: unknown;
-  /** 오류 코드 */
-  code?: unknown;
-  /** 사용자 문구 */
-  message?: unknown;
-  /** 요청 식별자 */
-  requestId?: unknown;
-}
+const PUBLIC_API_TIMEOUT_MS = 10_000;
 
 /** BFF Hop 요청 문맥 */
 interface BffHop {
@@ -53,42 +24,6 @@ interface BffHop {
   /** 수신 취소 신호 */
   signal: AbortSignal;
 }
-
-/**
- * @description 원본 업스트림 내용과 무관한 안전한 HTTP 오류 응답
- * @param status - 반환 HTTP 상태
- * @param headers - 재사용할 안전한 응답 헤더
- * @param projected - 승인된 업스트림 오류 봉투
- * @returns 안전한 오류 응답
- * @throws 없음
- */
-const bffError = (status: number, headers = new Headers(), projected?: SafeError): Response => {
-  headers.set('cache-control', 'private, no-store');
-  if (projected) headers.set('x-request-id', projected.requestId);
-  const code = projected?.code ?? (status === 401 ? 'BFF_AUTH_REQUIRED' : `BFF_${status}`);
-  return Response.json(
-    {
-      status: false,
-      message:
-        projected?.message ??
-        (status === 503 ? '서비스에 일시적으로 연결할 수 없습니다.' : '요청을 처리하지 못했습니다.'),
-      code,
-      requestId: headers.get('x-request-id'),
-    },
-    { status, headers },
-  );
-};
-
-/**
- * @description 업스트림 제한 응답의 정수 지연 시간만 허용
- * @param retryAfterValue - 업스트림 재시도 헤더
- * @param headers - 재사용할 응답 헤더
- * @returns 없음
- * @throws 없음
- */
-const copyRetryAfter = (retryAfterValue: string | null | undefined, headers: Headers): void => {
-  if (retryAfterValue && /^\d+$/.test(retryAfterValue)) headers.set('retry-after', retryAfterValue);
-};
 
 /**
  * @description 실패 응답에서 재사용해도 안전한 프로토콜 헤더만 보존
@@ -106,53 +41,11 @@ const copySafeUpstreamHeaders = (upstream: Response, headers: Headers): void => 
 };
 
 /**
- * @description 상관된 요청 ID와 안전한 코드·사용자 메시지를 가진 오류 봉투만 승인
- * @param value - 업스트림 JSON 값
- * @param requestId - 전송한 요청 식별자
- * @returns 승인된 오류 봉투 또는 거부 표시
- * @throws 없음
- */
-const readSafeErrorEnvelope = (value: unknown, requestId: string | null | undefined): SafeError | undefined => {
-  if (!requestId || !REQUEST_ID.test(requestId)) return undefined;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const envelope = value as UpstreamErrorEnvelope;
-  if (envelope.status !== false) return undefined;
-  if (typeof envelope.code !== 'string' || !SAFE_ERROR_CODE.test(envelope.code)) return undefined;
-  if (typeof envelope.message !== 'string') return undefined;
-  const message = envelope.message.trim();
-  if (!isSafeMessage(message)) return undefined;
-  if (envelope.requestId !== requestId) return undefined;
-  return { code: envelope.code, message, requestId };
-};
-
-/**
- * @description 원본 본문을 노출하지 않는 승인된 오류 봉투 투영
- * @param upstream - 실패한 업스트림 응답
- * @param headers - 상관된 요청 ID가 담긴 응답 헤더
- * @returns 승인된 오류 봉투 또는 거부 표시
- * @throws 없음
- */
-const projectBackendError = async (upstream: Response, headers: Headers): Promise<SafeError | undefined> => {
-  const contentType = upstream.headers.get('content-type');
-  if (contentType?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
-    await upstream.body?.cancel();
-    return undefined;
-  }
-  let upstreamValue: unknown;
-  try {
-    upstreamValue = await upstream.json();
-  } catch {
-    return undefined;
-  }
-  return readSafeErrorEnvelope(upstreamValue, headers.get('x-request-id'));
-};
-
-/**
- * @description 공개 API 응답의 상태, 승인된 오류 봉투 또는 JSON 본문만 전달
+ * @description 공개 API 응답의 상태, 승인된 오류 봉투 또는 끝까지 받은 JSON 본문만 전달
  * @param upstream - 업스트림 응답
  * @param headers - 재사용할 응답 헤더
  * @returns BFF 응답
- * @throws 없음
+ * @throws 본문 수신 중 시간 초과·연결 중단
  */
 const toBffResponse = async (upstream: Response, headers: Headers): Promise<Response> => {
   if (upstream.status < 200 || (upstream.status >= 300 && upstream.status < 400) || upstream.status >= 600) {
@@ -160,21 +53,10 @@ const toBffResponse = async (upstream: Response, headers: Headers): Promise<Resp
     return bffError(502, headers);
   }
   if (!upstream.ok) {
+    const approvedError = await readSafeError(upstream, headers.get('x-request-id'));
+    if (!approvedError) logBffFailure('unsafe-upstream-error');
     copySafeUpstreamHeaders(upstream, headers);
-    const projectedError = await projectBackendError(upstream, headers);
-    if (projectedError) {
-      return Response.json(
-        {
-          status: false,
-          code: projectedError.code,
-          message: projectedError.message,
-          requestId: projectedError.requestId,
-        },
-        { status: upstream.status, headers },
-      );
-    }
-    logBffFailure('unsafe-upstream-error');
-    return bffError(upstream.status, headers);
+    return bffError(upstream.status, headers, approvedError);
   }
   if (upstream.status === 204) return new Response(null, { status: 204, headers });
   const contentType = upstream.headers.get('content-type');
@@ -183,8 +65,15 @@ const toBffResponse = async (upstream: Response, headers: Headers): Promise<Resp
     logBffFailure('invalid-upstream-response');
     return bffError(502, headers);
   }
+  const responseText = await upstream.text();
+  try {
+    JSON.parse(responseText);
+  } catch {
+    logBffFailure('invalid-upstream-response');
+    return bffError(502, headers);
+  }
   headers.set('content-type', contentType);
-  return new Response(upstream.body, { status: upstream.status, headers });
+  return new Response(responseText, { status: upstream.status, headers });
 };
 
 /**
@@ -280,15 +169,16 @@ const forwardBff = async (request: Request, inboundRequest: Request): Promise<Re
   }
   const requestId = signedHeaders.get('x-request-id');
   if (requestId) responseHeaders.set('x-request-id', requestId);
-  let upstream: Response;
+  // 제한 시간은 응답 헤더뿐 아니라 본문을 모두 받을 때까지 적용된다.
+  const upstreamSignal = AbortSignal.any([signal, AbortSignal.timeout(PUBLIC_API_TIMEOUT_MS)]);
   try {
-    upstream =
+    const upstream =
       method === 'POST'
         ? await fetch(backendUrl, {
             method: 'POST',
             headers: signedHeaders,
             redirect: 'manual',
-            signal,
+            signal: upstreamSignal,
             body: requestBody,
             duplex: 'half',
           } as RequestInit)
@@ -296,17 +186,18 @@ const forwardBff = async (request: Request, inboundRequest: Request): Promise<Re
             method: 'GET',
             headers: signedHeaders,
             redirect: 'manual',
-            signal,
+            signal: upstreamSignal,
             body: requestBody,
             duplex: 'half',
           } as RequestInit);
-  } catch {
-    logBffFailure('upstream-unavailable');
-    return bffError(502, responseHeaders);
+    const bffResponse = await toBffResponse(upstream, responseHeaders);
+    if (isPasswordChange && bffResponse.status === 200) expireSid(bffResponse.headers);
+    return bffResponse;
+  } catch (error) {
+    const isTimeout = isTimeoutError(error);
+    logBffFailure(isTimeout ? 'upstream-timeout' : 'upstream-unavailable');
+    return bffError(isTimeout ? 504 : 502, responseHeaders);
   }
-  const bffResponse = await toBffResponse(upstream, responseHeaders);
-  if (isPasswordChange && bffResponse.status === 200) expireSid(bffResponse.headers);
-  return bffResponse;
 };
 
-export { bffError, forwardBff };
+export { forwardBff };

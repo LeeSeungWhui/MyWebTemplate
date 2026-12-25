@@ -7,13 +7,23 @@
 
 import { randomBytes } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
-import { ArtifactFailure, authCookiePair, bffPrefix, check, loginRequest, tasksPath, webOrigin } from './fixtures.mjs';
+import {
+  ArtifactFailure,
+  apiOrigin,
+  authCookiePair,
+  bffPrefix,
+  check,
+  loginRequest,
+  tasksPath,
+  webOrigin,
+} from './fixtures.mjs';
 import { verifyAutoTheme, verifyComposition } from './flows.mjs';
 
 const taskApi = `${bffPrefix}/api/v1/task`;
 const changeApi = `${bffPrefix}/api/v1/auth/password-change`;
 const resetApi = `${bffPrefix}/api/v1/auth/password-reset/complete`;
 const profileApi = `${bffPrefix}/api/v1/profile/me`;
+const revokeApi = `${bffPrefix}/auth/revoke-all`;
 const settingsPath = '/dashboard/settings';
 const securityPath = `${settingsPath}?tab=security`;
 
@@ -74,6 +84,7 @@ function observe(context, diagnostics, consoleKinds) {
       const loaderCode = /\b(?:BFF_500|API_TRANSPORT)\b/.exec(message.text())?.[0];
       if (
         (location.startsWith(webOrigin + changeApi) && ['400', '429'].includes(status)) ||
+        (location === webOrigin + revokeApi && status === '503') ||
         (location === `${webOrigin}/dashboard` && ['500', '503'].includes(status))
       ) {
         diagnostics.expectedHttp += 1;
@@ -325,6 +336,111 @@ async function verifySettings(tls, page, cookie, phase) {
   };
 }
 
+/** @description 만료된 세션 쿠키가 브라우저에서 사라졌는지 확인 */
+async function checkSidRemoved(context) {
+  check(!(await context.cookies()).some(({ name }) => name === '__Host-sid'), 'browser removed expired SID');
+}
+
+/** @description 앱 토큰으로 공개 API를 직접 호출한 상태 코드 */
+async function appStatus(path, { method = 'GET', bearer, body } = {}) {
+  const response = await fetch(`${apiOrigin}/api/v1${path}`, {
+    method,
+    headers: {
+      ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
+      ...(body ? { 'content-type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  await response.body?.cancel();
+  return response.status;
+}
+
+/** @description 브라우저 두 개와 앱이 로그인한 계정을 한 브라우저에서 확인해 모두 끝내는 흐름 */
+async function verifyRevokeAll({ tls, browser, account, observeContext, setSessionMode }) {
+  const cookies = [await loginRequest(tls, account), await loginRequest(tls, account)];
+  const appLogin = await fetch(`${apiOrigin}/api/v1/auth/app/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: account.username, password: account.password }),
+  });
+  const { accessToken, refreshToken } = (await appLogin.json()).result;
+  check((await appStatus('/profile/me', { bearer: accessToken })) === 200, 'App token works before revoke-all');
+  const [first, second] = await Promise.all(cookies.map((cookie) => browserContext(browser, cookie)));
+  try {
+    for (const context of [first, second]) observeContext(context);
+    const page = await first.newPage();
+    let requests = 0;
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === revokeApi) requests += 1;
+    });
+    await page.goto(webOrigin + securityPath);
+    const sameBrowserTab = await first.newPage();
+    const otherBrowser = await second.newPage();
+    for (const tab of [sameBrowserTab, otherBrowser]) {
+      await tab.goto(webOrigin + tasksPath);
+      await tab.getByRole('heading', { name: '업무 목록' }).waitFor();
+    }
+    const opener = page.getByRole('button', { name: '모든 기기 로그아웃', exact: true });
+    const confirm = page.getByRole('alertdialog', { name: '모든 기기 로그아웃' });
+    const accept = confirm.getByRole('button', { name: '모두 로그아웃', exact: true });
+    await opener.click();
+    await confirm.waitFor();
+    check(await hasFocus(confirm.getByRole('button', { name: '취소', exact: true })), 'revoke-all focuses cancel');
+    await dismissOverlay(page, confirm, opener);
+    check(requests === 0, 'canceled revoke-all sends nothing');
+
+    await setSessionMode('db-fault');
+    await opener.click();
+    const failed = await submit(page, accept, revokeApi, 'POST');
+    check(failed.status() === 503 && !(await failed.headerValue('set-cookie')), 'failed revoke-all keeps the SID');
+    const failure = page.getByRole('alert');
+    await failure.waitFor();
+    check(
+      /^서비스에 일시적으로 연결할 수 없습니다\.\n오류 코드 BFF_503 · 요청 ID [\da-f-]{36}$/.test(
+        (await failure.textContent()) ?? '',
+      ),
+      'failed revoke-all shows the server text and request ID once',
+    );
+    check((await page.locator('[data-toast-surface]').count()) === 0, 'failed revoke-all raises no central alarm');
+    check(new URL(page.url()).pathname === settingsPath, 'failed revoke-all keeps the screen');
+    await page.waitForFunction(() => document.activeElement?.textContent === '모든 기기 로그아웃');
+
+    await setSessionMode('healthy');
+    await opener.click();
+    await failure.waitFor({ state: 'detached' });
+    const revoked = await submit(page, accept, revokeApi, 'POST');
+    check(revoked.status() === 204 && requests === 2, 'confirmed revoke-all sends one request');
+    await Promise.all([page, sameBrowserTab].map((tab) => tab.waitForURL((url) => url.pathname === '/login')));
+    await checkSidRemoved(first);
+    for (const cookie of cookies) {
+      const denied = await api(tls, taskApi, cookie);
+      check(denied.status === 401, 'every Web session ends with revoke-all');
+      await denied.body?.cancel();
+    }
+    await otherBrowser.reload();
+    await otherBrowser.waitForURL((url) => url.pathname === '/login' && url.searchParams.get('returnTo') === tasksPath);
+    await checkSidRemoved(second);
+    check((await appStatus('/profile/me', { bearer: accessToken })) === 401, 'App access token ends with revoke-all');
+    check(
+      (await appStatus('/auth/app/refresh', { method: 'POST', body: { refreshToken } })) === 401,
+      'App refresh token ends with revoke-all',
+    );
+  } finally {
+    await Promise.all([first.close(), second.close()]);
+  }
+  await loginRequest(tls, account);
+  return {
+    canceledRequests: 0,
+    initialFocus: 'cancel',
+    outage: 503,
+    revoked: 204,
+    webSessionsRejected: cookies.length,
+    otherBrowserRedirected: true,
+    appTokensRejected: ['access', 'refresh'],
+    loginAgain: 204,
+  };
+}
+
 /** @description 동일 로그인 이름으로 이전·새 비밀번호 확인 상태만 확인 */
 async function verifyPasswordChange({ tls, page, client, account, cookie, extraCookie, controlCookie, dbOperation }) {
   const reset = randomBytes(32).toString('base64url');
@@ -393,7 +509,7 @@ async function verifyPasswordChange({ tls, page, client, account, cookie, extraC
   }
   authCookiePair(cookieHeader, { expired: true });
   await page.waitForURL((url) => url.pathname === '/login');
-  check(!(await client.cookies()).some(({ name }) => name === '__Host-sid'), 'browser removed expired SID');
+  await checkSidRemoved(client);
   const after = dbOperation('password-state', [account.username]);
   check(
     after.version === before.version + 1 &&
@@ -698,6 +814,14 @@ async function verifyDashboard(tls, browser, accounts, { setSessionMode, setDash
     await controlPage.goto(webOrigin + tasksPath);
     await controlPage.waitForURL((url) => url.pathname === '/login' && url.searchParams.get('returnTo') === tasksPath);
     result.logout = { protectedReentryBlocked: true };
+    step = 'revoke all';
+    result.revokeAll = await verifyRevokeAll({
+      tls,
+      browser,
+      account: control,
+      observeContext: (context) => observe(context, diagnostics, consoleKinds),
+      setSessionMode,
+    });
     check(result.tasks.status !== 'FAIL', 'task smoke failed');
     step = 'browser diagnostics';
     check(

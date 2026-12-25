@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/_protected/dashboard/settings/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: URL과 연결된 프로필·알림·보안 설정 탐색
  */
 
@@ -11,6 +11,7 @@ import { Link } from '@tanstack/react-router';
 import type { JSX } from 'react';
 import { PasswordSettings } from '../../../../features/settings/PasswordSettings.tsx';
 import { ProfileSettings } from '../../../../features/settings/ProfileSettings.tsx';
+import { SessionSettings } from '../../../../features/settings/SessionSettings.tsx';
 import type { ApiRouteContext } from '../../../../lib/api/client.ts';
 
 /** 설정 탭 항목 */
@@ -78,7 +79,10 @@ const SettingsView = ({ context, tab }: SettingsViewProps): JSX.Element => {
       </nav>
       <section aria-label="선택한 설정" className={`grid max-w-[38rem] gap-4 p-4 tablet:p-6 ${surfaceClassName}`}>
         {tab === 'security' ? (
-          <PasswordSettings context={context} />
+          <>
+            <PasswordSettings context={context} />
+            <SessionSettings context={context} />
+          </>
         ) : (
           <ProfileSettings key={tab} isNotifications={tab === 'notifications'} />
         )}

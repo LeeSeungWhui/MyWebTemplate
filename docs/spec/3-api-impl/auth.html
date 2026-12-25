@@ -175,8 +175,8 @@
             <tr><th>contract</th><td>auth: 루프백 + Hop <code>aud=bff-session</code>. rate/idem: 없음. input: <code>readJsonObject</code> payload <code>{sid}</code>. success: <code>204</code>. errors: 내부 공통 + <code>413 HTTP_413</code>, <code>401 AUTH_401_SESSION_INVALID</code> (세션/폐기 상태 거절 시).</td></tr>
             <tr><th>wire</th><td><code>internal/BffSessionServer.py:205</code> → <code>BffSessionService.py:317</code>. 한 txn: locks(<code>lockSessionUser</code>, <code>lockSession</code>), <code>.readRevocation</code>, <code>.incrementUserAuthVersion</code>, <code>.deleteUserSessions</code>, <code>.recordRevocation</code>, prune. 테이블: <code>t_user</code>, <code>t_bff_session</code>, <code>t_bff_session_revocation</code>.</td></tr>
             <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-bff-session-service">BffSessionService</a>, <a href="../2-tech/shared-backend.html#mod-request-trust">RequestTrust</a>, <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>.</td></tr>
-            <tr><th>consumer</th><td>Web <a href="./web-bff.html#op-web-revoke-all">REVOKE_ALL</a> → 이 블록. <strong>Web UI 소비자 없음</strong>(UI 없음); API 퍼사드와 BFF 경로만 존재한다.</td></tr>
-            <tr><th>edge</th><td><code>USER</code> 범위로 사용자 모든 세션 삭제 + <code>auth_version_cnt +1</code>로 App Bearer까지 전역 무효화. 204 시 BFF가 SID 쿠키를 삭제한다. Web/App 어느 화면에서도 직접 버튼을 제공하지 않으며, 비밀번호 변경·재설정이 같은 무효화 효과를 유도한다.</td></tr>
+            <tr><th>consumer</th><td>Web <a href="./web-bff.html#op-web-revoke-all">REVOKE_ALL</a> → 이 블록. 화면은 <a href="../5-screen-impl/scr-05-settings.html#settings-sessions">SCR-08 모든 기기 로그아웃</a>이다. App에는 없다.</td></tr>
+            <tr><th>edge</th><td><code>USER</code> 범위로 사용자 모든 세션 삭제 + <code>auth_version_cnt +1</code>로 App Bearer까지 전역 무효화. 204와 401에서 BFF가 SID 쿠키를 삭제한다. 비밀번호 변경·재설정도 같은 무효화 효과를 낸다.</td></tr>
           </tbody></table>
         </article>
       </section>

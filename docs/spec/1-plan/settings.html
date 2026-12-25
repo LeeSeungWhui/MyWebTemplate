@@ -33,6 +33,7 @@
           <li><strong>STEP 2 · 프로필 저장</strong>표시 이름(<code>userNm</code>)을 2~80자로 수정해 저장하면 <code>T_USER</code>에 영속화되고 “설정을 저장했습니다.” 토스트와 <code>GET_PROFILE</code> 무효화가 일어난다.</li>
           <li><strong>STEP 3 · 알림 설정 저장</strong>이메일(<code>emailNotifyYn</code>)·문자(<code>smsNotifyYn</code>)·푸시(<code>pushNotifyYn</code>) 수신 스위치를 전환해 저장한다.</li>
           <li><strong>STEP 4 · 비밀번호 변경</strong>현재 비밀번호·새 비밀번호·새 비밀번호 확인을 검증하고 변경 요청을 전송한다. 성공 시 모든 기기 세션이 무효화되고 폼을 초기화한 뒤 신원 변경 알림을 보내고 <code>/login</code>으로 이동한다.</li>
+          <li><strong>STEP 5 · 모든 기기 로그아웃</strong>같은 탭의 “세션 관리”에서 “모든 기기 로그아웃”을 누르고 확인하면 현재 기기를 포함한 모든 Web 세션과 App 토큰이 끝나고 <code>/login</code>으로 이동한다.</li>
         </ol>
       </section>
 
@@ -75,6 +76,11 @@
                 <td>BFF는 비밀번호 변경 HTTP 200에서만 <code>__Host-sid</code> 쿠키를 만료시킨다. 400·429·네트워크 실패에서는 쿠키를 유지한다.</td>
               </tr>
               <tr>
+                <td>모든 기기 로그아웃</td>
+                <td>확인창의 첫 포커스는 “취소”다. 확인 뒤에만 <code>REVOKE_ALL</code>을 한 번 보내고 결과가 올 때까지 버튼을 잠근다. 204와 401(이미 끝난 세션)은 같게 처리해 신원 변경 알림 뒤 <code>/login</code>으로 이동한다.</td>
+                <td>그 밖의 실패는 로그인과 화면을 유지하고 버튼 아래에 서버 문구와 요청 ID를 표시한다. 다시 누르면 오류를 지운다. <a href="./v2-033.html#revoke-all">화면 계약</a></td>
+              </tr>
+              <tr>
                 <td>V2-029 공유 범위</td>
                 <td>V2-029는 업무·비밀번호 폼이 반복하는 <strong>“이번 제출의 한 필드 메타 읽기”</strong>를 <code>getFieldError(formApi, ...)</code> 공유 헬퍼로 줄였고 <code>getFieldError</code> 반영 완료, 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED(도구 한계, 2026-12-23)다. 화면은 필드명·순서·메시지 출처·실제 ref·첫 실패 중단을 그대로 유지한다. 새 검증 엔진, 화면별 구독, 동적 순서 추론, 값 복사, 전역 구독은 만들지 않는다.</td>
                 <td>V2-029 구현 검증·리뷰 PASS, 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED(도구 한계, 2026-12-23)이며 비밀번호 변경 폼의 문구·순서·포커스 복원은 100% 동일하다. <a href="./v2-029.html">V2-029 계약 전체</a> 참조.</td>
@@ -96,6 +102,7 @@
           <li><input id="set-ac2" type="checkbox" checked disabled /><label for="set-ac2">비밀번호 변경 성공 시 모든 기기 로그아웃·폼 초기화·<code>/login</code> 이동이 일어나고, 불일치 400·429 오류가 정확히 안내되며 System 탭이 없다.</label></li>
           <li><input id="set-ac3" type="checkbox" checked disabled /><label for="set-ac3">잘못되었거나 중복된 <code>tab</code> 쿼리는 <code>?tab=profile</code>로 교체 이동한다.</label></li>
           <li><input id="set-ac4" type="checkbox" checked disabled /><label for="set-ac4">V2-029 반영 후에도 비밀번호 변경 3개 필드의 오류 문구·순서·포커스 복원이 동일하게 유지된다.</label></li>
+          <li><input id="set-ac5" type="checkbox" checked disabled /><label for="set-ac5">두 브라우저와 App에서 로그인한 뒤 한쪽에서 모든 기기 로그아웃을 확인하면 모든 세션과 토큰이 거절되고, 취소하면 요청이 없다.</label></li>
         </ul>
       </section>
     </main>

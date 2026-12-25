@@ -69,7 +69,7 @@
           <li>브라우저 <code>Api.usePost</code> → <code>/api/bff/**</code> (POST). 상태 변경 요청은 <code>Origin</code>이 <code>PUBLIC_ORIGIN</code>과 정확히 일치해야 한다. GET은 Origin 생략 허용, 경로·메서드·허용 쿼리 키 위반은 업스트림 호출 전 400/404/405.</li>
           <li>BFF가 허용 경로(<code>bffRoutes.server.ts</code>, 작업 상수에서 도출)와 요청 대상 검사(<code>originPolicy.server.ts</code>)를 통과한 요청만 <code>authorize</code>(4002)로 SID를 검증하고 단기 Bearer를 얻는다.</li>
           <li>공개 API(4001)로 전달. <code>Idempotency-Key</code>는 <code>POST /api/v1/auth/signup</code>과 <code>POST /api/v1/task</code>에만 전달한다. 삭제 경로는 본문 없는 POST만 허용한다.</li>
-          <li>응답은 안전 봉투만 브라우저로 반환하고, 안전하지 않은 업스트림 오류는 <code>BFF_&lt;status&gt;</code>·<code>BFF_AUTH_REQUIRED</code> 등으로 투영한다. <code>sessionAuth.server.ts</code>가 성공/만료 조건에 따라 <code>__Host-sid</code>를 설정/삭제한다.</li>
+          <li>응답은 안전 봉투만 브라우저로 반환하고, 안전하지 않은 업스트림 오류는 <code>BFF_&lt;status&gt;</code>·<code>BFF_AUTH_REQUIRED</code> 등으로 투영한다(<code>bffError.server.ts</code>). 본문까지 10초 안에 받지 못하면 504 <code>BFF_504</code>다. <code>sessionAuth.server.ts</code>가 성공/만료 조건에 따라 <code>__Host-sid</code>를 설정/삭제한다.</li>
         </ol>
 
         <h3>2.3 App 직접 Bearer</h3>

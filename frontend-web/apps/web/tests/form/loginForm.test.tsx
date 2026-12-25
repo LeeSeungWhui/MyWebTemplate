@@ -2,7 +2,7 @@
 /**
  * 파일명: tests/form/loginForm.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: Core 로그인 화면의 검증·자격 전달·세션 이동 회귀 검증
  */
 
@@ -98,7 +98,7 @@ test('StrictMode consumes the reset link once and clears it after submission', a
   const { context, notify } = createLoginContext();
   const token = 'A'.repeat(43);
   const previousUrl = window.location.href;
-  window.history.replaceState(null, '', `/reset-password?token=old#token=${token}`);
+  window.history.replaceState(null, '', `/reset-password#token=${token}`);
   const scrub = vi.spyOn(window.history, 'replaceState');
   transport.mockResolvedValue(Response.json({ status: true, message: '완료', result: { completed: true } }));
   try {

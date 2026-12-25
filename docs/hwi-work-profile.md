@@ -40,6 +40,7 @@ react_common_api_boundary_files:
   - frontend-web/apps/web/src/api/transport.ts
   - frontend-web/apps/web/src/lib/api/client.ts
   - frontend-web/apps/web/src/server/originPolicy.server.ts
+  - frontend-web/apps/web/src/server/bffError.server.ts
   - frontend-web/apps/web/src/server/bffTransport.server.ts
   - frontend-web/apps/web/src/server/sessionAuth.server.ts
 react_common_auth_boundary_files:
@@ -101,6 +102,7 @@ tanstack_start_server_fn_mode: deny
 tanstack_start_server_fn_auth: []
 tanstack_start_bff_policy_files:
   - frontend-web/apps/web/src/server/bffRoutes.server.ts
+  - frontend-web/apps/web/src/server/bffError.server.ts
   - frontend-web/apps/web/src/server/originPolicy.server.ts
   - frontend-web/apps/web/src/server/bffTransport.server.ts
   - frontend-web/apps/web/src/server/sessionAuth.server.ts
@@ -140,15 +142,14 @@ approval_required_for:
 [V2-032 계약](spec/1-plan/v2-032.html)은 2026-12-24 감사에 따른 전환 계약이며 U0–U10 구현·수용 검증(`ffa1593`)과 U11 라이브 컷오버(`1826584`)를 2026-12-25에 마쳤다. 활성 프리셋은 그대로 유지한다. U1은 컬럼 검사기 2.1.0과 그 `column_identity_sha256`, 호스트 FastAPI 경로 깊이 검출 제거를 반영했고, U2는 소비자 없는 Sample·Transaction 공개 API·데모 테이블 5개 제거와 `0004_drop_demo_tables`를 반영했다. U3은 단일 `ServiceError` 레지스트리·ko/en 카탈로그·단일 응답 빌더(D5), `lib/OriginPolicy.py`(D6), 레이트리밋 reserve/refund, 인증 버전 조회 실패 503, Hop `verifyRequestHop`/`consumeHopNonce` 분리를 반영했다. U4는 서비스 `@transaction()` 단일화(D3)와 커밋 전 출력 검사·멱등 재생 `accept()`(D4)를 반영했다. U5는 SQLite 지원·다중 DB 등록부·타입 기준선 파일을 제거하고(D7), 생성·수정 `RETURNING` 전체 행과 `column_identity` authority를 다시 고정했으며(D4), `lib`를 역할별로 나누고 세션 모듈을 `service/BffSessionService.py`·`internal/BffSessionServer.py`로 옮겼다. U6은 `0005_runtime_ledgers`로 `T_TOKEN_REVOCATION`·`T_PASSWORD_RESET_TOKEN`·`T_REQUEST_IDEMPOTENCY`·`T_USER_LOG`의 이름과 시각 타입을 정리하고 `T_PASSWORD_RESET_TOKEN` FK를 삭제했으며, 본문과 검색어의 NUL 문자를 422로 거절한다. U7은 `0006_user_axis`로 `T_USER`의 기본키를 `USER_ID`로 바꾸고 이름·BOOLEAN·시각 컬럼을 정리했으며, 가입(`userNm`, `emailTxt`)과 프로필(7키) 공개 이름을 Web·App과 함께 전환했다. U8은 `0007_task_axis`로 업무 테이블을 `T_TASK`로 옮기고 `/api/v1/task`와 업무 8키 공개 이름을 Web·App·컬럼 검사기와 함께 전환했다. U9는 런타임 Python의 헤더·docstring을 한국어 계약 설명으로, SQL 배치와 테스트 이름을 한 가지 형식으로 통일하고 이전 이름을 모두 없앴다. U10은 전체 시스템 수용 검증을 통과했다(G-LINT 0 diagnostics, G-BE0 `877 passed·100 skipped`, G-DB 격리 PG17 `977 passed·0 skipped`·`alembic check` 0·오류 코드 29개, G-RULE·G-COL·G-HOST 9/9·298·82·389, G-MAN·G-CLI·G-WEB Core 337·Core OFF artifact·SBOM·Showcase 105·G-APP 36+`expo install --check`+3플랫폼 export·G-SPEC, 네이티브 `:0` Chrome 19장; `output/prove/20261225-v2-032/prove-report.md`). G-ART는 U10에서 `NOT_RUN`(포트 4000–4002 라이브 점유), U11 중지 창에서 실행했으나 기존 ESM 오류로 실패(후속 수정), 호스팅 CI는 `1826584`에서 통과(backend `51754494365`, frontend-web `51754494361`), App Android/iOS 실기기 QA는 `BLOCKED`다. U11은 라이브 DB를 `0003_bff_session_store`에서 `0007_task_axis`로 올려 4개 서비스를 다시 열고, 마이그레이션 7개를 `0007_task_axis.py` 하나(`down_revision=None`)로 합치며 `column_identity_sha256`과 migration authority를 다시 고정했다(G-BE0 `878 passed·94 skipped`, 격리 PG17 `972 passed·0 skipped`). 상세는 [V2-032 단계 로드맵](spec/1-plan/v2-032.html#roadmap)에 있다. `TASK` 소유 축(D1), 40→18 공개 작업(D2), 서비스 `@transaction()` 커밋-전 검증(D3–D4), 단일 `ServiceError`(D5), `lib/OriginPolicy.py`(D6), SQLite 제거(D7), 전방 마이그레이션 `0004`–`0007`(D8), `INSERT_DT`/`UPDATE_DT` 정책(D9), `JsonPayloadRoute.py` 이름 유지(D10), 인증 프로토콜 경계(D11), 경로 깊이 검사기 제거(D12), `test`+camelCase(D13)가 구현된 목표 결정이다.
 
 <a id="v2-033-target"></a>
-### V2-033 프론트엔드 전면 정상화 목표 계약 (U4 완료, U5–U10 목표)
+### V2-033 프론트엔드 전면 정상화 목표 계약 (U5 완료, U6–U10 목표)
 
 [V2-033 계약](spec/1-plan/v2-033.html)과 [결정 F1–F12](spec/2-tech/decisions.html#v2-033)는 2026-12-25 감사(기준 HEAD `3be92f2`)에 따른 **목표**다. 각 유닛의 구현·게이트·독립 리뷰가 끝나기 전에는 이 프로필의 활성 규칙·경로 목록·프리셋·`column_identity_sha256`을 바꾸지 않는다. 아래 항목은 표시한 유닛의 같은 커밋에서만 활성 규칙으로 옮기고 이 표에서 지운다.
 
-U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-commands--gates)에 추가하고 `srvx`를 제거했다. 호스트 프리셋은 `RC-08`의 유니온·함수 타입 `type` 별칭, 작업 상수의 리터럴 사실(`access`·`query`·`idempotent`·`bodyless`), 선택 키 `tanstack_start_form_context_files`를 허용한다. 작업 상수의 사실은 U4에서 쓰기 시작했고, 나머지 허용은 U7·U8에서 쓴다. U2에서 금액을 BE·Web·App 모두 10진수 문자열로 바꾸고, 업무 수정은 바뀐 항목만 보내며, 비밀번호를 유니코드 문자 8–256자로 통일했다. U3에서 오류 표시를 중앙 알람 기본으로 되돌리고 선택 항목을 `inlineError` 하나로 통일했다. 호스트 `RC-20`은 이 이름을 허용한다(기존 프로젝트의 `silentError`도 유지). U4에서 파사드를 `src/api/`로 옮겨 `lib`가 업무 모듈을 가져오지 않게 하고, 작업 상수 하나에서 파사드 등록과 BFF 허용 경로(`server/bffRoutes.server.ts`)를 함께 얻는다. 화면(`.tsx`)은 `queryClient`를 직접 쓰지 않는다. frontmatter의 경로 6종과 `column_identity_sha256`은 이 구조를 가리킨다.
+U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-commands--gates)에 추가하고 `srvx`를 제거했다. 호스트 프리셋은 `RC-08`의 유니온·함수 타입 `type` 별칭, 작업 상수의 리터럴 사실(`access`·`query`·`idempotent`·`bodyless`), 선택 키 `tanstack_start_form_context_files`를 허용한다. 작업 상수의 사실은 U4에서 쓰기 시작했고, 나머지 허용은 U7·U8에서 쓴다. U2에서 금액을 BE·Web·App 모두 10진수 문자열로 바꾸고, 업무 수정은 바뀐 항목만 보내며, 비밀번호를 유니코드 문자 8–256자로 통일했다. U3에서 오류 표시를 중앙 알람 기본으로 되돌리고 선택 항목을 `inlineError` 하나로 통일했다. 호스트 `RC-20`은 이 이름을 허용한다(기존 프로젝트의 `silentError`도 유지). U4에서 파사드를 `src/api/`로 옮겨 `lib`가 업무 모듈을 가져오지 않게 하고, 작업 상수 하나에서 파사드 등록과 BFF 허용 경로(`server/bffRoutes.server.ts`)를 함께 얻는다. 화면(`.tsx`)은 `queryClient`를 직접 쓰지 않는다. frontmatter의 경로 6종과 `column_identity_sha256`은 이 구조를 가리킨다. U5에서 BFF 안전 오류 판정을 `server/bffError.server.ts` 하나로 모으고 공개 API 호출에 본문 수신까지 10초 제한을 두었으며, 재설정 링크는 `#token=`, 로그인 복귀 주소는 `returnTo`만 읽는다. 설정의 보안 탭에서 모든 기기 로그아웃을 실행할 수 있다.
 
 | 유닛 | 같은 커밋에서 활성으로 바꿀 항목 |
 |---|---|
-| U5 | `react_common_api_boundary_files`와 `tanstack_start_bff_policy_files`에 `server/bffError.server.ts`를 추가한다. |
 | U7 | `tanstack_start_form_context_files`(`packages/ui/src/form/formContexts.ts`)와 `react_common_test_roots`의 `frontend-web/packages/ui/tests`를 추가한다. |
 | U9 | 새 검출기의 선택 키 `react_common_layers`, `tanstack_start_inline_error_operations`를 추가한다. |
 
@@ -275,9 +276,9 @@ U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-comm
 - Approved public facade: `frontend-web/apps/web/src/api/index.ts`의 `Api.loadData`(loader 전용) / `Api.useGet` / `Api.usePost` **3개 메서드만**. 동결한 업무 상수를 직접 가져와 비공개 `OPERATION_POLICIES`에서 객체 동일성과 HTTP 방식을 확인한다. router client는 facade가 실제 실행 시점에 주입하며 호출자가 client·queryFn·queryKey를 바꾸지 못한다.
 - 수기 계약은 작업마다 메서드·경로를 상수로 직접 쓰고 인자에 `path`·`query`·`body`를 드러낸다. `Api`는 등록된 조합만 허용하며 고정 BFF, 요청별 캐시·인증, 오류, 생성 재시도의 동일 키를 맡는다. 임의 URL·메서드·헤더·client·queryFn·queryKey 재정의, 직접 `fetch`와 별도 전송 계층을 금지한다. 응답은 검증 전 `unknown`이다. 읽기 전용 키를 포함해 소비할 값을 검사한 결과에서 타입을 추론한다. 입력과 응답의 의미가 같은 검사만 공유하며 단언·`any`로 대신하지 않는다.
 - Public HTTP contract: 업무 operation은 `GET`/`POST`만. 갱신은 `/{id}/update`, 삭제는 bodyless `/{id}/delete` POST다. `PUT`/`PATCH`/`DELETE` 업무 operation은 0개이며, BFF는 허용 목록 밖 메서드를 upstream 호출 없이 405로 거절한다.
-- Error contract: backend `{status:false, code, message, requestId}`를 정본으로 두고 BFF는 승인된 code·message·requestId만 새 응답으로 투영한다(private, no-store). 비JSON·비정상·리디렉션·사설 진단은 원문을 버리고 공통 `BFF_<status>`로 대체한다. raw 500 본문(`PRIVATE_FIXTURE_BODY`)은 절대 노출하지 않는다.
+- Error contract: backend `{status:false, code, message, requestId}`를 정본으로 두고 BFF는 승인된 code·message·requestId만 새 응답으로 투영한다(private, no-store). 비JSON·비정상·리디렉션·사설 진단은 원문을 버리고 공통 `BFF_<status>`로 대체한다. 공개 API 응답을 본문까지 10초 안에 받지 못하면 504 `BFF_504`이며, 연결 실패와 성공 응답의 본문 중단·깨진 JSON은 502다. 오류 응답은 본문이 깨져도 원래 상태를 유지한다. raw 500 본문(`PRIVATE_FIXTURE_BODY`)은 절대 노출하지 않는다.
 
-- Approved API/BFF paths: frontend-web/apps/web/src/routes/api/bff.$.ts, frontend-web/apps/web/src/api/index.ts, frontend-web/apps/web/src/api/transport.ts, frontend-web/apps/web/src/lib/api/client.ts, frontend-web/apps/web/src/lib/api/requestTarget.ts, frontend-web/apps/web/src/server/bffRoutes.server.ts, frontend-web/apps/web/src/server/bffTransport.server.ts, frontend-web/apps/web/src/server/sessionAuth.server.ts, frontend-web/apps/web/src/server/originPolicy.server.ts
+- Approved API/BFF paths: frontend-web/apps/web/src/routes/api/bff.$.ts, frontend-web/apps/web/src/api/index.ts, frontend-web/apps/web/src/api/transport.ts, frontend-web/apps/web/src/lib/api/client.ts, frontend-web/apps/web/src/lib/api/requestTarget.ts, frontend-web/apps/web/src/server/bffRoutes.server.ts, frontend-web/apps/web/src/server/bffError.server.ts, frontend-web/apps/web/src/server/bffTransport.server.ts, frontend-web/apps/web/src/server/sessionAuth.server.ts, frontend-web/apps/web/src/server/originPolicy.server.ts
 - Approved server-boundary paths: frontend-web/apps/web/src/api/transport.ts, frontend-web/apps/web/src/lib/theme.ts, frontend-web/apps/showcase/src/lib/theme.ts
 - Auth mode: bff-session (`__Host-sid` references the private BFF session store)
 - Public origin for CSRF middleware (`PUBLIC_ORIGIN`): local `http://127.0.0.1:4100`, local TLS QA `https://web.localhost:4443`, production `https://hwiserver.duckdns.org`

@@ -32,9 +32,9 @@
         <h2><span class="sec-num">1</span> 사용자 흐름 (User Flow)</h2>
         <ol class="flow-steps">
           <li><strong>STEP 1 · 회원가입 / 로그인</strong>이메일·비밀번호 입력(로그인 시 ‘로그인 유지’ 선택 가능). 웹은 BFF를 통해 <code>__Host-sid</code> 세션 쿠키를 발급받고 안전하게 정제된 내부 경로(기본 <code>/dashboard</code>)로 이동한다. <code>/login</code>에는 <strong>회원 가드가 없어</strong> 로그인 상태에서도 별도로 <code>/dashboard</code>로 자동 리다이렉트하지 않는다.</li>
-          <li><strong>STEP 2 · 보호 경로 진입</strong><code>/_protected/*</code> 진입 시 서버 가드가 매번 신선한 멤버십(<code>loadMembership({requireFresh:true})</code>)을 확인한다. 확인 결과가 <code>false</code>면 캐시·알림을 비우고 원래 경로를 <code>returnTo</code> 파라미터에 담아 <code>/login?returnTo=&lt;내부경로&gt;</code>로 리다이렉트한다. <code>next</code>는 허용된 별칭이며, 복귀 허용 경로는 <code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code>(+쿼리)뿐이다.</li>
-          <li><strong>STEP 3 · 비밀번호 재설정</strong><code>/forgot-password</code>에서 이메일 제출 시 계정 존재 여부와 무관하게 동일한 성공 응답(<code>accepted: true</code>, 200)을 안내한다. 메일 링크는 <code>/reset-password#token=…</code> 형식이며 <code>#token=</code>이 우선, <code>?token=</code>은 폴백이다. <code>/reset-password</code> 완료 시 단일 트랜잭션으로 토큰 소비·비밀번호 변경·<code>auth_version_cnt</code> 증가·웹 세션 전체 삭제를 수행한다.</li>
-          <li><strong>STEP 4 · 로그아웃 / 비밀번호 변경</strong>작업 공간 셸의 ‘로그아웃’은 BFF 세션을 폐기하고 쿠키를 만료시킨 뒤 <code>/login</code>으로 이동한다. 공개 랜딩의 ‘로그아웃’은 다른 탭에 신원 변경을 통지(<code>identityChanges.notify</code>)한 뒤 현재 URL(<code>/</code>)을 그대로 새로고침해 비로그인 랜딩에 머문다. <code>REVOKE_ALL</code>(전체 세션 폐기)은 API 퍼사드에 정의돼 있으나 <strong>UI 소비자가 없다</strong>. 비밀번호 변경 성공은 모든 기기의 세션을 무효화하고 클라이언트를 <code>/login</code>으로 이동시킨다.</li>
+          <li><strong>STEP 2 · 보호 경로 진입</strong><code>/_protected/*</code> 진입 시 서버 가드가 매번 신선한 멤버십(<code>loadMembership({requireFresh:true})</code>)을 확인한다. 확인 결과가 <code>false</code>면 캐시·알림을 비우고 원래 경로를 <code>returnTo</code> 파라미터에 담아 <code>/login?returnTo=&lt;내부경로&gt;</code>로 리다이렉트한다. 복귀 허용 경로는 <code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code>(+쿼리)뿐이다.</li>
+          <li><strong>STEP 3 · 비밀번호 재설정</strong><code>/forgot-password</code>에서 이메일 제출 시 계정 존재 여부와 무관하게 동일한 성공 응답(<code>accepted: true</code>, 200)을 안내한다. 메일 링크는 <code>/reset-password#token=…</code> 형식이며 화면은 이 조각의 토큰만 읽는다. <code>/reset-password</code> 완료 시 단일 트랜잭션으로 토큰 소비·비밀번호 변경·<code>auth_version_cnt</code> 증가·웹 세션 전체 삭제를 수행한다.</li>
+          <li><strong>STEP 4 · 로그아웃 / 비밀번호 변경</strong>작업 공간 셸의 ‘로그아웃’은 BFF 세션을 폐기하고 쿠키를 만료시킨 뒤 <code>/login</code>으로 이동한다. 공개 랜딩의 ‘로그아웃’은 다른 탭에 신원 변경을 통지(<code>identityChanges.notify</code>)한 뒤 현재 URL(<code>/</code>)을 그대로 새로고침해 비로그인 랜딩에 머문다. 설정 보안 탭의 ‘모든 기기 로그아웃’(<code>REVOKE_ALL</code>)은 확인 뒤 모든 Web 세션과 App 토큰을 끝내고 <code>/login</code>으로 이동한다. 비밀번호 변경 성공은 모든 기기의 세션을 무효화하고 클라이언트를 <code>/login</code>으로 이동시킨다.</li>
         </ol>
       </section>
 
@@ -58,7 +58,7 @@
               </tr>
               <tr>
                 <td>로그인 복귀 경로</td>
-                <td>가드는 <code>returnTo</code>에 원래 내부 href를 넣는다. 로그인 화면 검색 스키마는 <code>returnTo</code>(우선)와 <code>next</code>(허용 별칭)를 받아 <code>sanitizeInternalPath(returnTo ?? next)</code>로 정제한다. 허용 목록은 <code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code>와 해당 쿼리다.</td>
+                <td>가드는 <code>returnTo</code>에 원래 내부 href를 넣는다. 로그인 화면 검색 스키마는 <code>returnTo</code>만 받아 <code>sanitizeInternalPath(returnTo)</code>로 정제한다. 허용 목록은 <code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code>와 해당 쿼리다.</td>
                 <td>외부 URL, <code>//</code>, 예약 경로(로그인·회원가입·재설정 등), 허용 목록 밖 경로는 무시하고 기본 <code>/dashboard</code>로 이동한다. 잘못된 값은 검색 스키마에서 <code>undefined</code>로 폴백.</td>
               </tr>
               <tr>
@@ -98,7 +98,7 @@
               </tr>
               <tr>
                 <td>비밀번호 재설정 화면 토큰 처리</td>
-                <td><code>/reset-password</code>는 <code>#token=</code> 조각을 우선 읽고 <code>?token=</code>을 폴백으로 읽은 뒤 <code>history.replaceState</code>로 URL에서 토큰을 제거한다. 라우트는 <code>Referrer-Policy: no-referrer</code>로 응답한다.</td>
+                <td><code>/reset-password</code>는 <code>#token=</code> 조각만 읽은 뒤 <code>history.replaceState</code>로 URL에서 토큰을 제거한다. 검색 조건으로 온 토큰은 쓰지 않는다. 라우트는 <code>Referrer-Policy: no-referrer</code>로 응답한다.</td>
                 <td>토큰 누락 시 “유효한 재설정 링크가 필요합니다.”, 만료·기사용 시 서버 문구 “비밀번호 재설정 링크가 올바르지 않거나 만료되었습니다”와 <code>/forgot-password</code> 링크를 제공한다.</td>
               </tr>
               <tr>
@@ -118,8 +118,8 @@
           <li><input id="auth-ac2" type="checkbox" checked disabled /><label for="auth-ac2">구 <code>/api/v1/auth/{login,refresh,logout}</code> 호출은 <code>404</code>를 반환하고, App Bearer 경로는 별도 동작한다.</label></li>
           <li><input id="auth-ac3" type="checkbox" checked disabled /><label for="auth-ac3">비밀번호 재설정 요청→링크 확인→완료 후 기존 웹 세션 무효화 및 새 비밀번호 로그인이 정상 동작한다.</label></li>
           <li><input id="auth-ac4" type="checkbox" checked disabled /><label for="auth-ac4">비밀번호 변경 성공 시 모든 기기가 로그아웃되고 Web은 <code>/login</code>으로 이동한다. 외부 Origin BFF 변경 요청·잘못된 Hop Signature·레이트리밋 초과(429)가 모두 차단된다.</label></li>
-          <li><input id="auth-ac5" type="checkbox" checked disabled /><label for="auth-ac5">보호 경로 리다이렉트는 <code>returnTo</code>(별칭 <code>next</code>)를 허용 목록으로 정제하고 외부 URL·예약 경로를 차단한다.</label></li>
-          <li><input id="auth-ac6" type="checkbox" checked disabled /><label for="auth-ac6"><code>REVOKE_ALL</code>은 UI 소비자가 없으며, 랜딩 로그아웃은 <code>/</code>에 머물고 셸 로그아웃은 <code>/login</code>으로 이동한다.</label></li>
+          <li><input id="auth-ac5" type="checkbox" checked disabled /><label for="auth-ac5">보호 경로 리다이렉트는 <code>returnTo</code>를 허용 목록으로 정제하고 외부 URL·예약 경로를 차단한다.</label></li>
+          <li><input id="auth-ac6" type="checkbox" checked disabled /><label for="auth-ac6">설정 보안 탭의 ‘모든 기기 로그아웃’은 확인 뒤 모든 세션을 끝내고 <code>/login</code>으로 이동한다. 랜딩 로그아웃은 <code>/</code>에 머물고 셸 로그아웃은 <code>/login</code>으로 이동한다.</label></li>
         </ul>
       </section>
     </main>

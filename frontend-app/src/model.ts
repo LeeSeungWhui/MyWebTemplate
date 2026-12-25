@@ -27,10 +27,7 @@ const resetLink = zod
     ({ link, core }) =>
       !link.username && !link.password && link.origin === core && link.pathname === '/reset-password',
   )
-  .transform(({ link }) => {
-    const fragment = new URLSearchParams(link.hash.slice(1));
-    return (fragment.has('token') ? fragment : link.searchParams).getAll('token');
-  })
+  .transform(({ link }) => new URLSearchParams(link.hash.slice(1)).getAll('token'))
   .pipe(zod.tuple([zod.string().regex(/^[A-Za-z0-9._~-]+$/)]))
   .transform(([token]) => token);
 

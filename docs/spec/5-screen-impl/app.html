@@ -118,7 +118,7 @@
           <h3>SCR-22 · 비밀번호 재설정 (<code>reset</code>) — <a href="../4-screen/app.html#scr-22">4-screen</a></h3>
           <ul>
             <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-reset-complete">3 Registration.reset</a> → <a href="../3-api-impl/auth.html#ep-auth-reset-complete">ep-auth-reset-complete</a>. 대응 Web SCR-05.</li>
-            <li><strong>필드/검증:</strong> <code>재설정 링크</code>(마스킹 입력·붙여넣기) / <code>checkResetLink</code>(Core origin + <code>/reset-password</code> + 토큰 정확히 1개, <code>#token=</code> 우선/<code>?token=</code> 폴백); <code>새 비밀번호</code> / <code>checkPassword</code>(8~256). 안내 “메일의 링크를 복사해 붙여넣으세요. 링크는 저장하지 않습니다.” 문구 “메일에 있는 올바른 재설정 링크 전체를 입력해 주세요.”</li>
+            <li><strong>필드/검증:</strong> <code>재설정 링크</code>(마스킹 입력·붙여넣기) / <code>checkResetLink</code>(Core origin + <code>/reset-password</code> + <code>#token=</code> 토큰 정확히 1개); <code>새 비밀번호</code> / <code>checkPassword</code>(8~256). 안내 “메일의 링크를 복사해 붙여넣으세요. 링크는 저장하지 않습니다.” 문구 “메일에 있는 올바른 재설정 링크 전체를 입력해 주세요.”</li>
             <li><strong>성공/오류:</strong> 성공 “비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.” + <code>로그인으로 돌아가기</code>. 400 <code>AUTH_400_RESET_INVALID_OR_EXPIRED</code> → “링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.” 429 대기 키는 <code>account:null</code>로 저장하지 않는다. 링크/토큰은 저장소·로그·라우트에 남기지 않는다(컴포넌트 상태에는 성공 전까지 유지하며 400 이후에도 남는다).</li>
             <li><strong>포커스/오류:</strong> 첫 실패 Alert 후 링크/비밀번호 입력으로 포커스. <code>새 링크 요청</code> 링크는 SCR-21로.</li>
           </ul>
@@ -180,9 +180,6 @@
             <li><strong>트리거/오류:</strong> 앱 시작 restore, 네이티브 AppState non-active 즉시 checking, active 복귀·웹 focus 재검증; 회원 존재 시 non-open 게이트를 전체 화면 Modal로 표시. 401은 single-flight refresh 1회 후 재시도, 실패 시 만료. 오프라인/5xx는 토큰을 보존하고 재확인 가능. SecureStore 쓰기 실패 시 메모리 세션 유지 안내, 삭제 실패 시 clear 실패 게이트.</li>
           </ul>
         </article>
-        <div class="callout warn">
-          <strong>V2-033 목표 (U5 · 미구현):</strong> 재설정 링크는 <code>#token=</code>만 받는다. 실기기 QA는 계속 <code>BLOCKED</code>다. <a href="../1-plan/v2-033.html#contracts">데이터·입력 계약</a>
-        </div>
       </section>
 
       <section class="spec-section" id="app-state-rules">

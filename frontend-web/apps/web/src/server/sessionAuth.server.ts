@@ -1,7 +1,7 @@
 /**
  * 파일명: src/server/sessionAuth.server.ts
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 비공개 세션 저장소와 유일한 Web 인증 쿠키 경계
  */
 
@@ -9,6 +9,7 @@ import '@tanstack/react-start/server-only';
 
 import { readObject } from '../lib/api/readObject.ts';
 import { zod } from '../lib/schema.ts';
+import { readSafeError, type SafeError } from './bffError.server.ts';
 import { createHopHeaders } from './hopSignature.server.ts';
 import { logBffFailure } from './logger.server.ts';
 import { BFF_SESSION_STORE_ORIGIN } from './originPolicy.server.ts';
@@ -16,29 +17,15 @@ import { BFF_SESSION_STORE_ORIGIN } from './originPolicy.server.ts';
 const SID_NAME = '__Host-sid';
 const SID_ATTRIBUTES = 'Path=/; Secure; HttpOnly; SameSite=Lax';
 const sidPattern = /^[A-Za-z0-9_-]{43}$/;
-const SAFE_ERROR_CODE = /^[A-Z][A-Z0-9_]{2,63}$/;
-const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const UNSAFE_MESSAGE = /traceback|exception/i;
-const MAX_MESSAGE_LENGTH = 200;
-
-/** 비공개 저장소 오류 봉투 */
-interface PrivateError {
-  /** 승인된 오류 코드 */
-  code: string;
-  /** 안전한 사용자 문구 */
-  message: string;
-  /** 상관된 요청 식별자 */
-  requestId: string;
-}
 
 /** 세션 동작 결과 */
 interface SessionResult {
   /** 반환 HTTP 상태 */
   status: number;
-  /** 정수 재시도 지연 문자열 */
-  retryAfter?: string;
-  /** 승인된 오류 봉투 */
-  error?: PrivateError;
+  /** 저장소가 보낸 재시도 헤더 */
+  retryAfter?: string | null;
+  /** 승인된 저장소 오류 */
+  error?: SafeError;
 }
 
 /** 인가 결과 */
@@ -69,41 +56,11 @@ interface PrivateResponse {
   requestId: string | null;
 }
 
-/** 비공개 오류 봉투 판독 값 */
-interface PrivateErrorEnvelope {
-  /** 오류 봉투 상태 */
-  status?: unknown;
-  /** 오류 코드 */
-  code?: unknown;
-  /** 사용자 문구 */
-  message?: unknown;
-  /** 요청 식별자 */
-  requestId?: unknown;
-}
-
 const loginCredentials = zod.object({
   username: zod.string(),
   password: zod.string(),
   rememberMe: zod.boolean().optional(),
 });
-
-/**
- * @description 제어문자·마크업·내부 진단 문자열이 없는 사용자 메시지만 승인
- * @param message - 저장소가 반환한 사용자 문구
- * @returns 안전한 문구 여부
- * @throws 없음
- */
-const isSafeMessage = (message: string): boolean => {
-  if (!message || UNSAFE_MESSAGE.test(message)) return false;
-  let length = 0;
-  for (const character of message) {
-    const code = character.codePointAt(0) ?? 0;
-    length += 1;
-    if (length > MAX_MESSAGE_LENGTH || code < 0x20 || (code >= 0x7f && code <= 0x9f)) return false;
-    if ((code >= 0xd800 && code <= 0xdfff) || character === '<' || character === '>') return false;
-  }
-  return true;
-};
 
 /**
  * @description 유일한 opaque 세션 쿠키 추출 및 중복·형식 오류 거부
@@ -152,9 +109,11 @@ const sessionRequest = async (
   if (endpoint.origin !== BFF_SESSION_STORE_ORIGIN) {
     return { response: new Response(null, { status: 503 }), requestId: null };
   }
+  let requestId: string | null = null;
   try {
     if (!hop.clientIp) throw new Error('Missing request peer');
     const hopHeaders = createHopHeaders('bff-session', 'POST', path, hop.clientIp);
+    requestId = hopHeaders.get('x-request-id');
     hopHeaders.set('content-type', 'application/json');
     hopHeaders.set('accept', 'application/json');
     const requestInitObj: RequestInit = {
@@ -164,41 +123,11 @@ const sessionRequest = async (
       redirect: 'manual',
       signal: AbortSignal.any([hop.signal, AbortSignal.timeout(5_000)]),
     };
-    return { response: await fetch(endpoint, requestInitObj), requestId: hopHeaders.get('x-request-id') };
+    return { response: await fetch(endpoint, requestInitObj), requestId };
   } catch {
     logBffFailure('upstream-unavailable');
-    return { response: new Response(null, { status: 503 }), requestId: null };
+    return { response: new Response(null, { status: 503 }), requestId };
   }
-};
-
-/**
- * @description 로그인 실패 봉투에서 상관된 요청 ID와 안전한 필드만 승인
- * @param privateResponse - 저장소 응답과 요청 식별자
- * @returns 승인된 오류 봉투 또는 거부 표시
- * @throws 없음
- */
-const readPrivateError = async (privateResponse: PrivateResponse): Promise<PrivateError | undefined> => {
-  const { response: errorResponse, requestId } = privateResponse;
-  if (!requestId || !REQUEST_ID.test(requestId)) return undefined;
-  if (errorResponse.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
-    await errorResponse.body?.cancel();
-    return undefined;
-  }
-  let privateValue: unknown;
-  try {
-    privateValue = await errorResponse.json();
-  } catch {
-    return undefined;
-  }
-  if (!privateValue || typeof privateValue !== 'object' || Array.isArray(privateValue)) return undefined;
-  const envelope = privateValue as PrivateErrorEnvelope;
-  if (envelope.status !== false) return undefined;
-  if (typeof envelope.code !== 'string' || !SAFE_ERROR_CODE.test(envelope.code)) return undefined;
-  if (typeof envelope.message !== 'string') return undefined;
-  const message = envelope.message.trim();
-  if (!isSafeMessage(message)) return undefined;
-  if (envelope.requestId !== requestId) return undefined;
-  return { code: envelope.code, message, requestId };
 };
 
 /**
@@ -208,20 +137,14 @@ const readPrivateError = async (privateResponse: PrivateResponse): Promise<Priva
  * @throws 없음
  */
 const sessionFailure = async (privateResponse: PrivateResponse): Promise<SessionResult> => {
-  const { response: failureResponse } = privateResponse;
+  const { response: failureResponse, requestId } = privateResponse;
   const { status } = failureResponse;
-  if (status === 429) {
-    const retryAfter = failureResponse.headers.get('retry-after') ?? '';
-    return {
-      status,
-      retryAfter: /^\d+$/.test(retryAfter) ? retryAfter : undefined,
-      error: await readPrivateError(privateResponse),
-    };
+  if (status === 401 || status === 422 || status === 429) {
+    // 본문이 늦어도 저장소가 이미 보낸 상태는 그대로 전달한다.
+    const error = await readSafeError(failureResponse, requestId).catch(() => undefined);
+    return { status, retryAfter: status === 429 ? failureResponse.headers.get('retry-after') : undefined, error };
   }
-  if (status === 401 || status === 422) {
-    return { status, error: await readPrivateError(privateResponse) };
-  }
-  await failureResponse.body?.cancel();
+  await failureResponse.body?.cancel().catch(() => undefined);
   return { status: status >= 300 && status < 400 ? 502 : 503 };
 };
 
@@ -316,11 +239,12 @@ const revokeSession = async (
 ): Promise<SessionResult> => {
   if (!sid) return { status: privateAction === 'logout' ? 204 : 401 };
   const storage = await sessionRequest(privateAction, JSON.stringify({ sid }), hop);
+  if (storage.requestId) headers.set('x-request-id', storage.requestId);
   const { status } = storage.response;
   if (status === 204 || status === 401) expireSid(headers);
   if (status === 204 || (privateAction === 'logout' && status === 401)) return { status: 204 };
   return sessionFailure(storage);
 };
 
-export type { AuthorizeResult, PrivateActionValue, PrivateError, SessionHop, SessionResult };
-export { authorizeSession, expireSid, isSafeMessage, loginSession, readSid, revokeSession };
+export type { AuthorizeResult, PrivateActionValue, SessionHop, SessionResult };
+export { authorizeSession, expireSid, loginSession, readSid, revokeSession };

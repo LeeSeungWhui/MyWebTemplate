@@ -2,8 +2,8 @@
 /**
  * 파일명: tests/settings/settingsFlows.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-22
- * 설명: 설정 탭 사전 조회 분기, 두 독립 폼과 비밀번호 변경 상태 회귀 검증
+ * 갱신일: 2026-12-26
+ * 설명: 설정 탭 사전 조회 분기, 두 독립 폼, 비밀번호 변경과 모든 기기 로그아웃 상태 회귀 검증
  */
 
 import { ValidationHost } from '@myweb/ui/form/ValidationHost';
@@ -15,6 +15,7 @@ import type { Profile } from '../../src/features/settings/acceptProfile.ts';
 import { PasswordSettings } from '../../src/features/settings/PasswordSettings.tsx';
 import { ProfileSettings } from '../../src/features/settings/ProfileSettings.tsx';
 import { GET_PROFILE } from '../../src/features/settings/profileOperations.ts';
+import { SessionSettings } from '../../src/features/settings/SessionSettings.tsx';
 import type { ApiRouteContext } from '../../src/lib/api/client.ts';
 import { queryKey } from '../../src/lib/api/queryKey.ts';
 import type { IdentityChanges } from '../../src/lib/auth/session.ts';
@@ -404,4 +405,133 @@ test('walks password validation in field order, keeps spaces in the two-key body
   expect(current.value).toBe('');
   expect(next.value).toBe('');
   expect(confirmation.value).toBe('');
+});
+
+/** @description 확인창을 열고 지정한 버튼을 누른 뒤 뒤이은 렌더링까지 반영 */
+const answerRevoke = async (answer: string): Promise<void> => {
+  act(() => findButton((button) => button.textContent === '모든 기기 로그아웃').click());
+  await act(async () => findButton((button) => button.textContent === answer).click());
+};
+
+const revokeFailure = (status: number, code: string): Response =>
+  Response.json({ status: false, code, message: '서버가 보낸 문구', requestId: 'request-1' }, { status });
+
+test.each(['취소', 'Escape'])('revoke-all sends nothing when the confirmation is left by %s', async (leave) => {
+  const { context, notify } = createSettingsContext();
+  renderView(<SessionSettings context={context} />, context);
+  const opener = findButton((button) => button.textContent === '모든 기기 로그아웃');
+  opener.focus();
+  act(() => opener.click());
+  const dialog = container.querySelector('dialog[open]');
+  expect(dialog?.getAttribute('role')).toBe('alertdialog');
+  expect(document.getElementById(dialog?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(
+    '모든 기기 로그아웃',
+  );
+  expect(document.getElementById(dialog?.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+    '모든 기기에서 로그아웃할까요? 현재 기기를 포함한 모든 로그인 세션이 종료됩니다.',
+  );
+  expect(document.activeElement?.textContent).toBe('취소');
+  await act(async () => {
+    if (leave === 'Escape') dialog?.dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true }));
+    else findButton((button) => button.textContent === leave).click();
+  });
+  expect(container.querySelector('dialog[open]')).toBeNull();
+  expect(document.activeElement).toBe(opener);
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(notify).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['a completed revocation', new Response(null, { status: 204 })],
+  ['an already ended session', revokeFailure(401, 'BFF_AUTH_REQUIRED')],
+])('%s clears every tab and opens the login page without an error', async (_name, reply) => {
+  const { context, notify } = createSettingsContext();
+  const replaceSpy = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
+  let answer: (response: Response) => void = () => {};
+  fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  renderView(<SessionSettings context={context} />, context);
+  await answerRevoke('모두 로그아웃');
+  expect(container.querySelector('dialog[open]')).toBeNull();
+  const locked = findButton((button) => button.textContent === '처리 중');
+  expect(locked.disabled).toBe(true);
+  expect(fetchMock).toHaveBeenCalledOnce();
+  const request = fetchMock.mock.calls[0][0] as Request;
+  expect([request.method, new URL(request.url).pathname, request.body]).toEqual([
+    'POST',
+    '/api/bff/auth/revoke-all',
+    null,
+  ]);
+  expect(notify).not.toHaveBeenCalled();
+  expect(replaceSpy).not.toHaveBeenCalled();
+  await act(async () => {
+    answer(reply);
+    await vi.waitFor(() => expect(replaceSpy).toHaveBeenCalledExactlyOnceWith('/login'));
+  });
+  expect(notify).toHaveBeenCalledOnce();
+  expect(notify.mock.invocationCallOrder[0]).toBeLessThan(replaceSpy.mock.invocationCallOrder[0]);
+  expect(locked.disabled).toBe(true);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(context.notificationStore.getState().notificationList).toHaveLength(0);
+});
+
+test('a failed revocation keeps the session, returns the focus and clears its error on retry', async () => {
+  const { context, notify } = createSettingsContext();
+  const replaceSpy = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
+  fetchMock.mockResolvedValueOnce(revokeFailure(503, 'BFF_503'));
+  renderView(<SessionSettings context={context} />, context);
+  await answerRevoke('모두 로그아웃');
+  await act(() =>
+    vi.waitFor(() =>
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        '서버가 보낸 문구\n오류 코드 BFF_503 · 요청 ID request-1',
+      ),
+    ),
+  );
+  const retry = findButton((button) => button.textContent === '모든 기기 로그아웃');
+  expect(retry.disabled).toBe(false);
+  expect(document.activeElement).toBe(retry);
+  expect(notify).not.toHaveBeenCalled();
+  expect(replaceSpy).not.toHaveBeenCalled();
+  act(() => retry.click());
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+  await act(async () => {
+    findButton((button) => button.textContent === '모두 로그아웃').click();
+    await vi.waitFor(() => expect(replaceSpy).toHaveBeenCalledExactlyOnceWith('/login'));
+  });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(notify).toHaveBeenCalledOnce();
+});
+
+test('a failed revocation leaves the focus the user has moved elsewhere', async () => {
+  const { context } = createSettingsContext();
+  let answer: (response: Response) => void = () => {};
+  fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  renderView(
+    <>
+      <input aria-label="다른 입력" />
+      <SessionSettings context={context} />
+    </>,
+    context,
+  );
+  await answerRevoke('모두 로그아웃');
+  const elsewhere = container.querySelector('input');
+  elsewhere?.focus();
+  await act(async () => {
+    answer(revokeFailure(503, 'BFF_503'));
+    await vi.waitFor(() => expect(container.querySelector('[role="alert"]')).not.toBeNull());
+  });
+  expect(document.activeElement).toBe(elsewhere);
+});
+
+test('a revocation canceled by an identity change shows nothing', async () => {
+  const { context, notify } = createSettingsContext();
+  fetchMock.mockRejectedValue(new DOMException('canceled', 'AbortError'));
+  renderView(<SessionSettings context={context} />, context);
+  await answerRevoke('모두 로그아웃');
+  await act(() =>
+    vi.waitFor(() => expect(findButton((button) => button.textContent === '모든 기기 로그아웃').disabled).toBe(false)),
+  );
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(notify).not.toHaveBeenCalled();
 });

@@ -34,7 +34,7 @@
           <span class="fidelity-badge">현행 기준 · as-is</span>
         </div>
         <div class="fidelity-notice">
-          <strong>보존 기준 및 V2-033 변경 계획(승인 · 미구현):</strong> ‘프로필’, ‘알림 설정’, ‘비밀번호 변경’ 3개 탭만 운영한다(구 System 탭 영구 제거). 비밀번호 변경 성공 시 모든 기기 세션이 무효화되고 <code>/login</code>으로 이동한다. V2-033에서는 보안(비밀번호 변경) 탭에 <strong>‘모든 기기 로그아웃’(<code>REVOKE_ALL</code>) 버튼·확인 다이얼로그</strong>를 추가한다.
+          <strong>보존 기준:</strong> ‘프로필’, ‘알림 설정’, ‘비밀번호 변경’ 3개 탭만 운영한다(구 System 탭 영구 제거). 비밀번호 변경 성공 시 모든 기기 세션이 무효화되고 <code>/login</code>으로 이동한다. 보안(비밀번호 변경) 탭의 <strong>‘모든 기기 로그아웃’(<code>REVOKE_ALL</code>)</strong>은 V2-033 U5에서 추가했다.
         </div>
         <div class="screen-meta-bar">
           <span><strong>접근 권한:</strong> 로그인 사용자 (<code>/_protected</code>)</span>
@@ -55,7 +55,7 @@
               <li><strong>프로필 탭 (<code>ProfileForm</code>, <code>profile-settings-form</code>)</strong> — 제목 “계정”, 라벨 “이름”(<code>userNm</code>), 버튼 “프로필 저장”(저장 중 “저장 중…”). <code>profileSchema</code>: trim 2~80자(“이름을 2자 이상 입력해 주세요.” / “이름은 80자 이하로 입력해 주세요.”). 저장 성공 시 “설정을 저장했습니다.” 표시, <code>GET_PROFILE</code> 무효화 및 토스트. 저장 실패는 중앙 알람이 서버 문구로 알리고 입력값을 유지한다(알림 설정도 같다).</li>
               <li><strong>알림 설정 탭 (<code>NotificationsForm</code>, <code>notification-settings-form</code>)</strong> — 스위치 “이메일 알림”(<code>emailNotifyYn</code>), “문자 알림”(<code>smsNotifyYn</code>), “푸시 알림”(<code>pushNotifyYn</code>), 버튼 “알림 설정 저장”(저장 중 “저장 중…”). 프로필 저장과 독립 요청이며 성공 시 같은 “설정을 저장했습니다.” 피드백.</li>
               <li><strong>비밀번호 변경 탭 (<code>PasswordSettings</code>, <code>password-change-form</code>)</strong> — 상단 안내 “비밀번호를 변경하면 모든 기기에서 로그아웃됩니다.”. 필드 “현재 비밀번호”(<code>#current-password</code>), “새 비밀번호”(<code>#new-password</code>), “새 비밀번호 확인”(<code>#confirm-password</code>), 버튼 “비밀번호 변경”(진행 중 “변경 중…”). <code>passwordValidation</code> 순서와 문구: “현재 비밀번호를 입력해 주세요.” → “현재 비밀번호는 256자 이하로 입력해 주세요.” → “새 비밀번호를 8자 이상 입력해 주세요.” → “새 비밀번호는 256자 이하로 입력해 주세요.” → “현재 비밀번호와 다른 비밀번호를 입력해 주세요.” → “새 비밀번호가 일치하지 않습니다.”. 비밀번호 공백은 <code>trim</code>하지 않는다. 길이는 유니코드 문자 수로 센다(현재 비밀번호 1–256자, 새 비밀번호 8–256자).</li>
-              <li><strong>모든 기기 로그아웃 (V2-033 신규 · 승인, 미구현)</strong> — 보안 탭 하단에 “세션 관리” 구획과 <strong>“모든 기기 로그아웃”</strong> 버튼을 둔다. 클릭 시 <code>Confirm</code> 다이얼로그(“모든 기기에서 로그아웃할까요? 현재 기기를 포함한 모든 로그인 세션이 종료됩니다.”, 확인 “모두 로그아웃”, 취소 “취소”)를 띄우고, 확인 시 <code>REVOKE_ALL</code>을 호출해 모든 세션을 폐기한 뒤 <code>/login</code>으로 이동한다.</li>
+              <li><strong>모든 기기 로그아웃 (<code>SessionSettings</code>)</strong> — 보안 탭 하단에 “세션 관리” 구획과 <strong>“모든 기기 로그아웃”</strong> 버튼을 둔다. 클릭 시 <code>Confirm</code> 다이얼로그(“모든 기기에서 로그아웃할까요? 현재 기기를 포함한 모든 로그인 세션이 종료됩니다.”, 확인 “모두 로그아웃”, 취소 “취소”)를 띄우며 첫 포커스는 “취소”다. 확인하면 창을 닫고 버튼을 “처리 중”으로 잠근 채 <code>REVOKE_ALL</code>을 한 번 보낸다. 성공하거나 이미 끝난 세션(401)이면 다른 탭에 알리고 <code>/login</code>으로 이동한다. 그 밖의 실패는 로그인과 화면을 유지하고 버튼 아래에 서버 문구와 요청 ID를 표시하며, 버튼을 다시 누르면 오류를 지운다.</li>
               <li><strong>비밀번호 오류 · 성공</strong> — 검증 실패 시 첫 오류만 <code>AlertDialog</code>로 안내 후 확인/Escape 시 해당 입력으로 포커스 복원. 서버 400 <code>AUTH_400_CURRENT_PASSWORD_INVALID</code>는 서버 문구 “현재 비밀번호가 올바르지 않습니다”를 입력 아래에 표시하고 현재 비밀번호로 포커스, 429는 서버 문구 “요청이 너무 많습니다” 다음 줄에 “{n}초 후 다시 시도해 주세요.” 표시. 성공 시 폼 초기화, 신원 변경 알림, <code>/login</code> 이동. 네트워크 알림은 검증 다이얼로그와 합치지 않는다. 두 오류 모두 서버 문구를 그대로 쓴다(<a href="../1-plan/v2-033.html#open-decisions">OD-3 채택</a>).</li>
               <li><strong>V2-029 적용 경계</strong> — 비밀번호 변경의 반복 메타 조회만 공유 헬퍼로 줄이며 화면의 필드 순서·문구 출처·실제 ref·첫 실패 중단·포커스 복원은 동일하게 유지한다.</li>
             </ol>

@@ -72,7 +72,7 @@
               <tr><td><code>checkEmail(value)</code></td><td>trim 후 ≤254, 이메일 형식. 오류 “올바른 이메일 주소를 입력해 주세요.”</td></tr>
               <tr><td><code>checkName(value)</code></td><td>trim 후 2~80. “이름은 2~80자로 입력해 주세요.”</td></tr>
               <tr><td><code>checkPassword(value)</code></td><td>회원가입·재설정·로그인 공통: 8~256 <strong>유니코드 문자</strong>(코드 포인트 기준이며 조합형 이모지는 여러 자로 센다), 공백 유지. “비밀번호를 8~256자로 입력해 주세요.”</td></tr>
-              <tr><td><code>checkResetLink(value)</code></td><td>Core origin + 경로 정확히 <code>/reset-password</code>, 토큰 정확히 1개, <code>#token=</code> 우선/<code>?token=</code> 폴백, 추가 쿼리·해시 거부. “메일에 있는 올바른 재설정 링크 전체를 입력해 주세요.”</td></tr>
+              <tr><td><code>checkResetLink(value)</code></td><td>Core origin + 경로 정확히 <code>/reset-password</code>, <code>#token=</code> 토큰 정확히 1개(영문·숫자·<code>._~-</code>). 검색 조건의 <code>token</code>은 읽지 않는다. “메일에 있는 올바른 재설정 링크 전체를 입력해 주세요.”</td></tr>
               <tr><td><code>securityPage()</code>, <code>afterLogin</code></td><td>비밀번호 변경은 <code>{core}/dashboard/settings?tab=security</code>; 로그인 후 목적지는 대시보드·업무·설정만 허용, 미상 값은 대시보드.</td></tr>
               <tr><td>상수</td><td>상태 5종 <code>준비/대기/진행 중/완료/실패</code>; 정렬 6종 <code>최신순/오래된 순/높은 금액순/낮은 금액순/제목 오름차순/제목 내림차순</code> ↔ <code>insert_dt_desc/asc, task_amt_desc/asc, task_nm_asc/desc</code>.</td></tr>
               <tr><td><code>checkFilters</code>, <code>listPath</code></td><td><code>q</code> ≤100, <code>size</code> 1~50 clamp, 필터 적용 시 page=1, 기본 최신순·pageSize 20. <code>listPath</code>는 지원하지 않는 상태·정렬을 거부.</td></tr>
@@ -82,9 +82,6 @@
               <tr><td><code>Draft</code>, <code>Preferences</code>, <code>Latest</code>, <code>Attempt</code></td><td>초안 기본 status <code>ready</code>·<code>taskAmt</code> <code>'0'</code>·tags []; 알림 3개 불리언; <code>Latest</code>는 최신 요청 우선(늦은 응답 폐기); <code>Attempt</code>는 재시도용 idempotency key 보관.</td></tr>
             </tbody>
           </table>
-        </div>
-        <div class="callout warn">
-          <strong>V2-033 목표 (U5 · 미구현):</strong> <code>checkResetLink</code>는 <code>#token=</code>만 받는다. <a href="../1-plan/v2-033.html#contracts">데이터·입력 계약</a>
         </div>
       </section>
 

@@ -252,6 +252,16 @@ const displayRowList: DisplayRow[] = [
     },
   },
   {
+    name: 'REVOKE_ALL',
+    path: '/dashboard/settings?tab=security',
+    operation: REVOKE_ALL,
+    inline: 'section[aria-labelledby="session-settings"]',
+    send: async () => {
+      await click('모든 기기 로그아웃');
+      await click('모두 로그아웃');
+    },
+  },
+  {
     name: 'CREATE_TASK',
     path: '/dashboard/tasks',
     operation: CREATE_TASK,
@@ -339,8 +349,8 @@ test.each(displayRowList.flatMap((row) => failureKindList.map((kind) => [row.nam
 );
 
 test('the display table covers every registered operation', () => {
-  // The landing session check and REVOKE_ALL have their own tests: one shows a status, the other has no screen yet.
-  const covered = new Set([GET_SESSION, REVOKE_ALL, ...displayRowList.map(({ operation }) => operation)]);
+  // The landing session check shows a status instead of an error and has its own test.
+  const covered = new Set([GET_SESSION, ...displayRowList.map(({ operation }) => operation)]);
   const registered = [authOperations, profileOperations, taskOperations].flatMap((file) => Object.values(file));
   expect(registered).toHaveLength(16);
   expect(covered).toEqual(new Set(registered));
@@ -536,6 +546,17 @@ test('password failures keep the server text next to what the user can fix', asy
       `요청이 너무 많습니다\n7초 후 다시 시도해 주세요.\n오류 코드 AUTH_429_RATE_LIMIT · 요청 ID ${REQUEST_ID}`,
     ]),
   );
+});
+
+test('a query token opens no reset form', async () => {
+  isMember = false;
+  window.history.replaceState(null, '', `/reset-password?token=${'t'.repeat(43)}`);
+  await openPage('/reset-password');
+  await settle(() =>
+    expect(inlineList().map(({ textContent }) => textContent)).toEqual(['유효한 재설정 링크가 필요합니다.']),
+  );
+  expect(document.querySelector('#reset-password-form')).toBeNull();
+  expect(requestList).not.toContain(requestOf(COMPLETE_RESET));
 });
 
 test('an expired reset link shows the server text and removes the form', async () => {

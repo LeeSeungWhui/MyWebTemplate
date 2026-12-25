@@ -624,7 +624,6 @@ async function verifyAccountRoutes(tls, browser, account, seedReset) {
       await page.getByLabel('이메일').fill(email);
       await page.getByRole('button', { name: '재설정 요청' }).click();
       await page.getByText('등록된 계정이라면 재설정 안내를 받을 수 있습니다.').waitFor();
-      await page.getByText('샘플 환경에서는 실제 메일을 발송하지 않습니다.').waitFor();
       notices.push(await page.getByRole('status').textContent());
     }
     check(notices[0] === notices[1], 'no account enumeration');
@@ -633,7 +632,10 @@ async function verifyAccountRoutes(tls, browser, account, seedReset) {
     const expired = randomBytes(32).toString('base64url');
     const password = randomBytes(24).toString('base64url');
     await seedReset(account.username, token, false);
-    await page.goto(`${webOrigin}/reset-password?token=ignored#token=${token}`, { waitUntil: 'networkidle' });
+    await page.goto(`${webOrigin}/reset-password?token=${token}`, { waitUntil: 'networkidle' });
+    await page.getByText('유효한 재설정 링크가 필요합니다.', { exact: true }).waitFor();
+    check((await page.getByLabel('새 비밀번호').count()) === 0, 'a query token opens no reset form');
+    await page.goto(`${webOrigin}/reset-password#token=${token}`, { waitUntil: 'networkidle' });
     await page.waitForURL(`${webOrigin}/reset-password`);
     await page.getByLabel('새 비밀번호').fill(password);
     await page.getByRole('button', { name: '비밀번호 변경' }).click();
@@ -644,7 +646,9 @@ async function verifyAccountRoutes(tls, browser, account, seedReset) {
     step = 'reset replay and expiry';
     for (const reset of [token, expired]) {
       if (reset === expired) await seedReset(account.username, reset, true);
-      await page.goto(`${webOrigin}/reset-password?token=${reset}`, { waitUntil: 'networkidle' });
+      // A hash-only change on the same path would not load a new document.
+      await page.goto('about:blank');
+      await page.goto(`${webOrigin}/reset-password#token=${reset}`, { waitUntil: 'networkidle' });
       await page.waitForURL(`${webOrigin}/reset-password`);
       await page.getByLabel('새 비밀번호').fill(password);
       const [rejected] = await Promise.all([
@@ -667,8 +671,8 @@ async function verifyAccountRoutes(tls, browser, account, seedReset) {
       signup: 201,
       idempotentReplay: 201,
       nonEnumeration: true,
-      fragmentPreferred: true,
-      legacyQueryScrubbed: true,
+      queryTokenIgnored: true,
+      fragmentScrubbed: true,
       resetOneTime: true,
       expiredRejected: true,
       oldSession: 401,

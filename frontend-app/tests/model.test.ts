@@ -26,19 +26,19 @@ import {
 } from '../src/model.ts';
 
 const core = 'https://web.localhost:4443';
-test('only paired reset links, fragment first, no credential in browser handoff', () => {
+test('only fragment tokens of the paired reset link, no credential in browser handoff', () => {
   const path = `${core}/reset-password`;
   assert.equal(checkResetLink(`  ${path}?token=old#token=next  `, core).data, 'next');
-  assert.equal(checkResetLink(`${path}?token=old`, core).data, 'old');
   for (const bad of [
     'not-url',
-    `${core}.invalid/reset-password?token=x`,
-    `${path}?token=one&token=two`,
+    path,
+    `${core}.invalid/reset-password#token=x`,
+    `${path}?token=old`,
     `${path}?token=old#token=`,
     `${path}#token=a%20b`,
     `${path}#token=one&token=two`,
     `${core}/dashboard#token=no`,
-    'https://x@web.localhost:4443/reset-password?token=x',
+    'https://x@web.localhost:4443/reset-password#token=x',
   ])
     assert.equal(checkResetLink(bad, core).success, false);
   assert.equal(securityPage(core), `${core}/dashboard/settings?tab=security`);

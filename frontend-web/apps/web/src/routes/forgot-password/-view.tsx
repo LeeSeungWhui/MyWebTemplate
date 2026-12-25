@@ -92,7 +92,6 @@ const ForgotPasswordView = (): JSX.Element => {
           <requestForm.SubmitButton label="재설정 요청" pendingLabel="요청 중…" />
         </form>
       </requestForm.AppForm>
-      <p className="text-sm text-muted wrap-break-word break-keep">샘플 환경에서는 실제 메일을 발송하지 않습니다.</p>
     </AuthScreen>
   );
 };

@@ -73,7 +73,18 @@ async function auditGuest(page, variant, report) {
   await audit(page, `${variant} /login validation dialog`, report);
 }
 
-/** @description 보호 화면과 펼친 상세·편집창·삭제 확인창·좁은 화면의 이동 메뉴 */
+/** @description 버튼으로 연 대화상자를 검사하고 Escape로 닫음 */
+async function auditOverlay(page, variant, [opener, dialog, role], report) {
+  await page.getByRole('button', { name: opener, exact: true }).click();
+  const overlay = page.getByRole(role, { name: dialog, exact: true });
+  await overlay.waitFor();
+  await overlay.getByRole('button').first().waitFor();
+  await audit(page, `${variant} ${dialog} dialog`, report);
+  await page.keyboard.press('Escape');
+  await overlay.waitFor({ state: 'detached' });
+}
+
+/** @description 보호 화면과 펼친 상세·편집창·확인창 두 가지·좁은 화면의 이동 메뉴 */
 async function auditMember(page, variant, isNarrow, account, report) {
   for (const [path, heading] of [
     ['/dashboard', '대시보드'],
@@ -85,24 +96,19 @@ async function auditMember(page, variant, isNarrow, account, report) {
     await open(page, webOrigin + path, heading);
     await audit(page, `${variant} ${path}`, report);
   }
+  // The security tab is still open.
+  await auditOverlay(page, variant, ['모든 기기 로그아웃', '모든 기기 로그아웃', 'alertdialog'], report);
   const title = `한글 검증 ${account.marker}`;
   await open(page, webOrigin + tasksPath, '업무 목록');
   await page.getByRole('button', { name: title, exact: true }).click();
   await page.getByText('등록된 설명이 없습니다.', { exact: true }).waitFor();
   await audit(page, `${variant} task detail`, report);
-  for (const [opener, dialog, role] of [
+  for (const overlay of [
     ['업무 추가', '업무 추가', 'dialog'],
     [`${title} 수정`, '업무 수정', 'dialog'],
     [`${title} 삭제`, '업무 삭제', 'alertdialog'],
-  ]) {
-    await page.getByRole('button', { name: opener, exact: true }).click();
-    const overlay = page.getByRole(role, { name: dialog, exact: true });
-    await overlay.waitFor();
-    await overlay.getByRole('button').first().waitFor();
-    await audit(page, `${variant} ${dialog} dialog`, report);
-    await page.keyboard.press('Escape');
-    await overlay.waitFor({ state: 'detached' });
-  }
+  ])
+    await auditOverlay(page, variant, overlay, report);
   if (isNarrow) {
     await page.getByRole('button', { name: '메뉴', exact: true }).click();
     await page.getByRole('dialog', { name: '작업 공간' }).waitFor();

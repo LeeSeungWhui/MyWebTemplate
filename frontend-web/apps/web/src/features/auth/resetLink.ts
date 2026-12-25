@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/auth/resetLink.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: 재설정 토큰 읽기 및 현재 방문 기록 정리
  */
 
@@ -14,7 +14,7 @@ interface ResetHistory {
 }
 
 /**
- * @description fragment 우선, 구 query 호환 및 두 위치에서 자격 삭제
+ * @description 메일 링크의 fragment에서만 토큰을 읽고 현재 방문 기록에서 즉시 삭제
  * @param url - 현재 문서 URL
  * @param history - 현재 방문 기록 핸들
  * @returns 읽은 재설정 토큰 또는 부재 표시
@@ -22,17 +22,13 @@ interface ResetHistory {
  */
 const consumeResetLink = (url: URL, history: ResetHistory): string | null => {
   const fragment = new URLSearchParams(url.hash.slice(1));
-  const fragmentToken = fragment.get('token');
-  const queryToken = url.searchParams.get('token');
-  if (fragmentToken !== null || queryToken !== null) {
-    if (fragmentToken !== null) {
-      fragment.delete('token');
-      url.hash = fragment.toString();
-    }
-    url.searchParams.delete('token');
+  const resetToken = fragment.get('token');
+  if (resetToken !== null) {
+    fragment.delete('token');
+    url.hash = fragment.toString();
     history.replaceState(history.state, '', url.pathname + url.search + url.hash);
   }
-  return fragmentToken ?? queryToken;
+  return resetToken;
 };
 
 export { consumeResetLink };

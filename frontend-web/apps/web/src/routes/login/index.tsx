@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/login/index.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: 로그인 라우트와 인증 폼의 타입 지정 props 연결
  */
 
@@ -20,7 +20,7 @@ const LoginPage = (): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const { returnTo, next: nextPathCandidate } = Route.useSearch();
+  const { returnTo } = Route.useSearch();
   const routeContext = Route.useRouteContext();
 
   /* 3. UI·폼 ====================================================================================================================== */
@@ -32,7 +32,7 @@ const LoginPage = (): JSX.Element => {
   /* 6. useEffect ================================================================================================================== */
 
   /* 7. 렌더링 ===================================================================================================================== */
-  return <LoginView context={routeContext} nextPath={sanitizeInternalPath(returnTo ?? nextPathCandidate)} />;
+  return <LoginView context={routeContext} nextPath={sanitizeInternalPath(returnTo)} />;
 };
 
 export const Route = createFileRoute('/login/')({

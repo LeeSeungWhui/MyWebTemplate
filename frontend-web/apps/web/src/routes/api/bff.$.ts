@@ -1,13 +1,14 @@
 /**
  * 파일명: src/routes/api/bff.$.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: BFF HTTP 진입점의 수동 CSRF 및 원본 URL 전송 경계
  */
 
 import { createFileRoute } from '@tanstack/react-router';
 import { createMiddleware } from '@tanstack/react-start';
-import { bffError, forwardBff } from '../../server/bffTransport.server.ts';
+import { bffError } from '../../server/bffError.server.ts';
+import { forwardBff } from '../../server/bffTransport.server.ts';
 import { isBffOriginAllowed } from '../../server/originPolicy.server.ts';
 
 const csrf = createMiddleware().server(({ request, next: nextHandler }) => {
