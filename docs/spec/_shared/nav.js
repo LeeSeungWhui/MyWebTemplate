@@ -24,6 +24,7 @@ window.HWI_SPEC_NAV = {
         {"file": "v2-030.html", "label": "V2-030 · Backend DTO 제거"},
         {"file": "v2-031.html", "label": "V2-031 · 비품 수기 작성"},
         {"file": "v2-032.html", "label": "V2-032 · 백엔드 전면 정상화"},
+        {"file": "v2-033.html", "label": "V2-033 · 프론트엔드 전면 정상화"},
         {"file": "qa-prove.html", "label": "QA 기준"},
         {"file": "roadmap-ops.html", "label": "품질 · 남은 과제 · 운영 전환"}
       ]

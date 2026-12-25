@@ -34,7 +34,7 @@
           <span class="fidelity-badge">현행 기준 · as-is</span>
         </div>
         <div class="fidelity-notice">
-          <strong>보존 기준:</strong> 로그인 화면에는 <strong>회원 가드가 없다</strong>. 이미 로그인한 사용자도 자동으로 <code>/dashboard</code>로 리다이렉트되지 않는다. 미인증 보호 경로 진입 시 가드는 복귀 경로를 <code>returnTo</code> 파라미터로 전달하며, <code>next</code>는 허용된 별칭이다.
+          <strong>보존 기준 및 V2-033 변경 계획:</strong> 로그인 화면에는 <strong>회원 가드가 없다</strong>. 이미 로그인한 사용자도 자동으로 <code>/dashboard</code>로 리다이렉트되지 않는다. 현행은 <code>returnTo</code>와 <code>next</code> 별칭을 허용하나, <strong>V2-033(승인 · 미구현)</strong>에서 <code>next</code> 별칭을 제거하고 <code>returnTo</code> 단독으로 정리하며 비밀번호 길이를 8–256자 단일 정책으로 통일한다.
         </div>
         <div class="screen-meta-bar">
           <span><strong>접근 권한:</strong> 게스트 (회원 가드 없음)</span>
@@ -114,7 +114,7 @@
             <ol class="behavior-list">
               <li><strong>안내 헤더</strong> — 제목 “비밀번호를 잊으셨나요?”, 부제 “가입할 때 사용한 이메일 주소를 입력해 주세요.”, 링크 “로그인으로 이동”.</li>
               <li><strong>입력 폼 (<code>forgot-password-form</code>)</strong> — 라벨 “이메일”, 제출 버튼 “재설정 요청”(처리 중 “요청 중…”). <code>requestValidation</code>은 이메일 규칙만 검증한다. 레이트리밋으로 매 요청이 차감된다.</li>
-              <li><strong>결과 처리</strong> — 계정 존재 여부와 무관하게 동일 성공 응답(200 <code>accepted: true</code>)이며, 성공 시 “등록된 계정이라면 재설정 안내를 받을 수 있습니다.” 상태를 노출한다. 하단에 “샘플 환경에서는 실제 메일을 발송하지 않습니다.” 안내를 항상 표시한다.</li>
+              <li><strong>결과 처리</strong> — 계정 존재 여부와 무관하게 동일 성공 응답(200 <code>accepted: true</code>)이며, 성공 시 “등록된 계정이라면 재설정 안내를 받을 수 있습니다.” 상태를 노출한다. <strong>V2-033(승인 · 미구현):</strong> SMTP 설정 시 실제 메일을 발송하므로 현행의 “샘플 환경에서는 실제 메일을 발송하지 않습니다.” 고정 문구를 제거한다.</li>
               <li><strong>재설정 메일</strong> — 운영 메일은 제목 “비밀번호 재설정 안내”, 본문 “아래 링크에서 30분 이내에 비밀번호를 재설정해 주세요.” + <code>{public_origin}/reset-password#token=…</code> 링크 + “본인이 요청하지 않았다면 이 메일을 무시하세요.” 형식이다. 토큰 TTL 30분, 1회용.</li>
             </ol>
           </div>
@@ -143,9 +143,9 @@
           <div class="screen-behavior">
             <h3>영역별 동작 설명</h3>
             <ol class="behavior-list">
-              <li><strong>토큰 추출·소거</strong> — <code>#token=</code> 조각을 우선 읽고 <code>?token=</code>을 폴백으로 읽은 뒤 <code>history.replaceState</code>로 URL에서 토큰을 제거한다. 이 경로는 <code>Referrer-Policy: no-referrer</code>로 응답한다. 토큰이 없으면 폼 대신 “유효한 재설정 링크가 필요합니다.”와 “새 링크 요청”(<code>/forgot-password</code>), “로그인으로 이동”(<code>/login</code>)을 표시한다.</li>
+              <li><strong>토큰 추출·소거</strong> — <strong>V2-033(승인 · 미구현):</strong> <code>#token=</code> 조각 단독으로 읽고(현행 <code>?token=</code> 폴백 제거) <code>history.replaceState</code>로 URL에서 토큰을 제거한다. 이 경로는 <code>Referrer-Policy: no-referrer</code>로 응답한다. 토큰이 없으면 폼 대신 “유효한 재설정 링크가 필요합니다.”와 “새 링크 요청”(<code>/forgot-password</code>), “로그인으로 이동”(<code>/login</code>)을 표시한다.</li>
               <li><strong>새 비밀번호 폼 (<code>reset-password-form</code>)</strong> — 제목 “비밀번호 재설정”, 부제 “재설정 링크로 새 비밀번호를 설정하세요.”, 숨김 토큰 + “새 비밀번호” 입력, 제출 버튼 “비밀번호 변경”(처리 중 “변경 중…”). <code>resetValidation</code>: 토큰 최소 1자, 새 비밀번호 <strong>8~256자</strong>.</li>
-              <li><strong>만료·기사용 처리</strong> — 서버 <code>400 AUTH_400_RESET_INVALID_OR_EXPIRED</code> 수신 시 토큰을 폐기하고 “재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.”와 재요청·로그인 링크를 표시한다.</li>
+              <li><strong>만료·기사용 처리</strong> — 서버 <code>400 AUTH_400_RESET_INVALID_OR_EXPIRED</code> 수신 시 토큰을 폐기하고 “재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.”와 재요청·로그인 링크를 표시한다. <strong>V2-033(승인 · 미구현):</strong> 안내 문장은 서버 문구를 그대로 쓴다(<a href="../1-plan/v2-033.html#open-decisions">OD-3 채택</a>).</li>
               <li><strong>성공 상태</strong> — “비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.”를 표시한다. 서버는 같은 트랜잭션에서 <code>auth_version_cnt</code> 증가와 모든 웹 세션 삭제를 수행한다. 재설정 완료에는 레이트리밋이 없다.</li>
             </ol>
           </div>

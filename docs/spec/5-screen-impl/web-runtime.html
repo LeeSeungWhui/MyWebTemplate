@@ -26,9 +26,9 @@
           <table>
             <thead><tr><th class="col-s">export · 위치</th><th class="col-l">시그니처 · 동작</th></tr></thead>
             <tbody>
-              <tr id="web-load-data"><td><code>loadData</code> :437<br/><span class="tag shared">shared</span></td><td><code>loadData(context, operation, request?): Promise&lt;void&gt;</code>. SSR 로더 전용. 내부 <code>ensureQueryData</code>를 쓰되 <code>GET_SESSION</code>만 항상 재조회(<code>staleTime 0</code>). 반환값 없음(<code>void</code>). 에러는 라우터 로더/ProtectedError가 처리.</td></tr>
-              <tr id="web-use-get"><td><code>useGet</code> :462<br/><span class="tag shared">shared</span></td><td><code>useGet(operation, request?, {enabled?, select?}?)</code> → <code>UseQueryResult</code>. 허용 옵션은 <code>enabled/select</code>뿐. 기본 <code>staleTime 30s</code>, <code>retry:false</code>. 모든 GET 조회는 <code>inlineError</code>로 화면 내부 오류를 표시(전역 알람 미발생).</td></tr>
-              <tr id="web-use-post"><td><code>usePost</code> :495<br/><span class="tag shared">shared</span></td><td><code>usePost(operation, {invalidateKeys?, successMessage?, showLoading=true, silentError=false}?)</code> → <code>{mutateAsync(request), isPending, error, reset}</code>. 허용 옵션만 사용. <code>networkMode:'always'</code>, 자동 retry 없음. mutation 캐시에는 작업 symbol과 abort signal만 저장하고 요청 본문은 보관하지 않는다.</td></tr>
+              <tr id="web-load-data"><td><code>loadData</code> :436<br/><span class="tag shared">shared</span></td><td><code>loadData(context, operation, request?): Promise&lt;void&gt;</code>. SSR 로더 전용. 내부 <code>ensureQueryData</code>를 쓰되 <code>GET_SESSION</code>만 항상 재조회(<code>staleTime 0</code>). 반환값 없음(<code>void</code>). 에러는 라우터 로더/ProtectedError가 처리.</td></tr>
+              <tr id="web-use-get"><td><code>useGet</code> :461<br/><span class="tag shared">shared</span></td><td><code>useGet(operation, request?, {enabled?, select?}?)</code> → <code>UseQueryResult</code>. 허용 옵션은 <code>enabled/select</code>뿐. 기본 <code>staleTime 30s</code>, <code>retry:false</code>. 모든 GET 조회는 <code>inlineError</code>로 화면 내부 오류를 표시(전역 알람 미발생).</td></tr>
+              <tr id="web-use-post"><td><code>usePost</code> :494<br/><span class="tag shared">shared</span></td><td><code>usePost(operation, {invalidateKeys?, successMessage?, showLoading=true, silentError=false}?)</code> → <code>{mutateAsync(request), isPending, error, reset}</code>. 허용 옵션만 사용. <code>networkMode:'always'</code>, 자동 retry 없음. mutation 캐시에는 작업 symbol과 abort signal만 저장하고 요청 본문은 보관하지 않는다.</td></tr>
               <tr id="web-api-guards"><td>타입·레지스트리 가드 <span class="tag shared">shared</span></td><td><code>client, url, fetch, baseUrl, method, queryKey</code>는 호출자에게 타입상 <code>never</code>(<code>index.ts:50-64</code>). 미등록 작업·메서드 불일치는 <code>Unregistered API operation</code> 예외(<code>:376-385</code>). 퍼사드 밖에서 <code>client</code>/<code>fetch</code>를 호출하지 않는다.</td></tr>
               <tr id="web-api-errors"><td><code>extractApiError</code><br/><span class="tag shared">shared</span></td><td><code>extractApiError.ts:93</code> → <code>{code, message, status, retryAfter, requestId, isTransportError, isCanceled}</code>. 코드/메시지 누락 또는 <code>BFF_5xx</code>는 전송 오류. 기본 문구: “서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.” / “요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.” / 취소 “요청이 취소되었습니다.” <code>usePost</code>의 <code>silentError</code>는 비즈니스 오류만 인라인 유지하고 전송 오류 토스트는 유지한다.</td></tr>
               <tr id="web-identity-changes"><td><code>createIdentityChanges</code><br/><span class="tag shared">shared</span></td><td><code>lib/auth/session.ts:31</code>: BroadcastChannel <code>myweb:identity</code> 기반 <code>getSignal</code>/<code>subscribe</code>/<code>notify</code>. 루트가 구독해 다른 탭 신원 변경 시 새로고침; 라우터/퍼사드는 <code>notify</code> 시 진행 중 읽기·쓰기를 abort한다. 로그인 성공·비밀번호 재설정·비밀번호 변경 성공에서 통지. “성공 알림 후”가 아니라 <strong>다른 탭에 신원 변경 통지 후</strong> 새로고침한다.</td></tr>
@@ -39,11 +39,14 @@
             </tbody>
           </table>
         </div>
+        <div class="callout warn">
+          <strong>V2-033 목표 (U3·U4 · 미구현):</strong> 중앙 알람을 기본으로 하고 <code>inlineError</code> 하나로 화면 표시를 선택한다. <code>silentError</code>는 없앤다. 파사드는 <code>src/api/</code>로 옮긴다. <a href="../1-plan/v2-033.html#alarm">오류 표시 계약</a> · <a href="../1-plan/v2-033.html#layers">레이어 계약</a>
+        </div>
       </section>
 
       <section class="spec-section" id="web-operations">
         <h2><span class="sec-num">2</span> 16개 작업 상수 · 정책 · API·화면 연결 <span class="tag shared">shared</span></h2>
-        <p>16개 작업 상수는 도메인별 <code>features/auth/authOperations.ts</code>·<code>features/tasks/taskOperations.ts</code>·<code>features/settings/profileOperations.ts</code>에서 <code>Object.freeze</code>로 정의하고, <code>src/lib/api/index.ts</code>는 이를 import해 비공개 <code>OPERATION_POLICIES</code>(<code>:311-328</code>) 등록만 소유한다. BFF 허용목록(<code>originPolicy.server.ts:44-74</code>)과 16개가 1:1일치해야 한다. 정책 입력 파서·accept는 유형별 모듈에 있고, 각 행은 <a href="../3-api-impl/web-bff.html">Web BFF 퍼사드</a>의 작업 블록과 화면 앵커를 연결한다.</p>
+        <p>16개 작업 상수는 도메인별 <code>features/auth/authOperations.ts</code>·<code>features/tasks/taskOperations.ts</code>·<code>features/settings/profileOperations.ts</code>에서 <code>Object.freeze</code>로 정의하고, <code>src/lib/api/index.ts</code>는 이를 import해 비공개 <code>OPERATION_POLICIES</code>(<code>:310-327</code>) 등록만 소유한다. BFF 허용목록(<code>originPolicy.server.ts:44-74</code>)과 16개가 1:1일치해야 한다. 정책 입력 파서·accept는 유형별 모듈에 있고, 각 행은 <a href="../3-api-impl/web-bff.html">Web BFF 퍼사드</a>의 작업 블록과 화면 앵커를 연결한다.</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th class="col-s">ID · 상수</th><th>Method · BFF 경로</th><th>input → accept</th><th>API 블록</th><th class="col-l">화면 · 비고</th></tr></thead>
@@ -98,6 +101,9 @@
               <tr id="server-srvx-entry"><td><code>srvxEntry.ts</code><br/><span class="tag shared">shared</span></td><td>srvx 진입 핸들러 :36. <code>127.0.0.1</code>, <code>PORT</code>(기본 4100), 선택적 srvx 어댑터 경로(현행 프로덕션은 Nitro).</td></tr>
             </tbody>
           </table>
+        </div>
+        <div class="callout warn">
+          <strong>V2-033 목표 (U1·U4·U5 · 미구현):</strong> <code>srvxEntry.ts</code>를 제거하고 <code>bffRoutes.server.ts</code>(허용 경로 도출)와 <code>bffError.server.ts</code>(안전 오류)를 추가한다. <a href="../1-plan/v2-033.html#bff">BFF 계약</a>
         </div>
       </section>
 

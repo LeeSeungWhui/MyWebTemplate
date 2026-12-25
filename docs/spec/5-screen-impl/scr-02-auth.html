@@ -70,6 +70,9 @@
         <div class="callout info" id="auth-validation-focus">
           <strong>공통 검증 UX:</strong> <code>useAppForm</code>/<code>useValidation</code> → <code>ValidationHost</code>가 첫 실패 필드 하나만 모달로 안내하고 확인/Escape 후 해당 필드로 포커스한다. 이메일/비밀번호는 서버·클라이언트 공통 규칙이며 비밀번호 공백은 trim하지 않는다. 모든 입력은 IME Enter 80ms 가드를 거친다. 서버/네트워크 오류와 검증 다이얼로그는 분리 표시한다.
         </div>
+        <div class="callout warn">
+          <strong>V2-033 목표 (U2·U3·U5·U6 · 미구현):</strong> 로그인 비밀번호도 8–256자, 복귀 주소는 <code>returnTo</code>, 재설정 링크는 <code>#token=</code>만 쓴다. 폼 오류는 <code>inlineError</code>로 통신 실패까지 화면에 표시한다. 재설정 토큰 읽기는 effect 대신 <code>createResetLinkStore</code>가 맡는다. <a href="../1-plan/v2-033.html#password">비밀번호</a> · <a href="../1-plan/v2-033.html#tasks-view">화면 구조</a>
+        </div>
       </section>
 
       <section class="spec-section" id="auth-shared-runtime">

@@ -108,7 +108,7 @@
               <tr><td><code>TC-START-003</code></td><td>FE-WEB-START-002 AC-01 · Core SSR CSP·nonce</td><td><code>mixed</code></td><td>격리 프로덕션 빌드에서 동시 SSR 2건 응답의 CSP nonce가 상이하고 헤더·모든 script nonce가 일치하며 <code>'unsafe-inline'</code> 없이 hydration·요청별 <code>ssr.nonce</code> 1회 주입을 확인한다. 불일치·전역 재사용·콘솔 오류 0이면 PASS.</td></tr>
               <tr><td><code>TC-START-004</code></td><td>FE-WEB-START-002 AC-02 · A/B SSR 격리</td><td><code>mixed</code></td><td>격리 계정 A/B로 같은 보호 URL을 동시 SSR하고 A 로그아웃 후 재오픈한다. HTML·stream·dehydrated cache의 타 계정 표식 0, 로그아웃 후 잔존 0이면 PASS.</td></tr>
               <tr><td><code>TC-START-005</code></td><td>FE-WEB-START-002 AC-03 · Stage 1 경계·CSRF·Hop</td><td><code>api</code></td><td>정책 밖 경로·점 세그먼트·userinfo·허용 외 메서드·외부 Origin과 모든 server function 요청을 거부하고 upstream 호출·자격 전달 0을 확인한다. Core <code>start.ts</code> 명시 CSRF 등록·<code>createServerFn</code> 0, 신뢰 프록시 <code>PUBLIC_ORIGIN</code> 정상, 공유 Hop Signature v1 벡터 100% 통과면 PASS.</td></tr>
-              <tr><td><code>TC-START-007</code></td><td>FE-WEB-START-003 AC-01~03 · Nitro 대 srvx·G1~G7</td><td><code>mixed</code></td><td>두 어댑터의 정적 자산·stream·복수 <code>Set-Cookie</code>·nonce·<code>SIGTERM</code> drain과 대표 로그인→필터→로그아웃을 비교하고 선택한 <code>build:prod</code>에서 G1~G7을 모두 닫는다. 통과 어댑터 ADR 고정, <code>poc-gate-verdict.json</code> <code>all_passed:true</code>, 경고 0이면 PASS.</td></tr>
+              <tr><td><code>TC-START-007</code></td><td>FE-WEB-START-003 AC-01~03 · Nitro 대 srvx·G1~G7</td><td><code>mixed</code></td><td>두 어댑터의 정적 자산·stream·복수 <code>Set-Cookie</code>·nonce·<code>SIGTERM</code> drain과 대표 로그인→필터→로그아웃을 비교하고 선택한 <code>build:prod</code>에서 G1~G7을 모두 닫는다. 통과 어댑터 ADR 고정, <code>poc-gate-verdict.json</code> <code>all_passed:true</code>, 경고 0이면 PASS. <a href="./v2-033.html#removals">V2-033 U1</a>에서 srvx를 제거한 뒤에는 Nitro 산출물만 실행한다(현재 미구현).</td></tr>
 
               <tr><td><code>TC-BEASYNC-001</code></td><td>BE-PLATFORM-002 AC-01/04 · Py3.14/3.15 품질·게이트</td><td><code>command</code></td><td>Python 3.14/3.15에서 <code>uv sync --locked</code>, 패키지 무결성/취약점, <code>ruff</code>, <code>ty</code>, safe pytest, 담당 Router/Service/Middleware 게이트를 실행한다. 두 런타임 설치 가능·lint/type/gate 0/0/0·기존 위반 해소면 PASS.</td></tr>
               <tr><td><code>TC-BEASYNC-002</code></td><td>BE-PLATFORM-002 AC-02/03 · lifespan·문서·DB 가드</td><td><code>mixed</code></td><td><code>lifespan</code>·shutdown, <code>/healthz</code>·<code>/readyz</code>, port 4101, <code>APP_ENV=prod</code>의 <code>/docs</code>·<code>/redoc</code>·<code>/openapi.json</code> 404를 확인한다. 모든 <code>APP_ENV</code>에서 startup과 Alembic 양쪽이 승인 없는 non-<code>_test</code> DB 연결을 거부하고 구 이벤트 API 0이면 PASS.</td></tr>
@@ -324,6 +324,7 @@
           </table>
         </div>
         <p class="muted">참고(실험실 측정, V2-014): JS 150,632~192,761B, LCP 0.13~0.22s, INP 32~40ms, CLS 0, 커버리지 Core 80.91% / Showcase 79.39%. 실제 사용자 성능은 미측정이다.</p>
+        <p class="muted">현행 예산은 문서 기준이며 자동으로 재지 않는다. 2026-12-25 V2-033 U0에서 import 확장자만 바꾼 사본을 측정한 값은 lines 커버리지 Core 86.9% / Showcase 79.1%, 최대 라우트 JS Core 189,602B / Showcase 193,789B다. CI 차단 기준은 <a href="./v2-033.html#budgets">V2-033 U1</a>에서 추가한다.</p>
       </section>
 
       <section class="spec-section">
@@ -345,6 +346,7 @@
               <tr><td>V2-030</td><td>전체 QA PASS(2026-12-23): <code>NODTO-PROVE-01~06</code> 6/6 PASS(<code>23fcf0d</code>, 격리 PG17 전체 백엔드 <code>최초 1,087 passed·1 failed(tsOffset=31 초 경계) → 해당 파일 재실행 15/15 PASS</code>, skip 0, <code>repo↔host 9/9 일치</code>, <code>입력 경계 33건(HTTP 32·DB 불변 1), 1 MiB 정확 비413(422)·+1B 413(일반·청크)</code>, 모드별 40/38/24/26, 별도 연결 출력 결함 7종 롤백, Web 350·App 35 소비자 테스트; <code>output/prove/20261223-v2-030/prove-report.md</code>).</td></tr>
               <tr><td>V2-031</td><td>전체 QA <strong>6/7 PASS · ASSET-PROVE-04 PARTIAL</strong>(2026-12-23, 독립 사본 전용; 원본 제품 무수정; X11 xdotool 한글 IME 조합 도구 한계): <code>ASSET-PROVE-01/02/03/05/06/07</code> PASS, <code>ASSET-PROVE-04</code> PARTIAL. 독립 사본 <code>d6dc2f5</code> Phase A PG17 4/4 → 동일 PG17 <code>cf37673</code> <code>0005_asset_note</code> 인플레이스 업그레이드 <code>alembic check</code> 0 drift → Phase B PG17 5/5 + 네이티브 <code>:0</code> Chrome 19장 + A→B 멱등 재생·409·500 롤백·을 격리 0; <code>output/prove/20261223-v2-031/prove-report.md</code>.</td></tr>
               <tr><td>V2-032</td><td><strong>U0–U11 완료 · 전체 QA 수용 검증 PASS</strong>(<code>ffa1593</code>, 2026-12-25). 공개 작업 40→18, 단일 <code>ServiceError</code> 레지스트리 <strong>29개</strong>·ko/en 카탈로그·단일 응답 빌더, <code>lib/OriginPolicy.py</code>, 서비스 <code>@transaction()</code>, SQLite 제거, <code>0004_drop_demo_tables</code>–<code>0007_task_axis</code>, <code>T_USER</code>·<code>T_TASK</code>·<code>T_TOKEN_REVOCATION</code>·<code>T_PASSWORD_RESET_TOKEN</code>·<code>T_REQUEST_IDEMPOTENCY</code>·<code>T_USER_LOG</code> 정상화, Hwi 스타일·무잔여·테스트 camelCase 반영. U10 실측: G-LINT 0 diagnostics, G-BE0 <code>877 passed·100 skipped</code>(DB-off), G-DB 격리 PG17 <code>977 passed·0 skipped</code>·<code>alembic check</code> 0, G-RULE/G-COL/G-MAN/G-CLI/G-SPEC PASS, G-HOST 9/9·298·82·389 PASS, G-WEB Core <strong>337</strong> tests·Core OFF artifact·SBOM·Showcase <strong>105</strong> tests·Compiler PASS, G-APP <strong>36</strong> tests + <code>expo install --check</code> + 3플랫폼 export PASS, 네이티브 <code>:0</code> Chrome <strong>19장</strong> 캡처. G-ART는 U10에서 <code>NOT_RUN</code>(포트 4000–4002 라이브 점유), U11 중지 창에서 실행했으나 기존 ESM 오류로 실패(후속 수정), 호스팅 CI는 <code>1826584</code>에서 통과(backend <code>51754494365</code>, frontend-web <code>51754494361</code>), App Android/iOS 실기기 QA는 <code>BLOCKED</code> 유지. U11 라이브 컷오버와 단일 기준 마이그레이션 완료. <code>output/prove/20261225-v2-032/prove-report.md</code></td></tr>
+              <tr><td>V2-033</td><td><strong>U0 계획 동결 · 구현 미착수 · 전체 QA <code>NOT_RUN</code></strong>(2026-12-25, 기준 HEAD <code>3be92f2</code>). 아래 <code>FRONT-PROVE-01~10</code>은 실행 계획이며 결과가 아니다. App Android/iOS 실기기는 계속 <code>BLOCKED</code>다. V2-024~028의 <code>NOT_RUN</code> 행을 대신하지 않는다.</td></tr>
               <tr><td><code>TC-RESET-004</code></td><td>실제 비밀번호 재설정 메일 전송 미검증 — <code>SKIPPED_BY_USER_SCOPE_DECISION</code>(사용자 승인 제외). 외부 메일 제공자·계정 승인 전까지 유지.</td></tr>
               <tr><td>구 조건부 행</td><td><code>BASE-PROVE-02</code>, <code>JSON-PROVE-01</code>은 아카이브·명시 승인 없으면 BLOCKED였다(폐기 실험 기록).</td></tr>
             </tbody>
@@ -501,6 +503,28 @@
               <tr><td><code>V2-032-U11-04</code></td><td>단일 기준 마이그레이션 (격리 PG17)</td><td><strong>PASS</strong>. 실제 이력으로 <code>0003</code>→<code>0007</code>을 거친 DB와 빈 DB에 새 기준을 적용한 DB의 <code>pg_dump --schema-only</code>가 권한까지 같다. 이미 <code>0007</code>인 DB는 실행 0건·행과 스키마 무변경, <code>0003</code>에 머문 DB는 아무것도 바꾸지 않고 거부한다. G-BE0 <code>878 passed·94 skipped</code>, 격리 PG17 <code>972 passed·0 skipped</code>.</td></tr>
               <tr><td><code>V2-032-U11-05</code></td><td>호스팅 CI (<code>1826584</code>)</td><td><strong>PASS</strong>. backend <code>51754494365</code>(Python 3.14·3.15·column-identity), frontend-web <code>51754494361</code>. squash 커밋은 푸시 후 확인한다.</td></tr>
               <tr><td><code>V2-032-U11-06</code></td><td>G-ART (<code>artifact:test</code>, 격리 PG17)</td><td><strong>FAIL · 후속</strong>. <code>requestTarget.ts</code>가 확장자 없이 <code>./readOriginPath</code>를 import해 Node 26이 <code>ERR_MODULE_NOT_FOUND</code>로 시작하지 못했다. V2-032 이전 커밋 <code>1364b8e</code>부터 있던 문제이며 이번에 Web은 고치지 않았다. 로그: <code>output/prove/20261225-v2-032/g-art.log</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="v2-033-prove">V2-033 · FRONT-PROVE-01~10 (모두 NOT_RUN)</h3>
+        <p class="muted">각 유닛의 회귀 시험은 구현 때 실행하고, 아래 전체 QA는 U10에서 같은 최종 커밋으로 실행한다. 화면 행은 격리 PG17과 네이티브 <code>:0</code> Chrome을 쓴다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">행 · 결정</th><th class="col-s">모드</th><th class="col-l">실행 단계</th><th class="col-l">기대 · 합격 기준</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>FRONT-PROVE-01</code><br/>F1·F2</td><td><code>mixed</code></td><td>업무를 정수 30자리·소수 20자리 금액, 음수, <code>0</code>으로 등록하고 목록·상세·대시보드·DB를 대조한다. 5000인 업무를 <code>5000-</code>, <code>1e</code>, 빈 값으로 저장해 본다. API에 JSON 숫자·지수·전각 숫자를 보낸다.</td><td>모든 자리 일치, 합계 정확, 잘못된 입력은 한 번 안내 후 금액으로 초점 이동, 요청 0건·DB 불변. API는 422.</td></tr>
+              <tr><td><code>FRONT-PROVE-02</code><br/>F3</td><td><code>mixed</code></td><td>창 A에서 편집을 연 뒤 창 B가 상태를 바꾸고, A는 제목만 고쳐 저장한다. 바뀐 항목 없이 저장, 설명 비우기도 실행한다.</td><td>전송 본문은 <code>taskNm</code>뿐이고 B의 상태가 남는다. 변경 없음은 요청·성공 안내 0건, 설명은 빈 값으로 저장.</td></tr>
+              <tr><td><code>FRONT-PROVE-03</code><br/>F7</td><td><code>mixed</code></td><td>7·8·256·257자와 이모지 256자, 앞뒤 공백이 있는 비밀번호로 가입·변경·재설정·로그인을 Web과 API에서 실행한다.</td><td>세 경로의 판정이 같고 설정한 비밀번호로 항상 로그인된다. 공백 유지, 257자는 한국어 안내와 422.</td></tr>
+              <tr><td><code>FRONT-PROVE-04</code><br/>F4</td><td><code>mixed</code></td><td>브라우저 두 개와 App API 토큰으로 로그인한 뒤 한쪽에서 취소, 확인을 차례로 실행한다. 세션 서버를 멈춘 상태와 이미 만료된 세션에서도 실행한다.</td><td>취소는 요청 0건. 확인 뒤 모든 세션·토큰이 거절되고 <code>/login</code>으로 이동. 장애 시 로그인 유지와 오류 한 번, 만료 세션은 오류 없이 이동.</td></tr>
+              <tr><td><code>FRONT-PROVE-05</code><br/>F8</td><td><code>native_screen</code></td><td>목록·대시보드·프로필·삭제·저장·로그인·편집창에서 업무 오류와 통신 실패를 각각 만든다. 보호 화면 오류에서 “다시 시도”를 누른다.</td><td>오류마다 알림 한 번, 서버 문구와 요청 ID 표시, 편집창·드로어 안에서도 보임, 삭제 실패는 <code>error</code> 톤, 다시 시도에 문서 재요청 0건.</td></tr>
+              <tr><td><code>FRONT-PROVE-06</code><br/>F10</td><td><code>native_screen</code></td><td>필터 적용 후 뒤로·앞으로, 범위 밖 쪽 주소 직접 열기, 마지막 쪽의 마지막 행 삭제, 다른 창에서 지운 업무의 상세·수정·삭제, 한글 조합 중 검색과 저장을 실행한다.</td><td>주소·목록·필터 입력 일치, 마지막 쪽으로 한 번 이동, 지운 행 제거와 안내 한 번, 초안·초점 보존.</td></tr>
+              <tr><td><code>FRONT-PROVE-07</code><br/>F9</td><td><code>api</code></td><td>Web 작업 16개(공개 API 12 · 세션 4)와 허용하지 않는 경로를 BFF로 방식·검색 키·본문·출처별로 보낸다. 상위 응답을 11초 지연, 본문 중단, 3xx, 깨진 JSON으로 바꾼다.</td><td>현행 허용·거절 표와 같고 지연은 504 <code>BFF_504</code>, 나머지는 502. 쿠키 유지, 내부 문구 비노출, 멱등 키는 등록·가입만 전달.</td></tr>
+              <tr><td><code>FRONT-PROVE-08</code><br/>F5·F11</td><td><code>mixed</code></td><td><code>?token=</code> 재설정 주소, <code>?next=</code> 로그인 주소, 비밀번호 찾기 화면, Showcase 카탈로그를 연다. 제거 목록을 소스에서 검색한다.</td><td>옛 주소는 토큰·이동에 쓰이지 않고 거짓 문구 0건, 제품·시험·스크립트의 제거 대상 0건.</td></tr>
+              <tr><td><code>FRONT-PROVE-09</code><br/>F6·F12</td><td><code>command</code></td><td>G-ART 전체 모드, 커버리지·axe·라우트 예산, 호스트 스위트를 실행한다. 새 검출기를 <code>3be92f2</code>와 최종 커밋에 각각 실행하고 호스팅 CI의 <code>artifact</code> 작업을 확인한다.</td><td>모든 모드·예산 PASS, 접근성 위반 0, 옛 코드는 검출기별 실패·최종 코드는 0건, 라이브 수신 소켓 불변, 호스팅 CI 통과.</td></tr>
+              <tr><td><code>FRONT-PROVE-10</code><br/>F1·F2·F3·F7 App</td><td><code>command</code></td><td>App lint·타입·시험·3플랫폼 번들과 금액·부분 수정·비밀번호 소비자 시험을 실행한다.</td><td>명령 PASS. Android/iOS 실기기 조작은 장치가 없어 <code>BLOCKED</code>로 따로 기록한다.</td></tr>
             </tbody>
           </table>
         </div>

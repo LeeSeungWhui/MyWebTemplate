@@ -120,6 +120,9 @@
           <strong>금지 목록:</strong> 원장(<code>t_request_idempotency</code>) 삭제, scope 회전, 현재 행으로 재생 응답 재구성, 새 키 자동 재시도, 단일 소비자만 롤백, DB 덮어쓰기. 미확인 소비자·쓰기 결과가 하나라도 있으면 교체하지 않는다. 하나라도 위반하면 FAIL이며 운영 전환을 진행하지 않는다.
         </div>
         <p class="muted">근거: <code>BE-DASHBOARD-002</code> / <a href="../1-plan/roadmap-ops.html">로드맵 · 운영 전환</a>, <a href="../1-plan/qa-prove.html">QA 기준</a>의 CUTOVER-PROVE-01~08.</p>
+        <div class="callout warn">
+          <strong>V2-033 목표 (U2 · 미구현):</strong> 금액이 숫자에서 문자열로 바뀌면 24시간 안의 멱등 원장에 저장된 이전 응답을 재생할 수 없다. 라이브 반영에는 위 쓰기 중지·원장 소진 조건을 그대로 적용하고 Web·API를 함께 교체한다. <a href="../1-plan/v2-033.html#traps">구현 함정</a>
+        </div>
       </section>
 
       <section class="spec-section" id="recovery">

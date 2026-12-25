@@ -250,6 +250,41 @@
         </div>
         <p class="muted">브리프 정정: <code>_TP</code>·<code>_NO</code> 접미사는 허용하지 않고 <code>_CD</code>/<code>_ID</code>를 쓴다. <code>TIMESTAMPTZ</code>는 프리셋 규칙이 아니라 자체 결정이다. 컬럼 검사기는 교체가 아니라 재조준(retarget)한다. <code>UPDATE_DT = CURRENT_TIMESTAMP</code>는 U1의 컬럼 검사기 2.1.0에서 허용했다.</p>
       </section>
+
+      <section class="spec-section" id="v2-033">
+        <h2><span class="sec-num">8</span> V2-033 프론트엔드 전면 정상화 결정 F1–F12 (계획 동결 · U0)</h2>
+        <div class="callout warn">
+          <strong>현행 HEAD(<code>3be92f2</code>)는 아래 “현행” 열 그대로다. 지금 바꾸지 않는다.</strong> “목표” 열은 각 유닛이 구현·게이트·독립 리뷰를 마친 커밋에서만 이 페이지 앞 절과 해당 기술 문서에 반영한다. 세부 계약은 <a href="../1-plan/v2-033.html">V2-033</a>이 소유한다.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">결정</th><th class="col-l">목표</th><th>현행 (HEAD)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>F1</code></td><td>API·Web·App의 <code>taskAmt</code>·<code>totalTaskAmt</code>·<code>taskAmtSum</code>은 지수 없는 10진수 문자열이다. DB <code>NUMERIC</code>·SQL·컬럼 검사기는 바꾸지 않는다. <a href="../1-plan/v2-033.html#amount">형식</a></td><td>JSON 숫자. 정수가 아닌 값은 <code>float</code>을 거친다.</td></tr>
+              <tr><td><code>F2</code></td><td>금액은 <code>inputMode="decimal"</code> 텍스트 입력이며 빈 값과 잘못된 값을 막는다. 신규 초기값은 <code>'0'</code>이다.</td><td>Web은 <code>type="number"</code>이고 빈 값과 잘못된 입력을 0으로 저장한다. App은 빈 값을 막는다.</td></tr>
+              <tr><td><code>F3</code></td><td>업무 수정은 사용자가 고쳤고 저장된 값과 다른 항목만 보낸다. 바뀐 항목이 없으면 요청하지 않는다.</td><td>Web·App 모두 태그를 뺀 네 항목을 항상 보낸다.</td></tr>
+              <tr><td><code>F4</code></td><td>설정 보안 탭에 ‘모든 기기 로그아웃’을 둔다. 401은 이미 끝난 세션으로 보고 로그인 화면으로 보낸다.</td><td><code>REVOKE_ALL</code>은 BFF와 세션 서버까지 연결돼 있으나 화면이 없다.</td></tr>
+              <tr><td><code>F5</code></td><td><code>srvx</code> 진입점·빌드 모드·직접 의존성을 지우고 Nitro만 유지한다. 어댑터를 다시 비교할 때는 별도 사본을 쓴다.</td><td><a href="#nitro-adr">§2 ADR</a>대로 Nitro를 배포하며 비교용 <code>srvx</code> 산출 경로가 남아 있다.</td></tr>
+              <tr><td><code>F6</code></td><td><code>RC-08</code>은 유니온·함수 타입의 <code>type</code> 별칭을 허용한다. 객체 계약은 <code>interface</code>다. 허용은 U1에서 호스트에 먼저, 새 차단 검출기는 제품 정리가 끝난 U9에 추가한다.</td><td><code>type</code> 별칭 전면 금지. 단일 필드 wrapper <code>interface</code>가 17개다.</td></tr>
+              <tr><td><code>F7</code></td><td>비밀번호는 Web·App·API·세션 서버에서 유니코드 문자 8–256자다. 다듬지 않는다.</td><td>가입·재설정 화면만 256자 상한이 있다. 로그인 상한은 4096, API 가입·변경·재설정에는 상한이 없다.</td></tr>
+              <tr><td><code>F8</code></td><td>중앙 알람이 기본이고 <code>inlineError</code>를 적은 호출만 화면이 표시한다. 서버 문구·코드·요청 ID를 보존한다. 모달과 드로어 안의 요청은 화면 표시를 쓴다.</td><td>조회는 모두 <code>inlineError</code>, 쓰기 11곳은 모두 <code>silentError</code>라 업무 오류가 중앙 알람에 오지 않는다. 대시보드 오류는 가짜 조회 키에 보관한다.</td></tr>
+              <tr><td><code>F9</code></td><td>의존 방향은 <code>lib → features(.ts) → api → features(.tsx) → routes</code> 순서로만 쌓인다. 작업 상수 하나가 파사드·BFF 허용 경로·멱등 키 전달을 정한다. 공개 BFF 호출은 10초 뒤 504로 끝낸다.</td><td><code>lib/api</code>가 기능 모듈을 가져온다(20건). 작업 한 건을 5–6곳에 등록한다. 공개 BFF 호출에 시간 제한이 없다.</td></tr>
+              <tr><td><code>F10</code></td><td>업무 화면을 필터·목록·행·대화상자로 나누고, 범위 복구와 뒤로가기 동기화를 effect 없이 처리한다. 공용 폼의 문맥을 별도 파일로 옮겨 순환을 없앤다.</td><td><code>tasks/-view.tsx</code> 566줄, 공용 폼 8개 파일 순환, 공용 UI 시험은 Core에 있다.</td></tr>
+              <tr><td><code>F11</code></td><td><code>?token=</code>·<code>next</code> 호환, 거짓 메일 문구, Showcase v1 잔재, 죽은 코드를 지운다.</td><td><a href="../1-plan/v2-033.html#removals">제거 목록</a> 전부 남아 있다.</td></tr>
+              <tr><td><code>F12</code></td><td>G-ART를 CI에서 실행하고 커버리지·접근성·라우트 JS 예산을 차단 기준으로 둔다. 순환·레이어·알람 우회·effect 이동·거짓 <code>@throws</code> 검출기를 추가한다.</td><td>G-ART는 시작하지 못하고 어느 workflow에도 없다. 예산은 문서에만 있다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="v2-033-rejected">채택하지 않은 대안</h3>
+        <ul>
+          <li><strong>금액을 안전 정수 범위로 제한:</strong> 소수와 큰 금액을 쓰는 기존 <code>NUMERIC</code> 의미가 줄어들어 문자열을 택했다.</li>
+          <li><strong>BFF 허용 표를 서버에 따로 유지:</strong> 등록이 두 벌로 남아 작업 상수에 공개 범위를 적는 방식을 택했다. 호스트 <code>TS-03</code>의 상수 형식 허용이 먼저 필요하다.</li>
+          <li><strong>확장자 규칙을 Node 직접 실행 파일에만 적용:</strong> 대상이 import 그래프에 따라 바뀌어 누락되기 쉬워 전체 상대 import에 적용한다.</li>
+          <li><strong>알람을 대화상자 위에 띄우기:</strong> 모달 밖 요소는 조작과 낭독이 막히므로 모달 안에서 직접 표시한다.</li>
+        </ul>
+      </section>
     </main>
   </div>
 </body>

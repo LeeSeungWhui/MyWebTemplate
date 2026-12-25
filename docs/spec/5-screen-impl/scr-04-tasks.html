@@ -55,13 +55,16 @@
       <section class="spec-section" id="tasks-v2028-parsers">
         <h2><span class="sec-num">3</span> V2-028 3파일 파서 분리</h2>
         <div class="callout info">
-          <strong>파일:</strong> <code>features/tasks/parseTaskBody.ts</code> (<code>TaskEdit</code> 타입 :12, 허용 필드 선택 :31, 폐기 키 발견 시 throw :33), <code>parseCreate.ts</code> :18, <code>parseUpdate.ts</code> :18. 한 파일에 런타임 export 하나(규칙 RC-01)이므로 세 파일로 분리한다.
+          <strong>파일:</strong> <code>features/tasks/parseTaskBody.ts</code> (<code>TaskEdit</code> 타입 :12, 허용 필드 선택 :31; 목록에 없는 키는 오류 없이 제외), <code>parseCreate.ts</code> :18, <code>parseUpdate.ts</code> :18. 한 파일에 런타임 export 하나(규칙 RC-01)이므로 세 파일로 분리한다.
         </div>
         <ul>
           <li><strong>역할:</strong> requested input shaping 전용. 화면 입력 검증(<code>taskValidation</code>)도 서버 규칙도 아니다. 허용 키만 추출하고 생략(omit)은 필드 없음, <code>null</code>/<code>0</code>/<code>""</code>/<code>[]</code>는 받은 그대로 전송한다. 최종 422는 서버가 판정한다.</li>
           <li><strong>CREATE:</strong> <code>taskNm</code>·<code>taskSt</code> 필수; <code>Idempotency-Key</code> 헤더만 추가; 경로 없음; 201 응답에서 <code>taskId</code>검증해 반환. <strong>UPDATE:</strong> 경로 <code>taskId</code> + partial body; 재시도/키 헤더 없음; 200 응답의 <code>taskId</code>가 경로와 일치해야 accept.</li>
           <li><strong>키 재사용:</strong> 같은 body 재시도는 같은 <code>Idempotency-Key</code>를 유지하고, body 필드가 바뀌면 새 키를 발급(<code>TaskEditor.tsx:137-144</code>). 실패해도 초안·키 유지. 공통 퍼사드에서 허용 옵션만 노출(<code>GET</code>은 enabled/select, POST는 invalidateKeys/successMessage/showLoading/silentError).</li>
         </ul>
+        <div class="callout warn">
+          <strong>V2-033 목표 (U2·U3·U4·U6 · 미구현):</strong> 금액은 10진수 문자열이고, <code>buildTaskChanges</code>가 바뀐 항목만 골라 보낸다. 화면을 <code>TaskFilters</code>·<code>TaskList</code>·<code>TaskRow</code>·<code>TaskDialogs</code>로 나누고 범위 복구·뒤로가기 동기화를 effect 없이 처리한다. <a href="../1-plan/v2-033.html#partial-update">부분 수정 계약</a> · <a href="../1-plan/v2-033.html#tasks-view">화면 구조</a>
+        </div>
       </section>
 
       <section class="spec-section" id="tasks-shared-assets">

@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>V2-033 · 프론트엔드 전면 정상화 — 1. 기획설계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../_shared/hwi-spec.css" />
+  <script defer src="../_shared/nav.js"></script>
+  <script defer src="../_shared/hwi-spec.js"></script>
+</head>
+<body data-root=".." data-tab="1-plan">
+  <div class="portal-layout">
+    <main>
+      <div class="page-head">
+        <div>
+          <h1>V2-033 · 프론트엔드 전면 정상화</h1>
+          <p class="page-sub">
+            Stage 1 기획·화면설계 승인 · <strong>U0 계약 동결 (문서만, 구현 미착수)</strong> · 기준 HEAD <code>3be92f2</code> (2026-12-25)<br/>
+            연결: <a href="../2-tech/decisions.html#v2-033">결정 F1–F12</a> ·
+            <a href="../4-screen/scr-02-auth.html">SCR-02~05 인증</a> ·
+            <a href="../4-screen/scr-03-dashboard.html">SCR-06 대시보드</a> ·
+            <a href="../4-screen/scr-04-tasks.html">SCR-07 업무</a> ·
+            <a href="../4-screen/scr-05-settings.html">SCR-08 설정</a> ·
+            <a href="../4-screen/app.html#scr-25">SCR-25 App 편집기</a> ·
+            <a href="./qa-prove.html#v2-033-prove">QA 실행표</a> ·
+            <a href="./v2-032.html">V2-032</a> ·
+            <a href="./roadmap-ops.html">로드맵</a>
+          </p>
+        </div>
+        <span class="status-badge" data-status="draft">계획 동결 · U0</span>
+      </div>
+
+      <section class="spec-section" id="goal">
+        <h2><span class="sec-num">1</span> 목표 · 배경 · 범위</h2>
+        <div class="callout info">
+          <strong>목표:</strong> 2026-12-25 프론트엔드 감사에서 확인한 <code>P0 2건 · P1 20건 · P2 19그룹</code>을 U0–U10으로 해소한다. 금액이 조용히 0으로 저장되는 문제, 고치지 않은 항목까지 덮어쓰는 수정, 화면마다 갈라진 오류 표시, <code>lib</code>와 <code>features</code>의 상호 참조, 실행되지 않던 산출물 검사(<code>G-ART</code>)가 핵심이다.
+        </div>
+        <div class="callout warn">
+          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. U0은 문서와 프로필만 바꾸고 제품 코드·시험·CI·호스트 스킬은 건드리지 않는다.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">구분</th><th class="col-l">범위</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>포함</td><td>Core Web, <code>@myweb/ui</code>, Showcase 정리, 금액·비밀번호 계약에 필요한 Backend(<code>TaskRouter</code>·<code>TaskService</code>·<code>AuthRouter</code>·<code>AuthService</code>·<code>BffSessionServer</code>), App의 금액·부분 수정·비밀번호·재설정 링크, 호스트 <code>hwi-rule-gate</code>, CI, 스펙·프로필.</td></tr>
+              <tr><td>제외</td><td>DB 스키마·마이그레이션·SQL 변경, 새 제품 기능(F4 제외), 새 공개 API 작업, App 실기기 QA(계속 BLOCKED), V2-024~028 전체 QA(계속 NOT_RUN), 라이브 배포(별도 승인).</td></tr>
+              <tr><td>불변 조건</td><td>공개 작업 18개와 경로·메서드·상태 코드, <code>Api.loadData</code>/<code>useGet</code>/<code>usePost</code> 세 메서드, 라우트 3파일 구조, 7개 섹션 주석, <code>__Host-sid</code>·Hop 서명·CSP nonce, 첫 오류 한 번 안내와 포커스 복귀, 컬럼 검사기 엔진 2.1.0과 SQL·메타데이터 authority.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="decisions">
+        <h2><span class="sec-num">2</span> 확정 결정 F1–F12</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">ID</th><th class="col-l">확정 결정</th><th>해소하는 감사 항목 · 계약</th></tr>
+            </thead>
+            <tbody>
+              <tr id="f1"><td><strong>F1</strong></td><td><strong>금액(<code>taskAmt</code>)은 끝까지 10진수 문자열</strong> (사용자 확정). DB <code>NUMERIC</code>은 그대로 둔다.</td><td>P1-4 정밀도 손실 · <a href="#amount">금액 계약</a></td></tr>
+              <tr id="f2"><td><strong>F2</strong></td><td><strong>금액 입력 규칙을 Web·App에서 통일</strong>한다. 텍스트 입력 <code>inputMode="decimal"</code>, 신규 초기값 <code>'0'</code>, 빈 값과 잘못된 값은 “유효한 금액을 입력해 주세요.”로 막는다.</td><td>P0-2 조용한 0 저장 · <a href="#amount">금액 계약</a></td></tr>
+              <tr id="f3"><td><strong>F3</strong></td><td><strong>업무 수정은 바뀐 항목만 전송</strong>한다. 바뀐 항목이 없으면 요청하지 않는다.</td><td>P1-3 전체 덮어쓰기 · <a href="#partial-update">부분 수정 계약</a></td></tr>
+              <tr id="f4"><td><strong>F4</strong></td><td><strong>설정 보안 탭에 ‘모든 기기 로그아웃’</strong>을 추가한다 (사용자 확정).</td><td>P1-18 화면 없는 <code>REVOKE_ALL</code> · <a href="#revoke-all">화면 계약</a></td></tr>
+              <tr id="f5"><td><strong>F5</strong></td><td><strong><code>srvx</code> 어댑터를 제거</strong>하고 Nitro만 유지한다 (사용자 확정).</td><td>P2-14 · <a href="#removals">제거 목록</a></td></tr>
+              <tr id="f6"><td><strong>F6</strong></td><td><strong>RC-08의 <code>type</code> 별칭을 유니온·함수 타입에 한해 허용</strong>한다 (사용자 확정). 객체 계약은 계속 <code>interface</code>다. 완화는 <strong>U1에서 호스트에 먼저</strong> 반영한다.</td><td>P2-5 · <a href="#host-rules">호스트 규칙 계약</a></td></tr>
+              <tr id="f7"><td><strong>F7</strong></td><td><strong>비밀번호는 어디서나 8–256자</strong>(유니코드 문자 수, 공백 유지)다.</td><td>P1-6 설정 후 로그인 불가 경로 · <a href="#password">비밀번호 계약</a></td></tr>
+              <tr id="f8"><td><strong>F8</strong></td><td><strong>오류는 중앙 알람이 기본</strong>이고 화면 표시는 명시한 곳만 허용한다. 서버 문구·코드·<code>requestId</code>를 바꾸거나 버리지 않는다.</td><td>P1-9·10·11·22, P2-13 · <a href="#alarm">오류 표시 계약</a></td></tr>
+              <tr id="f9"><td><strong>F9</strong></td><td><strong>한 방향 레이어와 단일 작업 등록</strong>, BFF 안전 오류 모듈 하나, 공개 BFF 호출 시간 제한과 504.</td><td>P1-7·12·13·14·16 · <a href="#layers">레이어 계약</a> · <a href="#bff">BFF 계약</a></td></tr>
+              <tr id="f10"><td><strong>F10</strong></td><td><strong>업무 화면과 공용 폼 구조를 정리</strong>한다: 화면 분해, 페이지 범위 복구, 뒤로가기 동기화, 금지 effect 제거, 폼 순환 해제, UI 시험 이동.</td><td>P1-5·15·17·19, P2-1·2·10·11 · <a href="#tasks-view">업무 화면</a> · <a href="#ui-package">공용 UI</a></td></tr>
+              <tr id="f11"><td><strong>F11</strong></td><td><strong>옛 호환 경로·거짓 문구·Showcase v1 잔재·죽은 코드를 제거</strong>한다.</td><td>P1-8·18, P2-3·4·6–9·12·14–19 · <a href="#removals">제거 목록</a></td></tr>
+              <tr id="f12"><td><strong>F12</strong></td><td><strong>G-ART를 되살려 CI에서 실행</strong>하고 커버리지·접근성·번들 예산과 새 호스트 검출기를 추가한다.</td><td>P0-1, P1-19 · <a href="#proof-tools">증명 도구</a> · <a href="#host-rules">호스트 규칙</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="contracts">
+        <h2><span class="sec-num">3</span> 데이터 · 입력 계약 (U2)</h2>
+
+        <h3 id="amount">F1 · F2 금액 10진수 문자열</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">방향</th><th class="col-l">형식</th><th>규칙</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>서버 → Web·App</td><td><code>^-?(?:0|[1-9][0-9]*)(?:\.[0-9]*[1-9])?$</code>, <code>"-0"</code> 금지</td><td>지수·<code>+</code>·쉼표·끝자리 0이 없다. <strong>자릿수는 제한하지 않는다.</strong> 이미 저장된 행 하나 때문에 목록 전체가 실패하면 안 된다. JSON 숫자는 응답 판정에서 거절한다.</td></tr>
+              <tr><td>Web·App → 서버</td><td><code>^-?[0-9]{1,30}(?:\.[0-9]{1,20})?$</code></td><td>정수부 30자리·소수부 20자리까지. 음수는 현행대로 허용한다. 서버는 공백을 다듬지 않고 JSON 숫자, 빈 문자열, 지수, <code>+</code>, 쉼표, 전각 숫자, <code>.5</code>, <code>5.</code>를 422 <code>TASK_422_INVALID_INPUT</code>으로 거절한다. 수정 시 사용자가 건드리지 않은 기존 금액은 검증·전송하지 않으므로, 기존 DB에 30자리 초과로 저장된 행의 제목 등 다른 필드만 수정할 때도 차단되지 않는다.</td></tr>
+              <tr><td>화면 입력 정리</td><td><code>05000 → 5000</code>, <code>1.50 → 1.5</code>, <code>-0 → 0</code></td><td>앞뒤 공백을 뺀 뒤 위 입력식으로 검사하고 정리한 값을 보낸다. <code>5000-</code>, <code>1e</code>, <code>1-2</code>, <code>.</code>, 빈 값은 오류이며 0으로 바꾸지 않는다.</td></tr>
+              <tr><td>생략 · <code>null</code></td><td>등록은 <code>0</code>, 수정은 기존 값 유지</td><td>현행 의미를 유지한다. Web·App은 <code>null</code>을 보내지 않는다.</td></tr>
+              <tr><td>통계</td><td><code>totalTaskAmt</code>, <code>taskStSummaryList[].taskAmtSum</code></td><td>같은 출력 형식의 문자열이다. 건수(<code>totalCount</code>, <code>taskCnt</code>)는 숫자로 둔다.</td></tr>
+              <tr><td>표시</td><td>정수부만 세 자리마다 쉼표</td><td><code>Number</code>·<code>Intl.NumberFormat</code>을 거치지 않는다. App 표시는 현행처럼 뒤에 “원”을 붙인다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">계층</th><th class="col-l">바꿀 곳</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>DB</td><td>변경 없음. <code>TASK_AMT NUMERIC</code>, <code>task.sql</code>, 메타데이터·마이그레이션 authority, 컬럼 검사기 엔진·<code>scope.json</code>·프로필 sha를 바꾸지 않는다(사본 시제품에서 확인).</td></tr>
+              <tr><td>Router</td><td><code>TaskRouter.createTask</code>·<code>updateTask</code>가 <code>readOptional(payload, "taskAmt", readText)</code>로 읽는다. 소비자가 없어지는 <code>JsonPayloadRoute.readNumber</code>와 그 시험을 지운다.</td></tr>
+              <tr><td>Service</td><td><code>normalizeAmount(str | None) -&gt; Decimal</code>, <code>convertAmount(Decimal) -&gt; str</code>(<code>format(value, "f")</code> 후 끝자리 0 제거), <code>checkTaskItem</code>의 문자열 판정, 멱등 digest의 <code>convertAmount(...)</code>, <code>getTaskStats</code> 합계의 <code>localcontext(prec=MAX_PREC, Emax=MAX_EMAX, Emin=MIN_EMIN)</code>.</td></tr>
+              <tr><td>Web</td><td>새 파일 <code>lib/isDecimal.ts</code>(타입 가드), <code>lib/parseDecimal.ts</code>, <code>lib/formatDecimal.ts</code>. <code>readTask</code>·<code>acceptStats</code>·<code>parseTaskBody</code>·<code>taskValidation</code>·<code>TaskEditor</code>·<code>TaskDetails</code>·두 화면의 금액 표시. <code>taskAmountFormat.ts</code> 삭제. <code>@myweb/ui/form</code>의 <code>Input</code> 어댑터에 <code>inputMode</code> 추가.</td></tr>
+              <tr><td>App</td><td><code>model.ts</code>의 <code>isAmount</code>·<code>checkAmount</code>·<code>formatAmount</code>, <code>api/session.ts</code>의 응답 판정과 <code>save</code> 타입, <code>Tasks.tsx</code>·<code>Workspace.tsx</code> 표시.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">자릿수 근거: 기존 API(<code>double</code>)는 <code>1e40</code>처럼 30자리를 넘는 값도 저장할 수 있었으므로 출력 자릿수는 제한하지 않고 손대지 않은 기존 금액은 부분 수정에서 그대로 보존한다. 신규·수정 입력은 정수 30자리·소수 20자리까지 허용해 요청 하나로 매우 긴 숫자를 저장하지 못하게 막는 기술 상한이다.</p>
+
+        <h3 id="partial-update">F3 업무 부분 수정</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">경우</th><th class="col-l">전송</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>한 항목만 고침</td><td>그 항목만 보낸다. 제목만 고치면 <code>{"taskNm": "…"}</code>이다.</td></tr>
+              <tr><td>고쳤다가 되돌림, 공백만 덧붙임</td><td>정리한 값이 저장된 값과 같으면 보내지 않는다.</td></tr>
+              <tr><td>설명을 모두 지움</td><td><code>{"taskDesc": ""}</code>를 보낸다. 서버는 설명을 비운다. 생략·<code>null</code>은 유지다.</td></tr>
+              <tr><td>건드리지 않은 항목을 다른 기기가 바꿈</td><td>보내지 않으므로 덮어쓰지 않는다. 편집 중 상세가 다시 조회돼도 같다.</td></tr>
+              <tr><td>바뀐 항목 없음</td><td>요청하지 않고 편집창만 닫는다. “업무를 수정했습니다.”를 표시하지 않는다. 서버는 빈 변경을 계속 422로 거절한다.</td></tr>
+              <tr><td>태그</td><td>Web·App 모두 표시 전용이므로 <code>tagJson</code>을 보내지 않는다.</td></tr>
+              <tr><td>등록</td><td>모든 항목을 보내고 같은 본문의 재시도에 같은 <code>Idempotency-Key</code>를 쓴다(현행 유지).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>판정 함수는 Web <code>features/tasks/buildTaskChanges.ts</code>의 <code>buildTaskChanges(saved, draft, edited)</code>, App <code>model.ts</code>의 <code>taskChanges(saved, draft)</code>다. Web의 <code>edited</code>는 폼 필드의 <code>isDirty</code>이고, App은 첫 편집 시점의 값 <code>saved</code>를 초안과 함께 보관한다. 응답으로 받은 행 전체를 상세 캐시에 반영한다.</p>
+
+        <h3 id="password">F7 비밀번호 8–256자</h3>
+        <p>길이는 <strong>유니코드 문자(코드 포인트) 수</strong>로 센다. 공백을 포함해 입력 그대로 쓰고 다듬지 않는다. 입력창에 <code>maxLength</code>를 두지 않는다(붙여넣은 값이 조용히 잘린다).</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">위치</th><th>현행</th><th class="col-l">목표</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Web 가입 · 재설정</td><td>8–256 UTF-16 단위</td><td><code>features/auth/passwordField.ts</code> 하나에서 문자 수로 검사. “비밀번호를 8자 이상 입력해 주세요.” / “비밀번호는 256자 이하로 입력해 주세요.”</td></tr>
+              <tr><td>Web 로그인</td><td>8–4096, 상한 문구 없음</td><td>같은 <code>passwordField</code>를 쓴다.</td></tr>
+              <tr><td>Web 비밀번호 변경</td><td>새 값 ≥ 8, 상한 없음</td><td>현재 값 1–256, 새 값 8–256. “새 비밀번호를 8자 이상 입력해 주세요.” / “새 비밀번호는 256자 이하로 입력해 주세요.”</td></tr>
+              <tr><td>App 가입 · 재설정 · 로그인</td><td>로그인만 8–4096</td><td><code>checkPassword</code> 하나를 쓰고 <code>checkLoginPassword</code>를 지운다. “비밀번호를 8~256자로 입력해 주세요.”</td></tr>
+              <tr><td>API 가입 · 재설정 · 변경 · 시드</td><td>하한만 있음</td><td><code>AuthService</code>의 판정 함수 하나(<code>PASSWORD_MIN_LENGTH = 8</code>, <code>PASSWORD_MAX_LENGTH = 256</code>, UTF-8 가능 여부)를 네 곳이 함께 쓴다. 위반은 422 <code>AUTH_422_INVALID_INPUT</code>이다.</td></tr>
+              <tr><td>App 로그인 API · BFF 세션 로그인</td><td><code>AuthRouter:141</code> 하한만, <code>BffSessionServer:170</code> 8–4096</td><td>두 곳 모두 <code>readText(…, minLength=8, maxLength=256)</code>. 변경 API의 현재 비밀번호는 1–256이다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">비밀번호를 다루는 백엔드 파일은 <code>AuthRouter</code>, <code>AuthService</code>, <code>BffSessionServer</code>뿐이다. <code>ProfileRouter</code>·<code>ProfileService</code>에는 비밀번호 경로가 없다. 256자를 넘는 기존 비밀번호는 해시라 찾을 수 없으며 재설정 링크로만 복구한다.</p>
+      </section>
+
+      <section class="spec-section" id="alarm">
+        <h2><span class="sec-num">4</span> F8 오류 표시 계약 (U3)</h2>
+        <ul>
+          <li><strong>한 오류는 한 곳에서만 알린다.</strong> 선택 항목은 <code>inlineError</code> 하나이고 <code>useGet</code>·<code>usePost</code>가 같은 뜻으로 쓴다. <code>silentError</code>는 없앤다.</li>
+          <li><strong>기본값은 중앙 알람이다.</strong> <code>QueryCache</code>·<code>MutationCache</code>의 <code>onError</code>가 취소를 뺀 모든 오류를 알린다. <code>inlineError: true</code>이면 통신 실패를 포함해 화면이 끝까지 책임진다.</li>
+          <li><strong>모달과 드로어 안에서 시작한 요청은 반드시 <code>inlineError</code>다.</strong> 대화상자는 <code>showModal()</code>의 최상위 층에 떠서 중앙 알람이 뒤에 가려진다. 현행 업무 편집창은 통신 실패가 이렇게 가려진다.</li>
+          <li><strong><code>Api.loadData</code>의 오류는 라우트 오류 화면이 표시</strong>하므로 중앙 알람을 울리지 않는다.</li>
+          <li><strong>내용:</strong> 서버 문구를 그대로 표시하고 <code>requestId</code>가 있으면 다음 줄에 <code>오류 코드 {code} · 요청 ID {requestId}</code>를 붙인다. 코드와 문구가 같은 알람이 이미 떠 있으면 새로 쌓지 않고 요청 ID만 바꾼다. 봉투가 없는 통신 실패만 프론트 문구를 쓴다.</li>
+        </ul>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">표시</th><th class="col-l">작업</th><th>화면에 남는 것</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>중앙 알람</td><td><code>LIST_TASKS</code>, <code>GET_STATS</code>, <code>GET_PROFILE</code>, <code>DELETE_TASK</code>, <code>UPDATE_PROFILE</code>, 랜딩의 <code>LOGOUT</code></td><td>조회 실패 영역의 기존 상태 문구와 “다시 시도” 버튼만 남긴다. 오류 원인을 다시 적지 않는다.</td></tr>
+              <tr><td>화면 표시</td><td><code>LOGIN</code>, <code>SIGNUP</code>, <code>REQUEST_RESET</code>, <code>COMPLETE_RESET</code>, <code>CHANGE_PASSWORD</code>, <code>CREATE_TASK</code>, <code>UPDATE_TASK</code>, <code>GET_TASK</code>, <code>REVOKE_ALL</code>, 랜딩의 <code>GET_SESSION</code>, 보호 메뉴(드로어)의 <code>LOGOUT</code></td><td>폼·편집창·상세·세션 관리 영역의 <code>Alert</code>(랜딩 <code>GET_SESSION</code>은 자체 “다시 확인” 상태)가 서버 문구와 요청 ID를 표시한다.</td></tr>
+              <tr><td>라우트 오류 화면</td><td><code>loadData</code>로 부른 모든 조회(랜딩·가드의 <code>GET_SESSION</code> <code>loadData</code>는 조용히 유지)</td><td><code>ProtectedError</code>. “다시 시도”는 <code>router.invalidate()</code>이며 전체 새로고침을 하지 않는다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>비밀번호 화면의 서버 문구:</strong> 400 <code>AUTH_400_CURRENT_PASSWORD_INVALID</code>는 서버 문구를 현재 비밀번호 입력 아래에, 429는 서버 문구 뒤에 “{n}초 후 다시 시도해 주세요.”를 덧붙인다. 재설정 링크 만료도 서버 문구를 쓴다(<a href="#open-decisions">OD-3 채택</a>).</li>
+          <li><strong>삭제된 업무(404 <code>TASK_404_NOT_FOUND</code>):</strong> 목록에서 행을 빼고 한 번만 알린다. 삭제 요청은 중앙 알람이, 상세·수정에서 알게 된 경우는 편집창을 닫은 뒤 <code>error</code> 톤 안내가 맡는다.</li>
+          <li><strong>삭제:</strong> <code>features/dashboard/protectedIssueKey.ts</code>, <code>projectProtectedIssue.ts</code>, 라우터의 <code>dashboardIssue</code> 직렬화·복원, 대시보드 로더의 오류 저장. 대시보드도 업무 화면처럼 로더 오류를 라우트 오류 화면으로 보낸다. <code>ProtectedError</code>는 <code>extractApiError</code> 결과를 표시하므로 백엔드 코드도 보인다.</li>
+        </ul>
+
+        <h3 id="revoke-all">F4 모든 기기 로그아웃 (U5)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">상태</th><th class="col-l">동작</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>위치</td><td>보안 탭의 비밀번호 변경 폼 아래 “세션 관리” 구획, <code>features/settings/SessionSettings.tsx</code>. 버튼 “모든 기기 로그아웃”.</td></tr>
+              <tr><td>확인</td><td><code>Confirm</code>(tone <code>warning</code>, 제목 “모든 기기 로그아웃”). 본문 “모든 기기에서 로그아웃할까요? 현재 기기를 포함한 모든 로그인 세션이 종료됩니다.” 확인 “모두 로그아웃”, 취소 “취소”. 첫 포커스는 취소다.</td></tr>
+              <tr><td>처리 중</td><td>확인창을 닫은 뒤 버튼을 <code>loading</code>으로 잠근다. 결과를 미리 가정하지 않는다.</td></tr>
+              <tr><td>성공 204</td><td><code>identityChanges.notify()</code>로 이 탭과 다른 탭의 조회·캐시·알림을 비우고 <code>window.location.replace('/login')</code>으로 이동한다. 서버는 인증 버전을 올리고 Web 세션을 모두 지우므로 App의 접근·리프레시 토큰도 거절된다.</td></tr>
+              <tr><td>401</td><td>이미 끝난 세션이다. BFF가 쿠키를 만료시키므로 성공과 같게 처리하고 오류를 알리지 않는다.</td></tr>
+              <tr><td>그 밖의 실패</td><td>화면과 로그인 상태를 유지하고 버튼 아래 <code>Alert</code>에 서버 문구와 요청 ID를 표시한다. 다시 누르면 오류를 지우고 재요청한다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted"><code>usePost(REVOKE_ALL, { inlineError: true, showLoading: false })</code>를 쓴다. 401을 오류로 알리지 않아야 하므로 중앙 알람에 맡기지 않는다.</p>
+      </section>
+
+      <section class="spec-section" id="layers">
+        <h2><span class="sec-num">5</span> F9 레이어 · 작업 등록 계약 (U4)</h2>
+        <pre><code>packages/ui            React · TanStack Form만 사용
+src/lib/**             범용. features · api · routes를 모른다
+src/features/**/*.ts   작업 상수 · 입력 선택 · 응답 판정 · 캐시 동기화
+src/api/**             조립 지점. 등록 표 · 세 메서드 · 전송 · 경로 변수
+src/features/**/*.tsx  화면 조각. src/api의 세 메서드만 호출
+src/routes/**, router.tsx, start.ts
+src/server/**          lib와 작업 상수만 참조</code></pre>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">가져오는 쪽</th><th class="col-l">허용 대상</th><th>현행 위반</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>lib</code></td><td><code>lib</code></td><td><code>lib → features</code> 20건(값 13 · 타입 7). <code>lib/api/client.ts → server</code> 1건은 <code>src/api/transport.ts</code>로 옮긴다. <code>lib/theme.ts → server/theme.server.ts</code>는 승인된 예외로 남기되 역방향 타입 import를 끊는다.</td></tr>
+              <tr><td><code>features/**/*.ts</code></td><td><code>lib</code>, <code>features/**/*.ts</code></td><td><code>parseCreate.ts → lib/api/index.ts</code> 타입 1건. <code>RetryKey</code>를 <code>lib/api/client.ts</code>로 옮긴다.</td></tr>
+              <tr><td><code>server</code></td><td><code>lib</code>, <code>features/**/*Operations.ts</code></td><td>없음(새로 허용)</td></tr>
+              <tr><td><code>api</code></td><td><code>lib</code>, <code>features/**/*.ts</code>, <code>server/bffTransport.server.ts</code>(전송 한 곳)</td><td>새 폴더</td></tr>
+              <tr><td><code>features/**/*.tsx</code></td><td>위 모두와 <code>api/index.ts</code>, <code>@myweb/ui</code></td><td><code>queryClient</code> 직접 사용 4개 파일(<code>TaskEditor</code>, <code>tasks/-view</code>, <code>dashboard/index</code>, <code>_protected/route</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="registry">작업 한 건의 등록</h3>
+        <pre><code>// features/tasks/taskOperations.ts — 방식 · 경로 · BFF 공개 범위의 유일한 정의
+const LIST_TASKS = Object.freeze({
+  method: 'GET',
+  path: '/api/v1/task',
+  access: 'user',                                  // 'session' | 'public' | 'user'
+  query: Object.freeze(['page', 'size', 'q', 'taskSt', 'sort']),
+});
+const CREATE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task', access: 'user', idempotent: true });
+const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}/delete', access: 'user', bodyless: true });
+
+// src/api/index.ts — 비공개 등록 표
+{ operation: LIST_TASKS, input: parseTaskList, accept: acceptTasks }</code></pre>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">소비자</th><th class="col-l">같은 상수에서 얻는 것</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>파사드 <code>src/api/index.ts</code></td><td>객체 동일성·방식 확인, 입력 선택, 응답 판정. <code>Contract</code>·<code>getPolicy</code>·세 메서드는 그대로다.</td></tr>
+              <tr><td>조회 키 <code>lib/api/queryKey.ts</code></td><td>업무 이름을 모르는 순수 함수 <code>queryKey(operation, request?)</code>. 검색 조건 정리는 <code>parseTaskList</code>가 맡는다.</td></tr>
+              <tr><td>경로 변수 <code>src/api/buildTarget.ts</code></td><td><code>{taskId}</code> 치환과 미치환 거절. 컬럼 검사기가 리터럴 토큰을 읽으므로 이름을 동적으로 만들지 않는다. <code>sendRequest</code>도 <code>{</code>·<code>}</code>가 남은 경로를 거절한다.</td></tr>
+              <tr><td>BFF <code>server/bffRoutes.server.ts</code></td><td>세 작업 모듈의 <code>Object.values</code>로 허용 경로·방식·검색 키·본문 금지·멱등 키 전달을 도출한다. <code>originPolicy.server.ts</code>의 허용 표 4개와 <code>bffTransport.server.ts</code>의 멱등 경로 상수를 지운다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>새 작업 추가:</strong> 작업 상수 → 입력 선택·응답 판정 → 등록 표 한 행. 현행 5–6곳에서 줄며 BFF 표를 따로 고치지 않는다. 새 기능 폴더일 때만 <code>bffRoutes.server.ts</code>에 모듈 import 한 줄을 더한다.</li>
+          <li><strong>옮길 함수:</strong> <code>lib/api/index.ts</code>의 입력·응답 함수 16개를 <code>features/auth</code>·<code>features/settings</code>·<code>features/tasks</code>의 한 함수 한 파일로, 공용 <code>parseEmpty</code>·<code>acceptEmpty</code>는 <code>lib/api</code>로 옮긴다.</li>
+          <li><strong>캐시 접근:</strong> 화면(<code>.tsx</code>)은 <code>queryClient</code>를 만지지 않는다. <code>__root.tsx</code>가 Provider에 넘기는 한 곳만 예외다. <code>features/tasks/taskQueries.ts</code>가 저장값 반영·행 제거·무효화를, <code>features/auth/membershipCache.ts</code>가 회원 표시 캐시를 맡는다.</li>
+          <li><strong>함께 바꿀 고정값:</strong> 프로필 경로 목록 6종과 <code>column_identity_sha256</code>, <code>scope.json</code>의 <code>web</code> 목록, <code>tests/artifact/apiBoundary.test.ts</code>의 파사드 경로, README·AGENTS.md의 수기 확장 절차.</li>
+        </ul>
+
+        <h3 id="bff">BFF 안전 오류 · 시간 제한 (U5)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">항목</th><th class="col-l">계약</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>모듈</td><td><code>server/bffError.server.ts</code> 하나가 안전 오류 타입, 코드·요청 ID·문구 규칙, 봉투 판독, <code>bffError</code>, <code>Retry-After</code> 복사를 소유한다. <code>bffTransport</code>·<code>sessionAuth</code>의 사본을 지운다. 판정 규칙은 바꾸지 않는다.</td></tr>
+              <tr><td>공개 API 호출</td><td><code>AbortSignal.any([signal, AbortSignal.timeout(10_000)])</code>. 응답 본문을 받는 동안에도 적용된다. 세션 저장소 호출 5초는 유지한다.</td></tr>
+              <tr><td>시간 초과</td><td>504 <code>BFF_504</code>, 로그 <code>upstream-timeout</code>, 문구는 503과 같은 “서비스에 일시적으로 연결할 수 없습니다.”. 연결 실패는 현행 502를 유지한다. 쿠키를 만료시키지 않는다.</td></tr>
+              <tr><td>쓰기의 결과 불명</td><td>504는 저장 여부를 알 수 없다. 등록은 같은 멱등 키로 다시 보내고, 수정·삭제는 다시 보내도 결과가 같다. 자동 재시도는 하지 않는다.</td></tr>
+              <tr><td>방식 제한</td><td>경로별 405와 <code>Allow</code>를 유지하고, 전송 직전에 <code>GET</code>/<code>POST</code>를 다시 확인한다. 호스트 <code>TS-08</code>이 이 확인과 리터럴 <code>method</code>를 요구하므로 <code>fetch</code> 두 갈래를 하나로 합치지 않는다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="tasks-view">
+        <h2><span class="sec-num">6</span> F10 화면 · 공용 UI 구조 계약 (U6 · U7)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">파일</th><th class="col-l">책임</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>routes/…/tasks/-view.tsx</code></td><td>조합만 한다. 목록 조회, 열린 대화상자, 안내 문구를 소유한다.</td></tr>
+              <tr><td><code>features/tasks/TaskFilters.tsx</code></td><td>필터 폼과 첫 오류 안내. <code>filters</code>, <code>onApply</code>만 받는다.</td></tr>
+              <tr><td><code>features/tasks/TaskList.tsx</code> · <code>TaskRow.tsx</code></td><td>로딩·실패·빈 상태·요약·쪽 이동, 행과 펼친 상세.</td></tr>
+              <tr><td><code>features/tasks/TaskDialogs.tsx</code></td><td>등록·수정 편집창과 삭제 확인창 하나만 연다.</td></tr>
+              <tr><td><code>features/tasks/useRemovedTaskFocus.ts</code></td><td>행과 대화상자가 사라져 초점을 잃었을 때만 “업무 추가” 버튼으로 옮긴다. DOM과 맞추는 effect로 남긴다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>뒤로가기 동기화:</strong> 적용된 필터(<code>q</code>, <code>taskSt</code>, <code>pageSize</code>)가 화면 밖에서 바뀌면 필터 폼을 URL 값으로 새로 연다. 렌더 중 이전 필터와 비교해 폼의 <code>key</code>를 올리며 effect를 쓰지 않는다. 스스로 적용한 검색과 쪽 이동에서는 다시 열지 않는다. 입력 중인 초안과 초점을 지키는 기존 시험 두 건을 유지한다.</li>
+          <li><strong>페이지 범위 복구:</strong> <code>getLastPage(meta)</code> 하나로 판정한다. 진입은 로더가 새로 조회한 건수로 확인하고 <code>throw redirect({ replace: true })</code>로 옮긴다. 화면이 열린 뒤 목록이 줄면 최신 성공 응답에서만 <code>&lt;Navigate replace&gt;</code>를 렌더한다. 쪽만 바꾸고 필터를 유지한다.</li>
+          <li><strong>상세·수정 404:</strong> <code>useGet</code>의 선택 항목 <code>onFailure(issue)</code>가 실패한 요청에서 한 번 호출된다. 오류 상태를 effect로 부모에 옮기지 않는다.</li>
+          <li><strong>재설정 링크:</strong> <code>features/auth/createResetLinkStore.ts</code>를 <code>useSyncExternalStore</code>로 읽는다. 구독할 때 <code>#token=</code>을 한 번 꺼내 주소에서 지우고 메모리에만 둔다. 서버 렌더는 확인 전 상태다. 토큰은 폼 필드가 아니라 제출 본문에만 넣는다.</li>
+        </ul>
+
+        <h3 id="ui-package">공용 UI 패키지 (U7)</h3>
+        <ul>
+          <li><strong>순환 해제:</strong> <code>form/formContexts.ts</code>가 <code>createFormHookContexts()</code>를 한 번 부르고 네 가지 문맥을 내보낸다. 입력 어댑터 6개와 <code>SubmitButton</code>은 이 파일만, <code>useAppForm.ts</code>는 어댑터와 이 파일을 가져온다. 공개 경로 <code>@myweb/ui/form</code>의 이름은 바꾸지 않는다. 호스트 규칙이 팩토리 파일을 하나로 제한하므로 <code>tanstack_start_form_context_files</code> 선택 키가 먼저 필요하다.</li>
+          <li><strong>중복 제거:</strong> 오류 문단 마크업 5곳을 <code>FieldError</code> 하나로, 톤 표 3곳을 하나로 합친다. Core와 Showcase의 필드 오류 읽기를 <code>getFieldError</code>로 통일한다.</li>
+          <li><strong>전달 계약:</strong> <code>Select</code>·<code>Checkbox</code>·<code>Switch</code>가 받은 <code>className</code>을 버리지 않는다. <code>Combobox</code>는 <code>FieldFrame</code> 내부를 선택자로 꾸미지 않고 공개 속성을 쓴다.</li>
+          <li><strong>시험 이동:</strong> <code>apps/web/tests/coreComponents.test.tsx</code>(841줄)에서 공용 UI 시험을 <code>packages/ui/tests/</code>로, Core 화면 시험은 <code>tests/tasks</code>·<code>tests/dashboard</code>로 나눈다. <code>@myweb/ui</code>에 <code>vitest</code>·<code>happy-dom</code>과 <code>test</code> 스크립트를 두고 CI에서 실행한다.</li>
+        </ul>
+      </section>
+
+      <section class="spec-section" id="removals">
+        <h2><span class="sec-num">7</span> F5 · F11 제거 목록</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">유닛</th><th class="col-l">제거 대상</th><th>대체 · 확인</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>U1</td><td><code>src/server/srvxEntry.ts</code>, <code>package.json</code>의 <code>srvx</code> 의존성·<code>build:srvx</code>·<code>build:nitro</code>, <code>vite.config.ts</code>의 어댑터 분기, <code>artifact-test.mjs</code>의 <code>candidates</code>·어댑터 분기</td><td><code>requestBoundary.ts</code>의 <code>ServerRequest</code> 타입은 필요한 필드만 가진 로컬 <code>interface</code>로 바꾼다. <code>srvx</code>는 Nitro의 하위 의존성으로 lockfile에 남는다.</td></tr>
+              <tr><td>U1</td><td><code>tests/artifact/dev-smoke.mjs</code></td><td>호출하는 스크립트·CI 없음</td></tr>
+              <tr><td>U3</td><td><code>silentError</code>, <code>protectedIssueKey.ts</code>, <code>projectProtectedIssue.ts</code>, 화면마다 복사된 오류 분기</td><td><a href="#alarm">오류 표시 계약</a></td></tr>
+              <tr><td>U4</td><td>전송 클라이언트의 405 분기(<code>client.ts:57-67</code>), 범용 전송의 업무 경로 정규식(<code>:97</code>)</td><td>작업 상수가 <code>GET</code>/<code>POST</code>만 허용한다.</td></tr>
+              <tr><td>U5</td><td>Web <code>resetLink.ts</code>와 App <code>checkResetLink</code>의 <code>?token=</code> 폴백, 로그인의 <code>next</code> 별칭, “샘플 환경에서는 실제 메일을 발송하지 않습니다.”</td><td>메일은 <code>#token=</code>만 만든다(<code>PasswordResetMail.py:158</code>). G-ART의 <code>flows.mjs:624,633,644</code>도 함께 고친다.</td></tr>
+              <tr><td>U8</td><td>Showcase v1 문구(<code>CatalogHero.tsx</code>, <code>TableOfContents.tsx</code>, <code>catalogEntries.ts</code>, “Data Class” 항목)와 영어 Zod 기본 문구</td><td>현재 컴포넌트 표와 한국어 문구로 맞춘다.</td></tr>
+              <tr><td>U8</td><td>두 앱 <code>vite.config.ts</code>의 Compiler 계측 약 230줄 중복, <code>compiler-check.mjs:125</code>의 고정 숫자 <code>6</code></td><td><code>frontend-web/tools/compilerTelemetry.ts</code> 하나로 합친다.</td></tr>
+              <tr><td>U8</td><td>단일 필드 wrapper <code>interface</code> 17개</td><td><code>type</code> 별칭. 같은 값 목록(업무 상태 6곳, 이름 규칙 2곳)은 한 정의에서 가져온다.</td></tr>
+              <tr><td>U8</td><td>미사용 <code>@/</code> 별칭, 사용처 없는 export, 거짓·낡은 <code>@throws</code>와 파일 설명, 시험의 <code>#id</code> 조회 약 70곳</td><td>같은 폴더는 <code>./</code>로 가져온다. 시험은 역할·레이블로 찾는다.</td></tr>
+              <tr><td>U8</td><td><code>frontend-app/ReactNativeTODO.txt</code></td><td>완료된 메모</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="proof-tools">
+        <h2><span class="sec-num">8</span> F12 증명 도구 계약 (U1)</h2>
+        <h3>G-ART가 멈춘 원인 세 가지</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">원인</th><th class="col-l">현행</th><th>계약</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>확장자 없는 import</td><td>Node 26이 직접 읽는 <code>lib/api/requestTarget.ts</code>가 <code>./readOriginPath</code>를 가져와 <code>ERR_MODULE_NOT_FOUND</code>로 끝난다.</td><td>세 패키지 <code>biome.json</code>에서 <code>correctness/useImportExtensions</code>를 <code>error</code>로 켠다. 상대 import는 모두 <code>.ts</code>/<code>.tsx</code>를 적는다. 자동 수정으로 183개 파일·595줄이 바뀐다. 동작 변경과 섞지 않고 별도 커밋으로 둔다.</td></tr>
+              <tr><td><code>--</code> 인자</td><td><code>pnpm run artifact:test -- headers</code>가 <code>--</code>를 모드로 읽어 실패한다.</td><td>인자 목록에서 <code>--</code>를 뺀다. 모르는 모드와 중복은 계속 거절한다.</td></tr>
+              <tr><td>포트 검사</td><td><code>guardedPorts</code>가 라이브 4000·4001·4002를 포함해 서비스가 켜진 hwiServer에서는 항상 실패한다.</td><td>시험 포트 4100·4101·4102·4110·4443은 비어 있어야 하고, 라이브 포트 4000·4001·4002·4010은 연결하지 않고 시작과 끝의 수신 소켓 번호가 같은지만 확인한다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>CI 작업 <code>artifact</code>:</strong> <code>frontend-web.yml</code>에 <code>postgres:17</code> 서비스, <code>backend.yml</code>과 같은 역할·설정 준비, <code>uv sync --locked</code>, 두 앱 운영 빌드, <code>/usr/bin/google-chrome</code>, <code>openssl</code>·<code>strace</code>를 준비하고 <code>headers isolation trust dashboard ime adapters a11y showcase</code>를 실행한다. <code>adapters</code>는 운영 Nitro 산출물의 정적 자산과 종료 시 요청 처리만 확인한다. PostgreSQL 확인은 <code>17.12</code> 고정이 아니라 주 버전 17이다. 역할 준비 스크립트는 두 workflow가 같은 파일을 쓴다.</li>
+          <li><strong>로컬:</strong> 별도 사본과 5432가 아닌 격리 DB에서만 실행한다. 라이브 체크아웃에서는 백엔드 로그 폴더 비교가 라이브 기록과 섞인다.</li>
+        </ul>
+        <h3 id="budgets">품질 예산</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">예산</th><th class="col-l">차단 기준</th><th>2026-12-25 사본 측정</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>커버리지</td><td><code>@vitest/coverage-v8</code>. 두 앱과 공용 UI의 lines·statements ≥ 70. U8부터 functions·branches ≥ 70도 차단한다. 실행 단계는 기존 <code>test</code> 작업이다.</td><td>Core lines 86.9 / statements 83.9 / functions 83.3 / branches 78.5, Showcase 79.1 / 76.5 / <strong>69.2</strong> / <strong>62.6</strong>, 공용 UI(Core 시험 기준) 97.8 / 94.9 / 98.0 / 87.3</td></tr>
+              <tr><td>접근성</td><td>G-ART의 새 모드 <code>a11y</code>가 실제 페이지에 <code>axe-core</code>를 주입해 WCAG 2.2 A·AA 위반 0. 라이트·다크와 320·1280px, Core 8개·Showcase 9개 페이지, 열린 편집창·확인창을 포함한다.</td><td>미측정. U1에서 처음 실행하고 발견한 위반은 같은 유닛에서 고친다.</td></tr>
+              <tr><td>라우트 JS</td><td>운영 빌드 manifest의 진입 파일과 라우트 preload를 합친 gzip ≤ 200,000바이트. <code>check_ui_artifact.py budget</code>으로 두 앱을 검사한다. 지연 로드하는 PDF worker 등은 합계에 넣지 않고 따로 기록한다.</td><td>Core 최대 <code>/dashboard/tasks</code> 189,602, Showcase 최대 <code>/component</code> 193,789</td></tr>
+              <tr><td>Lighthouse</td><td>접근성 ≥ 90, 성능 ≥ 80은 U10 전체 QA에서 측정해 기록한다. 공유 러너 점수로 CI를 막지 않는다.</td><td>미측정</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="host-rules">F6 · F12 호스트 규칙 변경 순서</h3>
+        <div class="callout warn">
+          <strong>순서 규칙:</strong> 허용을 넓히는 변경은 <strong>호스트 먼저, 제품 나중</strong>이다. 새로 막는 검출기는 <strong>제품 정리 먼저, 호스트 나중</strong>이다. 이 순서를 지켜야 모든 커밋에서 <code>rule_gate --changed --fail-on-warn</code>이 통과한다. 규칙 문서·검출기·프로필 해석·회귀 시험을 한 번에 바꾸고 <code>G-HOST</code>를 통과시킨다. 호스트 스킬은 이 저장소 밖에 있으므로 유닛 보고에 변경 전후 지문을 남긴다.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">시점</th><th class="col-l">변경</th><th>경계</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>U1 (허용)</td><td><code>RC-08</code>: 유니온과 함수 타입의 <code>type</code> 별칭 허용</td><td>유니온 안의 객체 리터럴, 매핑·조건·교차 타입, 단순 별칭, <code>enum</code>·<code>namespace</code>는 계속 금지. 이름은 <code>PascalCase</code>, <code>I</code>/<code>T</code> 접두어 금지.</td></tr>
+              <tr><td>U1 (허용)</td><td>작업 상수의 추가 사실: <code>access</code>, <code>query</code>, <code>idempotent: true</code>, <code>bodyless: true</code></td><td>정해진 이름과 리터럴 값만. <code>method</code>·<code>path</code>는 계속 필수.</td></tr>
+              <tr><td>U1 (허용)</td><td>선택 키 <code>tanstack_start_form_context_files</code>(최대 1개)</td><td><code>createFormHookContexts</code>만 허용. <code>createFormHook</code>은 계속 팩토리 한 곳.</td></tr>
+              <tr><td>U9 (차단)</td><td>import 순환(타입 전용 포함), <code>react_common_layers</code> 위반</td><td>현행 순환: 공용 폼 8파일, <code>lib/theme ↔ server/theme</code>(두 앱, 타입 전용), <code>parseCreate ↔ lib/api</code>(타입 전용)</td></tr>
+              <tr><td>U9 (차단)</td><td><code>inlineError: true</code>는 <code>tanstack_start_inline_error_operations</code>에 적은 파일·작업만 허용. 등록했지만 쓰지 않는 행도 실패</td><td>중앙 알람을 끄고 표시하지 않는 화면을 막는다.</td></tr>
+              <tr><td>U9 (차단)</td><td>화면 <code>.tsx</code>의 <code>useQueryClient</code>·<code>queryClient</code> 접근</td><td><code>api/**</code>, <code>router.tsx</code>, <code>features/**/*.ts</code>와 <code>QueryClientProvider</code> 전달은 허용</td></tr>
+              <tr><td>U9 (차단)</td><td><code>useEffect</code> 본문에서 바로 부르는 라우터 이동, 부모 <code>on*</code> 콜백, 폼 값 쓰기</td><td>이벤트 구독 안의 콜백은 허용</td></tr>
+              <tr><td>U9 (차단)</td><td>본문에 <code>throw</code>가 있는데 <code>@throws 없음</code>, 던질 수 없는데 조건을 적은 JSDoc</td><td>호출한 함수의 예외까지 추론하지 않는다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">각 검출기는 <code>3be92f2</code>의 해당 코드에서 실패하고 U8 결과에서 통과해야 하며, 정상·위반 픽스처를 하나 이상 가진다. 이 프리셋을 쓰는 프로젝트는 현재 MyWebTemplate 하나다.</p>
+      </section>
+
+      <section class="spec-section" id="screen-changes">
+        <h2><span class="sec-num">9</span> 화면 변경 요약 (Stage 1 승인)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">화면</th><th class="col-l">현행</th><th>목표</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><a href="../4-screen/scr-02-auth.html#scr-02">SCR-02 로그인</a></td><td><code>?next=</code> 별칭 허용, 비밀번호 8–4096자(상한 한국어 문구 없음)</td><td><code>?returnTo=</code> 단독, 비밀번호 8–256자와 한국어 안내</td></tr>
+              <tr><td><a href="../4-screen/scr-02-auth.html#scr-04">SCR-04 비밀번호 찾기</a></td><td>“샘플 환경에서는 실제 메일을 발송하지 않습니다.” 고정 노출</td><td>고정 문구 제거. 공통 성공 안내만 유지</td></tr>
+              <tr><td><a href="../4-screen/scr-02-auth.html#scr-05">SCR-05 비밀번호 재설정</a></td><td><code>#token=</code>과 <code>?token=</code></td><td><code>#token=</code> 단독</td></tr>
+              <tr><td><a href="../4-screen/scr-03-dashboard.html#scr-06">SCR-06 대시보드</a></td><td>로더 오류를 가짜 조회 키에 저장, 다시 시도는 전체 새로고침</td><td>라우트 오류 화면으로 통일, 다시 시도는 라우터 재조회, 서버 문구·코드·요청 ID 표시</td></tr>
+              <tr><td><a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07 업무</a></td><td>오타 금액이 0으로 저장, 수정 시 4개 항목 덮어쓰기, 뒤로가기 후 옛 필터, 삭제 실패 <code>info</code> 톤</td><td>금액 오류 안내, 바뀐 항목만 저장, 뒤로가기와 필터 일치, 삭제 실패 <code>error</code> 톤</td></tr>
+              <tr><td><a href="../4-screen/scr-05-settings.html#scr-08">SCR-08 설정</a></td><td>비밀번호 상한 없음, 전체 로그아웃 화면 없음</td><td>8–256자, “모든 기기 로그아웃” 추가</td></tr>
+              <tr><td><a href="../4-screen/app.html#scr-25">SCR-25 App 편집기</a></td><td>금액을 숫자로 변환, 수정 시 전체 전송</td><td>10진수 문자열, 바뀐 항목만 전송</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="roadmap">
+        <h2><span class="sec-num">10</span> 단계 로드맵 U0–U10</h2>
+        <p>순서는 <strong>U0 → U1 → U2 → U3 → U4 → U5 → U6 → U7 → U8 → U9 → U10</strong>이다. 한 유닛의 게이트와 독립 리뷰가 끝나야 다음 유닛을 시작한다. 커밋마다 저장소 전체가 통과 상태여야 한다.</p>
+
+        <h3 id="gate-aliases">게이트 별칭 · 공통 실행 규칙</h3>
+        <p class="muted">저장소 루트에서 <code>source ./env.sh &amp;&amp; export TMPDIR=$HOME/.cache</code> 후 실행한다. <code>RG=/home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py</code>, <code>W="pnpm -C frontend-web --filter @myweb/web"</code>, <code>S="pnpm -C frontend-web --filter @myweb/showcase"</code>, <code>U="pnpm -C frontend-web --filter @myweb/ui"</code>.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">별칭</th><th class="col-l">명령</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>G-RULE</code></td><td><code>python3 -B $RG . --profile docs/hwi-work-profile.md --changed --fail-on-warn</code>(커밋 전) · <code>python3 -B $RG . --profile docs/hwi-work-profile.md --all --fail-on-warn</code> · <code>python3 -B $RG . --profile docs/hwi-work-profile.md --preset fastapi-backend-rule-preset --preset db-naming-rule-preset --all --fail-on-warn --column-identity</code></td></tr>
+              <tr><td><code>G-WEB</code></td><td><code>(cd frontend-web/apps/web &amp;&amp; pnpm exec biome check . ../../project.ts ../../tools/*.mjs --error-on-warnings) &amp;&amp; $W exec eslint src tests --max-warnings 0 &amp;&amp; $W exec tsgo --noEmit &amp;&amp; $W exec vitest run &amp;&amp; VITE_SHOWCASE_URL=$(node -p "require('./frontend-web/project.json').local.showcase") $W run build:prod &amp;&amp; $W run compiler:check &amp;&amp; node --test frontend-web/tools/*.test.mjs</code></td></tr>
+              <tr><td><code>G-UI</code></td><td><code>$U run quality</code>. U7부터 <code>&amp;&amp; $U run test</code></td></tr>
+              <tr><td><code>G-SHOW</code></td><td><code>$S exec biome check . --error-on-warnings &amp;&amp; $S exec eslint src tests --max-warnings 0 &amp;&amp; $S exec tsgo --noEmit &amp;&amp; $S exec vitest run &amp;&amp; APP_ENV=prod SHOWCASE_ORIGIN=$(node -p "require('./frontend-web/project.json').local.showcase") $S run build:prod &amp;&amp; $S run compiler:check</code></td></tr>
+              <tr><td><code>G-APP</code></td><td><code>pnpm -C frontend-app run lint &amp;&amp; pnpm -C frontend-app run typecheck &amp;&amp; pnpm -C frontend-app test &amp;&amp; pnpm -C frontend-app exec expo export --platform all</code></td></tr>
+              <tr><td><code>G-BE0</code></td><td><code>(cd backend &amp;&amp; cli=(../scripts/cli/{seed_demo_user,check_ui_artifact,render_deploy_qa,local_dev,test_local_dev,test_project,check_manual_api,test_check_manual_api}.py) &amp;&amp; uv run --locked ruff check . "${cli[@]}" &amp;&amp; uv run --locked ty check --extra-search-path ../scripts/cli . "${cli[@]}" &amp;&amp; BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run --locked pytest -W error::Warning)</code></td></tr>
+              <tr><td><code>G-DB</code></td><td>격리 PG17(포트 ≠ 5432) 사본에서 <code>(cd backend &amp;&amp; export BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1 &amp;&amp; uv run --locked python -m db.reset_test_schema &amp;&amp; uv run --locked alembic upgrade head &amp;&amp; uv run --locked alembic check &amp;&amp; uv run --locked python ../scripts/cli/seed_demo_user.py &amp;&amp; uv run --locked pytest -p no:cacheprovider -W error::Warning)</code></td></tr>
+              <tr><td><code>G-ART</code></td><td>격리 사본에서 두 앱 빌드와 G-DB 시드 후 <code>$W run artifact:test -- headers isolation trust dashboard ime adapters a11y showcase</code>. 현행 <code>3be92f2</code>에서는 실행되지 않으며 U1부터 유효하다.</td></tr>
+              <tr><td><code>G-HOST</code></td><td><code>(cd /home/hwi/.omp/agent/skills/hwi-rule-gate &amp;&amp; python3 -B -m unittest discover -s tests &amp;&amp; python3 -B tests/run_fixture_checks.py &amp;&amp; node --test tests/*.mjs)</code></td></tr>
+              <tr><td><code>G-SPEC</code></td><td><code>python3 -B /home/hwi/.omp/agent/skills/hwi-spec-portal/scripts/publish_spec.py --source docs/spec --slug mywebtemplate --dry-run</code></td></tr>
+              <tr><td><code>G-COL</code></td><td><code>python3 -B scripts/cli/check_column_identity.py . --self-test &amp;&amp; python3 -B scripts/cli/check_column_identity.py . --all</code></td></tr>
+              <tr><td><code>G-MAN</code></td><td><code>python3 -B scripts/cli/check_manual_api.py . &amp;&amp; python3 -B -m unittest scripts/cli/test_check_manual_api.py</code></td></tr>
+              <tr><td><code>G-CLI</code></td><td><code>python3 -B -m unittest scripts/cli/test_check_ui_artifact.py scripts/cli/test_project.py scripts/cli/test_local_dev.py</code>. U1부터 <code>python3 -B scripts/cli/check_ui_artifact.py budget NITRO_DIR --app web|showcase</code> 포함</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="units">유닛 · 완료 조건</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">유닛</th><th class="col-l">내용</th><th>게이트 · 추가 확인</th></tr>
+            </thead>
+            <tbody>
+              <tr id="u0"><td><strong>U0</strong></td><td>계약 동결. 이 페이지, 결정·QA·로드맵·색인, 관련 페이지의 목표 표시와 현행 오기 정정, 프로필의 끝난 계획 정리. 문서와 프로필만 바꾼다.</td><td>G-SPEC, G-RULE, G-COL</td></tr>
+              <tr id="u1"><td><strong>U1</strong></td><td>증명 도구. ① 호스트 허용 3종(<code>RC-08</code> 완화 포함) ② import 확장자 일괄 적용 ③ <code>srvx</code> 제거(<code>AGENTS.md:98</code> 동기화 포함) ④ <code>artifact-test</code> 수정과 CI 작업 ⑤ 커버리지·axe·라우트 예산. 다섯 가지를 이 순서의 커밋으로 나눈다.</td><td>G-HOST, G-RULE, G-WEB, G-UI, G-SHOW, G-ART, G-CLI(CLI 8파일 ruff·ty 포함), G-MAN, G-COL, G-SPEC. 확장자 하나를 지우면 lint가 실패해야 한다.</td></tr>
+              <tr id="u2"><td><strong>U2</strong></td><td>금액·부분 수정·비밀번호(F1·F2·F3·F7). Backend·Web·App·시험·API 문서를 <strong>한 커밋</strong>으로 바꾼다.</td><td>G-RULE, G-WEB, G-UI, G-APP, G-BE0, G-DB, G-ART, G-COL, G-MAN, G-SPEC. 회귀: <code>5000-</code>, 제목만 수정, 50자리 금액 입력(422 거부) + 기존 DB 41자리 행 조회·제목만 수정 성공, 8·256·257자 비밀번호(이모지 포함)</td></tr>
+              <tr id="u3"><td><strong>U3</strong></td><td>오류 표시 통일(F8)과 <code>ProtectedError</code> 재시도.</td><td>G-RULE, G-WEB, G-ART, G-SPEC. 알람 0번·1번 표, 편집창 안 통신 실패, SSR 503 문서</td></tr>
+              <tr id="u4"><td><strong>U4</strong></td><td>레이어와 작업 등록(F9). 파일 이동과 <code>scope.json</code>·프로필 경로·sha를 한 커밋으로 바꾼다. 동작 변경은 없다.</td><td>G-RULE, G-WEB, G-COL, G-MAN, G-ART, G-SPEC. <code>lib → features</code> 0, 모든 작업이 BFF 표와 등록 표에 한 번씩</td></tr>
+              <tr id="u5"><td><strong>U5</strong></td><td>BFF 안전 오류 통합·504, <code>?token=</code>·<code>next</code>·허위 문구 제거, 모든 기기 로그아웃(F4). App 재설정 링크 포함.</td><td>G-RULE, G-WEB, G-APP, G-ART, G-SPEC. 응답 지연·본문 중단·깨진 JSON·3xx, 두 브라우저의 전체 로그아웃</td></tr>
+              <tr id="u6"><td><strong>U6</strong></td><td>업무 화면 분해와 effect 제거(F10 화면).</td><td>G-RULE, G-WEB, G-COL, G-ART, G-SPEC. 뒤로가기·앞으로가기, 마지막 행 삭제, 범위 밖 URL, 404 네 경로</td></tr>
+              <tr id="u7"><td><strong>U7</strong></td><td>공용 UI 순환 해제·중복 제거·시험 이동(F10 UI).</td><td>G-RULE, G-UI(시험 포함), G-WEB, G-SHOW, G-SPEC. 순환 0, 두 앱 Compiler 신원 유지</td></tr>
+              <tr id="u8"><td><strong>U8</strong></td><td>P2 일괄 정리(F11 나머지, <code>type</code> 별칭 적용).</td><td>G-RULE, G-WEB, G-UI, G-SHOW, G-APP, G-MAN, G-CLI, G-SPEC. functions·branches 70 이상</td></tr>
+              <tr id="u9"><td><strong>U9</strong></td><td>호스트 차단 검출기 5종과 프로필 선택 키.</td><td>G-HOST, G-RULE, G-SPEC. <code>3be92f2</code>에서 각각 실패, U8 결과에서 0건</td></tr>
+              <tr id="u10"><td><strong>U10</strong></td><td>전체 수용: 모든 게이트, 네이티브 <code>:0</code> Chrome QA(<a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a>), 누적 차이 독립 리뷰, 포털 발행, 호스팅 CI. 라이브 반영은 별도 승인.</td><td>전체 게이트. P0·P1 미해결 0</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="traps">
+        <h2><span class="sec-num">11</span> 구현 함정</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">등급 · 유닛</th><th class="col-l">함정</th><th>지킬 것</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>P0 · U2 배포</td><td>24시간 안의 멱등 원장에는 숫자 금액 응답이 남아 있다. 새 판정이 재생 결과를 거절해 등록 재시도가 500이 된다.</td><td><a href="./roadmap-ops.html">V2-027 배포 제약</a>대로 쓰기를 멈추고 24시간·원장 0을 확인한 뒤 반영한다. 원장 삭제·숫자 허용 분기는 금지한다.</td></tr>
+              <tr><td>P0 · U2</td><td>Web·API·App을 나눠 반영하면 숫자와 문자열이 섞여 목록이 모두 실패한다.</td><td>한 커밋, 한 번의 배포. 설치된 구 App은 새 응답을 읽지 못하므로 배포 전에 대상 유무를 확인한다.</td></tr>
+              <tr><td>P1 · U2</td><td><code>Decimal.normalize()</code>와 기본 문맥의 <code>sum()</code>은 28자리에서 반올림한다.</td><td><code>format(value, "f")</code>와 넓힌 <code>localcontext</code>만 쓴다.</td></tr>
+              <tr><td>P1 · U2</td><td>Python <code>\d</code>·<code>Decimal()</code>은 전각 숫자, <code>1_000</code>, 공백, <code>NaN</code>을 받는다.</td><td><code>[0-9]</code> 식의 <code>fullmatch</code>를 먼저 통과시킨다.</td></tr>
+              <tr><td>P1 · U2</td><td>Web Zod 4.4.3의 길이는 UTF-16 단위, App Zod 4.6.7은 문자 수다. 같은 <code>.min(8).max(256)</code>이 다르게 판정한다.</td><td>Web은 <code>[...value].length</code>로 센다. 이모지 경계 시험을 세 곳에 둔다.</td></tr>
+              <tr><td>P1 · U2</td><td><code>return { …, taskAmt: readDecimal(taskAmt) }</code>처럼 변환한 값을 돌려주면 컬럼 검사기가 <code>unresolved returned field</code>로 막는다.</td><td>타입 가드로 검사하고 같은 변수를 그대로 돌려준다.</td></tr>
+              <tr><td>P1 · U2</td><td>저장 비교를 현재 조회값만으로 하면 편집 중 재조회된 항목이 “바뀐 값”으로 보여 다른 기기의 변경을 덮는다.</td><td>사용자가 고친 필드(<code>isDirty</code>)이면서 값이 다른 경우만 보낸다.</td></tr>
+              <tr><td>P1 · U3</td><td>기본 알람을 켜면 화면 표시와 겹쳐 두 번 알린다. 반대로 드로어·모달에서는 보이지 않는다.</td><td>작업별 표시 표를 시험으로 고정한다.</td></tr>
+              <tr><td>P1 · U3</td><td>로더 오류를 던지면 SSR 문서 상태와 직렬화 내용이 달라진다.</td><td>G-ART의 503·민감 본문 비노출 검사를 유지한다. 원시 오류 객체를 문서에 싣지 않는다.</td></tr>
+              <tr><td>P1 · U4</td><td><code>PATH</code> 토큰을 동적으로 만들면 컬럼 검사기가 막거나, 아예 보지 못한다.</td><td><code>'{taskId}'</code> 리터럴과 <code>String(request.path.taskId)</code> 형태를 유지한다.</td></tr>
+              <tr><td>P1 · U4</td><td><code>access</code>를 빠뜨리거나 잘못 적으면 보호 작업이 공개로 전달된다.</td><td>세 값의 유니온으로 타입을 고정하고 BFF는 <code>'public'</code>만 인증 없이 보낸다. Web 작업 16개의 판정 표를 현행과 시험으로 비교한다.</td></tr>
+              <tr><td>P1 · U5</td><td>요청이 취소된 경우와 시간 초과를 섞으면 신원 전환 중 거짓 504 알람이 뜬다.</td><td>오류 이름이 <code>TimeoutError</code>일 때만 504다.</td></tr>
+              <tr><td>P1 · U6</td><td>필터 값으로 <code>key</code>를 바로 만들면 검색 직후 초점과 입력 중인 한글 초안이 사라진다.</td><td>스스로 적용한 값은 제외한다.</td></tr>
+              <tr><td>P1 · U1–U8</td><td><code>/dashboard/tasks</code>는 예산까지 약 10KB, <code>/component</code>는 약 6KB만 남았다.</td><td>유닛마다 라우트 예산을 확인한다. 한도를 올리지 않는다.</td></tr>
+              <tr><td>P2 · U1</td><td>이름을 바꾸거나 옮긴 시험은 <code>check_manual_api.py</code>의 필수 목록과 어긋난다.</td><td>목록·그 단위 시험·workflow를 함께 바꾼다.</td></tr>
+              <tr><td>P2 · U4–U8</td><td>새 파일 이름에 <code>sdk</code>·<code>gen</code>·<code>generated</code> 조각이 있으면 G-MAN이 폐기물로 본다.</td><td>쓰지 않는다.</td></tr>
+              <tr><td>P2 · U7</td><td>시험을 옮기면 Core 커버리지가 내려간다.</td><td>같은 커밋에서 공용 UI 커버리지를 별도로 차단한다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="u0-evidence">
+        <h2><span class="sec-num">12</span> U0 사전 확인 · 채택된 세부 결정</h2>
+        <p>아래는 별도 사본에서 목표 구조를 시제품으로 만들어 확인한 결과다. <strong>제품 구현이나 QA 통과가 아니며</strong> 시제품 코드는 저장소에 없다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">대상</th><th class="col-l">확인한 것</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>import 확장자</td><td>세 패키지 Biome·ESLint·타입 검사, Core 337·Showcase 105 시험, 두 앱 운영 빌드·Compiler 검사, 규칙 게이트 0건, 컬럼 검사 통과</td></tr>
+              <tr><td>G-ART</td><td>현행 <code>ERR_MODULE_NOT_FOUND</code>·<code>--</code>·포트 실패를 재현했고, 세 가지를 고친 사본에서 라이브 서비스가 켜진 채 <code>headers</code> 모드 PASS. DB가 필요한 모드는 실행하지 않았다.</td></tr>
+              <tr><td>레이어 · 등록</td><td>파사드 이동과 업무 함수 5개 이동, BFF 경로 도출 시제품에서 <code>lib → features</code> 0, 순환은 <code>theme</code> 1건만 남음, 컬럼 검사 통과. 파일 위치와 두 항목짜리 상수를 고정한 기존 시험 4건(<code>apiFacade</code>·<code>apiTypes</code>·<code>apiBoundary</code>·<code>bffBoundary</code>)은 U4에서 바꿔야 한다. 인증 함수 이동은 시제품에 넣지 않았다.</td></tr>
+              <tr><td>호스트 허용 3종</td><td>호스트 스킬 사본에 반영해 unittest 298·픽스처·Node 389 통과, 시제품 규칙 게이트 0건. 새 허용의 전용 회귀 시험은 U1에서 작성한다.</td></tr>
+              <tr><td>금액 · 부분 수정</td><td>33개 입력에서 Web·App·Python 판정과 정리 결과 일치, 컬럼 검사 통과. 숫자 금액을 고정한 기존 시험은 U2에서 바꾼다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="open-decisions">채택된 세부 결정 (2026-12-25)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">ID</th><th class="col-l">항목</th><th>채택 내용 (2026-12-25 확정)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>OD-1</code></td><td>금액 상한과 음수</td><td><strong>채택:</strong> 입력 상한 정수 30자리·소수 20자리, 음수 허용(현행), 출력 자릿수 무제한 및 미수정 기존 금액 보존.</td></tr>
+              <tr><td><code>OD-2</code></td><td>공개 BFF 시간 제한</td><td><strong>채택:</strong> 10초(<code>TimeoutError</code> → 504 <code>BFF_504</code>).</td></tr>
+              <tr><td><code>OD-3</code></td><td>비밀번호 변경·재설정 실패 문구</td><td><strong>채택:</strong> F8 원칙에 따라 서버 문구 그대로 사용(“현재 비밀번호가 올바르지 않습니다”, “비밀번호 재설정 링크가 올바르지 않거나 만료되었습니다”, 429는 대기 시간 덧붙임).</td></tr>
+              <tr><td><code>OD-4</code></td><td>U2의 라이브 반영 시점</td><td><strong>채택:</strong> U10 완료 후 별도 승인 아래 24시간 쓰기 중지·원장 0 확인 뒤 단일 반영.</td></tr>
+              <tr><td><code>F6+</code></td><td>호스트 규칙 추가 허용 2종</td><td><strong>채택:</strong> F9 단일 작업 상수의 리터럴 메타 필드 허용 + F10 폼 컨텍스트 분리용 <code>tanstack_start_form_context_files</code> 프로필 키를 U1에서 RC-08 완화와 함께 반영.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

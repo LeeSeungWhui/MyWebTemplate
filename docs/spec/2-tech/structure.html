@@ -215,6 +215,9 @@
           </div>
         </div>
         <p class="muted">관련: <a href="../5-screen-impl/index.html#asset-catalogs">공통 자산 카탈로그</a> · <a href="../5-screen-impl/shared-ui.html#ui-components">@myweb/ui 컴포넌트</a> · <a href="../5-screen-impl/web-runtime.html#web-api-facade">Web API 퍼사드</a> · <a href="../5-screen-impl/web-runtime.html#web-server-modules">Web server 모듈</a> · <a href="../5-screen-impl/showcase-assets.html#showcase-isolation">Showcase 격리</a> · <a href="../3-api-impl/web-bff.html#bff-boundary">BFF 경계</a> · <a href="./dev-guide.html#add-page">페이지 추가 가이드</a>.</p>
+        <div class="callout warn">
+          <strong>V2-033 목표 (U4 · 미구현):</strong> 등록 표와 세 메서드를 <code>src/api/</code>로 옮겨 <code>lib</code>가 <code>features</code>를 참조하지 않게 한다. 의존 방향은 <code>lib → features(.ts) → api → features(.tsx) → routes</code> 순서로만 쌓인다. <a href="../1-plan/v2-033.html#layers">레이어 계약</a>
+        </div>
       </section>
 
       <section class="spec-section" id="app">

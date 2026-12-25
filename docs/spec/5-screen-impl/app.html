@@ -180,6 +180,9 @@
             <li><strong>트리거/오류:</strong> 앱 시작 restore, 네이티브 AppState non-active 즉시 checking, active 복귀·웹 focus 재검증; 회원 존재 시 non-open 게이트를 전체 화면 Modal로 표시. 401은 single-flight refresh 1회 후 재시도, 실패 시 만료. 오프라인/5xx는 토큰을 보존하고 재확인 가능. SecureStore 쓰기 실패 시 메모리 세션 유지 안내, 삭제 실패 시 clear 실패 게이트.</li>
           </ul>
         </article>
+        <div class="callout warn">
+          <strong>V2-033 목표 (U2·U5 · 미구현):</strong> SCR-25는 금액을 10진수 문자열로 보내고 바뀐 항목만 저장한다. 로그인 비밀번호는 8–256자, 재설정 링크는 <code>#token=</code>만 받는다. 실기기 QA는 계속 <code>BLOCKED</code>다. <a href="../1-plan/v2-033.html#contracts">데이터·입력 계약</a>
+        </div>
       </section>
 
       <section class="spec-section" id="app-state-rules">

@@ -51,6 +51,9 @@
         <div class="callout info">
           <strong>페이지/도메인 공통 등록 체크리스트(README.md:23-30):</strong> 라우트 트리오 생성 → 보호 메뉴·예약 로그인 복귀 경로 확인 → BFF 허용목록 등록 → 동결 GET/POST 상수와 비공개 input/accept 정책 등록 → <code>queryKey.ts</code> 캐시 키·SSR 패턴 → <code>additional-pages.json</code> 등록과 Compiler identity 일치. Backend를 추가하면 Router·Service·SQL·ServiceError·metadata·Alembic·conftest 정리·HTTP/소비자 테스트까지 함께 등록한다.
         </div>
+        <div class="callout warn">
+          <strong>V2-033 목표 (U1·U4·U5 · 미구현):</strong> BFF 허용목록은 작업 상수의 <code>access</code>·<code>query</code>에서 도출해 따로 고치지 않는다. 등록 표는 <code>src/api/index.ts</code>로 옮기고, 로그인 복귀는 <code>returnTo</code>만 쓴다. 상대 import에는 확장자를 적는다. 유닛별 명령은 <a href="../1-plan/v2-033.html#gate-aliases">V2-033 게이트</a>를 따른다.
+        </div>
       </section>
 
       <section class="spec-section" id="add-domain">
