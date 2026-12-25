@@ -26,7 +26,7 @@ Next.js v1은 `archive/v1-next` 태그로 보존한다. v2는 Next.js, SQLite �
 2. **메뉴와 복귀** — `src/routes/_protected/route.tsx`의 메뉴와 `src/lib/reservedRoutes.ts`의 로그인 복귀 경로를 함께 검토한다. 기존 경로·메뉴와 중복하지 않는다.
 3. **통신** — `src/server/originPolicy.server.ts`에 허용할 경로·방식·검색 조건만 등록한다. 업무별 모듈에서 GET 또는 POST 상수를 `Object.freeze`로 선언하고 파일 끝에서 이름으로 내보낸다. `src/lib/api/index.ts`의 비공개 `OPERATION_POLICIES`에 같은 객체·입력 처리·응답 판정을 연결한다. 로더와 뷰는 상수를 직접 가져와 `Api.loadData`·`Api.useGet`·`Api.usePost`로만 호출한다. 조회 키·무효화·SSR 복원은 `src/lib/api/queryKey.ts`의 키를 공유한다.
 4. **컴파일 확인** — 새 페이지 상대 경로를 `frontend-web/additional-pages.json`에 명시하고 `pnpm -C frontend-web --filter @myweb/web run compiler:check`로 목록과 실제 컴파일된 뷰의 누락·중복·추가 여부를 대조한다. 기본값은 Core 8개, Showcase 9개다.
-5. **서버가 필요한 경우** — `backend/router/`의 Router를 `backend/server.py`에 연결하고 `backend/service/`와 `backend/query/`의 SQL에서 소유자·검증·공개 키를 확인한다. 오류는 `backend/lib/ServiceError.py`에 등록한다. 스키마가 바뀌면 `backend/db/metadata.py`와 `backend/alembic/versions/`의 리비전, `backend/tests/conftest.py`의 시험 정리 범위를 함께 맞춘다.
+5. **서버가 필요한 경우** — `backend/router/`에 Router를 추가하면 `backend/server.py`가 자동 등록하므로 수동 마운트가 필요 없다. `backend/service/`와 `backend/query/`의 SQL에서 소유자·검증·공개 키를 확인하고, 오류는 `backend/lib/ServiceError.py`와 ko/en 문구를 `backend/lib/I18n.py`에 함께 등록한다. 스키마가 바뀌면 `backend/db/metadata.py`와 `backend/alembic/versions/`의 리비전, `backend/tests/conftest.py`의 시험 정리 범위를 함께 맞춘다.
 6. **회귀 확인** — 루트에서 `source ./env.sh` 후 `python3 -B scripts/cli/check_manual_api.py .`과 [검증 명령](docs/hwi-work-profile.md)을 실행한다. 공개 HTTP와 BFF, 로더·화면·SSR, 권한·오류·재시도 시험을 변경한 동작까지 확장한다. Showcase는 로컬 예제 전용이다.
 
 ## 처음 실행하기
