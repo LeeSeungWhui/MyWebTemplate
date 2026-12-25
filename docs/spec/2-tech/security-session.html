@@ -135,7 +135,7 @@
               </tr>
               <tr>
                 <td>App token 소비</td>
-                <td><code>t_token_revocation(token_jti_id, expire_dt, insert_dt)</code>에서 refresh jti를 1회 claim. <code>auth.deleteExpiredTokenRevocations</code>는 만료 토큰만 정리. <code>0005</code>는 기존 폐기 행을 모두 옮기므로 이미 폐기한 토큰은 업그레이드 뒤에도 401이다.</td>
+                <td><code>t_token_revocation(token_jti_id, expire_dt, insert_dt)</code>에서 refresh jti를 1회 claim. <code>auth.deleteExpiredTokenRevocations</code>는 만료 토큰만 정리. V2-032 컷오버에서 기존 폐기 행을 모두 옮겼으므로 그 전에 폐기한 토큰도 계속 401이다.</td>
                 <td>이미 사용된 refresh는 유예 내 같은 응답, 이후 401. logout은 <code>auth.revokeRefresh</code>로 폐기한다.</td>
               </tr>
               <tr>

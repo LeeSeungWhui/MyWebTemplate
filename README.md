@@ -50,6 +50,7 @@ google-chrome --user-data-dir="$PWD/.myweb-local/chrome" \
 
 - 종료: `./dev.sh` 터미널에서 Ctrl+C. 이 실행의 자식 프로세스만 종료하며 다음 `./dev.sh`에서도 데이터가 유지된다. 코드·공개 설정 변경 후에는 먼저 종료하고 `./setup.sh`로 다시 빌드·마이그레이션한다. 인증서가 갱신되므로 위 브라우저를 완전히 닫고 다시 연다.
 - 설치 시 `.myweb-local/pgdata`와 `backend/config.test.ini`를 새로 만든다. 서버 식별자·사본 경로·5432가 아닌 할당 포트와 접속 설정이 일치해야 재사용한다. 기존 INI, 미확인 데이터, 점유 포트는 덮어쓰거나 해제하지 않는다. 점유 중인 본인 실행을 종료하거나 설정 없는 새 사본을 사용한다.
+- 2026-12-25의 마이그레이션 통합 전에 설치하고 그 뒤 `./setup.sh`를 다시 실행하지 않은 사본은 `Can't locate revision` 오류로 멈춘다. DB는 바뀌지 않는다. 새 사본에서 설치한다.
 - **통합 테스트 전용 사본에서만** `./setup.sh` 후 `./dev.sh --reset-and-pytest -W error::Warning`을 실행한다. 이 명령은 전용 DB의 회원·업무 데이터를 초기화한다. 특정 테스트 경로는 `backend` 기준으로 추가한다. PG만 필요한 경우 `./dev.sh --db-only`로 시작하고 Ctrl+C로 종료한다.
 - 공개 제품명과 원격 Core·API·Showcase·폐쇄 개발 호스트는 [project.json](frontend-web/project.json)의 `name`과 `live`에서 한 번에 바꾼다. `local`은 별도 주소 쌍이다. 호스트는 서로 다른 소문자 DNS 이름, 운영은 포트·경로가 없는 HTTPS origin으로 지정한다. 주소가 변경되면 새 로컬 주소를 열고 [배포 안내](deploy/README.md)에 따라 환경을 렌더링한다.
 - Core만 빌드할 때는 `VITE_SHOWCASE_URL=''`로 실행한다. 소비자 페이지는 `frontend-web/additional-pages.json`의 해당 앱 배열에 `src/routes` 기준 폴더명만 추가한다. 예: `_protected/dashboard/reports`. 각 폴더의 `index.tsx`, `-loader.ts`, `-view.tsx`와 라우트 트리·컴파일 성공 집합이 모두 일치해야 한다. [웹 CI](.github/workflows/frontend-web.yml)는 페이지마다 수정하지 않는다.

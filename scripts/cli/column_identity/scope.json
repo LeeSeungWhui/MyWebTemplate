@@ -28,7 +28,7 @@
       },
       "authority": {
         "metadata": ["authority/metadata.py.source", "f32427cf344d324c8f8731e009c0eb2f55fa1f45b2a180c6c00c8cabe1bc0ab4"],
-        "migration": ["authority/task_axis.py.source", "d76cc1d7e529831ffa93dd60fb4adea85c1c8421b943561be83c29d4eee69759"],
+        "migration": ["authority/task_axis.py.source", "948d7fbc64e710e6156117af5e3afda2fe084fc34999116b74cad46e248ad749"],
         "sql": ["authority/task.sql.source", "9049e4aa62e43c161ca99993729883df9feced5e9813388eb6acd0cf2ed6a3a8"]
       },
       "operations": [
