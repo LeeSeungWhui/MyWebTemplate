@@ -1,6 +1,7 @@
 """Nitro 산출물의 공통 UI CSS와 독립 SSR 실행 계약을 검사한다."""
 
 import argparse
+import gzip
 import json
 import os
 import re
@@ -64,6 +65,13 @@ UNBOUNDED_RADIUS = frozenset({"2147483647px", "3.4028235e+38px"})
 REQUIRED_CSS_RULES = (
     r".disabled\:opacity-55", "dialog[data-variant=", "dialog::backdrop",
     "@starting-style", "allow-discrete", "myweb-toast-in", "prefers-reduced-motion",
+)
+ROUTE_JS_LIMIT = 200_000
+STATIC_IMPORT = re.compile(r"""\b(?:from|import)\s*["']\./([\w.-]+\.js)["']""")
+# The Start manifest is generated JavaScript; Node reads it so that no second parser is needed.
+READ_START_MANIFEST = (
+    "const manifest = await import(process.argv[1]);"
+    "process.stdout.write(JSON.stringify(Object.values(manifest)[0]().routes));"
 )
 
 
@@ -212,6 +220,57 @@ def check_css(root, app):
     else:
         require(not tokens, "Core contains Showcase hero or tooltip tokens")
     return {"cssFiles": len(files), "showcaseTokenReferences": len(tokens)}
+
+
+def screen_scripts(routes):
+    """루트에서 각 화면까지 이어지는 라우트의 초기 스크립트를 화면 주소별로 합친다."""
+    parents = {child: name for name, route in routes.items() for child in route.get("children") or ()}
+    screens = {}
+    for name, route in routes.items():
+        if name == "__root__" or route.get("children"):
+            continue
+        require(route.get("preloads"), f"screen without its own script: {name}")
+        chain = [name]
+        while chain[-1] in parents:
+            chain.append(parents[chain[-1]])
+        require(chain[-1] == "__root__", f"route outside the root: {name}")
+        path = "/".join(part for part in name.split("/") if part and not part.startswith("_"))
+        screens[f"/{path}"] = {script for item in chain for script in routes[item].get("preloads") or ()}
+    require(screens, "Start manifest has no screen")
+    return screens
+
+
+def check_budget(root):
+    """화면마다 처음 받는 JS와 그 정적 import를 모두 합친 gzip 크기를 제한한다."""
+    manifests = list((root / "server").glob("_tanstack-start-manifest_v-*.mjs"))
+    require(len(manifests) == 1, f"expected one Start manifest, found {len(manifests)}")
+    output = subprocess.run(
+        ["node", "--input-type=module", "--eval", READ_START_MANIFEST, manifests[0].resolve().as_uri()],
+        capture_output=True, text=True, timeout=10, check=False,
+    )
+    require(output.returncode == 0, "Start manifest could not be read")
+    assets = root / "public/assets"
+    sizes, imports = {}, {}
+    for path in assets.glob("*.js"):
+        source = path.read_bytes()
+        sizes[path.name] = len(gzip.compress(source, 6, mtime=0))
+        imports[path.name] = STATIC_IMPORT.findall(source.decode(errors="replace"))
+    result, initial = {}, set()
+    for screen, scripts in screen_scripts(json.loads(output.stdout)).items():
+        pending, loaded = [script.removeprefix("/assets/") for script in scripts], set()
+        while pending:
+            name = pending.pop()
+            if name not in loaded:
+                require(name in sizes, f"{screen}: missing script {name}")
+                loaded.add(name)
+                pending.extend(imports[name])
+        initial |= loaded
+        result[screen] = sum(sizes[name] for name in loaded)
+    over = {screen: size for screen, size in result.items() if size > ROUTE_JS_LIMIT}
+    require(not over, f"initial route JS above {ROUTE_JS_LIMIT} gzip bytes: {over}")
+    deferred = {name: size for name, size in sizes.items() if name not in initial}
+    return {"limit": ROUTE_JS_LIMIT, "largest": max(result.values()), "routes": dict(sorted(result.items())),
+            "deferredScripts": len(deferred), "deferredBytes": sum(deferred.values())}
 
 
 def check_isolation(root):
@@ -428,7 +487,7 @@ def check_ssr(root, app, showcase_url, requested_port, sbom, retired=()):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("css", "ssr"):
+    for command in ("css", "budget", "ssr"):
         check = commands.add_parser(command)
         check.add_argument("nitro_dir", type=Path)
         check.add_argument("--app", choices=APPS, required=True)
@@ -442,12 +501,16 @@ def main():
     args = parser.parse_args()
     try:
         root = args.nitro_dir.resolve()
-        result = (check_css(root, args.app) if args.command == "css" else
-                  check_ssr(root, args.app, args.showcase_url, args.port, args.sbom, args.retired))
+        if args.command == "css":
+            result = check_css(root, args.app)
+        elif args.command == "budget":
+            result = check_budget(root)
+        else:
+            result = check_ssr(root, args.app, args.showcase_url, args.port, args.sbom, args.retired)
     except PortBlocked as exc:
         print(f"BLOCKED: {exc}", file=sys.stderr)
         return 2
-    except (ArtifactError, OSError, HTTPException, RuntimeError, ValueError) as exc:
+    except (ArtifactError, OSError, HTTPException, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
     print(json.dumps({"status": "PASS", "check": args.command, "app": args.app, **result}))

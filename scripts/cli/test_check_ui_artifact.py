@@ -1,6 +1,7 @@
-"""Nitro 산출물 CSS·SBOM 검증기의 단위 테스트."""
+"""Nitro 산출물 CSS·SBOM·라우트 JS 예산 검증기의 단위 테스트."""
 
 import json
+import random
 from pathlib import Path
 import sys
 import tempfile
@@ -8,7 +9,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from check_ui_artifact import ArtifactError, check_consumer_off, check_css  # noqa: E402
+from check_ui_artifact import ROUTE_JS_LIMIT, ArtifactError, check_budget, check_consumer_off, check_css  # noqa: E402
 
 BASE_CSS = """
 .ui-test{max-width:33.75rem;padding:0.25rem;border-radius:0.5rem}
@@ -174,6 +175,76 @@ class RetiredDependencyTest(unittest.TestCase):
             "valtio": {"version": "2.3.2"},
         })
         check_consumer_off(root, sbom)
+
+
+class RouteBudgetTest(unittest.TestCase):
+    """Start manifest의 화면별 초기 JS 합산."""
+
+    ROUTES = {
+        "__root__": {"children": ["/", "/_protected", "/api/bff/$"], "preloads": ["/assets/entry.js"]},
+        "/": {"preloads": ["/assets/home.js"]},
+        "/_protected": {"children": ["/_protected/tasks/"], "preloads": ["/assets/layout.js"]},
+        "/_protected/tasks/": {"preloads": ["/assets/tasks.js", "/assets/entry.js"]},
+    }
+
+    def make_artifact(self, scripts, routes=None):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        (root / "server").mkdir()
+        (root / "server/_tanstack-start-manifest_v-test.mjs").write_text(
+            f"export const tsrStartManifest = () => ({{ routes: {json.dumps(routes or self.ROUTES)} }});\n", encoding="utf-8")
+        (root / "public/assets").mkdir(parents=True)
+        for name, source in {**dict.fromkeys(("entry", "home", "layout", "tasks"), b"export {};"), **scripts}.items():
+            (root / f"public/assets/{name}.js").write_bytes(source)
+        return root
+
+    @staticmethod
+    def noise(size):
+        """gzip으로 줄지 않는 고정 바이트."""
+        return b"/*" + random.Random(1).randbytes(size).replace(b"*/", b"..") + b"*/"
+
+    def test_screens_add_their_layouts_once_and_ignore_api_routes(self):
+        result = check_budget(self.make_artifact({}))
+        self.assertEqual(list(result["routes"]), ["/", "/tasks"])
+        self.assertEqual(result["routes"]["/tasks"] * 2, result["routes"]["/"] * 3)
+        self.assertEqual(result["largest"], result["routes"]["/tasks"])
+
+    def test_each_screen_has_its_own_limit(self):
+        half = self.noise(ROUTE_JS_LIMIT // 2 + 1)
+        check_budget(self.make_artifact({"home": half, "tasks": half}))
+        with self.assertRaisesRegex(ArtifactError, r"\{'/tasks': \d+\}"):
+            check_budget(self.make_artifact({"layout": half, "tasks": half}))
+
+    def test_static_imports_count_even_when_the_manifest_omits_them(self):
+        large = self.noise(ROUTE_JS_LIMIT)
+        for source in (b'import{a}from"./shared.js";', b'import"./shared.js";', b"export * from './shared.js';"):
+            with self.subTest(source=source), self.assertRaisesRegex(ArtifactError, "'/': "):
+                check_budget(self.make_artifact({"home": source, "shared": large}))
+        with self.assertRaisesRegex(ArtifactError, "missing script gone.js"):
+            check_budget(self.make_artifact({"home": b'import"./gone.js";'}))
+
+    def test_import_cycles_end_and_deferred_scripts_are_only_reported(self):
+        result = check_budget(self.make_artifact({
+            "home": b'import"./entry.js";const pdf=()=>import("./pdf.js");', "entry": b'import"./home.js";',
+            "pdf": self.noise(ROUTE_JS_LIMIT * 2),
+        }))
+        self.assertEqual(result["deferredScripts"], 1)
+        self.assertGreater(result["deferredBytes"], ROUTE_JS_LIMIT)
+
+    def test_unusable_manifest_fails(self):
+        for routes in ({"__root__": {"children": []}}, {**self.ROUTES, "/": {"preloads": []}},
+                       {**self.ROUTES, "/lost": {"preloads": ["/assets/home.js"]}}):
+            with self.subTest(routes=routes), self.assertRaises(ArtifactError):
+                check_budget(self.make_artifact({}, routes))
+        root = self.make_artifact({})
+        manifest = root / "server/_tanstack-start-manifest_v-test.mjs"
+        manifest.write_text("throw new Error('broken');\n", encoding="utf-8")
+        with self.assertRaisesRegex(ArtifactError, "could not be read"):
+            check_budget(root)
+        manifest.unlink()
+        with self.assertRaisesRegex(ArtifactError, "found 0"):
+            check_budget(root)
 
 
 if __name__ == "__main__":

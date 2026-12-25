@@ -31,6 +31,7 @@
           <li><strong>Zod 사용 범위:</strong> 사용자 입력(폼 검증, URL 검색 스키마, BFF 로그인 입력 스키마)에만 사용한다. 응답·SSR 스냅숏·BFF authorize 결과는 수동 타입 가드/accept로 검증한다. 웹은 <code>src/lib/schema.ts</code>의 <code>zod</code> + <code>jitless</code>(CSP), Showcase는 <code>zod/mini</code>. import 식별자 이름은 <code>zod</code>이며 <code>z</code> 별칭을 쓰지 않고, 스키마/validator는 JSX 밖에서 선언한다. 화면은 zod를 직접 import하지 않고 명명 validator/스키마를 쓴다.</li>
           <li><strong>검증 피드백:</strong> <code>useAppForm</code>/<code>useValidation</code>/<code>ValidationHost</code>가 첫 실패 필드 하나에 대해 AlertDialog 하나를 띄우고 닫으면 해당 필드로 초점을 복원한다. 서버/네트워크 알림과 섞지 않는다. 금액 공백은 의도적으로 0으로 저장되며 비밀번호 공백은 절대 trim하지 않는다.</li>
           <li><strong>컬럼 식별:</strong> 물리 컬럼명을 1회 camelCase로 바꾼다(<code>TASK_NM → taskNm</code>, <code>TASK_AMT → taskAmt</code>). 화면의 한국어 라벨은 그대로 둔다. alias·자동 번역·예외 레지스트리 금지. 검사기는 <code>scripts/cli/check_column_identity.py</code>. 테이블을 바꾸는 리비전은 <code>scope.json</code>의 <code>sources.migration</code>과 <code>authority.migration</code>에 순서대로 모두 등록한다. <code>upgrade()</code>의 <code>create_table</code> 1회와 그 뒤 <code>add_column</code>만 해석하고 나머지 테이블 변경은 차단한다. <code>UPDATE_DT</code>는 <code>UPDATE … SET UPDATE_DT = CURRENT_TIMESTAMP</code>로만 쓴다. <code>NOW()</code>·정밀도·캐스트·<code>CASE</code>·INSERT 값은 차단하고, 제거하거나 요청 바인드로 바꾸면 실패한다.</li>
+          <li><strong>상대 import:</strong> <code>frontend-web</code>의 상대 import에는 <code>.ts</code>·<code>.tsx</code> 확장자를 적는다. 시험 도구가 Node로 소스를 직접 읽기 때문이다. Biome <code>useImportExtensions</code>가 빠진 확장자를 오류로 막는다.</li>
           <li><strong>공유 추상화:</strong> 새 공유 유틸·컴포넌트는 실제 호출처 <strong>3곳 이상</strong>이 있을 때만 만든다. 새 DTO를 만들지 않는다. <a href="../1-plan/v2-030.html">V2-030</a>에서 <code>backend/dto/</code>와 <code>response_model=</code>을 제거 완료했고, 공용 입력 경계(<code>readJsonObject</code>·<code>checkKeys</code>·typed readers)와 명시 dict를 쓴다.</li>
           <li><strong>수기 확장 우선:</strong> SDK·OpenAPI·코드 생성기는 사용자에 의해 모두 거부됐다. OpenAPI 18개 작업은 FastAPI 스펙과 계약 테스트로 고정한다. 라우트 트리·Compiler·Nitro·Expo 빌드는 “생성기”가 아니라 프레임워크 산출물이다.</li>
           <li><strong>App 경계:</strong> Expo 앱에 Web 규칙 프리셋을 적용하지 않는다. Web과 App은 설치·배포·인증·저장소가 분리된다.</li>
@@ -52,7 +53,7 @@
           <strong>페이지/도메인 공통 등록 체크리스트(README.md:23-30):</strong> 라우트 트리오 생성 → 보호 메뉴·예약 로그인 복귀 경로 확인 → BFF 허용목록 등록 → 동결 GET/POST 상수와 비공개 input/accept 정책 등록 → <code>queryKey.ts</code> 캐시 키·SSR 패턴 → <code>additional-pages.json</code> 등록과 Compiler identity 일치. Backend를 추가하면 Router·Service·SQL·ServiceError·metadata·Alembic·conftest 정리·HTTP/소비자 테스트까지 함께 등록한다.
         </div>
         <div class="callout warn">
-          <strong>V2-033 목표 (U1·U4·U5 · 미구현):</strong> BFF 허용목록은 작업 상수의 <code>access</code>·<code>query</code>에서 도출해 따로 고치지 않는다. 등록 표는 <code>src/api/index.ts</code>로 옮기고, 로그인 복귀는 <code>returnTo</code>만 쓴다. 상대 import에는 확장자를 적는다. 유닛별 명령은 <a href="../1-plan/v2-033.html#gate-aliases">V2-033 게이트</a>를 따른다.
+          <strong>V2-033 목표 (U4·U5 · 미구현):</strong> BFF 허용목록은 작업 상수의 <code>access</code>·<code>query</code>에서 도출해 따로 고치지 않는다. 등록 표는 <code>src/api/index.ts</code>로 옮기고, 로그인 복귀는 <code>returnTo</code>만 쓴다. 유닛별 명령은 <a href="../1-plan/v2-033.html#gate-aliases">V2-033 게이트</a>를 따른다.
         </div>
       </section>
 
@@ -103,13 +104,13 @@
               </tr>
               <tr>
                 <td>Core Web 품질/타입/테스트</td>
-                <td><code>pnpm -C frontend-web --filter @myweb/web exec biome check . --error-on-warnings &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec eslint src tests --max-warnings 0 &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec tsgo --noEmit &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec vitest run</code></td>
-                <td>Core 뷰 8개 + 도달 컴포넌트. 테스트는 실제 제품 계약만 검증한다.</td>
+                <td><code>pnpm -C frontend-web --filter @myweb/web exec biome check . --error-on-warnings &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec eslint src tests --max-warnings 0 &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec tsgo --noEmit &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec vitest run --coverage</code></td>
+                <td>Core 뷰 8개 + 도달 컴포넌트. 테스트는 실제 제품 계약만 검증한다. 커버리지 하한은 Core와 공용 UI 각각 70이다.</td>
               </tr>
               <tr>
                 <td>Showcase 품질/타입/테스트</td>
-                <td><code>pnpm -C frontend-web --filter @myweb/showcase exec biome check . --error-on-warnings &amp;&amp; pnpm -C frontend-web --filter @myweb/showcase exec eslint src tests --max-warnings 0 &amp;&amp; pnpm -C frontend-web --filter @myweb/showcase exec tsgo --noEmit &amp;&amp; pnpm -C frontend-web --filter @myweb/showcase exec vitest run</code></td>
-                <td>Showcase 뷰 9개, 33 카탈로그 섹션, 로컬 form 어댑터 6개.</td>
+                <td><code>pnpm -C frontend-web --filter @myweb/showcase exec biome check . --error-on-warnings &amp;&amp; pnpm -C frontend-web --filter @myweb/showcase exec eslint src tests --max-warnings 0 &amp;&amp; pnpm -C frontend-web --filter @myweb/showcase exec tsgo --noEmit &amp;&amp; pnpm -C frontend-web --filter @myweb/showcase exec vitest run --coverage</code></td>
+                <td>Showcase 뷰 9개, 33 카탈로그 섹션, 로컬 form 어댑터 6개. 하한은 lines·statements 70, functions 69, branches 62다.</td>
               </tr>
               <tr>
                 <td>Compiler 검사</td>
@@ -122,13 +123,23 @@
                 <td><code>dist/prod/nitro</code>를 대상으로 함. Core OFF 빌드는 <code>--retired valtio</code>, Showcase URL. CI와 같은 빌드 산출물에서만 신뢰.</td>
               </tr>
               <tr>
+                <td>라우트 JS 예산</td>
+                <td><code>python3 -B scripts/cli/check_ui_artifact.py budget &lt;NITRO_DIR&gt; --app web</code><br/><code>python3 -B scripts/cli/check_ui_artifact.py budget &lt;NITRO_DIR&gt; --app showcase</code></td>
+                <td>화면마다 처음 받는 JS와 정적 import의 gzip 합계 200,000바이트 이하. 지연 로드 파일은 <code>deferred*</code>로 따로 출력한다.</td>
+              </tr>
+              <tr id="g-art">
+                <td>운영 산출물 통합 검사(G-ART)</td>
+                <td><code>pnpm -C frontend-web --filter @myweb/web run artifact:test -- headers isolation trust dashboard ime adapters a11y showcase</code></td>
+                <td>별도 사본과 5432가 아닌 격리 PG17, 두 앱의 <code>build:prod</code>, 데모 시드가 먼저 필요하다. 시험 포트 4100·4101·4102·4110·4443은 비어 있어야 한다. 운영 포트는 사용 중이어도 되며 접속하지 않는다. 모드마다 서버·계정·요청 한도를 새로 시작하므로 순서를 바꾸거나 일부만 실행해도 된다. CI <code>artifact</code> 작업이 같은 명령을 실행한다.</td>
+              </tr>
+              <tr>
                 <td>App 품질/번들</td>
                 <td><code>pnpm -C frontend-app exec expo install --check</code><br/><code>pnpm -C frontend-app run lint &amp;&amp; pnpm -C frontend-app run typecheck &amp;&amp; pnpm -C frontend-app test</code><br/><code>pnpm -C frontend-app exec expo export --platform all</code></td>
                 <td>Android/iOS hbc + web JS 번들 존재 확인. 이 번들은 네이티브 실기기 QA 증거가 아니다.</td>
               </tr>
               <tr>
                 <td>Backend 정적 검사</td>
-                <td><code>cd backend &amp;&amp; uv run --locked ruff check . ../scripts/cli/{check_manual_api,test_check_manual_api,seed_demo_user,render_deploy_qa,local_dev,test_local_dev,test_project}.py</code><br/><code>cd backend &amp;&amp; uv run --locked ty check --extra-search-path ../scripts/cli .</code></td>
+                <td><code>cd backend &amp;&amp; cli=(../scripts/cli/{seed_demo_user,check_ui_artifact,render_deploy_qa,local_dev,test_local_dev,test_project,check_manual_api,test_check_manual_api,provision_test_db}.py)</code><br/><code>uv run --locked ruff check . "${cli[@]}"</code><br/><code>uv run --locked ty check --extra-search-path ../scripts/cli . "${cli[@]}"</code></td>
                 <td>ruff/ty 진단 0(예외 기준선 없음). pyproject/uv.lock 잠금.</td>
               </tr>
               <tr>

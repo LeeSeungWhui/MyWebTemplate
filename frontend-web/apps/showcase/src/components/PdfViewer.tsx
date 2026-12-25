@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/PdfViewer.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: 동일 Origin PDF worker와 Canvas 문서 미리보기
  */
 
@@ -11,6 +11,7 @@ import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import type { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api';
 import { type JSX, useEffect, useRef, useState } from 'react';
 import { useImmer } from 'use-immer';
+import { useScrollTabStop } from '../lib/useScrollTabStop.ts';
 
 /** PDF 뷰어 계약 */
 interface PdfViewerProps {
@@ -97,6 +98,7 @@ const PdfViewer = ({ title, onLoadBytes }: PdfViewerProps): JSX.Element => {
 
   /* 4. 커스텀 훅 ================================================================================================================== */
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const { attachPanel, tabIndex } = useScrollTabStop();
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -244,7 +246,12 @@ const PdfViewer = ({ title, onLoadBytes }: PdfViewerProps): JSX.Element => {
           </p>
         </div>
       </div>
-      <div className="flex justify-center-safe overflow-auto bg-page p-4">
+      <section
+        aria-label={`${title} 문서 영역`}
+        tabIndex={tabIndex}
+        ref={attachPanel}
+        className="flex justify-center-safe overflow-auto bg-page p-4 focus-visible:-outline-offset-[0.1875rem]"
+      >
         <canvas
           role="img"
           aria-label={`${title} ${pdfViewState.page} 페이지`}
@@ -253,7 +260,7 @@ const PdfViewer = ({ title, onLoadBytes }: PdfViewerProps): JSX.Element => {
           height={360}
           className="block shrink-0 rounded-sm bg-white shadow-md"
         />
-      </div>
+      </section>
     </section>
   );
 };

@@ -208,10 +208,12 @@ def check(root: Path):
                      ('APP_ENV=prod SHOWCASE_ORIGIN="$showcase_origin" '
                       "pnpm -C frontend-web --filter @myweb/showcase run build:prod"),
                      ("pnpm -C frontend-web --filter @myweb/web run artifact:test -- "
-                      "headers isolation trust dashboard ime adapters showcase")),
+                      "headers isolation trust dashboard ime adapters a11y showcase")),
         "test": ("pnpm -C frontend-web install --frozen-lockfile",
-                 "core=(pnpm -C frontend-web --filter @myweb/web)", '"${core[@]}" exec vitest run',
-                 "showcase=(pnpm -C frontend-web --filter @myweb/showcase)", '"${showcase[@]}" exec vitest run',
+                 "core=(pnpm -C frontend-web --filter @myweb/web)", '"${core[@]}" exec vitest run --coverage',
+                 "showcase=(pnpm -C frontend-web --filter @myweb/showcase)", '"${showcase[@]}" exec vitest run --coverage',
+                 "check=(python3 -B scripts/cli/check_ui_artifact.py)", '"${check[@]}" budget "$dir/nitro-on" --app web',
+                 'python3 -B scripts/cli/check_ui_artifact.py budget "$dir/nitro" --app showcase',
                  "node --test frontend-web/tools/*.test.mjs",
                  "args=(. --profile docs/hwi-work-profile.md)", 'if [[ -f "$gate" ]]; then',
                  '  python3 "$gate" "${args[@]}" --all --fail-on-warn',

@@ -16,7 +16,7 @@
         <div>
           <h1>V2-033 · 프론트엔드 전면 정상화</h1>
           <p class="page-sub">
-            Stage 1 기획·화면설계 승인 · <strong>U0 계약 동결 (문서만, 구현 미착수)</strong> · 기준 HEAD <code>3be92f2</code> (2026-12-25)<br/>
+            Stage 1 기획·화면설계 승인 · U0 계약 동결 · <strong>U1 증명 도구 완료</strong> · 기준 HEAD <code>3be92f2</code> (2026-12-25)<br/>
             연결: <a href="../2-tech/decisions.html#v2-033">결정 F1–F12</a> ·
             <a href="../4-screen/scr-02-auth.html">SCR-02~05 인증</a> ·
             <a href="../4-screen/scr-03-dashboard.html">SCR-06 대시보드</a> ·
@@ -28,7 +28,7 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="draft">계획 동결 · U0</span>
+        <span class="status-badge" data-status="review">U1 완료 · U2–U10 대기</span>
       </div>
 
       <section class="spec-section" id="goal">
@@ -37,7 +37,7 @@
           <strong>목표:</strong> 2026-12-25 프론트엔드 감사에서 확인한 <code>P0 2건 · P1 20건 · P2 19그룹</code>을 U0–U10으로 해소한다. 금액이 조용히 0으로 저장되는 문제, 고치지 않은 항목까지 덮어쓰는 수정, 화면마다 갈라진 오류 표시, <code>lib</code>와 <code>features</code>의 상호 참조, 실행되지 않던 산출물 검사(<code>G-ART</code>)가 핵심이다.
         </div>
         <div class="callout warn">
-          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. U0은 문서와 프로필만 바꾸고 제품 코드·시험·CI·호스트 스킬은 건드리지 않는다.
+          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. 현재 U1까지 반영했다. 결과는 <a href="#u1-evidence">13절</a>에 있다.
         </div>
         <div class="table-wrap">
           <table>
@@ -312,8 +312,8 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><th class="col-s">유닛</th><th class="col-l">제거 대상</th><th>대체 · 확인</th></tr>
             </thead>
             <tbody>
-              <tr><td>U1</td><td><code>src/server/srvxEntry.ts</code>, <code>package.json</code>의 <code>srvx</code> 의존성·<code>build:srvx</code>·<code>build:nitro</code>, <code>vite.config.ts</code>의 어댑터 분기, <code>artifact-test.mjs</code>의 <code>candidates</code>·어댑터 분기</td><td><code>requestBoundary.ts</code>의 <code>ServerRequest</code> 타입은 필요한 필드만 가진 로컬 <code>interface</code>로 바꾼다. <code>srvx</code>는 Nitro의 하위 의존성으로 lockfile에 남는다.</td></tr>
-              <tr><td>U1</td><td><code>tests/artifact/dev-smoke.mjs</code></td><td>호출하는 스크립트·CI 없음</td></tr>
+              <tr><td>U1 (완료)</td><td><code>src/server/srvxEntry.ts</code>, <code>package.json</code>의 <code>srvx</code> 의존성·<code>build:srvx</code>·<code>build:nitro</code>, <code>vite.config.ts</code>의 어댑터 분기, <code>artifact-test.mjs</code>의 <code>candidates</code>·어댑터 분기</td><td><code>requestBoundary.ts</code>의 <code>ServerRequest</code> 타입은 필요한 필드만 가진 로컬 <code>interface</code>로 바꾼다. <code>srvx</code>는 Nitro의 하위 의존성으로 lockfile에 남는다.</td></tr>
+              <tr><td>U1 (완료)</td><td><code>tests/artifact/dev-smoke.mjs</code></td><td>호출하는 스크립트·CI 없음</td></tr>
               <tr><td>U3</td><td><code>silentError</code>, <code>protectedIssueKey.ts</code>, <code>projectProtectedIssue.ts</code>, 화면마다 복사된 오류 분기</td><td><a href="#alarm">오류 표시 계약</a></td></tr>
               <tr><td>U4</td><td>전송 클라이언트의 405 분기(<code>client.ts:57-67</code>), 범용 전송의 업무 경로 정규식(<code>:97</code>)</td><td>작업 상수가 <code>GET</code>/<code>POST</code>만 허용한다.</td></tr>
               <tr><td>U5</td><td>Web <code>resetLink.ts</code>와 App <code>checkResetLink</code>의 <code>?token=</code> 폴백, 로그인의 <code>next</code> 별칭, “샘플 환경에서는 실제 메일을 발송하지 않습니다.”</td><td>메일은 <code>#token=</code>만 만든다(<code>PasswordResetMail.py:158</code>). G-ART의 <code>flows.mjs:624,633,644</code>도 함께 고친다.</td></tr>
@@ -328,34 +328,36 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
       </section>
 
       <section class="spec-section" id="proof-tools">
-        <h2><span class="sec-num">8</span> F12 증명 도구 계약 (U1)</h2>
-        <h3>G-ART가 멈춘 원인 세 가지</h3>
+        <h2><span class="sec-num">8</span> F12 증명 도구 계약 (U1 · 완료)</h2>
+        <h3>G-ART가 멈춘 원인</h3>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th class="col-s">원인</th><th class="col-l">현행</th><th>계약</th></tr>
+              <tr><th class="col-s">원인</th><th class="col-l">U1 이전</th><th>계약</th></tr>
             </thead>
             <tbody>
               <tr><td>확장자 없는 import</td><td>Node 26이 직접 읽는 <code>lib/api/requestTarget.ts</code>가 <code>./readOriginPath</code>를 가져와 <code>ERR_MODULE_NOT_FOUND</code>로 끝난다.</td><td>세 패키지 <code>biome.json</code>에서 <code>correctness/useImportExtensions</code>를 <code>error</code>로 켠다. 상대 import는 모두 <code>.ts</code>/<code>.tsx</code>를 적는다. 자동 수정으로 183개 파일·595줄이 바뀐다. 동작 변경과 섞지 않고 별도 커밋으로 둔다.</td></tr>
               <tr><td><code>--</code> 인자</td><td><code>pnpm run artifact:test -- headers</code>가 <code>--</code>를 모드로 읽어 실패한다.</td><td>인자 목록에서 <code>--</code>를 뺀다. 모르는 모드와 중복은 계속 거절한다.</td></tr>
               <tr><td>포트 검사</td><td><code>guardedPorts</code>가 라이브 4000·4001·4002를 포함해 서비스가 켜진 hwiServer에서는 항상 실패한다.</td><td>시험 포트 4100·4101·4102·4110·4443은 비어 있어야 하고, 라이브 포트 4000·4001·4002·4010은 연결하지 않고 시작과 끝의 수신 소켓 번호가 같은지만 확인한다.</td></tr>
+              <tr><td>모드 사이의 영향</td><td>앞선 모드가 요청 한도를 소진하거나 계정 비밀번호를 바꾸고 서버를 끝내, 여러 모드를 한 번에 실행하면 순서에 따라 결과가 달라진다.</td><td>모드마다 서버를 새로 띄우고 세션 서버 복구·요청 한도 초기화·새 계정 발급을 한다. 마지막에 만든 계정을 모두 지우고 DB를 시작 상태와 비교한다.</td></tr>
+              <tr><td>낡은 화면 기대값</td><td><code>dashboard</code> 모드가 입력하지 않은 검색어 <code>한글</code>이 쪽 이동 뒤에 남아 있기를 기대한다.</td><td>검색어를 입력만 하고 적용하지 않은 채 쪽을 옮겨 초안이 남는지 확인한다.</td></tr>
             </tbody>
           </table>
         </div>
         <ul>
-          <li><strong>CI 작업 <code>artifact</code>:</strong> <code>frontend-web.yml</code>에 <code>postgres:17</code> 서비스, <code>backend.yml</code>과 같은 역할·설정 준비, <code>uv sync --locked</code>, 두 앱 운영 빌드, <code>/usr/bin/google-chrome</code>, <code>openssl</code>·<code>strace</code>를 준비하고 <code>headers isolation trust dashboard ime adapters a11y showcase</code>를 실행한다. <code>adapters</code>는 운영 Nitro 산출물의 정적 자산과 종료 시 요청 처리만 확인한다. PostgreSQL 확인은 <code>17.12</code> 고정이 아니라 주 버전 17이다. 역할 준비 스크립트는 두 workflow가 같은 파일을 쓴다.</li>
+          <li><strong>CI 작업 <code>artifact</code>:</strong> <code>frontend-web.yml</code>에 <code>postgres:17</code> 서비스, <code>backend.yml</code>과 같은 역할·설정 준비, <code>uv sync --locked</code>, 두 앱 운영 빌드, <code>/usr/bin/google-chrome</code>, <code>openssl</code>·<code>strace</code>를 준비하고 <code>headers isolation trust dashboard ime adapters a11y showcase</code>를 실행한다. <code>adapters</code>는 운영 Nitro 산출물의 정적 자산과 종료 시 요청 처리만 확인한다. PostgreSQL 확인은 <code>17.12</code> 고정이 아니라 주 버전 17이다. 역할 준비는 두 workflow가 <code>scripts/cli/provision_test_db.py</code>를 함께 쓴다. <code>check_manual_api.py</code>가 <code>artifact</code> 작업의 실행 스크립트 일치·비조건 실행과 <code>test</code> 작업의 커버리지·예산 명령 및 해당 패키지 스크립트 정의를 확인한다.</li>
           <li><strong>로컬:</strong> 별도 사본과 5432가 아닌 격리 DB에서만 실행한다. 라이브 체크아웃에서는 백엔드 로그 폴더 비교가 라이브 기록과 섞인다.</li>
         </ul>
         <h3 id="budgets">품질 예산</h3>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th class="col-s">예산</th><th class="col-l">차단 기준</th><th>2026-12-25 사본 측정</th></tr>
+              <tr><th class="col-s">예산</th><th class="col-l">차단 기준</th><th>U1 측정 (2026-12-25)</th></tr>
             </thead>
             <tbody>
-              <tr><td>커버리지</td><td><code>@vitest/coverage-v8</code>. 두 앱과 공용 UI의 lines·statements ≥ 70. U8부터 functions·branches ≥ 70도 차단한다. 실행 단계는 기존 <code>test</code> 작업이다.</td><td>Core lines 86.9 / statements 83.9 / functions 83.3 / branches 78.5, Showcase 79.1 / 76.5 / <strong>69.2</strong> / <strong>62.6</strong>, 공용 UI(Core 시험 기준) 97.8 / 94.9 / 98.0 / 87.3</td></tr>
-              <tr><td>접근성</td><td>G-ART의 새 모드 <code>a11y</code>가 실제 페이지에 <code>axe-core</code>를 주입해 WCAG 2.2 A·AA 위반 0. 라이트·다크와 320·1280px, Core 8개·Showcase 9개 페이지, 열린 편집창·확인창을 포함한다.</td><td>미측정. U1에서 처음 실행하고 발견한 위반은 같은 유닛에서 고친다.</td></tr>
-              <tr><td>라우트 JS</td><td>운영 빌드 manifest의 진입 파일과 라우트 preload를 합친 gzip ≤ 200,000바이트. <code>check_ui_artifact.py budget</code>으로 두 앱을 검사한다. 지연 로드하는 PDF worker 등은 합계에 넣지 않고 따로 기록한다.</td><td>Core 최대 <code>/dashboard/tasks</code> 189,602, Showcase 최대 <code>/component</code> 193,789</td></tr>
+              <tr><td>커버리지</td><td><code>@vitest/coverage-v8</code>. 두 앱과 공용 UI의 lines·statements ≥ 70. Core와 공용 UI는 functions·branches도 지금부터 ≥ 70이다. Showcase는 U8 전까지 현재 수준인 functions ≥ 69, branches ≥ 62를 지키고 U8부터 ≥ 70이다. Core와 공용 UI는 따로 판정한다. 실행 단계는 기존 <code>test</code> 작업이다.</td><td>Core lines 87.2 / statements 84.1 / functions 83.5 / branches 78.8, Showcase 79.2 / 76.6 / <strong>69.3</strong> / <strong>62.8</strong>, 공용 UI(Core 시험 기준) 97.8 / 94.9 / 98.0 / 87.3</td></tr>
+              <tr><td>접근성</td><td>G-ART의 새 모드 <code>a11y</code>가 실제 페이지에 <code>axe-core</code>를 주입해 WCAG 2.2 A·AA 위반 0. 라이트·다크와 320·1280px, Core 8개·Showcase 9개 페이지, 열린 편집창·확인창을 포함한다.</td><td>화면 상태 102개 위반 0. 첫 실행에서 Core는 0건, Showcase는 규칙 2종(보이는 글자와 다른 링크 이름, 키보드로 스크롤할 수 없는 표·PDF 영역)을 위반해 같은 유닛에서 고쳤다.</td></tr>
+              <tr><td>라우트 JS</td><td>운영 빌드 manifest의 진입 파일·라우트 preload와 그 정적 import를 합친 gzip ≤ 200,000바이트. <code>check_ui_artifact.py budget</code>으로 두 앱을 검사한다. 지연 로드하는 PDF worker 등은 합계에 넣지 않고 따로 기록한다.</td><td>Core 최대 <code>/dashboard/tasks</code> 189,721, Showcase 최대 <code>/component</code> 194,508</td></tr>
               <tr><td>Lighthouse</td><td>접근성 ≥ 90, 성능 ≥ 80은 U10 전체 QA에서 측정해 기록한다. 공유 러너 점수로 CI를 막지 않는다.</td><td>미측정</td></tr>
             </tbody>
           </table>
@@ -371,9 +373,9 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><th class="col-s">시점</th><th class="col-l">변경</th><th>경계</th></tr>
             </thead>
             <tbody>
-              <tr><td>U1 (허용)</td><td><code>RC-08</code>: 유니온과 함수 타입의 <code>type</code> 별칭 허용</td><td>유니온 안의 객체 리터럴, 매핑·조건·교차 타입, 단순 별칭, <code>enum</code>·<code>namespace</code>는 계속 금지. 이름은 <code>PascalCase</code>, <code>I</code>/<code>T</code> 접두어 금지.</td></tr>
-              <tr><td>U1 (허용)</td><td>작업 상수의 추가 사실: <code>access</code>, <code>query</code>, <code>idempotent: true</code>, <code>bodyless: true</code></td><td>정해진 이름과 리터럴 값만. <code>method</code>·<code>path</code>는 계속 필수.</td></tr>
-              <tr><td>U1 (허용)</td><td>선택 키 <code>tanstack_start_form_context_files</code>(최대 1개)</td><td><code>createFormHookContexts</code>만 허용. <code>createFormHook</code>은 계속 팩토리 한 곳.</td></tr>
+              <tr><td>U1 (허용 · 완료)</td><td><code>RC-08</code>: 유니온과 함수 타입의 <code>type</code> 별칭 허용</td><td>별칭의 값과 타입 매개변수에 든 객체 리터럴, 매핑·조건·교차 타입, 단순 별칭, <code>enum</code>·<code>namespace</code>는 계속 금지. 이름은 <code>PascalCase</code>, <code>I</code>/<code>T</code> 접두어 금지. 함수 타입 별칭을 받는 Props도 <code>on*</code>으로 짓는다(<code>RC-07</code>).</td></tr>
+              <tr><td>U1 (허용 · 완료)</td><td>작업 상수의 추가 사실: <code>access</code>, <code>query</code>, <code>idempotent: true</code>, <code>bodyless: true</code></td><td>정해진 이름과 리터럴 값만. <code>query</code>는 GET의 동결한 이름 목록(영문자·숫자·<code>_</code>), <code>idempotent</code>·<code>bodyless</code>는 POST에서만 쓴다. <code>method</code>·<code>path</code>는 계속 필수.</td></tr>
+              <tr><td>U1 (허용 · 완료)</td><td>선택 키 <code>tanstack_start_form_context_files</code>(최대 1개)</td><td><code>createFormHookContexts</code>만 허용. 라우트 폴더 밖에 두며, 이 파일을 선언하면 팩토리는 문맥을 만들 수 없다. <code>createFormHook</code>은 계속 팩토리 한 곳.</td></tr>
               <tr><td>U9 (차단)</td><td>import 순환(타입 전용 포함), <code>react_common_layers</code> 위반</td><td>현행 순환: 공용 폼 8파일, <code>lib/theme ↔ server/theme</code>(두 앱, 타입 전용), <code>parseCreate ↔ lib/api</code>(타입 전용)</td></tr>
               <tr><td>U9 (차단)</td><td><code>inlineError: true</code>는 <code>tanstack_start_inline_error_operations</code>에 적은 파일·작업만 허용. 등록했지만 쓰지 않는 행도 실패</td><td>중앙 알람을 끄고 표시하지 않는 화면을 막는다.</td></tr>
               <tr><td>U9 (차단)</td><td>화면 <code>.tsx</code>의 <code>useQueryClient</code>·<code>queryClient</code> 접근</td><td><code>api/**</code>, <code>router.tsx</code>, <code>features/**/*.ts</code>와 <code>QueryClientProvider</code> 전달은 허용</td></tr>
@@ -418,18 +420,18 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
             </thead>
             <tbody>
               <tr><td><code>G-RULE</code></td><td><code>python3 -B $RG . --profile docs/hwi-work-profile.md --changed --fail-on-warn</code>(커밋 전) · <code>python3 -B $RG . --profile docs/hwi-work-profile.md --all --fail-on-warn</code> · <code>python3 -B $RG . --profile docs/hwi-work-profile.md --preset fastapi-backend-rule-preset --preset db-naming-rule-preset --all --fail-on-warn --column-identity</code></td></tr>
-              <tr><td><code>G-WEB</code></td><td><code>(cd frontend-web/apps/web &amp;&amp; pnpm exec biome check . ../../project.ts ../../tools/*.mjs --error-on-warnings) &amp;&amp; $W exec eslint src tests --max-warnings 0 &amp;&amp; $W exec tsgo --noEmit &amp;&amp; $W exec vitest run &amp;&amp; VITE_SHOWCASE_URL=$(node -p "require('./frontend-web/project.json').local.showcase") $W run build:prod &amp;&amp; $W run compiler:check &amp;&amp; node --test frontend-web/tools/*.test.mjs</code></td></tr>
+              <tr><td><code>G-WEB</code></td><td><code>(cd frontend-web/apps/web &amp;&amp; pnpm exec biome check . ../../project.ts ../../tools/*.mjs --error-on-warnings) &amp;&amp; $W exec eslint src tests --max-warnings 0 &amp;&amp; $W exec tsgo --noEmit &amp;&amp; $W exec vitest run --coverage &amp;&amp; VITE_SHOWCASE_URL=$(node -p "require('./frontend-web/project.json').local.showcase") $W run build:prod &amp;&amp; $W run compiler:check &amp;&amp; node --test frontend-web/tools/*.test.mjs</code></td></tr>
               <tr><td><code>G-UI</code></td><td><code>$U run quality</code>. U7부터 <code>&amp;&amp; $U run test</code></td></tr>
-              <tr><td><code>G-SHOW</code></td><td><code>$S exec biome check . --error-on-warnings &amp;&amp; $S exec eslint src tests --max-warnings 0 &amp;&amp; $S exec tsgo --noEmit &amp;&amp; $S exec vitest run &amp;&amp; APP_ENV=prod SHOWCASE_ORIGIN=$(node -p "require('./frontend-web/project.json').local.showcase") $S run build:prod &amp;&amp; $S run compiler:check</code></td></tr>
+              <tr><td><code>G-SHOW</code></td><td><code>$S exec biome check . --error-on-warnings &amp;&amp; $S exec eslint src tests --max-warnings 0 &amp;&amp; $S exec tsgo --noEmit &amp;&amp; $S exec vitest run --coverage &amp;&amp; APP_ENV=prod SHOWCASE_ORIGIN=$(node -p "require('./frontend-web/project.json').local.showcase") $S run build:prod &amp;&amp; $S run compiler:check</code></td></tr>
               <tr><td><code>G-APP</code></td><td><code>pnpm -C frontend-app run lint &amp;&amp; pnpm -C frontend-app run typecheck &amp;&amp; pnpm -C frontend-app test &amp;&amp; pnpm -C frontend-app exec expo export --platform all</code></td></tr>
               <tr><td><code>G-BE0</code></td><td><code>(cd backend &amp;&amp; cli=(../scripts/cli/{seed_demo_user,check_ui_artifact,render_deploy_qa,local_dev,test_local_dev,test_project,check_manual_api,test_check_manual_api,provision_test_db}.py) &amp;&amp; uv run --locked ruff check . "${cli[@]}" &amp;&amp; uv run --locked ty check --extra-search-path ../scripts/cli . "${cli[@]}" &amp;&amp; BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run --locked pytest -W error::Warning)</code></td></tr>
               <tr><td><code>G-DB</code></td><td>격리 PG17(포트 ≠ 5432) 사본에서 <code>(cd backend &amp;&amp; export BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1 &amp;&amp; uv run --locked python -m db.reset_test_schema &amp;&amp; uv run --locked alembic upgrade head &amp;&amp; uv run --locked alembic check &amp;&amp; uv run --locked python ../scripts/cli/seed_demo_user.py &amp;&amp; uv run --locked pytest -p no:cacheprovider -W error::Warning)</code></td></tr>
-              <tr><td><code>G-ART</code></td><td>격리 사본에서 두 앱 빌드와 G-DB 시드 후 <code>$W run artifact:test -- headers isolation trust dashboard ime adapters a11y showcase</code>. 현행 <code>3be92f2</code>에서는 실행되지 않으며 U1부터 유효하다.</td></tr>
+              <tr><td><code>G-ART</code></td><td>격리 사본에서 두 앱 빌드와 G-DB 시드 후 <code>$W run artifact:test -- headers isolation trust dashboard ime adapters a11y showcase</code>. 운영 서비스가 켜져 있어도 된다. <code>3be92f2</code>에서는 실행되지 않는다.</td></tr>
               <tr><td><code>G-HOST</code></td><td><code>(cd /home/hwi/.omp/agent/skills/hwi-rule-gate &amp;&amp; python3 -B -m unittest discover -s tests &amp;&amp; python3 -B tests/run_fixture_checks.py &amp;&amp; node --test tests/*.mjs)</code></td></tr>
               <tr><td><code>G-SPEC</code></td><td><code>python3 -B /home/hwi/.omp/agent/skills/hwi-spec-portal/scripts/publish_spec.py --source docs/spec --slug mywebtemplate --dry-run</code></td></tr>
               <tr><td><code>G-COL</code></td><td><code>python3 -B scripts/cli/check_column_identity.py . --self-test &amp;&amp; python3 -B scripts/cli/check_column_identity.py . --all</code></td></tr>
               <tr><td><code>G-MAN</code></td><td><code>python3 -B scripts/cli/check_manual_api.py . &amp;&amp; python3 -B -m unittest scripts/cli/test_check_manual_api.py</code></td></tr>
-              <tr><td><code>G-CLI</code></td><td><code>python3 -B -m unittest scripts/cli/test_check_ui_artifact.py scripts/cli/test_project.py scripts/cli/test_local_dev.py</code>. U1부터 <code>python3 -B scripts/cli/check_ui_artifact.py budget NITRO_DIR --app web|showcase</code> 포함</td></tr>
+              <tr><td><code>G-CLI</code></td><td><code>python3 -B -m unittest scripts/cli/test_check_ui_artifact.py scripts/cli/test_project.py scripts/cli/test_local_dev.py</code>와 <code>python3 -B scripts/cli/check_ui_artifact.py budget NITRO_DIR --app web|showcase</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -441,8 +443,8 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><th class="col-s">유닛</th><th class="col-l">내용</th><th>게이트 · 추가 확인</th></tr>
             </thead>
             <tbody>
-              <tr id="u0"><td><strong>U0</strong></td><td>계약 동결. 이 페이지, 결정·QA·로드맵·색인, 관련 페이지의 목표 표시와 현행 오기 정정, 프로필의 끝난 계획 정리. 문서와 프로필만 바꾼다.</td><td>G-SPEC, G-RULE, G-COL</td></tr>
-              <tr id="u1"><td><strong>U1</strong></td><td>증명 도구. ① 호스트 허용 3종(<code>RC-08</code> 완화 포함) ② import 확장자 일괄 적용 ③ <code>srvx</code> 제거(<code>AGENTS.md:98</code> 동기화 포함) ④ <code>artifact-test</code> 수정과 CI 작업 ⑤ 커버리지·axe·라우트 예산. 다섯 가지를 이 순서의 커밋으로 나눈다.</td><td>G-HOST, G-RULE, G-WEB, G-UI, G-SHOW, G-ART, G-CLI(CLI 8파일 ruff·ty 포함), G-MAN, G-COL, G-SPEC. 확장자 하나를 지우면 lint가 실패해야 한다.</td></tr>
+              <tr id="u0"><td><strong>U0</strong> (완료)</td><td>계약 동결. 이 페이지, 결정·QA·로드맵·색인, 관련 페이지의 목표 표시와 현행 오기 정정, 프로필의 끝난 계획 정리. 문서와 프로필만 바꾼다.</td><td>G-SPEC, G-RULE, G-COL</td></tr>
+              <tr id="u1"><td><strong>U1</strong> (완료)</td><td>증명 도구. ① 호스트 허용 3종(<code>RC-08</code> 완화 포함) ② import 확장자 일괄 적용 ③ <code>srvx</code> 제거(<code>AGENTS.md:98</code> 동기화 포함) ④ <code>artifact-test</code> 수정과 CI 작업 ⑤ 커버리지·axe·라우트 예산. 다섯 가지를 이 순서의 커밋으로 나눈다.</td><td>G-HOST, G-RULE, G-WEB, G-UI, G-SHOW, G-ART, G-CLI(CLI 9파일 ruff·ty 포함), G-MAN, G-COL, G-SPEC. 확장자 하나를 지우면 lint가 실패한다. <a href="#u1-evidence">결과</a></td></tr>
               <tr id="u2"><td><strong>U2</strong></td><td>금액·부분 수정·비밀번호(F1·F2·F3·F7). Backend·Web·App·시험·API 문서를 <strong>한 커밋</strong>으로 바꾼다.</td><td>G-RULE, G-WEB, G-UI, G-APP, G-BE0, G-DB, G-ART, G-COL, G-MAN, G-SPEC. 회귀: <code>5000-</code>, 제목만 수정, 50자리 금액 입력(422 거부) + 기존 DB 41자리 행 조회·제목만 수정 성공, 8·256·257자 비밀번호(이모지 포함)</td></tr>
               <tr id="u3"><td><strong>U3</strong></td><td>오류 표시 통일(F8)과 <code>ProtectedError</code> 재시도.</td><td>G-RULE, G-WEB, G-ART, G-SPEC. 알람 0번·1번 표, 편집창 안 통신 실패, SSR 503 문서</td></tr>
               <tr id="u4"><td><strong>U4</strong></td><td>레이어와 작업 등록(F9). 파일 이동과 <code>scope.json</code>·프로필 경로·sha를 한 커밋으로 바꾼다. 동작 변경은 없다.</td><td>G-RULE, G-WEB, G-COL, G-MAN, G-ART, G-SPEC. <code>lib → features</code> 0, 모든 작업이 BFF 표와 등록 표에 한 번씩</td></tr>
@@ -478,7 +480,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>P1 · U4</td><td><code>access</code>를 빠뜨리거나 잘못 적으면 보호 작업이 공개로 전달된다.</td><td>세 값의 유니온으로 타입을 고정하고 BFF는 <code>'public'</code>만 인증 없이 보낸다. Web 작업 16개의 판정 표를 현행과 시험으로 비교한다.</td></tr>
               <tr><td>P1 · U5</td><td>요청이 취소된 경우와 시간 초과를 섞으면 신원 전환 중 거짓 504 알람이 뜬다.</td><td>오류 이름이 <code>TimeoutError</code>일 때만 504다.</td></tr>
               <tr><td>P1 · U6</td><td>필터 값으로 <code>key</code>를 바로 만들면 검색 직후 초점과 입력 중인 한글 초안이 사라진다.</td><td>스스로 적용한 값은 제외한다.</td></tr>
-              <tr><td>P1 · U1–U8</td><td><code>/dashboard/tasks</code>는 예산까지 약 10KB, <code>/component</code>는 약 6KB만 남았다.</td><td>유닛마다 라우트 예산을 확인한다. 한도를 올리지 않는다.</td></tr>
+              <tr><td>P1 · U1–U8</td><td><code>/dashboard/tasks</code>는 예산까지 약 10KB, <code>/component</code>는 약 5KB만 남았다.</td><td>유닛마다 라우트 예산을 확인한다. 한도를 올리지 않는다.</td></tr>
               <tr><td>P2 · U1</td><td>이름을 바꾸거나 옮긴 시험은 <code>check_manual_api.py</code>의 필수 목록과 어긋난다.</td><td>목록·그 단위 시험·workflow를 함께 바꾼다.</td></tr>
               <tr><td>P2 · U4–U8</td><td>새 파일 이름에 <code>sdk</code>·<code>gen</code>·<code>generated</code> 조각이 있으면 G-MAN이 폐기물로 본다.</td><td>쓰지 않는다.</td></tr>
               <tr><td>P2 · U7</td><td>시험을 옮기면 Core 커버리지가 내려간다.</td><td>같은 커밋에서 공용 UI 커버리지를 별도로 차단한다.</td></tr>
@@ -516,6 +518,27 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td><code>OD-3</code></td><td>비밀번호 변경·재설정 실패 문구</td><td><strong>채택:</strong> F8 원칙에 따라 서버 문구 그대로 사용(“현재 비밀번호가 올바르지 않습니다”, “비밀번호 재설정 링크가 올바르지 않거나 만료되었습니다”, 429는 대기 시간 덧붙임).</td></tr>
               <tr><td><code>OD-4</code></td><td>U2의 라이브 반영 시점</td><td><strong>채택:</strong> U10 완료 후 별도 승인 아래 24시간 쓰기 중지·원장 0 확인 뒤 단일 반영.</td></tr>
               <tr><td><code>F6+</code></td><td>호스트 규칙 추가 허용 2종</td><td><strong>채택:</strong> F9 단일 작업 상수의 리터럴 메타 필드 허용 + F10 폼 컨텍스트 분리용 <code>tanstack_start_form_context_files</code> 프로필 키를 U1에서 RC-08 완화와 함께 반영.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="u1-evidence">
+        <h2><span class="sec-num">13</span> U1 결과 (2026-12-25)</h2>
+        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 운영 서비스·DB·포트에는 접속하지 않았고 확인 전후의 수신 소켓이 같다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">항목</th><th class="col-l">바뀐 것</th><th>확인</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>호스트 허용 3종</td><td><code>hwi-rule-gate</code>의 <code>RC-08</code>·작업 상수·폼 문맥 키와 전용 회귀 시험. 저장소 밖에 있어 이 커밋에는 들어 있지 않으며, 아래 항목보다 먼저 반영한다.</td><td>G-HOST: unittest 299, 픽스처, Node 393 통과. 허용 밖의 별칭·값·위치는 계속 실패한다.</td></tr>
+              <tr><td>import 확장자</td><td>세 패키지의 상대 import에 확장자를 적고 Biome <code>useImportExtensions</code>를 오류로 켰다. 프레임워크가 만드는 <code>routeTree.gen.ts</code>만 제외한다.</td><td>세 패키지 각각에서 확장자 하나를 지우면 Biome이 실패한다.</td></tr>
+              <tr><td><code>srvx</code> 제거</td><td>진입점·빌드 모드·직접 의존성·비교 시험을 지웠다. <code>build:prod</code>는 Nitro 산출물 하나만 만든다.</td><td>두 앱 운영 빌드와 Compiler 검사 통과(Core 8개·Showcase 9개 뷰)</td></tr>
+              <tr><td>G-ART</td><td><a href="#proof-tools">8절</a>의 원인을 고치고 모드 <code>a11y</code>와 CI 작업 <code>artifact</code>를 추가했다.</td><td>운영 서비스가 켜진 채 8개 모드 통과. CSP 위반 0, 남은 계정·세션 0</td></tr>
+              <tr><td>예산</td><td>커버리지 하한, WCAG 2.2 A·AA 자동 규칙, 화면별 JS 200,000바이트를 CI에서 막는다.</td><td>측정값은 <a href="#budgets">8절 예산 표</a>. Core 337·Showcase 105 시험 통과</td></tr>
+              <tr><td>Showcase 접근성</td><td>카드 링크의 이름을 제목으로 맞추고, 내용이 넘친 표·PDF 영역을 키보드로 스크롤할 수 있게 했다.</td><td>Showcase 9개 화면의 라이트·다크, 320·1280px 조합 36개에서 자동 위반 0. 네이티브 Chrome 확인은 U10 <code>FRONT-PROVE</code>에서 한다.</td></tr>
+              <tr><td>호스팅 CI</td><td><code>frontend-web</code>의 새 <code>artifact</code> 작업과 커버리지·예산 단계, <code>backend</code>의 역할 준비 스크립트</td><td>대기 (푸시 후 확인)</td></tr>
             </tbody>
           </table>
         </div>

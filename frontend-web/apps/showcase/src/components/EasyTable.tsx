@@ -1,12 +1,13 @@
 /**
  * 파일명: src/components/EasyTable.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: 열 정의와 고유 행 식별자를 사용하는 데이터 표
  */
 
 import { surfaceClassName } from '@myweb/ui/surfaceClassName';
 import type { JSX, ReactNode } from 'react';
+import { useScrollTabStop } from '../lib/useScrollTabStop.ts';
 
 /** 표 열 계약 */
 interface TableColumn<Row, ColumnKey extends string = string> {
@@ -51,6 +52,7 @@ const EasyTable = <Row extends { id: string }, ColumnKey extends string = string
   /* 3. UI·폼 ====================================================================================================================== */
 
   /* 4. 커스텀 훅 ================================================================================================================== */
+  const { attachPanel, tabIndex } = useScrollTabStop();
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -58,7 +60,12 @@ const EasyTable = <Row extends { id: string }, ColumnKey extends string = string
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <div className={`min-w-0 overflow-x-auto ${surfaceClassName}`}>
+    <section
+      aria-label={`${caption} 표`}
+      tabIndex={tabIndex}
+      ref={attachPanel}
+      className={`min-w-0 overflow-x-auto ${surfaceClassName}`}
+    >
       <table className="w-full min-w-[25rem] border-collapse text-left text-sm">
         <caption className="border-b border-line bg-surface px-4 py-3 text-left text-sm font-semibold text-content">
           {caption}
@@ -94,7 +101,7 @@ const EasyTable = <Row extends { id: string }, ColumnKey extends string = string
           )}
         </tbody>
       </table>
-    </div>
+    </section>
   );
 };
 

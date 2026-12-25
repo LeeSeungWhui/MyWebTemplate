@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/portfolio/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: 포트폴리오 Showcase 화면
  */
 
@@ -39,16 +39,14 @@ const PortfolioView = (): JSX.Element => {
     >
       <ul className="grid gap-3 tablet:grid-cols-3">
         {showcaseFixtureObj.portfolioProjectList.map((project) => (
-          <li key={project.title} className={`min-w-0 ${surfaceClassName}`}>
-            <Link
-              to={project.to}
-              aria-label={project.title}
-              className="block h-full space-y-2 rounded-lg p-5 hover:text-accent"
-            >
-              <p className="text-sm font-semibold text-accent">{project.subtitle}</p>
-              <h2 className="text-heading font-semibold">{project.title}</h2>
-              <p className="text-muted wrap-break-word break-keep">{project.description}</p>
-            </Link>
+          <li key={project.title} className={`relative min-w-0 space-y-2 p-5 hover:text-accent ${surfaceClassName}`}>
+            <p className="text-sm font-semibold text-accent">{project.subtitle}</p>
+            <h2 className="text-heading font-semibold">
+              <Link to={project.to} className="after:absolute after:inset-0 after:rounded-lg">
+                {project.title}
+              </Link>
+            </h2>
+            <p className="text-muted wrap-break-word break-keep">{project.description}</p>
           </li>
         ))}
       </ul>

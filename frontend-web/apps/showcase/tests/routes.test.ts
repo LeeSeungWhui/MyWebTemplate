@@ -86,8 +86,9 @@ test('home separates the five numbered samples from its reference destinations',
     Array.from(main.matchAll(/<span\b[^>]*aria-hidden="true"[^>]*>(0[1-5])<\/span>/g), ([, number]) => number),
   ).toEqual(['01', '02', '03', '04', '05']);
   expect(main).toMatch(/href="\/sample"[^>]*>전체 보기 →<\/a>/);
-  expect(main).toContain('>컴포넌트 카탈로그</span>');
-  expect(main).toContain('>포트폴리오 사례</span>');
+  // The visible link text is its whole accessible name; the description stays outside the link.
+  expect(main).toMatch(/<a\b[^>]*href="\/component"[^>]*>컴포넌트 카탈로그<\/a>/);
+  expect(main).toMatch(/<a\b[^>]*href="\/portfolio"[^>]*>포트폴리오 사례<\/a>/);
 });
 
 test('portfolio case links open their samples separately from the proposal preview', async () => {

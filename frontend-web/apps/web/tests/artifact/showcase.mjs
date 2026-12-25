@@ -20,7 +20,7 @@ import { webOrigin } from './tls.mjs';
 
 const showcaseOrigin = project.local.showcase;
 const artifact = new URL('../../../showcase/dist/prod/nitro/server/index.mjs', import.meta.url);
-const routes = [
+const showcaseRoutes = [
   ['/', `${project.name} Showcase`],
   ['/sample', '업무 화면 샘플'],
   ['/sample/dashboard', '업무 대시보드'],
@@ -139,7 +139,7 @@ async function browserJourney(browser, account) {
       await page.waitForURL(`${showcaseOrigin}/`);
     }
     let dashboardChart;
-    for (const [path, title] of routes) {
+    for (const [path, title] of showcaseRoutes) {
       await inspectDocument(page, await page.goto(showcaseOrigin + path), title, nonces);
       if (path === '/') {
         const main = page.getByRole('main');
@@ -232,10 +232,13 @@ async function browserJourney(browser, account) {
       check(coreSignedOut === 401, 'Core protected API blocked after logout');
     }
     const csp = cspStats(journal, showcaseOrigin);
-    check(csp.paths.length === routes.length && csp.violations === 0, `Showcase CSP journal ${JSON.stringify(csp)}`);
+    check(
+      csp.paths.length === showcaseRoutes.length && csp.violations === 0,
+      `Showcase CSP journal ${JSON.stringify(csp)}`,
+    );
     return {
-      routes: routes.length,
-      directAndReload: routes.length * 2,
+      routes: showcaseRoutes.length,
+      directAndReload: showcaseRoutes.length * 2,
       uniqueNonces: nonces.size,
       requests: requests.length,
       responses: responses.length,
@@ -794,4 +797,4 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   console.log(JSON.stringify({ startedAt, ...outcome, finishedAt: new Date().toISOString() }, null, 2));
 }
 
-export { verifyShowcasePair };
+export { showcaseRoutes, verifyShowcasePair, withShowcase };

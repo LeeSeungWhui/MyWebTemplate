@@ -671,4 +671,4 @@ async function verifyDashboard(tls, browser, accounts, { setSessionMode, setDash
   }
 }
 
-export { verifyDashboard };
+export { browserContext, verifyDashboard };

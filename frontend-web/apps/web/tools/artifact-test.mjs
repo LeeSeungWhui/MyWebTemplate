@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { verifyAccessibility } from '../tests/artifact/a11y.mjs';
 import { verifyAssets, verifyDrain, webListeners } from '../tests/artifact/adapters.mjs';
 import { observeBrowserCsp } from '../tests/artifact/csp.mjs';
 import { verifyDashboard } from '../tests/artifact/dashboard.mjs';
@@ -46,6 +47,7 @@ const knownModes = [
   'adapters',
   'login-list-filter-logout',
   'dashboard',
+  'a11y',
   'showcase',
 ];
 // pnpm forwards its own `--` separator as an argument.
@@ -55,6 +57,7 @@ const evidenceUnit = selected.includes('dashboard') ? 'fe-web-dashboard-002' : '
 const evidence = process.env.MYWEB_ARTIFACT_EVIDENCE_DIR ?? join(repo, 'output/go-check', evidenceUnit);
 const needsBackend = selected.some((mode) => mode !== 'headers');
 const needsBrowser = selected.some((mode) => mode !== 'trust' && mode !== 'adapters');
+const observesCsp = selected.some((mode) => !['trust', 'adapters', 'a11y'].includes(mode));
 const ownedChildren = new Set();
 const fixtureAccounts = [];
 
@@ -343,7 +346,7 @@ try {
     });
     report.browserVersion = browser.version();
   }
-  const observedBrowser = browser ? observeBrowserCsp(browser) : undefined;
+  const observedBrowser = observesCsp ? observeBrowserCsp(browser) : undefined;
   const smoke = {
     showcase: (_artifact, accounts) => verifyShowcasePair(observedBrowser, accounts[0]),
     headers: () => verifyHeaders(tls, observedBrowser),
@@ -373,6 +376,8 @@ try {
         account: accounts[1],
         setSessionMode,
       }),
+    // axe runs outside the CSP journal: its injected script is not part of the product.
+    a11y: (_artifact, accounts) => verifyAccessibility(tls, browser, accounts[0]),
     ime: (_artifact, accounts) => verifyLoginFlow(observedBrowser, accounts[0], true),
     'login-list-filter-logout': (_artifact, accounts) => verifyLoginFlow(observedBrowser, accounts[0]),
     adapters: async (artifact, accounts) => ({

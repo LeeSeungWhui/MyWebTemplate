@@ -184,7 +184,7 @@ jobs:
       - name: Exercise the artifacts over TLS with real sessions, PostgreSQL and Chrome
         run: |
           source ./env.sh >/dev/null
-          pnpm -C frontend-web --filter @myweb/web run artifact:test -- headers isolation trust dashboard ime adapters showcase
+          pnpm -C frontend-web --filter @myweb/web run artifact:test -- headers isolation trust dashboard ime adapters a11y showcase
 
   test:
     runs-on: ubuntu-latest
@@ -227,7 +227,7 @@ jobs:
           (cd frontend-web/apps/web && pnpm exec biome check . ../../project.ts ../../tools/*.mjs --error-on-warnings)
           "${core[@]}" exec eslint src tests --max-warnings 0
           "${core[@]}" exec tsgo --noEmit
-          "${core[@]}" exec vitest run
+          "${core[@]}" exec vitest run --coverage
 
       - name: Showcase quality and unit tests
         run: |
@@ -236,7 +236,7 @@ jobs:
           "${showcase[@]}" exec biome check . --error-on-warnings
           "${showcase[@]}" exec eslint src tests --max-warnings 0
           "${showcase[@]}" exec tsgo --noEmit
-          "${showcase[@]}" exec vitest run
+          "${showcase[@]}" exec vitest run --coverage
 
       - name: Core production build and isolated SSR (Showcase ON and consumer OFF)
         run: |
@@ -252,6 +252,7 @@ jobs:
           "${core[@]}" run compiler:check
           cp -a frontend-web/apps/web/dist/prod/nitro "$dir/nitro-on"
           "${check[@]}" css "$dir/nitro-on" --app web
+          "${check[@]}" budget "$dir/nitro-on" --app web
           "${check[@]}" ssr "$dir/nitro-on" --app web --showcase-url "$url"
 
           mkdir "$dir/off"
@@ -282,6 +283,7 @@ jobs:
           trap 'rm -rf -- "$dir"' EXIT
           cp -a frontend-web/apps/showcase/dist/prod/nitro "$dir/nitro"
           python3 -B scripts/cli/check_ui_artifact.py css "$dir/nitro" --app showcase
+          python3 -B scripts/cli/check_ui_artifact.py budget "$dir/nitro" --app showcase
           python3 -B scripts/cli/check_ui_artifact.py ssr "$dir/nitro" \
             --app showcase --showcase-url "$url"
 

@@ -1,12 +1,13 @@
 /**
  * 파일명: src/features/catalog/CodeBlock.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: 실행 예제와 동일한 TSX 소스 및 클립보드 복사
  */
 
 import { Icon } from '@myweb/ui/Icon';
-import { type JSX, useEffect, useRef, useState } from 'react';
+import { type JSX, useState } from 'react';
+import { useScrollTabStop } from '../../lib/useScrollTabStop.ts';
 
 /** 구현 코드 블록 계약 */
 interface CodeBlockProps {
@@ -30,10 +31,9 @@ const CodeBlock = ({ source, title }: CodeBlockProps): JSX.Element => {
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [copyStatus, setCopyStatus] = useState('');
-  const [isScrollable, setIsScrollable] = useState(false);
-  const codePanelRef = useRef<HTMLPreElement>(null);
 
   /* 4. 커스텀 훅 ================================================================================================================== */
+  const { attachPanel, tabIndex } = useScrollTabStop();
 
   /* 5. 함수 ======================================================================================================================= */
   /**
@@ -51,17 +51,6 @@ const CodeBlock = ({ source, title }: CodeBlockProps): JSX.Element => {
   };
 
   /* 6. useEffect ================================================================================================================== */
-  /** @description 코드나 표시 영역 크기가 달라질 때 스크롤이 필요한 원문만 탭 순서에 포함 */
-  useEffect(() => {
-    const codePanel = codePanelRef.current;
-    if (!codePanel) return;
-    const observer = new ResizeObserver(() => {
-      setIsScrollable(codePanel.scrollWidth > codePanel.clientWidth || codePanel.scrollHeight > codePanel.clientHeight);
-    });
-    observer.observe(codePanel);
-    if (codePanel.firstElementChild) observer.observe(codePanel.firstElementChild);
-    return () => observer.disconnect();
-  }, []);
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
@@ -84,8 +73,8 @@ const CodeBlock = ({ source, title }: CodeBlockProps): JSX.Element => {
         </div>
       </figcaption>
       <pre
-        tabIndex={isScrollable ? 0 : undefined}
-        ref={codePanelRef}
+        tabIndex={tabIndex}
+        ref={attachPanel}
         title={`${title} 구현 코드`}
         className="max-h-[30rem] overflow-auto bg-surface p-4 font-mono text-xs leading-relaxed text-content focus-visible:-outline-offset-[0.1875rem]"
       >
