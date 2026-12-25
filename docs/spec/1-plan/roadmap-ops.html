@@ -105,14 +105,14 @@
               </tr>
               <tr>
                 <td><strong>V2-032</strong></td>
-                <td><strong>U1 게이트 도구 완료 · U2 이후 미착수</strong>. 2026-12-24 감사 기준으로 백엔드 설계·스키마·스타일 전면 정상화 계약 D1–D13과 U0–U11 단계 로드맵을 동결했고, U1에서 컬럼 검사기 2.1.0(<code>RELEASE</code> <code>60ae1800…5f6c</code>)과 호스트 FastAPI 경로 깊이 검출 제거를 반영했다. 제품 코드·스키마·공개 API는 <code>f3275a6</code> 그대로다.</td>
-                <td>U0–U10은 각 유닛 완료 시 CI green 유지, U11 라이브 컷오버·squash는 <strong>별도 승인</strong> 필요. 전체 QA·제품 구현은 U2 이후. <a href="./v2-032.html">V2-032 계약</a></td>
+                <td><strong>U2 구현·격리 PG17 검증 완료(호스팅 CI 대기) · U3 이후 미착수</strong>. 2026-12-24 감사 기준으로 백엔드 설계·스키마·스타일 전면 정상화 계약 D1–D13과 U0–U11 단계 로드맵을 동결했고, U1에서 컬럼 검사기 2.1.0(<code>RELEASE</code> <code>60ae1800…5f6c</code>)과 호스트 FastAPI 경로 깊이 검출 제거를, U2에서 공개 API 40→18·Sample/Transaction API·데모 테이블 5개 제거와 <code>0004_drop_demo_tables</code>를 반영했다. 제품 업무 스키마(<code>T_DATA</code>)와 Web/App 화면 코드는 유지한다.</td>
+                <td>U0–U10은 각 유닛 완료 시 CI green 유지, U11 라이브 컷오버·squash는 <strong>별도 승인</strong> 필요. 나머지 제품 구현은 U3 이후, 전체 QA는 U10. <a href="./v2-032.html">V2-032 계약</a></td>
               </tr>
             </tbody>
           </table>
         </div>
         <div class="callout warn">
-          <strong>문서 드리프트 정정:</strong> 구 로드맵의 “V2-001~024 최종 실DB·브라우저 전체 QA까지 대기” 서술은 사실이 아니다. 001~015는 이미 전체 QA PASS(016은 기기 BLOCKED), 017~023은 실험 결과·미채택·미개시이며, 024~028만 전체 QA NOT_RUN이다. V2-029는 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED(도구 한계), V2-030은 전체 QA PASS, V2-031은 독립 사본 전용 전체 QA 6/7 PASS · ASSET-PROVE-04 PARTIAL(도구 한계, 원본 제품 무수정), V2-032는 <strong>U1 게이트 도구 완료 · U2 이후 미착수</strong>다.
+                  <strong>문서 드리프트 정정:</strong> 구 로드맵의 “V2-001~024 최종 실DB·브라우저 전체 QA까지 대기” 서술은 사실이 아니다. 001~015는 이미 전체 QA PASS(016은 기기 BLOCKED), 017~023은 실험 결과·미채택·미개시이며, 024~028만 전체 QA NOT_RUN이다. V2-029는 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED(도구 한계), V2-030은 전체 QA PASS, V2-031은 독립 사본 전용 전체 QA 6/7 PASS · ASSET-PROVE-04 PARTIAL(도구 한계, 원본 제품 무수정), V2-032는 <strong>U2 구현·비-PG 검증 완료(G-DB/호스팅 CI 대기) · U3 이후 미착수</strong>다.
         </div>
       </section>
 
@@ -140,9 +140,9 @@
                 <td><strong>구현 완료, 구현 검증·리뷰 PASS</strong>(독립 사본; 원본 제품 무수정), <code>ASSET-PROVE-01/02/03/05/06/07</code> PASS, <code>ASSET-PROVE-04</code> PARTIAL, <strong>전체 QA 6/7 PASS · ASSET-PROVE-04 PARTIAL (2026-12-23, 독립 사본 전용; 도구 한계)</strong>(Phase A <code>d6dc2f5</code> PG17 4/4 → 동일 PG17 <code>cf37673</code> <code>0005_asset_note</code> 인플레이스 업그레이드 <code>alembic check</code> 0 drift → Phase B PG17 5/5 + 네이티브 <code>:0</code> Chrome 19장 + A→B 멱등 재생·409·500 롤백·을 격리 0; X11 xdotool 한글 IME preedit 조합 중 Enter 미실행, <code>assetsFlows.test.tsx</code>는 목록 검색 입력의 조합 중 Enter만 자동화·폼 가드는 공용 <code>appForm.test.tsx:228</code> 병행; <code>output/prove/20261223-v2-031/prove-report.md</code>). A/B 각각 빌드·테스트·룰게이트·컬럼 검사. <a href="./v2-031.html">전체 계약</a></td>
               </tr>
               <tr>
-                <td><strong>V2-032</strong> (U1 게이트 도구 완료)<br/>백엔드 전면 정상화</td>
-                <td>공개 작업 40 → 18, 단일 트랜잭션·오류·Origin 규칙, DB 명명 프리셋 100% 정합, Hwi 코드 스타일, <code>ty-baseline</code> 0, SQLite·데모 API 제거, <code>T_DATA</code> → <code>T_TASK</code> 전환. 제품 구현은 U2부터 순차 진행한다.</td>
-                <td><strong>U1 게이트 도구 완료(2026-12-25)</strong> · 제품 구현·전체 QA NOT_RUN(U10) · U0–U10은 각 유닛 CI green, U11 라이브 컷오버·migration squash는 별도 승인 필요. <a href="./v2-032.html">전체 계약</a></td>
+                <td><strong>V2-032</strong> (U2 완료)<br/>백엔드 전면 정상화</td>
+                <td>공개 작업 40 → 18, 단일 트랜잭션·오류·Origin 규칙, DB 명명 프리셋 100% 정합, Hwi 코드 스타일, <code>ty-baseline</code> 0, SQLite·데모 API 제거, <code>T_DATA</code> → <code>T_TASK</code> 전환. U2에서 공개 API 18개·데모 테이블 제거·<code>0004</code>를 반영했고, 나머지 제품 구현은 U3부터 순차 진행한다.</td>
+                <td><strong>U2 구현·격리 PG17 검증 완료(2026-12-25, 호스팅 CI 대기)</strong> · 전체 QA NOT_RUN(U10) · U0–U10은 각 유닛 CI green, U11 라이브 컷오버·migration squash는 별도 승인 필요. <a href="./v2-032.html">전체 계약</a></td>
               </tr>
             </tbody>
           </table>
@@ -186,7 +186,7 @@
             </thead>
             <tbody>
               <tr><td>환경</td><td>5개 유닛 모두 <code>APP_ENV=prod</code> 정확히 필요(<code>production</code> 금지). JSON env 값은 작은따옴표로 감싼다. 단일 공개 설정은 <code>frontend-web/project.json</code>.</td></tr>
-              <tr><td>nginx</td><td>SNI 불일치: Core/API <code>421</code>, Showcase/dev/catch-all <code>444</code>. Core <code>/dev</code>, <code>/dev/…</code>는 dev 호스트로 <code>308</code>. API vhost는 <code>/internal/bff-session</code>을 <code>404</code>로 차단. 본문 상한 <code>20m</code>(Core·API). JSON 본문 작업(공개 19 + 내부 4)은 앱 <code>readJsonObject</code>에서 1 MiB(<code>1,048,576</code>B) 제한(<code>413 HTTP_413</code>)을 적용한다. 앱 전역 본문 크기 미들웨어와 <code>TrustedHost</code>는 없다.</td></tr>
+              <tr><td>nginx</td><td>SNI 불일치: Core/API <code>421</code>, Showcase/dev/catch-all <code>444</code>. Core <code>/dev</code>, <code>/dev/…</code>는 dev 호스트로 <code>308</code>. API vhost는 <code>/internal/bff-session</code>을 <code>404</code>로 차단. 본문 상한 <code>20m</code>(Core·API). JSON 본문 작업(공개 10 + 내부 4)은 앱 <code>readJsonObject</code>에서 1 MiB(<code>1,048,576</code>B) 제한(<code>413 HTTP_413</code>)을 적용한다. 앱 전역 본문 크기 미들웨어와 <code>TrustedHost</code>는 없다.</td></tr>
               <tr><td>권한·비밀 분리</td><td>INI <code>0640 root:myweb</code>. Core/Showcase는 INI를 읽지 못한다. API/세션 INI는 <code>[DATABASE]</code>만 가지며 마이그레이터 자격을 절대 포함하지 않는다. DB 역할 <code>myweb_migrator</code>(DDL) / <code>myweb_app</code>(DML only, <code>alembic_version</code> 권한 0).</td></tr>
               <tr><td>배포 절차</td><td>백업+검증 → 역할/스키마 → env → 마이그레이터 1회 → TLS → 기동. 운영 파이썬 <code>uv sync --locked --no-dev</code>. 런타임 산출물 디렉터리 0755, 파일 0644. 구현 단계 배포 검사는 <code>render_deploy_qa.py --out</code>, <code>nginx -t</code>, <code>systemd-analyze verify</code>.</td></tr>
               <tr><td>컷오버 기록</td><td>2026-12-09 완료: 덤프 0600(56개 항목), <code>public</code> → <code>public_v1_archive</code> 이름 변경, PUBLIC 권한 회수, 새 <code>public</code>은 마이그레이터 소유, v1 소유 역할 <code>myweb_owner</code> NOLOGIN. 아카이브·DB는 <code>myweb_owner</code> 소유이며 두 역할 모두 <code>search_path = public</code> 고정.</td></tr>
@@ -195,7 +195,7 @@
           </table>
         </div>
         <div class="callout info">
-          <strong>노출 정책:</strong> 운영(<code>APP_ENV=prod</code>)에서는 <code>/docs</code>, <code>/redoc</code>, <code>/openapi.json</code>이 숨겨진다. 공개 샘플 API는 PROD에서 <code>MYWEB_ENABLE_SAMPLE_ROUTES=1</code>을 명시해야 읽기 전용 2개 경로만 마운트된다. <code>disable_transaction_routes</code>는 PROD에서도 강제되지 않으므로 운영 INI에서 <code>true</code>를 유지해야 한다.
+          <strong>노출 정책:</strong> 운영(<code>APP_ENV=prod</code>)에서는 <code>/docs</code>, <code>/redoc</code>, <code>/openapi.json</code>이 숨겨진다. 공개 API는 모든 모드에서 18개이며 샘플·트랜잭션 테스트 라우트가 없다.
         </div>
       </section>
 
@@ -228,7 +228,7 @@
             </thead>
             <tbody>
               <tr><td>운영 위험</td><td>Nitro는 RC(3.0.261103-rc)라 Vite/Nitro/Start 변경 시 후보 둘과 G1~G7을 재실행해야 한다. ADR 측정 시 Node 26.3.0이었으나 현재 고정은 26.15.0. 컷오버 후 빠른 롤백 수단이 없다. 실제 사용자 성능은 미측정(실험실만).</td></tr>
-              <tr><td>코드 관찰 (이번 범위 밖, 수정 안 함)</td><td>인증 버전 DB 조회 실패 시 503이 아니라 <code>401</code>이 될 수 있음. 첫 샘플 설정 업데이트가 부트스트랩과 충돌할 가능성. <code>disable_transaction_routes</code> PROD 강제 없음. BFF 공개 API fetch 타임아웃 없음. 재설정 완료·App 리프레시 레이트리밋 없음. <code>t_user_log</code>·오래된 재설정 토큰 정리 없음. 배포 문서의 <code>MYWEB_SESSION_HOST/PORT</code>는 코드가 읽지 않음. <code>t_data.user_id</code> 인덱스 없음. 물리 FK는 <code>t_password_reset_token</code> 한 곳뿐.</td></tr>
+              <tr><td>코드 관찰 (이번 범위 밖, 수정 안 함)</td><td>인증 버전 DB 조회 실패 시 503이 아니라 <code>401</code>이 될 수 있음. BFF 공개 API fetch 타임아웃 없음. 재설정 완료·App 리프레시 레이트리밋 없음. <code>t_user_log</code>·오래된 재설정 토큰 정리 없음. 배포 문서의 <code>MYWEB_SESSION_HOST/PORT</code>는 코드가 읽지 않음. <code>t_data.user_id</code> 인덱스 없음. 물리 FK는 <code>t_password_reset_token</code> 한 곳뿐.</td></tr>
               <tr><td>결함 주입 / 테스트 주의</td><td><code>/tmp</code>는 Node 분석기를 중단시키고 거짓 “consumer parser failed”를 만든다. <code>$HOME/.cache</code>를 사용. 승인·격리 DB 없이는 <code>MYWEB_TEST_DB_MUTATION_APPROVED=0</code>으로 실행.</td></tr>
             </tbody>
           </table>

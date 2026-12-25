@@ -84,11 +84,11 @@
 ├─ run.py · run.sh     로컬 실행 진입점
 ├─ router/             HTTP 경로 · 인증 · 입력 · 응답 봉투
 ├─ service/            업무 규칙 · 소유자 조건 · 트랜잭션
-├─ query/              이름 붙은 SQL (.sql 9개 · 쿼리 90개)
+├─ query/              이름 붙은 SQL (.sql 7개 · 쿼리 62개)
 ├─ lib/                공통 모듈 23개
 ├─ internal/           BFF 전용 세션 리스너 (별도 프로세스)
 ├─ db/                 metadata · 대상 DB 보호 · 테스트 초기화
-├─ alembic/versions/   스키마 변경 이력 (0001~0003)
+├─ alembic/versions/   스키마 변경 이력 (0001~0004)
 └─ tests/              계약 · 서비스 · PG17 통합 테스트</code></pre>
         <ol class="flow-steps">
           <li><strong><code>server.py</code></strong> 라우터 자동 탐색 →</li>
@@ -107,7 +107,7 @@
               <tr>
                 <td><code>router/</code></td>
                 <td>HTTP 경로·인증·공용 입력 검증·응답 봉투</td>
-                <td><code>service</code>, <code>lib</code> (예외: <code>SampleRouter</code>가 <code>AuthRouter</code> Origin 검사 공유)</td>
+                <td><code>service</code>, <code>lib</code></td>
                 <td>SQL 실행, 업무 판단</td>
               </tr>
               <tr>
@@ -144,12 +144,12 @@
           </table>
         </div>
         <div class="callout info">
-          <strong>V2-030 적용 완료:</strong> <code>router</code>가 <code>lib/JsonPayloadRoute.py</code>의 <code>readJsonObject</code>·<code>checkKeys</code>·<code>readText</code>/<code>readInteger</code>/<code>readNumber</code>/<code>readFlag</code>/<code>readTextList</code>/<code>readOptional</code>로 입력을 검사하고 <code>service → query</code>를 거친 명시적 dict를 공통 봉투로 반환한다. <code>backend/dto/</code>는 제거됐다(구현 검증·리뷰 PASS, 전체 QA PASS (2026-12-23)). 상세: <a href="../1-plan/v2-030.html">V2-030</a> · <a href="./decisions.html#dto-removal">DTO 제거 결정</a>.
+          <strong>V2-030 적용 완료:</strong> <code>router</code>가 <code>lib/JsonPayloadRoute.py</code>의 <code>readJsonObject</code>·<code>checkKeys</code>·<code>readText</code>/<code>readNumber</code>/<code>readFlag</code>/<code>readTextList</code>/<code>readOptional</code>로 입력을 검사하고 <code>service → query</code>를 거친 명시적 dict를 공통 봉투로 반환한다. <code>backend/dto/</code>는 제거됐다(구현 검증·리뷰 PASS, 전체 QA PASS (2026-12-23)). 상세: <a href="../1-plan/v2-030.html">V2-030</a> · <a href="./decisions.html#dto-removal">DTO 제거 결정</a>.
         </div>
         <ul>
           <li>세션·레이트리밋·멱등성처럼 상태를 다루는 <code>lib</code> 모듈도 이름 붙은 쿼리를 실행한다.</li>
           <li>대시보드 쓰기는 응답 검증과 직렬화가 끝난 뒤 커밋한다(<code>dashboardWriteScope</code>).</li>
-          <li>새 라우터는 <code>router/</code>에 두면 등록된다. 샘플·트랜잭션 라우터만 실행 모드에 따라 빠진다(<code>backend/server.py:280-304</code>).</li>
+          <li>새 라우터는 <code>router/</code>에 두면 등록된다. 실행 모드에 따라 빠지는 라우터는 없다.</li>
         </ul>
         <p class="muted">관련: <a href="./shared-backend.html#module-index">공통 함수 카탈로그</a> · <a href="./database.html#queries">DB / ERD · 명명 쿼리</a> · <a href="./security-session.html#bff-session">보안 · 세션 · BFF 세션</a> · <a href="./dev-guide.html#add-domain">비즈니스 도메인 추가 가이드</a> · <a href="../3-api-impl/index.html#wiring-rules">와이어링 규칙</a>.</p>
       </section>

@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 from configparser import ConfigParser
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -355,13 +356,13 @@ def testOperationalSecurityHeadersOnHealthz():
     assertDefaultSecurityHeaders(response)
 
 
-def testOperationalSecurityHeadersOnValidationError():
+def testOperationalSecurityHeadersOnValidationError(monkeypatch):
+    from lib.Auth import getCurrentUser
     from server import app
 
-    testPath = "/api/v1/sample/tasks"
-
+    monkeypatch.setitem(app.dependency_overrides, getCurrentUser, lambda: SimpleNamespace(username="fixture"))
     with TestClient(app) as client:
-        response = client.get(f"{testPath}?page=oops")
+        response = client.get("/api/v1/dashboard?page=oops")
 
     assert response.status_code == 422
     assert response.headers.get("Cache-Control") == "no-store"

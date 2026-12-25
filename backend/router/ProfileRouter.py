@@ -1,7 +1,7 @@
 """
 파일명: backend/router/ProfileRouter.py
 작성자: LSH
-갱신일: 2026-12-22
+갱신일: 2026-12-25
 설명: /api/v1/profile/me 조회/수정 API 라우터
 """
 
@@ -20,7 +20,6 @@ class ProfilePayloadRoute(JsonPayloadRoute):
 
 
 router = APIRouter(prefix="/api/v1/profile", tags=["profile"], route_class=ProfilePayloadRoute)
-meRouter = APIRouter(prefix="/me", tags=["profile"], route_class=ProfilePayloadRoute)
 
 
 def handleProfileError(exc: Exception) -> JSONResponse:
@@ -53,8 +52,7 @@ async def getMyProfile(response: Response, user=Depends(getCurrentUser)):
         return handleProfileError(exc)
 
 
-@meRouter.post("/update", responses=apiResponses(400, 401, 404, 413, 422, 503),
-               operation_id="updateMyProfile_api_v1_profile_me_update_post")
+@router.post("/me/update", responses=apiResponses(400, 401, 404, 413, 422, 503))
 async def updateMyProfile(request: Request, response: Response, user=Depends(getCurrentUser)):
     """
     설명: 인증 사용자 프로필 수정
@@ -77,6 +75,3 @@ async def updateMyProfile(request: Request, response: Response, user=Depends(get
         return successResponse(result=result, message="updated")
     except Exception as exc:
         return handleProfileError(exc)
-
-
-router.include_router(meRouter)

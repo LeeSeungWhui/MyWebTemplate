@@ -17,7 +17,6 @@
           <h1>공개 랜딩 · Showcase 앱 기획</h1>
           <p class="page-sub">
             연결 문서:
-            <a href="../3-api-impl/sample.html">3. Sample API구현설계</a> ·
             <a href="../2-tech/security-session.html">2. 보안·세션</a> ·
             <a href="../4-screen/scr-01-landing.html#scr-01">4. 랜딩 화면설계</a> ·
             <a href="../4-screen/scr-06-showcase.html#scr-09">4. Showcase 화면설계</a> ·
@@ -79,7 +78,7 @@
               </tr>
               <tr>
                 <td>백엔드·세션·PII 완전 차단</td>
-                <td>Showcase 런타임에는 Backend Origin, 세션 키, DB 자격을 넣지 않는다. <code>src/lib/api</code>, <code>routes/api</code>, <code>createServerFn</code>, <code>fetch(</code> 호출이 0건이며, 공개 샘플 API(<code>/api/v1/sample/*</code>)는 운영(PROD) 쓰기와 PII 노출을 차단한다.</td>
+                <td>Showcase 런타임에는 Backend Origin, 세션 키, DB 자격을 넣지 않는다. <code>src/lib/api</code>, <code>routes/api</code>, <code>createServerFn</code>, <code>fetch(</code> 호출이 0건이며 백엔드/API 호출이 없다.</td>
                 <td>Core 단독 OFF 빌드(<code>VITE_SHOWCASE_URL=''</code>)에서 Showcase 전용 자산·퇴출 패키지(<code>valtio</code>)가 Core 번들·SBOM에 섞이면 아티팩트 검사 실패. Showcase 증명은 Core 요청에 SID가 실린 양성 대조 후 Showcase 요청에 쿠키 0건을 확인한다.</td>
               </tr>
               <tr>

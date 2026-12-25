@@ -18,7 +18,6 @@ from lib import Database as DB, Idempotency
 from lib.Auth import AuthConfig, getCurrentUser
 from lib.Config import effectiveListSize, getConfig
 from router import DashboardRouter
-from service import SampleService
 
 
 BASE = "/api/v1/dashboard"
@@ -82,10 +81,6 @@ class DashboardStore:
         return saved[1] if saved and saved[0] == binds["userId"] else None
 
     async def fetchAllQuery(self, query, binds=None):
-        if query == "sample.dashboardStatusSummary":
-            return [{"statCd": "ready", "count": 3, "amountSum": 7}]
-        if query in ("sample.dashboardMonthlyTrend", "sample.dashboardRecent"):
-            return []
         assert binds is not None
         self.binds[query] = binds
         rows = [row for owner, row in self.rows.values() if owner == binds["userId"]]
@@ -200,8 +195,7 @@ def assertEnvelope(response, status, code=None):
     return body.get("result")
 
 
-def testDashboardAndSampleAreDistinctAtRuntime(client, store, monkeypatch):
-    monkeypatch.setattr(SampleService, "ensureBootstrap", AsyncMock())
+def testDashboardServesOnlyOwnedRows(client, store):
     store.rows[1] = "A", {**ROW, "amt": Decimal("2.5"), "regDt": datetime(2026, 12, 16)}
     store.rows[2] = "B", {**ROW, "dataNo": 2, "amt": 100}
     detail = assertEnvelope(client.get(BASE + "/1"), 200)
@@ -212,9 +206,6 @@ def testDashboardAndSampleAreDistinctAtRuntime(client, store, monkeypatch):
     stats = assertEnvelope(client.get(BASE + "/stats"), 200)
     assert stats == {"totalCount": 1, "totalAmount": 2.5,
                      "statusSummaryList": [{"statCd": "ready", "count": 1, "amountSum": 2.5}]}
-    sample = assertEnvelope(client.get("/api/v1/sample/dashboard"), 200)
-    assert sample["statusSummaryList"][0] == {"status": "ready", "count": 3, "amountSum": 7}
-    assert all("statCd" not in row for row in sample["statusSummaryList"])
     assertEnvelope(client.get(BASE + "/2"), 404, "DASH_404_NOT_FOUND")
     assertEnvelope(client.post(BASE + "/2/update", json={"amt": 0}), 404, "DASH_404_NOT_FOUND")
     assertEnvelope(client.post(BASE + "/2/delete"), 404, "DASH_404_NOT_FOUND")

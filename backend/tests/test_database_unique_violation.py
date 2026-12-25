@@ -80,13 +80,8 @@ def testUniqueViolationTerminatesOnCycleWithoutDuplicate():
     assert not isUniqueViolationError(outer)
 
 
-def testAllApplicationConflictHandlersRecognizeWrappedLocalizedDriverError():
-    from router.TransactionRouter import isUniqueConstraintViolation
+def testSignupConflictHandlerRecognizesWrappedLocalizedDriverError():
     from service.AuthService import isDuplicateUserConstraintError
 
-    wrapped = IntegrityError(None, None, asyncpg.UniqueViolationError("고유 제약 조건 위반"))
-    for handler in (
-        isDuplicateUserConstraintError,
-        isUniqueConstraintViolation,
-    ):
-        assert handler(wrapped)
+    assert isDuplicateUserConstraintError(
+        IntegrityError(None, None, asyncpg.UniqueViolationError("고유 제약 조건 위반")))

@@ -57,7 +57,7 @@ test('keeps the raw allowed query and rejects unauthorized or ambiguous paths', 
   expect(rawTargetRejection('/@vite/client')).toBeUndefined();
   expect(rawTargetRejection('/@react-refresh')).toBeUndefined();
   expect(resolveBffTarget(`${origin}/api/bff/user%40host`, 'GET').status).toBe(400);
-  for (const action of ['login', 'logout', 'refresh']) {
+  for (const action of ['app/login', 'app/logout', 'app/refresh']) {
     expect(resolveBffTarget(`${origin}/api/bff/api/v1/auth/${action}`, 'POST').status).toBe(404);
   }
   const passwordChange = `${origin}/api/bff/api/v1/auth/password-change`;
@@ -75,21 +75,6 @@ test('keeps the raw allowed query and rejects unauthorized or ambiguous paths', 
     isProtected: true,
     bodyless: false,
   });
-  for (const path of [
-    'overview',
-    'dashboard',
-    'tasks',
-    'tasks/42',
-    'forms/meta',
-    'forms',
-    'admin/users',
-    'admin/users/demo',
-    'admin/settings',
-  ]) {
-    for (const method of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE']) {
-      expect(resolveBffTarget(`${origin}/api/bff/api/v1/sample/${path}`, method).status).toBe(404);
-    }
-  }
 });
 
 test.each([

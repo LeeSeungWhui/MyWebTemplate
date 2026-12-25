@@ -113,14 +113,14 @@
               </tr>
               <tr>
                 <td>HTTP 기본 문구</td>
-                <td><code>400</code> 요청이 올바르지 않습니다, <code>401</code> 인증이 필요합니다, <code>403</code> 접근 권한이 없습니다, <code>404</code> 요청한 리소스를 찾을 수 없습니다, <code>405</code> 허용되지 않은 요청 방식입니다, <code>409</code> 요청이 현재 상태와 충돌합니다, <code>410</code> 지원하지 않는 기능입니다, <code>413</code> 요청 본문이 너무 큽니다, <code>415</code> 지원하지 않는 요청 형식입니다, <code>422</code> 요청 형식이 올바르지 않습니다, <code>429</code> 요청이 너무 많습니다, <code>500</code> 서버 오류가 발생했습니다, <code>503</code> 서비스를 일시적으로 사용할 수 없습니다</td>
+                <td><code>400</code> 요청이 올바르지 않습니다, <code>401</code> 인증이 필요합니다, <code>403</code> 접근 권한이 없습니다, <code>404</code> 요청한 리소스를 찾을 수 없습니다, <code>405</code> 허용되지 않은 요청 방식입니다, <code>409</code> 요청이 현재 상태와 충돌합니다, <code>413</code> 요청 본문이 너무 큽니다, <code>415</code> 지원하지 않는 요청 형식입니다, <code>422</code> 요청 형식이 올바르지 않습니다, <code>429</code> 요청이 너무 많습니다, <code>500</code> 서버 오류가 발생했습니다, <code>503</code> 서비스를 일시적으로 사용할 수 없습니다</td>
                 <td>FastAPI 예외 핸들러와 <code>Response.py</code>가 같은 봉투를 사용한다. <code>X-Request-Id</code>는 모든 응답(500 포함)에 에코된다.</td>
               </tr>
             </tbody>
           </table>
         </div>
         <div class="callout info">
-          <strong>오류 집합은 <a href="../3-api-impl/index.html#error-sets">전체 API 목록의 공통 오류 범례</a>에 한 번만 정의</strong>한다. 각 엔드포인트 블록은 <code>G/A/V/D/J/O/R/I</code> 코드를 참조한다. 공개 40개(테스트 설정)는 <code>config.example.ini</code> 38, PROD 기본 24, PROD+<code>MYWEB_ENABLE_SAMPLE_ROUTES=1</code> 26으로 달라진다.
+          <strong>오류 집합은 <a href="../3-api-impl/index.html#error-sets">전체 API 목록의 공통 오류 범례</a>에 한 번만 정의</strong>한다. 각 엔드포인트 블록은 <code>G/A/V/D/J/O/R/I</code> 코드를 참조한다. 공개 18개 작업이 모든 모드(테스트 설정·<code>config.example.ini</code>·PROD)에서 동일하다.
         </div>
       </section>
 
@@ -135,7 +135,7 @@
             <tbody>
               <tr>
                 <td>TrustedHost / 본문 크기</td>
-                <td><strong>FastAPI 앱에는 앱 전역 본문 크기 미들웨어와 <code>TrustedHostMiddleware</code>가 없다.</strong> nginx가 SNI 불일치를 421(API/Core) 또는 444(Showcase/dev)로 거부하고 <code>client_max_body_size 20m</code>를 적용한다. JSON 본문 작업(공개 19 + 내부 4)은 앱 <code>readJsonObject</code>에서 1 MiB(<code>1,048,576</code>B) 제한(<code>413 HTTP_413</code>)을 적용한다.</td>
+                <td><strong>FastAPI 앱에는 앱 전역 본문 크기 미들웨어와 <code>TrustedHostMiddleware</code>가 없다.</strong> nginx가 SNI 불일치를 421(API/Core) 또는 444(Showcase/dev)로 거부하고 <code>client_max_body_size 20m</code>를 적용한다. JSON 본문 작업(공개 10 + 내부 4)은 앱 <code>readJsonObject</code>에서 1 MiB(<code>1,048,576</code>B) 제한(<code>413 HTTP_413</code>)을 적용한다.</td>
                 <td><code>backend/server.py:221-269</code>, nginx 설정</td>
               </tr>
               <tr>
@@ -173,11 +173,6 @@
                 <td>기동 시 DB 타깃·정책 검증 → 상태 키·IP geo → 풀/쿼리 로드·워처·인증·메일 설정. 종료 시 access log drain → IP lookup 종료 → 풀/워처 종료. DB 연결 실패는 로그 후 기동 지속(준비도는 503).</td>
                 <td><code>server.py:132-210</code></td>
               </tr>
-              <tr>
-                <td>CORS 문서/샘플</td>
-                <td>PROD는 샘플 라우터를 기본 비활성화하고 <code>MYWEB_ENABLE_SAMPLE_ROUTES=1</code>일 때 읽기 전용 2개만 연다. 트랜잭션 테스트 라우트는 <code>disable_transaction_routes</code>가 false면 PROD에서도 마운트될 수 있으므로 위험 항목으로 기록한다.</td>
-                <td><code>server.py:280-304</code></td>
-              </tr>
             </tbody>
           </table>
         </div>
@@ -193,7 +188,7 @@
           <li><strong>문자열:</strong> 컬럼명은 물리명을 1회 camelCase로 변환한다(<code>DATA_NM → dataNm</code>, <code>AMT → amt</code>). 화면 라벨은 한국어를 유지하고 자동 번역하지 않는다.</li>
           <li><strong>상태:</strong> 스칼라 <code>useState</code>, 중첩 편집 <code>useImmer</code>, SSR 격리 상태는 Zustand <code>createStore</code> + Provider. Valtio는 제거됐다.</li>
           <li><strong>규칙 프리셋(평문 경로):</strong> <code>/home/hwi/.omp/agent/skills/hwi-rule-gate/references/tanstack-start-rule-preset.md</code>, <code>/home/hwi/.omp/agent/skills/hwi-rule-gate/references/fastapi-backend-rule-preset.md</code>, <code>/home/hwi/.omp/agent/skills/hwi-rule-gate/references/db-naming-rule-preset.md</code>. Web·Backend만 대상이며 Expo App에 Web 프리셋을 적용하지 않는다.</li>
-          <li><strong>수동 OpenAPI:</strong> 공개 40개 작업을 네이티브 FastAPI 스펙으로 고정하고, SDK·OpenAPI 생성기·다중 API 래퍼·커스텀 레지스트리는 사용하지 않는다.</li>
+          <li><strong>수동 OpenAPI:</strong> 공개 18개 작업을 네이티브 FastAPI 스펙으로 고정하고, SDK·OpenAPI 생성기·다중 API 래퍼·커스텀 레지스트리는 사용하지 않는다.</li>
         </ul>
         <div class="callout warn">
           <strong>경계:</strong> <code>include_in_schema=False</code>는 접근 제어가 아니다. 새 내부/실험 라우트는 인증·권한·Origin·BFF 허용목록과 함께 설계해야 한다. 상세한 확장 절차는 <a href="./dev-guide.html">개발 가이드 · 게이트</a>.

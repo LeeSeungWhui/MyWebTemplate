@@ -187,7 +187,7 @@ def testLoginMalformedJsonReturns422():
             headers={"Content-Type": "application/json"},
         )
         assert response.status_code == 422
-        assert response.headers.get("WWW-Authenticate") == "Bearer"
+        assert "WWW-Authenticate" not in response.headers
         body = response.json()
         assert body["status"] is False
         assert body["code"] == "AUTH_422_INVALID_INPUT"
@@ -199,9 +199,7 @@ def testAuthJsonEndpointsRejectUnknownFields():
     with TestClient(app) as client:
         cases = [
             ("/api/v1/auth/signup", {"name": "Demo User", "email": f"extra-{uuid.uuid4().hex[:8]}@demo.demo", "password": "password123", "extra": "x"}),
-            ("/api/v1/auth/passwordResetRequest", {"email": "demo@demo.demo", "extra": "x"}),
             ("/api/v1/auth/password-reset/request", {"email": "demo@demo.demo", "extra": "x"}),
-            ("/api/v1/auth/passwordReset/request", {"email": "demo@demo.demo", "extra": "x"}),
             ("/api/v1/auth/password-reset/complete", {"token": "A" * 43, "newPassword": "password123", "extra": "x"}),
             ("/api/v1/auth/app/login", {"username": "demo@demo.demo", "password": "password123", "extra": "x"}),
             ("/api/v1/auth/app/refresh", {"refreshToken": "token", "extra": "x"}),
@@ -312,32 +310,6 @@ def testPasswordResetRequestAlwaysReturnsSuccessForValidEmail():
         missingBody = missingResponse.json()
         assert missingBody["status"] is True
         assert missingBody["result"]["accepted"] is True
-
-
-def testPasswordResetRequestSupportsFrontendCamelAlias():
-    from server import app
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/auth/passwordReset/request",
-            json={"email": "demo@demo.demo"},
-        )
-        assert response.status_code == 200
-        body = response.json()
-        assert body["status"] is True
-        assert body["result"]["accepted"] is True
-
-
-def testPasswordResetRequestSupportsSingleSegmentFrontendOperation():
-    from server import app
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/auth/passwordResetRequest",
-            json={"email": "demo@demo.demo"},
-        )
-        assert response.status_code == 200
-        body = response.json()
-        assert body["status"] is True
-        assert body["result"]["accepted"] is True
 
 
 def testPasswordResetCompletionInvalidatesSessionsAndPreventsReuse(monkeypatch):

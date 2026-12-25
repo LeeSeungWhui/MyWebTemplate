@@ -23,7 +23,8 @@ def testTxLogsIncludeRequestIdAndSqlCount(caplog):
         caplog.clear()
         requestId = "123e4567-e89b-42d3-a456-426614174000"
         response = client.post(
-            "/api/v1/transaction/test/single",
+            "/api/v1/profile/me/update",
+            json={"userNm": "Demo User"},
             headers={
                 "Authorization": f"Bearer {accessToken}",
                 "X-Request-Id": requestId,

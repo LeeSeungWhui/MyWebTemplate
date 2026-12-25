@@ -47,8 +47,8 @@
             <thead><tr><th class="col-s"># · 작업</th><th>API 클라이언트/백엔드 블록</th><th class="col-l">화면</th></tr></thead>
             <tbody>
               <tr><td><a href="../3-api-impl/app-client.html#op-app-signup">1 Registration.signup</a></td><td><a href="../3-api-impl/auth.html#ep-auth-signup">ep-auth-signup</a></td><td><a href="#scr-20">SCR-20</a></td></tr>
-              <tr><td><a href="../3-api-impl/app-client.html#op-app-reset-request">2 Registration.request</a></td><td><a href="../3-api-impl/auth.html#ep-auth-reset-request-hyphen">ep-auth-reset-request-hyphen</a></td><td><a href="#scr-21">SCR-21</a></td></tr>
-              <tr><td><a href="../3-api-impl/app-client.html#op-app-reset-complete">3 Registration.reset</a></td><td><a href="../3-api-impl/auth.html#ep-auth-reset-complete-hyphen">ep-auth-reset-complete-hyphen</a></td><td><a href="#scr-22">SCR-22</a></td></tr>
+              <tr><td><a href="../3-api-impl/app-client.html#op-app-reset-request">2 Registration.request</a></td><td><a href="../3-api-impl/auth.html#ep-auth-reset-request">ep-auth-reset-request</a></td><td><a href="#scr-21">SCR-21</a></td></tr>
+              <tr><td><a href="../3-api-impl/app-client.html#op-app-reset-complete">3 Registration.reset</a></td><td><a href="../3-api-impl/auth.html#ep-auth-reset-complete">ep-auth-reset-complete</a></td><td><a href="#scr-22">SCR-22</a></td></tr>
               <tr><td><a href="../3-api-impl/app-client.html#op-app-login">4 Session.login</a></td><td><a href="../3-api-impl/auth.html#ep-auth-app-login">ep-auth-app-login</a></td><td><a href="#scr-19">SCR-19</a></td></tr>
               <tr><td><a href="../3-api-impl/app-client.html#op-app-refresh">5 Session.rotate(private)</a></td><td><a href="../3-api-impl/auth.html#ep-auth-app-refresh">ep-auth-app-refresh</a></td><td><a href="#scr-28">SCR-28</a> + 보호 화면 SCR-23~26</td></tr>
               <tr><td><a href="../3-api-impl/app-client.html#op-app-validate">6 Session.validate</a></td><td><a href="../3-api-impl/auth.html#ep-auth-me">ep-auth-me</a></td><td><a href="#scr-28">SCR-28</a>, <a href="#scr-19">SCR-19</a> 직후</td></tr>
@@ -107,7 +107,7 @@
         <article class="info-box" id="scr-21">
           <h3>SCR-21 · 비밀번호 찾기 (<code>forgot</code>) — <a href="../4-screen/app.html#scr-21">4-screen</a></h3>
           <ul>
-            <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-reset-request">2 Registration.request</a> → <a href="../3-api-impl/auth.html#ep-auth-reset-request-hyphen">ep-auth-reset-request-hyphen</a>. 대응 Web SCR-04.</li>
+            <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-reset-request">2 Registration.request</a> → <a href="../3-api-impl/auth.html#ep-auth-reset-request">ep-auth-reset-request</a>. 대응 Web SCR-04.</li>
             <li><strong>필드/검증:</strong> 이메일 / <code>checkEmail</code>. 제출 버튼 <code>재설정 메일 요청</code>. 오류 문구는 SCR-19 이메일과 동일.</li>
             <li><strong>성공/상태:</strong> “가입된 주소라면 재설정 메일을 보냈습니다. 스팸함도 확인해 주세요.” 표시. 링크 <code>이미 메일을 받았어요</code>는 <code>open('reset')</code>로 <strong>SCR-22 비밀번호 재설정</strong>으로 이동한다(로그인 아님). <code>로그인으로 돌아가기</code> 링크도 유지. 계정 존재 여부 비노출.</li>
             <li><strong>포커스/오류:</strong> 첫 오류 Alert·포커스, 네트워크/429 Feedback. 메일 링크·토큰 저장 없음.</li>
@@ -117,7 +117,7 @@
         <article class="info-box" id="scr-22">
           <h3>SCR-22 · 비밀번호 재설정 (<code>reset</code>) — <a href="../4-screen/app.html#scr-22">4-screen</a></h3>
           <ul>
-            <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-reset-complete">3 Registration.reset</a> → <a href="../3-api-impl/auth.html#ep-auth-reset-complete-hyphen">ep-auth-reset-complete-hyphen</a>. 대응 Web SCR-05.</li>
+            <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-reset-complete">3 Registration.reset</a> → <a href="../3-api-impl/auth.html#ep-auth-reset-complete">ep-auth-reset-complete</a>. 대응 Web SCR-05.</li>
             <li><strong>필드/검증:</strong> <code>재설정 링크</code>(마스킹 입력·붙여넣기) / <code>checkResetLink</code>(Core origin + <code>/reset-password</code> + 토큰 정확히 1개, <code>#token=</code> 우선/<code>?token=</code> 폴백); <code>새 비밀번호</code> / <code>checkPassword</code>(8~256). 안내 “메일의 링크를 복사해 붙여넣으세요. 링크는 저장하지 않습니다.” 문구 “메일에 있는 올바른 재설정 링크 전체를 입력해 주세요.”</li>
             <li><strong>성공/오류:</strong> 성공 “비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.” + <code>로그인으로 돌아가기</code>. 400 <code>AUTH_400_RESET_INVALID_OR_EXPIRED</code> → “링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.” 429 대기 키는 <code>account:null</code>로 저장하지 않는다. 링크/토큰은 저장소·로그·라우트에 남기지 않는다(컴포넌트 상태에는 성공 전까지 유지하며 400 이후에도 남는다).</li>
             <li><strong>포커스/오류:</strong> 첫 실패 Alert 후 링크/비밀번호 입력으로 포커스. <code>새 링크 요청</code> 링크는 SCR-21로.</li>

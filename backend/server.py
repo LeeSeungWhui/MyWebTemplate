@@ -271,33 +271,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 # 라우터 로딩
 logger.info("router load start")
 
-# 설정값에 따라 레거시 demo/sample/transaction 라우터를 개별 비활성화할 수 있음
-try:
-    disableDemoRoutes = config.getboolean("SERVER", "disable_demo_routes", fallback=True)
-except ValueError:
-    disableDemoRoutes = True
-
-if runtimeMode == "PROD":
-    disableSampleRoutes = os.getenv("MYWEB_ENABLE_SAMPLE_ROUTES") != "1"
-else:
-    try:
-        disableSampleRoutes = config.getboolean("SERVER", "disable_sample_routes", fallback=disableDemoRoutes)
-    except ValueError:
-        disableSampleRoutes = True
-
-try:
-    disableTransactionRoutes = config.getboolean("SERVER", "disable_transaction_routes", fallback=disableDemoRoutes)
-except ValueError:
-    disableTransactionRoutes = disableDemoRoutes
-
 for _, moduleName, _ in pkgutil.iter_modules(router.__path__, router.__name__ + "."):
-
-    if moduleName.endswith(".SampleRouter") and (disableSampleRoutes or runtimeMode == "PROD"):
-        continue
-    if moduleName.endswith(".SampleReadOnlyRouter") and (disableSampleRoutes or runtimeMode != "PROD"):
-        continue
-    if disableTransactionRoutes and moduleName.endswith(".TransactionRouter"):
-        continue
     module = importlib.import_module(moduleName)
     if hasattr(module, "router"):
         app.include_router(module.router)
@@ -351,7 +325,6 @@ PUBLIC_STATUS_MESSAGES = {
     404: "요청한 리소스를 찾을 수 없습니다",
     405: "허용되지 않은 요청 방식입니다",
     409: "요청이 현재 상태와 충돌합니다",
-    410: "지원하지 않는 기능입니다",
     413: "요청 본문이 너무 큽니다",
     415: "지원하지 않는 요청 형식입니다",
     422: "요청 형식이 올바르지 않습니다",

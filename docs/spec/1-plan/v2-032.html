@@ -16,7 +16,7 @@
         <div>
           <h1>V2-032 · 백엔드 전면 정상화</h1>
           <p class="page-sub">
-            단위 U1 (게이트 도구) · 상태 <strong>U1 완료 · U2 이후 미착수 (2026-12-25)</strong> · 기준 HEAD <code>f3275a6</code><br/>
+            단위 U2 (공개 API 18개 · 0004) · 상태 <strong>U2 구현·비-PG 검증 완료 · G-DB/호스팅 CI 대기 (2026-12-25)</strong> · 기준 HEAD <code>8b2543d</code><br/>
             연결: <a href="../2-tech/decisions.html#v2-032">결정 D1–D13</a> ·
             <a href="../2-tech/database.html">DB/ERD 현행</a> ·
             <a href="../2-tech/shared-backend.html">공통 함수</a> ·
@@ -29,16 +29,16 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="draft">U1 완료</span>
+        <span class="status-badge" data-status="draft">U2 구현·비-PG 검증</span>
       </div>
 
       <section class="spec-section" id="goal">
         <h2><span class="sec-num">1</span> 목표 · 배경 · 범위</h2>
         <div class="callout info">
-          <strong>목표 (U1 게이트 도구 완료 · U2 이후 미착수):</strong> V2-032는 2026-12-24 감사에서 확인된 백엔드의 남은 구조·스키마·API·스타일 잔여물을 “무잔여(zero-remnant)”로 정상화하는 계약이다. 이 페이지는 U0 계약 동결과 U1 게이트 도구 반영을 기록한다. 제품 코드·테스트·스키마·공개 API는 U1까지 바꾸지 않았다. U2–U11 구현은 각 유닛의 승인·게이트·독립 리뷰를 통과한 뒤에만 반영한다.
+          <strong>목표 (U2 공개 API 18개 반영 · U3 이후 미착수):</strong> V2-032는 2026-12-24 감사에서 확인된 백엔드의 남은 구조·스키마·API·스타일 잔여물을 “무잔여(zero-remnant)”로 정상화하는 계약이다. 이 페이지는 U0 계약 동결, U1 게이트 도구, U2 공개 API 18개·<code>0004</code> 반영을 기록한다. U2는 공개 API·데모 테이블·플래그를 바꿨고, 나머지 제품 코드·스키마·스타일은 U3–U11에서 전환한다. U3–U11 구현은 각 유닛의 승인·게이트·독립 리뷰를 통과한 뒤에만 반영한다.
         </div>
         <div class="callout warn">
-          <strong>현행(HEAD <code>f3275a6</code>)과 목표의 구분:</strong> 현행은 공개 작업 40개, <code>T_DATA</code> 중심 업무 축(<code>dataNo</code>·<code>dataNm</code>·<code>dataDesc</code>·<code>statCd</code>·<code>amt</code>·<code>tagJson</code>·<code>regDt</code>), 데모 테이블·API·프로덕션 플래그, SQLite 지원, <code>ty-baseline.json</code>, 구 런타임 원장 스키마(<code>T_TOKEN</code>·<code>T_REQUEST_IDEMPOTENCY</code> 등)를 유지한다. 이 페이지의 Before → After 스키마·18개 경로·삭제 목록·오류 코드·파일명은 모두 <strong>V2-032 목표 계약</strong>이며 현행 구현 서술이 아니다.
+          <strong>U2 반영 현황과 목표의 구분:</strong> U2에서 공개 작업을 18개로 줄이고 Sample/Transaction API·데모 테이블 5개·프로덕션 플래그·<code>gunicorn</code>을 제거했으며 <code>0004_drop_demo_tables</code>를 반영했다. 아직 <code>T_DATA</code> 중심 업무 축(<code>dataNo</code>·<code>dataNm</code>·<code>dataDesc</code>·<code>statCd</code>·<code>amt</code>·<code>tagJson</code>·<code>regDt</code>), SQLite 지원, <code>ty-baseline.json</code>, 구 런타임 원장 스키마(<code>T_TOKEN</code>·<code>T_REQUEST_IDEMPOTENCY</code> 등)는 유지한다. 이 페이지의 Before → After 스키마·18개 경로·삭제 목록·오류 코드·파일명은 <strong>V2-032 목표 계약</strong>이며 U2 이후 전부 구현된 것은 아니다.
         </div>
         <div class="table-wrap">
           <table>
@@ -46,7 +46,7 @@
               <tr><th class="col-s">감사 항목</th><th class="col-l">현행 문제</th><th>V2-032 목표</th></tr>
             </thead>
             <tbody>
-              <tr><td>공개 API 수</td><td>공개 작업 40개(테스트 설정). 데모·실험·레거시·별칭이 제품 API 표면에 남아 있다.</td><td>공개 작업 <strong>18개</strong>. 별칭·410·기능 플래그 없음. 사설 BFF 세션 4경로와 리스너 헬스 2는 유지.</td></tr>
+              <tr><td>공개 API 수</td><td>감사 시점 공개 작업 40개(테스트 설정). U2에서 데모·실험·레거시·별칭을 제거했다.</td><td>공개 작업 <strong>18개</strong>(U2 완료). 별칭·410·기능 플래그 없음. 사설 BFF 세션 4경로와 리스너 헬스 2는 유지.</td></tr>
               <tr><td>트랜잭션·출력 검증</td><td>커밋과 응답 직렬화의 책임이 여러 곳에 흩어지고 <code>Savepoint</code>·DB 이름 인자·재시도·다중 DB 경로가 남아 있다.</td><td>서비스의 <code>@transaction()</code>만 트랜잭션을 열고, 커밋 전에 서비스 내부에서 엄격한 출력 검증을 마친다. 라우터는 커밋 후 JSON 원시값(primitive)으로 봉투를 만든다.</td></tr>
               <tr><td>오류·Origin·정책</td><td>업무 오류가 tuple·<code>RuntimeError</code>·<code>None</code>·수동 응답 블록으로 분산되고, Origin 검사가 <code>frontendHost</code>·localhost 별칭과 쿠키 레거시 허용을 포함한다.</td><td>단일 <code>ServiceError</code> 레지스트리·ko/en 카탈로그·응답 빌더. <code>lib/OriginPolicy.py</code> 하나가 엄격한 <code>[CORS] allow_origins</code>와 정규식만 소유한다.</td></tr>
               <tr><td>DB 명명 정합</td><td><code>T_DATA</code>·<code>DATA_NO</code>·<code>STATE_TP</code>·<code>SCOPE_TP</code>·<code>EXPIRES_AT_MS</code>처럼 <code>db-naming-rule-preset</code>의 접미사 어휘와 다른 이름이 남아 있다.</td><td><code>T_TASK</code>·<code>TASK_ID</code>·<code>TASK_ST</code>·<code>REQUEST_ST</code>·<code>EXPIRE_DT</code> 등 100% 정합. <code>UPDATE_DT</code>는 엔진 릴리스(U1) 후 적용.</td></tr>
@@ -359,7 +359,7 @@
       <section class="spec-section" id="roadmap">
         <h2><span class="sec-num">6</span> 단계 로드맵 U0–U11</h2>
         <div class="callout warn">
-          <strong>진행 상태:</strong> U0·U1 완료. U2–U11은 구현 착수 전이며, 제품 코드·스키마·공개 API는 U1까지 그대로다. 각 유닛은 spec 갱신 → 코드 → 게이트 → 독립 <code>reviewer</code> → 한국어 커밋 순서를 따른다. <strong>U0–U10은 각 유닛 완료 시점에 CI green을 유지</strong>하고, <strong>U11(라이브 컷오버·squash)은 별도 승인</strong>이 있어야 실행한다.
+          <strong>진행 상태:</strong> U0–U2 완료. U3–U11은 구현 착수 전이며, 제품 업무 스키마(<code>T_DATA</code> 등)와 Web/App 화면 코드는 유지한다. U2는 공개 API 18개·<code>0004</code>·비-PG 검증을 완료했고 G-DB/호스팅 CI는 메인 후속이다. 각 유닛은 spec 갱신 → 코드 → 게이트 → 독립 <code>reviewer</code> → 한국어 커밋 순서를 따른다. <strong>U0–U10은 각 유닛 완료 시점에 CI green을 유지</strong>하고, <strong>U11(라이브 컷오버·squash)은 별도 승인</strong>이 있어야 실행한다.
         </div>
         <h3 id="gate-aliases">게이트 별칭 · 공통 실행 규칙</h3>
         <p class="muted">모든 명령은 저장소 루트에서 <code>source ./env.sh &amp;&amp; export TMPDIR=$HOME/.cache</code> 후 실행한다. <code>RG=/home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py</code>.</p>
@@ -392,7 +392,7 @@
             <tbody>
               <tr><td><strong>U0</strong> (완료)</td><td>계약 동결 — 문서만. 이 페이지, <code>_shared/nav.js</code>, <code>index.html</code>, <code>roadmap-ops.html</code>, <code>2-tech/decisions.html</code>, <code>docs/hwi-work-profile.md</code>. 게이트: G-SPEC, G-RULE. CI green.</td></tr>
               <tr><td><strong>U1</strong> (완료)</td><td>게이트 도구 — 호스트 FastAPI 경로 깊이 검출 제거(D12)와 검사기 <strong>2.1.0</strong>(<code>RELEASE</code> <code>60ae1800…5f6c</code>, <code>exp.CurrentTimestamp</code> 서버 시계 쓰기 허용·authority 검증·버전/scope/profile sha 갱신). 실측: 자기시험 388/388, 제품 <code>--all</code> pass(39파일·0 findings), 호스트 unittest 298 OK·fixture 82 OK·node 389 pass, 저장소↔호스트 9/9 바이트 일치. 게이트: G-HOST, G-COL, G-RULE, G-SPEC. hosted CI는 푸시 후 확인(저장소·호스트 동시 전환).</td></tr>
-              <tr><td><strong>U2</strong></td><td>소비자 없는 API 삭제 + <code>0004_drop_demo_tables</code>: Sample/Transaction 라우터·서비스·SQL·테스트·플래그·<code>gunicorn</code> 제거, 레거시 410·별칭 제거, 라우터 파일당 단일 <code>APIRouter</code>. OpenAPI 공개·헬스 경로 수가 정확히 18인지 단언. 게이트: G-RULE, G-COL, G-MAN, G-LINT, G-BE0, G-DB, G-CLI, G-WEB, G-SPEC. CI green.</td></tr>
+              <tr><td><strong>U2</strong> (완료)</td><td>소비자 없는 API 삭제 + <code>0004_drop_demo_tables</code>: Sample/Transaction 라우터·서비스·SQL·테스트·플래그·<code>gunicorn</code> 제거, 레거시 410·별칭 제거, 라우터 파일당 단일 <code>APIRouter</code>. 실측: OpenAPI 18개(마운트=문서), DB-off 896 passed·97 skipped, 격리 PG17 <code>0003</code>→<code>0004</code> <code>alembic check</code> clean·11테이블·<strong>993 passed·0 skipped</strong>, G-RULE/G-COL/G-MAN/G-LINT/G-CLI/G-WEB/G-SPEC pass, 저장소↔호스트 9/9. hosted CI·<code>artifact:test</code>는 후속 확인. 게이트: G-RULE, G-COL, G-MAN, G-LINT, G-BE0, G-DB, G-CLI, G-WEB, G-SPEC.</td></tr>
               <tr><td><strong>U3</strong></td><td>단일 오류·Origin 규칙: <code>ServiceError</code> 레지스트리·ko/en 카탈로그·단일 응답 빌더, 레이트리밋 refund/keep, 인증 버전 DB 조회 실패 503, <code>lib/OriginPolicy.py</code>, Hop <code>verifyRequestHop</code>/<code>consumeHopNonce</code> 분리. 게이트: G-RULE, G-LINT, G-BE0, G-DB, G-WEB, G-ART, G-APP, G-SPEC. CI green.</td></tr>
               <tr><td><strong>U4</strong></td><td>단일 트랜잭션 규칙: 서비스 <code>@transaction()</code>·<code>runIdempotentWrite</code>(<code>accept()</code>는 신규·재생 결과 모두 트랜잭션 내부 실행), DB 이름 문자열·다중 DB·재시도·<code>timeoutMs</code>·<code>Savepoint</code>·<code>runInTransaction</code>·<code>transactionDefault</code>·<code>dashboardWriteScope</code>/<code>WriteScope</code>/<code>dashboardScope</code> 제거, <code>transactionScope</code>를 <code>Database.py</code>로 이동. 게이트: G-RULE, G-COL, G-LINT, G-BE0, G-DB, G-MAN, G-SPEC. CI green.</td></tr>
               <tr><td><strong>U5</strong></td><td><code>lib/</code>·<code>internal/</code> 재배치, SQLite 전면 제거, <code>ty</code> 기준선 0: <code>Database.py</code> 분할(<code>SqlLexer</code>·<code>SqlLog</code>·<code>QueryRegistry</code>·<code>QueryWatcher</code>), <code>lib/Auth.py</code>, <code>configureLogger()</code>, <code>BffSessionService.py</code>, <code>RefreshGraceStore.py</code>, <code>internal/BffSessionServer.py</code>, <code>aiosqlite</code>·SQLite 경로·<code>ty-baseline.json</code> 삭제. systemd·artifact 동기. 게이트: G-RULE, G-COL, G-LINT, G-BE0, G-DB, G-CLI, G-ART, G-SPEC(<code>systemd-analyze verify</code> 포함). CI green(5a/5b 분리 가능).</td></tr>

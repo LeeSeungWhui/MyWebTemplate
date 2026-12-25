@@ -53,8 +53,8 @@
               </tr>
               <tr>
                 <td>구 웹 직접 경로 폐기</td>
-                <td>공개 <code>POST /api/v1/auth/login</code>, <code>/api/v1/auth/refresh</code>, <code>/api/v1/auth/logout</code>은 영구 폐기해 항상 <code>410 AUTH_410_WEB_COOKIE_RETIRED</code>를 반환한다. 모바일 앱은 <code>/api/v1/auth/app/login|refresh|logout</code> 및 <code>GET /api/v1/auth/me</code> Bearer 경로로 분리한다.</td>
-                <td>구 경로 호출은 요청 본문을 해석하지 않고 410. 미인증 보호 API는 <code>401 AUTH_401_UNAUTHORIZED</code> + <code>WWW-Authenticate: Bearer</code>.</td>
+                <td>구 웹 직접 경로 <code>POST /api/v1/auth/login</code>, <code>/api/v1/auth/refresh</code>, <code>/api/v1/auth/logout</code>은 라우트를 제거해 <code>404 HTTP_404_NOT_FOUND</code>를 반환한다. 모바일 앱은 <code>/api/v1/auth/app/login|refresh|logout</code> 및 <code>GET /api/v1/auth/me</code> Bearer 경로로 분리한다.</td>
+                <td>구 경로 호출은 404. 미인증 보호 API는 <code>401 AUTH_401_UNAUTHORIZED</code> + <code>WWW-Authenticate: Bearer</code>.</td>
               </tr>
               <tr>
                 <td>로그인 복귀 경로</td>
@@ -115,7 +115,7 @@
         <h2><span class="sec-num">3</span> 완료 기준 (Acceptance Criteria)</h2>
         <ul class="checklist">
           <li><input id="auth-ac1" type="checkbox" checked disabled /><label for="auth-ac1">로그인·회원가입·로그아웃이 BFF <code>__Host-sid</code> 쿠키만으로 완결되며 브라우저에 JWT가 노출되지 않는다. <code>/login</code>에는 회원 가드가 없다.</label></li>
-          <li><input id="auth-ac2" type="checkbox" checked disabled /><label for="auth-ac2">구 <code>/api/v1/auth/{login,refresh,logout}</code> 호출은 <code>410</code>을 반환하고, App Bearer 경로는 별도 동작한다.</label></li>
+          <li><input id="auth-ac2" type="checkbox" checked disabled /><label for="auth-ac2">구 <code>/api/v1/auth/{login,refresh,logout}</code> 호출은 <code>404</code>를 반환하고, App Bearer 경로는 별도 동작한다.</label></li>
           <li><input id="auth-ac3" type="checkbox" checked disabled /><label for="auth-ac3">비밀번호 재설정 요청→링크 확인→완료 후 기존 웹 세션 무효화 및 새 비밀번호 로그인이 정상 동작한다.</label></li>
           <li><input id="auth-ac4" type="checkbox" checked disabled /><label for="auth-ac4">비밀번호 변경 성공 시 모든 기기가 로그아웃되고 Web은 <code>/login</code>으로 이동한다. 외부 Origin BFF 변경 요청·잘못된 Hop Signature·레이트리밋 초과(429)가 모두 차단된다.</label></li>
           <li><input id="auth-ac5" type="checkbox" checked disabled /><label for="auth-ac5">보호 경로 리다이렉트는 <code>returnTo</code>(별칭 <code>next</code>)를 허용 목록으로 정제하고 외부 URL·예약 경로를 차단한다.</label></li>

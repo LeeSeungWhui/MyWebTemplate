@@ -96,26 +96,6 @@ SERVICE_ERROR_SPECS: dict[str, ServiceErrorSpec] = {
         responseCode="DASH_500_CREATE_FAILED",
         defaultMessage="데이터 생성에 실패했습니다",
     ),
-    "SAMPLE_422_INVALID_INPUT": ServiceErrorSpec(
-        statusCode=422,
-        responseCode="SAMPLE_422_INVALID_INPUT",
-        defaultMessage="잘못된 입력입니다",
-    ),
-    "SAMPLE_404_NOT_FOUND": ServiceErrorSpec(
-        statusCode=404,
-        responseCode="SAMPLE_404_NOT_FOUND",
-        defaultMessage="데이터를 찾을 수 없습니다",
-    ),
-    "SAMPLE_409_ALREADY_EXISTS": ServiceErrorSpec(
-        statusCode=409,
-        responseCode="SAMPLE_409_ALREADY_EXISTS",
-        defaultMessage="이미 존재하는 데이터입니다",
-    ),
-    "SAMPLE_500_CREATE_FAILED": ServiceErrorSpec(
-        statusCode=500,
-        responseCode="SAMPLE_500_CREATE_FAILED",
-        defaultMessage="데이터 생성에 실패했습니다",
-    ),
     "OBS_503_NOT_READY": ServiceErrorSpec(
         statusCode=503,
         responseCode="OBS_503_NOT_READY",

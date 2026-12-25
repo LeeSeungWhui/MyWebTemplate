@@ -154,12 +154,11 @@ def initialize(pg):
         config[section].update(type="postgresql", host=LOOPBACK, port=str(port), database=DATABASE,
                                user=role, password=secrets.token_urlsafe(32))
     config["DATABASE"]["query_watch"] = "false"
-    config["SERVER"].update(port="4101", runtime="TEST", disable_transaction_routes="false")
+    config["SERVER"].update(port="4101", runtime="TEST")
     config["AUTH"]["secret_key"] = secrets.token_urlsafe(48)
     with TEST_INI.open("x", encoding="utf-8") as output:
         config.write(output)
     del config["DATABASE_MIGRATOR"]
-    config["SERVER"]["disable_transaction_routes"] = "true"
     with APP_INI.open("x", encoding="utf-8") as output:
         config.write(output)
     write_private(KEYS, json.dumps({key: secrets.token_urlsafe(32) for key in ("hop", "state", "aead")}))

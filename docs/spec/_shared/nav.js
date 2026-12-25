@@ -54,8 +54,7 @@ window.HWI_SPEC_NAV = {
         {"file": "auth.html", "label": "인증 · 내부 BFF 세션 API"},
         {"file": "dashboard.html", "label": "대시보드 · 업무 API"},
         {"file": "settings.html", "label": "프로필 · 알림 API"},
-        {"file": "sample.html", "label": "공개 샘플 API"},
-        {"file": "platform.html", "label": "헬스 · 트랜잭션 · 플랫폼 API"},
+        {"file": "platform.html", "label": "헬스 · 플랫폼 API"},
         {"file": "web-bff.html", "label": "웹 BFF 퍼사드 ↔ 허용목록"},
         {"file": "app-client.html", "label": "App API 클라이언트"}
       ]

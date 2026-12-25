@@ -98,7 +98,7 @@
           <h3><span class="method-badge post">POST</span> <code>REQUEST_RESET</code> — <code>POST /api/bff/api/v1/auth/password-reset/request</code></h3>
           <table><tbody>
             <tr><th>contract</th><td>input: <code>parseResetRequest</code>; accept: <code>acceptResetRequest</code> (<code>accepted === true</code>).</td></tr>
-            <tr><th>upstream</th><td><a href="./auth.html#ep-auth-reset-request-hyphen">ep-auth-reset-request-hyphen</a> (<code>POST /api/v1/auth/password-reset/request</code>).</td></tr>
+            <tr><th>upstream</th><td><a href="./auth.html#ep-auth-reset-request">ep-auth-reset-request</a> (<code>POST /api/v1/auth/password-reset/request</code>).</td></tr>
             <tr><th>request</th><td>JSON; exact Origin; Idempotency-Key 미전달. 이메일만 전송.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-02-auth.html">SCR-04 비밀번호 찾기 구현</a> · <a href="../4-screen/scr-02-auth.html#scr-04">4-screen SCR-04</a>. App 대응: <a href="./app-client.html#op-app-reset-request">2 Registration.request</a>.</td></tr>
             <tr><th>edge</th><td>계정 존재 여부와 무관하게 200 <code>accepted === true</code>. 성공 시 <code>isAccepted = true</code>로 <code>Alert tone="success"</code> “등록된 계정이라면 재설정 안내를 받을 수 있습니다.”를 표시하며 이메일 입력은 초기화하지 않는다.</td></tr>
@@ -109,7 +109,7 @@
           <h3><span class="method-badge post">POST</span> <code>COMPLETE_RESET</code> — <code>POST /api/bff/api/v1/auth/password-reset/complete</code></h3>
           <table><tbody>
             <tr><th>contract</th><td>input: <code>token</code> + <code>newPassword</code>; accept: <code>completed === true</code>.</td></tr>
-            <tr><th>upstream</th><td><a href="./auth.html#ep-auth-reset-complete-hyphen">ep-auth-reset-complete-hyphen</a> (<code>POST /api/v1/auth/password-reset/complete</code>).</td></tr>
+            <tr><th>upstream</th><td><a href="./auth.html#ep-auth-reset-complete">ep-auth-reset-complete</a> (<code>POST /api/v1/auth/password-reset/complete</code>).</td></tr>
             <tr><th>request</th><td>JSON; exact Origin; Idempotency-Key 미전달. 클라이언트는 <code>#token=</code> 우선/<code>?token=</code> 폴백으로 읽은 토큰을 즉시 URL에서 제거하고 제출한다.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-02-auth.html">SCR-05 비밀번호 재설정 구현</a> · <a href="../4-screen/scr-02-auth.html#scr-05">4-screen SCR-05</a>. App 대응: <a href="./app-client.html#op-app-reset-complete">3 Registration.reset</a>.</td></tr>
             <tr><th>edge</th><td>400 <code>AUTH_400_RESET_INVALID_OR_EXPIRED</code>이면 토큰을 버리고 만료/재요청 안내. 성공 시 로그인 화면으로 이동 안내. BFF가 쿠키를 조작하지 않아도 백엔드가 모든 Web 세션을 폐기한다.</td></tr>
@@ -229,8 +229,8 @@
               <tr><td><a href="#op-web-logout">LOGOUT</a></td><td><a href="./auth.html#ep-bff-logout">ep-bff-logout</a></td><td><a href="../4-screen/scr-01-landing.html#scr-01">SCR-01</a> · 보호 셸</td></tr>
               <tr><td><a href="#op-web-revoke-all">REVOKE_ALL</a></td><td><a href="./auth.html#ep-bff-revoke-all">ep-bff-revoke-all</a></td><td><strong>UI 없음</strong></td></tr>
               <tr><td><a href="#op-web-signup">SIGNUP</a></td><td><a href="./auth.html#ep-auth-signup">ep-auth-signup</a></td><td><a href="../4-screen/scr-02-auth.html#scr-03">SCR-03</a></td></tr>
-              <tr><td><a href="#op-web-request-reset">REQUEST_RESET</a></td><td><a href="./auth.html#ep-auth-reset-request-hyphen">ep-auth-reset-request-hyphen</a></td><td><a href="../4-screen/scr-02-auth.html#scr-04">SCR-04</a></td></tr>
-              <tr><td><a href="#op-web-complete-reset">COMPLETE_RESET</a></td><td><a href="./auth.html#ep-auth-reset-complete-hyphen">ep-auth-reset-complete-hyphen</a></td><td><a href="../4-screen/scr-02-auth.html#scr-05">SCR-05</a></td></tr>
+              <tr><td><a href="#op-web-request-reset">REQUEST_RESET</a></td><td><a href="./auth.html#ep-auth-reset-request">ep-auth-reset-request</a></td><td><a href="../4-screen/scr-02-auth.html#scr-04">SCR-04</a></td></tr>
+              <tr><td><a href="#op-web-complete-reset">COMPLETE_RESET</a></td><td><a href="./auth.html#ep-auth-reset-complete">ep-auth-reset-complete</a></td><td><a href="../4-screen/scr-02-auth.html#scr-05">SCR-05</a></td></tr>
               <tr><td><a href="#op-web-change-password">CHANGE_PASSWORD</a></td><td><a href="./auth.html#ep-auth-password-change">ep-auth-password-change</a></td><td><a href="../4-screen/scr-05-settings.html#scr-08">SCR-08</a></td></tr>
               <tr><td><a href="#op-web-get-profile">GET_PROFILE</a></td><td><a href="./settings.html#ep-profile-me">ep-profile-me</a></td><td><a href="../4-screen/scr-05-settings.html#scr-08">SCR-08</a></td></tr>
               <tr><td><a href="#op-web-update-profile">UPDATE_PROFILE</a></td><td><a href="./settings.html#ep-profile-update">ep-profile-update</a></td><td><a href="../4-screen/scr-05-settings.html#scr-08">SCR-08</a></td></tr>

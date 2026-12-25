@@ -103,7 +103,7 @@
           <h3><code>2 · Registration.request</code> — <span class="method-badge post">POST</span> <code>auth/password-reset/request</code></h3>
           <table><tbody>
             <tr><th>contract</th><td>input: <code>email</code>. success: 200, accept <code>accepted === true</code>.</td></tr>
-            <tr><th>api block</th><td><a href="./auth.html#ep-auth-reset-request-hyphen">ep-auth-reset-request-hyphen</a>. 공개.</td></tr>
+            <tr><th>api block</th><td><a href="./auth.html#ep-auth-reset-request">ep-auth-reset-request</a>. 공개.</td></tr>
             <tr><th>request</th><td>JSON, 15초. 응답 계정 존재 여부를 노출하지 않는다.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App SCR-21 비밀번호 찾기 구현</a> · <a href="../4-screen/app.html#scr-21">SCR-21</a>.</td></tr>
             <tr><th>edge</th><td>성공 시 “가입된 주소라면 재설정 메일을 보냈습니다. 스팸함도 확인해 주세요.”와 함께 <code>이미 메일을 받았어요</code> 링크가 SCR-22(비밀번호 재설정)로 이동한다. 링크/토큰은 저장하지 않는다.</td></tr>
@@ -114,7 +114,7 @@
           <h3><code>3 · Registration.reset</code> — <span class="method-badge post">POST</span> <code>auth/password-reset/complete</code></h3>
           <table><tbody>
             <tr><th>contract</th><td>input: <code>token, newPassword</code>. success: 200, accept <code>completed === true</code>.</td></tr>
-            <tr><th>api block</th><td><a href="./auth.html#ep-auth-reset-complete-hyphen">ep-auth-reset-complete-hyphen</a>. 공개.</td></tr>
+            <tr><th>api block</th><td><a href="./auth.html#ep-auth-reset-complete">ep-auth-reset-complete</a>. 공개.</td></tr>
             <tr><th>request</th><td>JSON, 15초. 429 대기 키 <code>account: null</code>로 저장하지 않는다.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App SCR-22 비밀번호 재설정 구현</a> · <a href="../4-screen/app.html#scr-22">SCR-22</a>.</td></tr>
             <tr><th>edge</th><td>400이면 “링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.”로 토큰 입력을 초기화하지 않고 새 링크 요청 안내. 성공 시 “비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.”</td></tr>
@@ -263,8 +263,8 @@
             </thead>
             <tbody>
               <tr><td><a href="#op-app-signup">1</a></td><td><code>Registration.signup</code></td><td><a href="./auth.html#ep-auth-signup">ep-auth-signup</a></td><td><a href="../4-screen/app.html#scr-20">SCR-20</a></td></tr>
-              <tr><td><a href="#op-app-reset-request">2</a></td><td><code>Registration.request</code></td><td><a href="./auth.html#ep-auth-reset-request-hyphen">ep-auth-reset-request-hyphen</a></td><td><a href="../4-screen/app.html#scr-21">SCR-21</a></td></tr>
-              <tr><td><a href="#op-app-reset-complete">3</a></td><td><code>Registration.reset</code></td><td><a href="./auth.html#ep-auth-reset-complete-hyphen">ep-auth-reset-complete-hyphen</a></td><td><a href="../4-screen/app.html#scr-22">SCR-22</a></td></tr>
+              <tr><td><a href="#op-app-reset-request">2</a></td><td><code>Registration.request</code></td><td><a href="./auth.html#ep-auth-reset-request">ep-auth-reset-request</a></td><td><a href="../4-screen/app.html#scr-21">SCR-21</a></td></tr>
+              <tr><td><a href="#op-app-reset-complete">3</a></td><td><code>Registration.reset</code></td><td><a href="./auth.html#ep-auth-reset-complete">ep-auth-reset-complete</a></td><td><a href="../4-screen/app.html#scr-22">SCR-22</a></td></tr>
               <tr><td><a href="#op-app-login">4</a></td><td><code>Session.login</code></td><td><a href="./auth.html#ep-auth-app-login">ep-auth-app-login</a></td><td><a href="../4-screen/app.html#scr-19">SCR-19</a></td></tr>
               <tr><td><a href="#op-app-refresh">5</a></td><td><code>Session.rotate</code></td><td><a href="./auth.html#ep-auth-app-refresh">ep-auth-app-refresh</a></td><td><a href="../4-screen/app.html#scr-28">SCR-28</a> + 보호 화면</td></tr>
               <tr><td><a href="#op-app-validate">6</a></td><td><code>Session.validate</code></td><td><a href="./auth.html#ep-auth-me">ep-auth-me</a></td><td><a href="../4-screen/app.html#scr-28">SCR-28</a></td></tr>

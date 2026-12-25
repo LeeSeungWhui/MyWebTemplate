@@ -83,14 +83,6 @@
         "lineCount": 1
       }
     ],
-    "service/SampleService.py": [
-      {
-        "rule": "redundant-condition",
-        "startColumn": 11,
-        "endColumn": 16,
-        "lineCount": 1
-      }
-    ],
     "tests/test_auth.py": [
       {
         "rule": "invalid-argument-type",
@@ -206,22 +198,6 @@
         "rule": "missing-argument",
         "startColumn": 8,
         "endColumn": 23,
-        "lineCount": 1
-      }
-    ],
-    "tests/test_sample_copy_contract.py": [
-      {
-        "rule": "missing-union-attribute",
-        "startColumn": 34,
-        "endColumn": 44,
-        "lineCount": 1
-      }
-    ],
-    "tests/test_transaction.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 12,
-        "endColumn": 26,
         "lineCount": 1
       }
     ]

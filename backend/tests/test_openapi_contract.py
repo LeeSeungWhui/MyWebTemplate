@@ -11,22 +11,12 @@ from fastapi.testclient import TestClient
 from lib.Auth import AuthConfig, getCurrentUser
 
 
-# Includes legacy aliases, samples and transaction routes in the test app only.
 PUBLIC_OPERATIONS = {
     ("GET", "/healthz"): ("healthz_healthz_get", {200}),
     ("GET", "/readyz"): ("readyz_readyz_get", {200, 503}),
-    ("POST", "/api/v1/auth/login"): ("login_api_v1_auth_login_post", {410}),
-    ("POST", "/api/v1/auth/refresh"): ("refresh_api_v1_auth_refresh_post", {410}),
-    ("POST", "/api/v1/auth/logout"): ("logout_api_v1_auth_logout_post", {410}),
     ("POST", "/api/v1/auth/signup"): ("signup_api_v1_auth_signup_post", {201, 400, 403, 409, 413, 422, 429, 500, 503}),
-    ("POST", "/api/v1/auth/passwordResetRequest"): (
-        "requestPasswordReset_api_v1_auth_passwordResetRequest_post", {200, 400, 403, 413, 422, 429, 500, 503}),
-    ("POST", "/api/v1/auth/passwordReset/request"): (
-        "requestPasswordReset_api_v1_auth_passwordReset_request_post", {200, 400, 403, 413, 422, 429, 500, 503}),
     ("POST", "/api/v1/auth/password-reset/request"): (
         "requestPasswordReset_api_v1_auth_password_reset_request_post", {200, 400, 403, 413, 422, 429, 500, 503}),
-    ("POST", "/api/v1/auth/passwordResetComplete"): (
-        "completePasswordReset_api_v1_auth_passwordResetComplete_post", {200, 400, 403, 413, 422, 500, 503}),
     ("POST", "/api/v1/auth/password-reset/complete"): (
         "completePasswordReset_api_v1_auth_password_reset_complete_post", {200, 400, 403, 413, 422, 500, 503}),
     ("POST", "/api/v1/auth/password-change"): (
@@ -47,29 +37,6 @@ PUBLIC_OPERATIONS = {
     ("GET", "/api/v1/profile/me"): ("getMyProfile_api_v1_profile_me_get", {200, 401, 404, 503}),
     ("POST", "/api/v1/profile/me/update"): (
         "updateMyProfile_api_v1_profile_me_update_post", {200, 400, 401, 404, 413, 422, 503}),
-    ("GET", "/api/v1/sample/overview"): ("getSampleOverview_api_v1_sample_overview_get", {200, 503}),
-    ("GET", "/api/v1/sample/dashboard"): ("getSampleDashboard_api_v1_sample_dashboard_get", {200, 503}),
-    ("GET", "/api/v1/sample/tasks"): ("listSampleTasks_api_v1_sample_tasks_get", {200, 422, 503}),
-    ("POST", "/api/v1/sample/tasks"): ("createSampleTask_api_v1_sample_tasks_post", {201, 400, 409, 413, 422, 500, 503}),
-    ("GET", "/api/v1/sample/tasks/{taskId}"): ("getSampleTaskDetail_api_v1_sample_tasks__taskId__get", {200, 404, 422, 503}),
-    ("POST", "/api/v1/sample/tasks/{taskId}/update"): (
-        "updateSampleTask_api_v1_sample_tasks__taskId__update_post", {200, 400, 404, 413, 422, 503}),
-    ("POST", "/api/v1/sample/tasks/{taskId}/delete"): (
-        "deleteSampleTask_api_v1_sample_tasks__taskId__delete_post", {200, 403, 404, 415, 422, 503}),
-    ("GET", "/api/v1/sample/forms/meta"): ("getSampleFormMeta_api_v1_sample_forms_meta_get", {200, 503}),
-    ("POST", "/api/v1/sample/forms"): ("submitSampleForm_api_v1_sample_forms_post", {201, 400, 409, 413, 422, 500, 503}),
-    ("GET", "/api/v1/sample/admin/users"): ("listSampleAdminUsers_api_v1_sample_admin_users_get", {200, 422, 503}),
-    ("POST", "/api/v1/sample/admin/users"): (
-        "createSampleAdminUser_api_v1_sample_admin_users_post", {201, 400, 409, 413, 422, 500, 503}),
-    ("POST", "/api/v1/sample/admin/users/{userId}/update"): (
-        "updateSampleAdminUser_api_v1_sample_admin_users__userId__update_post", {200, 400, 404, 413, 422, 503}),
-    ("GET", "/api/v1/sample/admin/settings"): ("getSampleAdminSettings_api_v1_sample_admin_settings_get", {200, 503}),
-    ("POST", "/api/v1/sample/admin/settings/update"): (
-        "updateSampleAdminSettings_api_v1_sample_admin_settings_update_post", {200, 400, 413, 422, 503}),
-    ("POST", "/api/v1/transaction/test/single"): (
-        "testSingle_api_v1_transaction_test_single_post", {200, 401, 500, 503}),
-    ("POST", "/api/v1/transaction/test/unique-violation"): (
-        "testUniqueViolation_api_v1_transaction_test_unique_violation_post", {200, 401, 409, 500}),
 }
 
 
@@ -126,15 +93,13 @@ def testOpenapiKeepsParametersSecurityAndHeadersWithoutSchemas():
     }
     assert {path: names for path, names in queries.items() if names} == {
         "/api/v1/dashboard": {"q", "statCd", "size", "page", "sort"},
-        "/api/v1/sample/tasks": {"q", "status", "fromDate", "toDate", "page", "size"},
-        "/api/v1/sample/admin/users": {"page", "size"},
     }
     for suffix, method in (("", "get"), ("/update", "post"), ("/delete", "post")):
         operation = paths["/api/v1/dashboard/{dataNo}" + suffix][method]
         assert [p["name"] for p in operation["parameters"] if p["in"] == "path"] == ["dataNo"]
     for path in ("/api/v1/auth/me", "/api/v1/profile/me", "/api/v1/dashboard", "/api/v1/dashboard/stats"):
         assert paths[path]["get"]["security"]
-    for path in ("/api/v1/auth/signup", "/api/v1/sample/tasks", "/api/v1/dashboard"):
+    for path in ("/api/v1/auth/signup", "/api/v1/dashboard"):
         assert any(p["name"] == "Idempotency-Key" and p["in"] == "header" for p in paths[path]["post"]["parameters"])
     assert {
         (path, code)
@@ -142,13 +107,7 @@ def testOpenapiKeepsParametersSecurityAndHeadersWithoutSchemas():
         for operation in methods.values()
         for code, response in operation["responses"].items()
         if response.get("headers", {}).get("Cache-Control", {}).get("schema", {}).get("example") != "no-store"
-    } == {
-        ("/api/v1/auth/app/logout", "204"),
-        ("/api/v1/transaction/test/single", "200"),
-        ("/api/v1/transaction/test/unique-violation", "200"),
-    }
-    for operation in ("login", "refresh", "logout"):
-        assert set(paths[f"/api/v1/auth/{operation}"]["post"]["responses"]) == {"410"}
+    } == {("/api/v1/auth/app/logout", "204")}
     assert not any(path.startswith("/internal/") for path in paths)
     passwordChange = paths["/api/v1/auth/password-change"]["post"]
     assert {item["name"] for item in passwordChange["parameters"]} == {"Origin", "Referer"}
@@ -167,7 +126,6 @@ def testInvalidBodiesStayMaskedAndKeepLegacyCodes(monkeypatch):
         ("POST", "/api/v1/auth/password-reset/complete", {"token": marker, "newPassword": []}, "AUTH_422_INVALID_INPUT"),
         ("POST", "/api/v1/profile/me/update", {"notifyEmail": 1, marker: True}, "AUTH_422_INVALID_INPUT"),
         ("POST", "/api/v1/dashboard", {"dataNm": marker, "statCd": "ready", "amt": True}, "DASH_422_INVALID_INPUT"),
-        ("POST", "/api/v1/sample/tasks", {"title": marker, "status": "ready", "amount": "1"}, "SAMPLE_422_INVALID_INPUT"),
     )
     try:
         for method, path, payload, code in cases:
@@ -287,17 +245,13 @@ def testRequiredAuthJsonBodyFailsSafely(publicApiClient, body):
     response = publicApiClient.post("/api/v1/auth/app/login", content=body,
                                     headers={"Content-Type": "application/json"})
     assertErrorEnvelope(response, 422, "AUTH_422_INVALID_INPUT")
-    assert response.headers["WWW-Authenticate"] == "Bearer"
+    assert "WWW-Authenticate" not in response.headers
 
 
-@pytest.mark.parametrize(("path", "code"), (
-    ("/api/v1/auth/app/login", "AUTH_422_INVALID_INPUT"),
-    ("/api/v1/sample/tasks", "SAMPLE_422_INVALID_INPUT"),
-))
-def testBrokenUtf8UsesDomainValidationEnvelope(publicApiClient, path, code):
-    response = publicApiClient.post(path, content=b'{"value":"\xff"}',
+def testBrokenUtf8UsesDomainValidationEnvelope(publicApiClient):
+    response = publicApiClient.post("/api/v1/auth/app/login", content=b'{"value":"\xff"}',
                                     headers={"Content-Type": "application/json"})
-    assertErrorEnvelope(response, 422, code)
+    assertErrorEnvelope(response, 422, "AUTH_422_INVALID_INPUT")
     assert "result" not in response.json()
 
 
@@ -354,16 +308,6 @@ def testOversizeJsonIntegerKeepsAuthPrecedenceAndDomainError(publicApiClient, mo
     authenticated = publicApiClient.post(path, content=body, headers=headers)
     assertErrorEnvelope(authenticated, 422, "AUTH_422_INVALID_INPUT")
     assert "old-secret" not in authenticated.text
-
-
-@pytest.mark.parametrize("operation", ("login", "refresh", "logout"))
-def testPublicRawCookieRoutesAreGone(publicApiClient, operation):
-    response = publicApiClient.post(
-        f"/api/v1/auth/{operation}", content=b"{",
-        headers={"Content-Type": "application/json", "Cookie": "refresh_token=legacy", "Origin": "https://denied.example"},
-    )
-    assertErrorEnvelope(response, 410, "AUTH_410_WEB_COOKIE_RETIRED")
-    assert not response.headers.get_list("Set-Cookie")
 
 
 @pytest.mark.parametrize("operation", ("login", "authorize", "logout", "revoke-all"))
@@ -451,55 +395,11 @@ def testPrivateSessionRoutesUseOnlyGetOrPost():
     ("DELETE", "/api/v1/dashboard/1/delete", "POST"),
     ("PUT", "/api/v1/profile/me", "GET"),
     ("PUT", "/api/v1/profile/me/update", "POST"),
-    ("PUT", "/api/v1/sample/tasks/1", "GET"),
-    ("DELETE", "/api/v1/sample/tasks/1", "GET"),
-    ("PUT", "/api/v1/sample/admin/settings", "GET"),
-    ("PUT", "/api/v1/sample/tasks/1/update", "POST"),
-    ("DELETE", "/api/v1/sample/tasks/1/delete", "POST"),
-    ("PUT", "/api/v1/sample/admin/users/1/update", "POST"),
-    ("PUT", "/api/v1/sample/admin/settings/update", "POST"),
 ))
 def testFormerWriteMethodsAreRejected(publicApiClient, method, path, allow):
     response = publicApiClient.request(method, path)
     assertErrorEnvelope(response, 405, "HTTP_405_METHOD_NOT_ALLOWED")
     assert set(response.headers["Allow"].split(", ")) == {allow}
-
-
-def testRetiredAdminUserWriteHasNoRoute(publicApiClient):
-    response = publicApiClient.put("/api/v1/sample/admin/users/1")
-    assertErrorEnvelope(response, 404, "HTTP_404_NOT_FOUND")
-
-
-def testSampleDeleteValidatesOriginAndEmptyBody(publicApiClient, monkeypatch):
-    from service import SampleService
-
-    calls = []
-
-    async def remove(taskId):
-        calls.append(taskId)
-        return {"id": taskId}
-
-    monkeypatch.setattr(SampleService, "deleteSampleTask", remove)
-    path = "/api/v1/sample/tasks/1/delete"
-    for headers, content in (
-        ({}, b"{}"), ({"Content-Type": "application/json"}, b"{}"),
-        ({"Content-Length": "0"}, b"x"), ({"Content-Length": "1"}, b""),
-        ({"Transfer-Encoding": "chunked"}, b""), ({"Transfer-Encoding": "chunked"}, b"x"),
-    ):
-        assertErrorEnvelope(publicApiClient.post(path, headers=headers, content=content), 415, "HTTP_415")
-    for origin in ("https://other.invalid", "null"):
-        response = publicApiClient.post(path, headers={"Origin": origin, "Content-Type": "text/plain"})
-        assertErrorEnvelope(response, 403, "AUTH_403_ORIGIN_DENIED")
-    assert not calls
-    for headers in (
-        {}, {"Content-Length": "0"}, {"Content-Type": "application/json"}, {"Content-Type": "text/plain"},
-        {"Origin": "https://web.localhost:4443", "Content-Type": "application/x-www-form-urlencoded"},
-    ):
-        assert publicApiClient.post(path, headers=headers).status_code == 200
-    emptyRequest = publicApiClient.build_request("POST", path)
-    emptyRequest.headers.pop("content-length", None)
-    assert publicApiClient.send(emptyRequest).status_code == 200
-    assert calls == [1] * 6
 
 
 @pytest.fixture
@@ -538,12 +438,11 @@ def testSignupAndRateLimitLocale(publicApiClient, privateApiClient, monkeypatch,
     invalid = publicApiClient.post(path, json={}, headers=headers)
     assertErrorEnvelope(invalid, 422, "AUTH_422_INVALID_INPUT")
     assert invalid.json()["message"] == ("invalid input" if english else "잘못된 입력")
-    for client, target, code in (
-        (publicApiClient, "/api/v1/sample/tasks", "SAMPLE_422_INVALID_INPUT"),
-        (privateApiClient, "/internal/bff-session/login", "AUTH_422_INVALID_INPUT"),
+    for client, target in (
+        (publicApiClient, "/api/v1/auth/app/login"), (privateApiClient, "/internal/bff-session/login"),
     ):
         invalid = client.post(target, json={}, headers=headers)
-        assertErrorEnvelope(invalid, 422, code)
+        assertErrorEnvelope(invalid, 422, "AUTH_422_INVALID_INPUT")
         assert invalid.json()["message"] == ("invalid input" if english else "잘못된 입력")
 
     async def duplicate(*args, **kwargs):
@@ -578,14 +477,14 @@ def testSignupAndRateLimitLocale(publicApiClient, privateApiClient, monkeypatch,
 def testUnknownErrorsUseControlled500(publicApiClient, monkeypatch, service):
     from fastapi import HTTPException
     from lib.ServiceError import ServiceError
-    from service import SampleService
+    from service import CommonService
 
     async def fail():
         if service:
             raise ServiceError("PRIVATE_FIXTURE_BODY")
         raise HTTPException(500, detail="PRIVATE_FIXTURE_BODY")
 
-    monkeypatch.setattr(SampleService, "getSampleOverview", fail)
-    response = publicApiClient.get("/api/v1/sample/overview")
+    monkeypatch.setattr(CommonService, "healthz", fail)
+    response = publicApiClient.get("/healthz")
     assertErrorEnvelope(response, 500, "HTTP_500_INTERNAL")
     assert "PRIVATE_FIXTURE_BODY" not in response.text

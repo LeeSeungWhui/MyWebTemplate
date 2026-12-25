@@ -15,7 +15,7 @@
       <div class="page-head">
         <div>
           <h1>인증 · 내부 BFF 세션 API</h1>
-          <p class="page-sub">공개 <code>AuthRouter</code> 14개(폐기 410 3개 포함) + 내부 <code>session_router</code> BFF 세션 4개 + 내부 리스너 헬스 2개. 쿠키/Bearer 이원화의 실제 Wiring Map.</p>
+          <p class="page-sub">공개 <code>AuthRouter</code> 8개 + 내부 <code>session_router</code> BFF 세션 4개 + 내부 리스너 헬스 2개. 쿠키/Bearer 이원화의 실제 Wiring Map.</p>
         </div>
         <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
@@ -23,7 +23,7 @@
       <section class="spec-section" id="auth-overview">
         <h2><span class="sec-num">1</span> 인증 경계 요약</h2>
         <ul>
-          <li>공개 <code>/api/v1/auth/login|refresh|logout</code> 3개는 항상 <code>410 AUTH_410_WEB_COOKIE_RETIRED</code>. Web은 BFF <code>/api/bff/auth/*</code>, App은 <code>/api/v1/auth/app/*</code>를 사용한다.</li>
+          <li>공개 Auth는 8개(<code>signup</code>, <code>password-reset/{request,complete}</code>, <code>password-change</code>, <code>me</code>, <code>app/{login,refresh,logout}</code>). 구 <code>/api/v1/auth/{login,refresh,logout}</code>는 라우트가 제거되어 <code>404 HTTP_404_NOT_FOUND</code>다. Web은 BFF <code>/api/bff/auth/*</code>, App은 <code>/api/v1/auth/app/*</code>를 사용한다.</li>
           <li>내부 리스너는 <strong>4002(PROD)/4102(dev)</strong>, <code>127.0.0.1</code> 고정, OpenAPI off. 모든 <code>/internal/bff-session/*</code>은 루프백 peer + Hop Signature v1 <code>aud=bff-session</code>을 본문 파싱 전에 검증한다. 모든 요청은 만료 nonce를 프루닝하고 <code>t_hop_nonce</code>를 쓴다.</li>
           <li>내부 공통 오류: <code>403 AUTH_403_FORBIDDEN</code>, <code>503 AUTH_503_RUNTIME_CONFIG</code>, <code>503 AUTH_503_DB_NOT_READY</code>, <code>413 HTTP_413</code>(본문 1 MiB 초과), <code>422 AUTH_422_INVALID_INPUT</code>, <code>404 HTTP_404_NOT_FOUND</code>, <code>405 HTTP_405_METHOD_NOT_ALLOWED</code>, <code>500 HTTP_500_INTERNAL</code>. 공통 오류 기호는 <a href="./index.html#error-sets">전체 API 목록</a>.</li>
           <li>비밀번호 변경 Origin: BFF는 정확히 <code>PUBLIC_ORIGIN</code>만 허용한다. 백엔드 직접 요청은 설정된 CORS <code>allow_origins</code>·정규식·<code>frontendHost</code>(localhost/127.0.0.1 별칭 포함)와 <code>Origin</code> 또는 <code>Referer</code> 폴백을 검사한다.</li>
@@ -31,105 +31,45 @@
       </section>
 
       <section class="spec-section" id="auth-public">
-        <h2><span class="sec-num">2</span> 공개 Auth 엔드포인트 14개</h2>
+        <h2><span class="sec-num">2</span> 공개 Auth 엔드포인트 8개</h2>
         <p>오류 기호는 <a href="./index.html#error-sets">공통 오류 범례</a>. 반응형/보안 상세는 <a href="../2-tech/security-session.html">보안 · 세션 · Hop</a>.</p>
 
-        <article class="info-box endpoint-block" id="ep-auth-login" data-kind="public" data-method="POST" data-path="/api/v1/auth/login">
-          <h3><span class="method-badge post">POST</span> <code>/api/v1/auth/login</code></h3>
-          <table><tbody>
-            <tr><th>contract</th><td>auth: 없음. rate/idem: 없음. input: 무시. success: 없음. errors: <code>410 AUTH_410_WEB_COOKIE_RETIRED</code> (“웹 쿠키 인증은 더 이상 지원하지 않습니다”)만.</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:277</code> → 정적 410 응답, 서비스/DB 없음.</td></tr>
-            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-i18n">I18n</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>.</td></tr>
-            <tr><th>consumer</th><td>없음. Web은 <a href="./web-bff.html#op-web-login">LOGIN</a>을 BFF로, App은 <a href="./app-client.html#op-app-login">4 Session.login</a>을 <code>/auth/app/login</code>으로 호출한다.</td></tr>
-            <tr><th>edge</th><td>요청 본문·헤더를 파싱하지 않고 항상 410. 구 API 호출자를 위한 폐기 계약이다.</td></tr>
-          </tbody></table>
-        </article>
 
-        <article class="info-box endpoint-block" id="ep-auth-refresh" data-kind="public" data-method="POST" data-path="/api/v1/auth/refresh">
-          <h3><span class="method-badge post">POST</span> <code>/api/v1/auth/refresh</code></h3>
-          <table><tbody>
-            <tr><th>contract</th><td>auth: 없음. rate/idem/input: 없음(무시). success: 없음. errors: <code>410 AUTH_410_WEB_COOKIE_RETIRED</code>.</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:279</code> → 정적 410, 서비스/DB 없음.</td></tr>
-            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-response">Response</a>, <a href="../2-tech/shared-backend.html#mod-i18n">I18n</a>.</td></tr>
-            <tr><th>consumer</th><td>없음. App refresh는 <a href="./app-client.html#op-app-refresh">5 Session.rotate</a> → <code>/auth/app/refresh</code>.</td></tr>
-            <tr><th>edge</th><td>항상 410. 본문의 토큰을 읽지 않는다.</td></tr>
-          </tbody></table>
-        </article>
 
-        <article class="info-box endpoint-block" id="ep-auth-logout" data-kind="public" data-method="POST" data-path="/api/v1/auth/logout">
-          <h3><span class="method-badge post">POST</span> <code>/api/v1/auth/logout</code></h3>
-          <table><tbody>
-            <tr><th>contract</th><td>auth/rate/idem/input: 없음(무시). success: 없음. errors: <code>410 AUTH_410_WEB_COOKIE_RETIRED</code>.</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:281</code> → 정적 410, 서비스/DB 없음.</td></tr>
-            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-response">Response</a>, <a href="../2-tech/shared-backend.html#mod-i18n">I18n</a>.</td></tr>
-            <tr><th>consumer</th><td>없음. Web은 <a href="./web-bff.html#op-web-logout">LOGOUT</a>(BFF), App은 <a href="./app-client.html#op-app-logout">7 Session.close</a>.</td></tr>
-            <tr><th>edge</th><td>항상 410. 쿠키 정리는 BFF 또는 App logout 경로에서만 일어난다.</td></tr>
-          </tbody></table>
-        </article>
 
         <article class="info-box endpoint-block" id="ep-auth-signup" data-kind="public" data-method="POST" data-path="/api/v1/auth/signup">
           <h3><span class="method-badge post">POST</span> <code>/api/v1/auth/signup</code></h3>
           <table><tbody>
             <tr><th>contract</th><td>auth: 없음. Origin: 선택(<code>O</code>, 값이 있으면 검사). rate: <code>auth.signup</code> — <strong>모든 요청 카운트, 성공도 환급 없음</strong>(<code>R</code>). idem: 선택 <code>Idempotency-Key</code> (<code>I</code>, scope <code>auth.signup</code>, HMAC digest, 24h). input: <code>readJsonObject</code> payload — <code>name</code>(trim ≥2), <code>email</code>(regex), <code>password</code>(서버 최소 8자·유효 UTF-8; Web 클라이언트는 8~256자). success: <code>201 {userId,userNm}</code>. errors: <code>O</code>, <code>R</code>, <code>I</code>, <code>J(AUTH_422_INVALID_INPUT)</code>, <code>413 HTTP_413</code>, <code>409 AUTH_409_USER_EXISTS</code>, <code>503 AUTH_503_DB_NOT_READY</code>, <code>500 AUTH_500_SIGNUP_FAILED</code>.</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:292</code> → <code>AuthService.py:479</code> → <code>signupInTransaction:520</code>. Idempotency-Key 있으면 journal txn + 중첩 savepoint(<code>idempotency.*</code>, <code>auth.userByUsername</code>×2, <code>auth.insertUser</code>), 없으면 <code>@transaction("main_db")</code>. 테이블: <code>t_user</code>, <code>t_request_idempotency</code>, <code>t_rate_limit</code> r/w.</td></tr>
+            <tr><th>wire</th><td><code>AuthRouter.py:263</code> → <code>AuthService.py:479</code> → <code>signupInTransaction:520</code>. Idempotency-Key 있으면 journal txn + 중첩 savepoint(<code>idempotency.*</code>, <code>auth.userByUsername</code>×2, <code>auth.insertUser</code>), 없으면 <code>@transaction("main_db")</code>. 테이블: <code>t_user</code>, <code>t_request_idempotency</code>, <code>t_rate_limit</code> r/w.</td></tr>
             <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>(Argon2id/토큰 정책), <a href="../2-tech/shared-backend.html#mod-idempotency">Idempotency</a>, <a href="../2-tech/shared-backend.html#mod-rate-limit">RateLimit</a>, <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>.</td></tr>
             <tr><th>consumer</th><td>Web <a href="./web-bff.html#op-web-signup">SIGNUP</a>(키 전달) → <a href="../5-screen-impl/scr-02-auth.html">SCR-03 회원가입</a>. App <a href="./app-client.html#op-app-signup">1 Registration.signup</a> → <a href="../4-screen/app.html#scr-20">SCR-20 회원가입</a>.</td></tr>
             <tr><th>edge</th><td>트랜잭션 안에서 중복 사용자 확인 후 생성. 같은 이메일 409. 패스워드는 Argon2id 해시로만 저장하고 입력값을 에러에 노출하지 않는다. 같은 키·같은 payload 재전송은 최초 결과를 재생, payload가 다르면 409. <code>main_db</code>가 하드코딩되어 <code>[DATABASE] name</code> 변경 시 깨질 수 있다.</td></tr>
           </tbody></table>
         </article>
 
-        <article class="info-box endpoint-block" id="ep-auth-reset-request" data-kind="public" data-method="POST" data-path="/api/v1/auth/passwordResetRequest">
-          <h3><span class="method-badge post">POST</span> <code>/api/v1/auth/passwordResetRequest</code></h3>
-          <table><tbody>
-            <tr><th>contract</th><td>auth: 없음. Origin: 선택(<code>O</code>, 값이 있으면 검사). rate: <code>auth.password_reset</code> — 모든 요청 카운트, 환급 없음(<code>R</code>). idem: 없음. input: <code>readJsonObject</code> payload (<code>email</code> trim/lowercase regex). success: <code>200 {accepted:true}</code> — 계정 존재 여부와 무관하게 동일. errors: <code>O</code>, <code>R</code>, <code>J(AUTH_422_INVALID_INPUT)</code>, <code>413 HTTP_413</code>, <code>500 AUTH_500_PASSWORD_RESET_FAILED</code>.</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:346</code> → <code>AuthService.py:258</code> → 백그라운드 <code>processPasswordResetRequest:219</code> → <code>:180</code> (<code>@transaction</code>). 쿼리: <code>auth.userForPasswordReset</code>, <code>auth.supersedePasswordResetTokens</code>, <code>auth.insertPasswordResetToken</code>. 테이블: <code>t_user</code> r(lock), <code>t_password_reset_token</code> w, <code>t_rate_limit</code> w. SMTP 발송은 commit 후 스레드에서 수행.</td></tr>
-            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>, <a href="../2-tech/shared-backend.html#mod-password-reset-mail">PasswordResetMail</a>(<code>buildPasswordResetLink</code>, <code>sendPasswordReset</code>), <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-rate-limit">RateLimit</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>.</td></tr>
-            <tr><th>consumer</th><td>없음(하위 호환 별칭; Web/App은 하이픈 경로 <code>/api/v1/auth/password-reset/request</code>만 사용).</td></tr>
-            <tr><th>edge</th><td>존재하지 않는 이메일도 200 <code>{accepted:true}</code>. 토큰은 <code>token_urlsafe(32)</code>, DB에는 SHA-256 해시만, 30분 TTL, 새 요청이 기존 열린 토큰을 무효화(부분 UNIQUE). 메일 비활성이면 발송하지 않고 응답 동일. SMTP 발송 실패가 이미 200으로 응답한 요청을 되돌리지 않는다. 링크는 <code>{public_origin}/reset-password#token=…</code>.</td></tr>
-          </tbody></table>
-        </article>
 
-        <article class="info-box endpoint-block" id="ep-auth-reset-request-slash" data-kind="public" data-method="POST" data-path="/api/v1/auth/passwordReset/request">
-          <h3><span class="method-badge post">POST</span> <code>/api/v1/auth/passwordReset/request</code></h3>
-          <table><tbody>
-            <tr><th>contract</th><td>위 <code>/passwordResetRequest</code>와 동일(<code>O R J</code>; <code>200 {accepted:true}</code>, <code>413 HTTP_413</code>, <code>500 AUTH_500_PASSWORD_RESET_FAILED</code>).</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:347</code> → 동일 <code>AuthService.py:258</code> → <code>processPasswordResetRequest:219 → :180</code> 동일 쿼리 <code>auth.userForPasswordReset</code>, <code>auth.supersedePasswordResetTokens</code>, <code>auth.insertPasswordResetToken</code>; 동일 테이블.</td></tr>
-            <tr><th>shared</th><td>동일: <a href="../2-tech/shared-backend.html#mod-auth">Auth</a>, <a href="../2-tech/shared-backend.html#mod-password-reset-mail">PasswordResetMail</a>, <a href="../2-tech/shared-backend.html#mod-rate-limit">RateLimit</a>.</td></tr>
-            <tr><th>consumer</th><td>없음(하위 호환 별칭). Web/App은 <code>/api/v1/auth/password-reset/request</code>를 사용한다.</td></tr>
-            <tr><th>edge</th><td>계약·동작은 canonical과 완전히 동일하다. 별도 정책·테이블 없음.</td></tr>
-          </tbody></table>
-        </article>
 
-        <article class="info-box endpoint-block" id="ep-auth-reset-request-hyphen" data-kind="public" data-method="POST" data-path="/api/v1/auth/password-reset/request">
+        <article class="info-box endpoint-block" id="ep-auth-reset-request" data-kind="public" data-method="POST" data-path="/api/v1/auth/password-reset/request">
           <h3><span class="method-badge post">POST</span> <code>/api/v1/auth/password-reset/request</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>canonical과 동일: <code>O R J</code>; <code>200 {accepted:true}</code>; <code>413 HTTP_413</code>; <code>R auth.password_reset</code>; <code>500 AUTH_500_PASSWORD_RESET_FAILED</code>.</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:348</code> → <code>AuthService.py:258</code> → <code>processPasswordResetRequest:219 → :180</code>; <code>auth.userForPasswordReset</code>, <code>auth.supersedePasswordResetTokens</code>, <code>auth.insertPasswordResetToken</code>; <code>t_user</code>, <code>t_password_reset_token</code>, <code>t_rate_limit</code>.</td></tr>
-            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>, <a href="../2-tech/shared-backend.html#mod-password-reset-mail">PasswordResetMail</a>, <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>.</td></tr>
+            <tr><th>contract</th><td>auth: 없음. Origin: 선택(<code>O</code>, 값이 있으면 검사). rate: <code>auth.password_reset</code> — 모든 요청 카운트, 환급 없음(<code>R</code>). idem: 없음. input: <code>readJsonObject</code> payload (<code>email</code> trim/lowercase regex). success: <code>200 {accepted:true}</code> — 계정 존재 여부와 무관하게 동일. errors: <code>O</code>, <code>R</code>, <code>J(AUTH_422_INVALID_INPUT)</code>, <code>413 HTTP_413</code>, <code>500 AUTH_500_PASSWORD_RESET_FAILED</code>.</td></tr>
+            <tr><th>wire</th><td><code>AuthRouter.py:317</code> → <code>AuthService.py:258</code> → 백그라운드 <code>processPasswordResetRequest:219</code> → <code>:180</code> (<code>@transaction</code>). 쿼리: <code>auth.userForPasswordReset</code>, <code>auth.supersedePasswordResetTokens</code>, <code>auth.insertPasswordResetToken</code>. 테이블: <code>t_user</code> r(lock), <code>t_password_reset_token</code> w, <code>t_rate_limit</code> w. SMTP 발송은 commit 후 스레드에서 수행.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>, <a href="../2-tech/shared-backend.html#mod-password-reset-mail">PasswordResetMail</a>(<code>buildPasswordResetLink</code>, <code>sendPasswordReset</code>), <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-rate-limit">RateLimit</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>.</td></tr>
             <tr><th>consumer</th><td>Web <a href="./web-bff.html#op-web-request-reset">REQUEST_RESET</a> → <a href="../5-screen-impl/scr-02-auth.html">SCR-04</a>. App <a href="./app-client.html#op-app-reset-request">2 Registration.request</a> → <a href="../4-screen/app.html#scr-21">SCR-21</a>.</td></tr>
-            <tr><th>edge</th><td>현행 Web/App/BFF가 사용하는 하이픈 경로 별칭. 동작·응답은 canonical과 동일하며, 같은 60초 rate 버킷을 공유한다.</td></tr>
+            <tr><th>edge</th><td>존재하지 않는 이메일도 200 <code>{accepted:true}</code>. 토큰은 <code>token_urlsafe(32)</code>, DB에는 SHA-256 해시만, 30분 TTL, 새 요청이 기존 열린 토큰을 무효화(부분 UNIQUE). 메일 비활성이면 발송하지 않고 응답 동일. SMTP 발송 실패가 이미 200으로 응답한 요청을 되돌리지 않는다. 링크는 <code>{public_origin}/reset-password#token=…</code>. 같은 60초 rate 버킷을 공유한다.</td></tr>
           </tbody></table>
         </article>
 
-        <article class="info-box endpoint-block" id="ep-auth-reset-complete" data-kind="public" data-method="POST" data-path="/api/v1/auth/passwordResetComplete">
-          <h3><span class="method-badge post">POST</span> <code>/api/v1/auth/passwordResetComplete</code></h3>
-          <table><tbody>
-            <tr><th>contract</th><td>auth: 없음. Origin: 선택(<code>O</code>). rate: <strong>없음</strong>(관찰 리스크). idem: 없음. input: <code>readJsonObject</code> payload — <code>token</code>(<code>^[A-Za-z0-9_-]{43}$</code>), <code>newPassword</code>(서버 ≥8, 유효 UTF-8; Web 8~256). success: <code>200 {completed:true}</code>, 쿠키 정리. errors: <code>O</code>, <code>J(AUTH_422_INVALID_INPUT)</code>, <code>413 HTTP_413</code>, <code>400 AUTH_400_RESET_INVALID_OR_EXPIRED</code>, <code>503 AUTH_503_DB_NOT_READY</code>, <code>500 AUTH_500_PASSWORD_RESET_FAILED</code>.</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:392</code> → <code>AuthService.py:428 → :388</code>. 단일 <code>@transaction</code>. 쿼리: <code>auth.passwordResetTokenOwner</code>, <code>auth.userForPasswordResetById</code>, <code>auth.consumePasswordResetToken</code>, <code>auth.updatePasswordAndAuthVersion</code>, <code>bffSession.deleteUserSessions</code>, <code>bffSession.recordRevocation</code>. 테이블: <code>t_password_reset_token</code>, <code>t_user</code>, <code>t_bff_session</code>, <code>t_bff_session_revocation</code> r/w. 응답 시 <code>clearAuthCookies</code>(<code>AuthRouter.py:230</code>) 호출.</td></tr>
-            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>, <a href="../2-tech/shared-backend.html#mod-bff-session-store">BffSessionStore</a>, <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>, <a href="../2-tech/shared-backend.html#mod-rate-limit">RateLimit</a>(미사용).</td></tr>
-            <tr><th>consumer</th><td>없음(하위 호환 별칭; Web/App은 하이픈 경로 <code>/api/v1/auth/password-reset/complete</code>만 사용).</td></tr>
-            <tr><th>edge</th><td>토큰을 1회 소비하고 비밀번호 해시 갱신, <code>auth_version +1</code>, 모든 Web BFF 세션 삭제 및 <code>PASSWORD_RESET</code> 폐기 원장 기록. 잘못/만료/사용 토큰은 모두 400 <code>AUTH_400_RESET_INVALID_OR_EXPIRED</code>(Web은 토큰을 버리고 링크 재요청 안내). <code>transactionScope</code>로 단일 트랜잭션.</td></tr>
-          </tbody></table>
-        </article>
 
-        <article class="info-box endpoint-block" id="ep-auth-reset-complete-hyphen" data-kind="public" data-method="POST" data-path="/api/v1/auth/password-reset/complete">
+        <article class="info-box endpoint-block" id="ep-auth-reset-complete" data-kind="public" data-method="POST" data-path="/api/v1/auth/password-reset/complete">
           <h3><span class="method-badge post">POST</span> <code>/api/v1/auth/password-reset/complete</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>canonical과 동일: <code>O J</code>; <code>200 {completed:true}</code>; <code>413 HTTP_413</code>; <code>400 AUTH_400_RESET_INVALID_OR_EXPIRED</code>; rate 없음.</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:393</code> → <code>AuthService.py:428 → :388</code>; 동일 쿼리 <code>auth.passwordResetTokenOwner</code>, <code>auth.userForPasswordResetById</code>, <code>auth.consumePasswordResetToken</code>, <code>auth.updatePasswordAndAuthVersion</code>, <code>bffSession.deleteUserSessions</code>, <code>bffSession.recordRevocation</code>; 동일 테이블.</td></tr>
-            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>, <a href="../2-tech/shared-backend.html#mod-bff-session-store">BffSessionStore</a>, <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>.</td></tr>
+            <tr><th>contract</th><td>auth: 없음. Origin: 선택(<code>O</code>). rate: <strong>없음</strong>(관찰 리스크). idem: 없음. input: <code>readJsonObject</code> payload — <code>token</code>(<code>^[A-Za-z0-9_-]{43}$</code>), <code>newPassword</code>(서버 ≥8, 유효 UTF-8; Web 8~256). success: <code>200 {completed:true}</code>, 쿠키 정리. errors: <code>O</code>, <code>J(AUTH_422_INVALID_INPUT)</code>, <code>413 HTTP_413</code>, <code>400 AUTH_400_RESET_INVALID_OR_EXPIRED</code>, <code>503 AUTH_503_DB_NOT_READY</code>, <code>500 AUTH_500_PASSWORD_RESET_FAILED</code>.</td></tr>
+            <tr><th>wire</th><td><code>AuthRouter.py:362</code> → <code>AuthService.py:428 → :388</code>. 단일 <code>@transaction</code>. 쿼리: <code>auth.passwordResetTokenOwner</code>, <code>auth.userForPasswordResetById</code>, <code>auth.consumePasswordResetToken</code>, <code>auth.updatePasswordAndAuthVersion</code>, <code>bffSession.deleteUserSessions</code>, <code>bffSession.recordRevocation</code>. 테이블: <code>t_password_reset_token</code>, <code>t_user</code>, <code>t_bff_session</code>, <code>t_bff_session_revocation</code> r/w. 응답 시 <code>clearAuthCookies</code>(<code>AuthRouter.py:216</code>) 호출.</td></tr>
+            <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>, <a href="../2-tech/shared-backend.html#mod-bff-session-store">BffSessionStore</a>, <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>, <a href="../2-tech/shared-backend.html#mod-rate-limit">RateLimit</a>(미사용).</td></tr>
             <tr><th>consumer</th><td>Web <a href="./web-bff.html#op-web-complete-reset">COMPLETE_RESET</a> → <a href="../5-screen-impl/scr-02-auth.html">SCR-05</a>. App <a href="./app-client.html#op-app-reset-complete">3 Registration.reset</a> → <a href="../4-screen/app.html#scr-22">SCR-22</a>.</td></tr>
-            <tr><th>edge</th><td>현행 Web/App/BFF가 쓰는 하이픈 경로. canonical과 동일한 단일 트랜잭션·쿠키 정리·모든 웹 세션 폐기 동작. 같은 비밀번호 제한(서버 ≥8, Web 클라이언트 8~256)과 토큰 43자 규칙.</td></tr>
+            <tr><th>edge</th><td>토큰을 1회 소비하고 비밀번호 해시 갱신, <code>auth_version +1</code>, 모든 Web BFF 세션 삭제 및 <code>PASSWORD_RESET</code> 폐기 원장 기록. 잘못/만료/사용 토큰은 모두 400 <code>AUTH_400_RESET_INVALID_OR_EXPIRED</code>(Web은 토큰을 버리고 링크 재요청 안내). <code>transactionScope</code>로 단일 트랜잭션.</td></tr>
           </tbody></table>
         </article>
 
@@ -137,7 +77,7 @@
           <h3><span class="method-badge post">POST</span> <code>/api/v1/auth/password-change</code></h3>
           <table><tbody>
             <tr><th>contract</th><td>auth: <code>A</code> Bearer. Origin: <strong>필수</strong>(<code>O</code>), 누락 시 403 <code>AUTH_403_ORIGIN_REQUIRED</code>. rate: <code>auth.password_change</code>, 잘못된 현재 비밀번호일 때만 차감 유지, 성공 시 환급(<code>R</code>). idem: 없음. input: <code>readJsonObject</code> payload — <code>currentPassword</code>(≥1), <code>newPassword</code>(서버 ≥8, current와 달라야 함; Web 클라이언트 상한 없음). success: <code>200 {changed:true}</code>, 쿠키 정리. errors: <code>A</code>, <code>O</code>, <code>R</code>, <code>J(AUTH_422_INVALID_INPUT)</code>, <code>413 HTTP_413</code>, <code>400 AUTH_400_CURRENT_PASSWORD_INVALID</code>, <code>503 AUTH_503_DB_NOT_READY</code>, <code>500 AUTH_500_PASSWORD_CHANGE_FAILED</code>.</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:447</code> → <code>getCurrentUser</code> → <code>AuthService.py:333 → :296</code>. 단일 <code>@transaction</code>. 쿼리: <code>auth.userForPasswordChange</code>, <code>auth.updatePasswordAndAuthVersion</code>, <code>auth.supersedePasswordResetTokens</code>, <code>bffSession.deleteUserSessions</code>, <code>bffSession.recordRevocation</code>. 테이블: <code>t_user</code>, <code>t_password_reset_token</code>, <code>t_bff_session</code>, <code>t_bff_session_revocation</code>, <code>t_rate_limit</code>. <code>clearAuthCookies</code>(<code>AuthRouter.py:230</code>) 호출.</td></tr>
+            <tr><th>wire</th><td><code>AuthRouter.py:417</code> → <code>getCurrentUser</code> → <code>AuthService.py:333 → :296</code>. 단일 <code>@transaction</code>. 쿼리: <code>auth.userForPasswordChange</code>, <code>auth.updatePasswordAndAuthVersion</code>, <code>auth.supersedePasswordResetTokens</code>, <code>bffSession.deleteUserSessions</code>, <code>bffSession.recordRevocation</code>. 테이블: <code>t_user</code>, <code>t_password_reset_token</code>, <code>t_bff_session</code>, <code>t_bff_session_revocation</code>, <code>t_rate_limit</code>. <code>clearAuthCookies</code>(<code>AuthRouter.py:216</code>) 호출.</td></tr>
             <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>, <a href="../2-tech/shared-backend.html#mod-bff-session-store">BffSessionStore</a>, <a href="../2-tech/shared-backend.html#mod-rate-limit">RateLimit</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>, <a href="../2-tech/shared-backend.html#mod-request-trust">RequestTrust</a>(Origin/CORS).</td></tr>
             <tr><th>consumer</th><td>Web <a href="./web-bff.html#op-web-change-password">CHANGE_PASSWORD</a> → <a href="../5-screen-impl/scr-05-settings.html">SCR-08 비밀번호 변경</a>. App은 직접 호출하지 않고 Core 보안 페이지를 브라우저로 연다(자격증명 인계 없음).</td></tr>
             <tr><th>edge</th><td>성공 시 모든 Web 세션 무효화·로그아웃(모든 기기), 열린 비밀번호 재설정 토큰 무효화, <code>auth_version +1</code>; 호출자 자신의 토큰도 무효가 되어 Web은 성공 후 <code>/login</code>으로 이동·다른 탭에 <code>identityChanges.notify</code>. 현재 비밀번호가 틀리면 400 + 기존 rate wait/남은 시간 유지. Origin 정책은 BFF에서 exact <code>PUBLIC_ORIGIN</code>, 백엔드 직접 요청은 CORS <code>allow_origins</code>·regex·<code>frontendHost</code>+Origin/Referer 폴백.</td></tr>
@@ -147,8 +87,8 @@
         <article class="info-box endpoint-block" id="ep-auth-app-login" data-kind="public" data-method="POST" data-path="/api/v1/auth/app/login">
           <h3><span class="method-badge post">POST</span> <code>/api/v1/auth/app/login</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>auth: 없음. rate: <code>auth.login</code> — 실패한 자격증명에만 카운트 유지(<code>R</code>), BFF login과 같은 IP/계정 버킷 공유. idem: 없음. input: <code>readJsonObject</code> payload — <code>username</code> ≥3, <code>password</code> ≥8, <code>rememberMe</code> strict bool 기본 false. success: <code>200 {accessToken, refreshToken, tokenType:"bearer", expiresIn, refreshExpiresIn}</code>. errors: <code>R</code>, <code>J(AUTH_422_INVALID_INPUT)</code>(+WWW-Authenticate), <code>413 HTTP_413</code>, <code>401 AUTH_401_INVALID</code> (“아이디 또는 비밀번호가 올바르지 않습니다”), <code>503 AUTH_503_DB_NOT_READY</code>.</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:519</code> → <code>AuthService.py:137 → authenticateUser:707</code> → <code>auth.userByUsername</code> (auto) → <code>t_user</code> r, <code>t_rate_limit</code> w. <code>rememberMe</code>는 JWT claim에만 저장하고 토큰 수명은 바꾸지 않는다.</td></tr>
+            <tr><th>contract</th><td>auth: 없음. rate: <code>auth.login</code> — 실패한 자격증명에만 카운트 유지(<code>R</code>), BFF login과 같은 IP/계정 버킷 공유. idem: 없음. input: <code>readJsonObject</code> payload — <code>username</code> ≥3, <code>password</code> ≥8, <code>rememberMe</code> strict bool 기본 false. success: <code>200 {accessToken, refreshToken, tokenType:"bearer", expiresIn, refreshExpiresIn}</code>. errors: <code>R</code>, <code>J(AUTH_422_INVALID_INPUT)</code>, <code>413 HTTP_413</code>, <code>401 AUTH_401_INVALID</code> (“아이디 또는 비밀번호가 올바르지 않습니다”), <code>503 AUTH_503_DB_NOT_READY</code>.</td></tr>
+            <tr><th>wire</th><td><code>AuthRouter.py:489</code> → <code>AuthService.py:137 → authenticateUser:707</code> → <code>auth.userByUsername</code> (auto) → <code>t_user</code> r, <code>t_rate_limit</code> w. <code>rememberMe</code>는 JWT claim에만 저장하고 토큰 수명은 바꾸지 않는다.</td></tr>
             <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>(<code>verifyPassword</code>, Argon2id), <a href="../2-tech/shared-backend.html#mod-rate-limit">RateLimit</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>.</td></tr>
             <tr><th>consumer</th><td>App <a href="./app-client.html#op-app-login">4 Session.login</a> → <a href="../4-screen/app.html#scr-19">SCR-19 로그인</a>. Web은 BFF 내부 login(<a href="./auth.html#ep-bff-login">ep-bff-login</a>)을 사용한다.</td></tr>
             <tr><th>edge</th><td>성공/실패 응답 모두 이메일·계정 존재 여부를 구분하지 않는다(모르는 계정도 더미 Argon2 검증). Argon2id m=65536/t=3/p=4. access 기본 3600초(최대 24h), refresh 기본 604800초(최대 90일), HS256, clock skew는 iat ≤60초·exp leeway 없음. 실패 시 401 + <code>WWW-Authenticate</code>.</td></tr>
@@ -158,10 +98,10 @@
         <article class="info-box endpoint-block" id="ep-auth-app-refresh" data-kind="public" data-method="POST" data-path="/api/v1/auth/app/refresh">
           <h3><span class="method-badge post">POST</span> <code>/api/v1/auth/app/refresh</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>auth: body의 refresh token(별도 Bearer 아님). rate: <strong>없음</strong>(관찰 리스크). idem: 없음. input: <code>readJsonObject</code> payload — <code>refreshToken</code> 문자열/널(비문자열은 null 처리). success: <code>200 {accessToken, refreshToken, tokenType:"bearer", expiresIn, refreshExpiresIn}</code>. errors: <code>J(AUTH_422_INVALID_INPUT)</code>(+WWW-Authenticate), <code>413 HTTP_413</code>, <code>401 AUTH_401_INVALID</code> (누락/무효/만료/재사용), <code>503 AUTH_503_STATE_STORE</code>.</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:571</code> → <code>AuthService.py:638</code> → explicit <code>manager.transaction()</code>(<code>:656</code>) → <code>auth.userAuthVersion</code>, <code>auth.deleteExpiredTokenState</code>, <code>auth.claimRefresh</code>, <code>runtimeState.readRefreshGrace</code>, <code>.lockRefreshGraceCapacity</code>, <code>.pruneRefreshGrace</code>, <code>.insertRefreshGrace</code>, <code>.trimRefreshGrace</code> → <code>t_user</code> r, <code>t_token</code> r/w, <code>t_refresh_grace</code> r/w. Web-family refresh token이면 <code>:654</code> <code>rejectBffRefresh</code>가 <code>t_bff_session</code>/<code>t_bff_session_revocation</code>을 건드린다.</td></tr>
+            <tr><th>contract</th><td>auth: body의 refresh token(별도 Bearer 아님). rate: <strong>없음</strong>(관찰 리스크). idem: 없음. input: <code>readJsonObject</code> payload — <code>refreshToken</code> 문자열/널(비문자열은 null 처리). success: <code>200 {accessToken, refreshToken, tokenType:"bearer", expiresIn, refreshExpiresIn}</code>. errors: <code>J(AUTH_422_INVALID_INPUT)</code>, <code>413 HTTP_413</code>, <code>401 AUTH_401_INVALID</code> (누락/무효/만료/재사용), <code>503 AUTH_503_STATE_STORE</code>.</td></tr>
+            <tr><th>wire</th><td><code>AuthRouter.py:541</code> → <code>AuthService.py:638</code> → explicit <code>manager.transaction()</code>(<code>:656</code>) → <code>auth.userAuthVersion</code>, <code>auth.deleteExpiredTokenState</code>, <code>auth.claimRefresh</code>, <code>runtimeState.readRefreshGrace</code>, <code>.lockRefreshGraceCapacity</code>, <code>.pruneRefreshGrace</code>, <code>.insertRefreshGrace</code>, <code>.trimRefreshGrace</code> → <code>t_user</code> r, <code>t_token</code> r/w, <code>t_refresh_grace</code> r/w. Web-family refresh token이면 <code>:654</code> <code>rejectBffRefresh</code>가 <code>t_bff_session</code>/<code>t_bff_session_revocation</code>을 건드린다.</td></tr>
             <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>, <a href="../2-tech/shared-backend.html#mod-bff-session-store">BffSessionStore</a>, <a href="../2-tech/shared-backend.html#mod-refresh-grace-cache">RefreshGraceCache</a>, <a href="../2-tech/shared-backend.html#mod-runtime-state">RuntimeState</a>, <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>.</td></tr>
-            <tr><th>consumer</th><td>App <a href="./app-client.html#op-app-refresh">5 Session.rotate(private)</a> → 401 시 single-flight refresh; 화면 wiring은 <a href="../4-screen/app.html#scr-28">SCR-28</a>와 보호 화면들. Web은 <a href="./auth.html#ep-auth-refresh">ep-auth-refresh</a>(410)와 무관하게 BFF authorize를 쓴다.</td></tr>
+            <tr><th>consumer</th><td>App <a href="./app-client.html#op-app-refresh">5 Session.rotate(private)</a> → 401 시 single-flight refresh; 화면 wiring은 <a href="../4-screen/app.html#scr-28">SCR-28</a>와 보호 화면들. Web은 BFF authorize를 쓴다.</td></tr>
             <tr><th>edge</th><td>refresh jti를 <code>t_token</code>에서 1회 claim하고 새 access/refresh 쌍을 발급한다. 10초 유예(설정·하드 상한 30초, 행 상한 5,000) 내 같은 refresh 재사용은 같은 응답을 재생한다. 유예 후 재사용은 401뿐(패밀리 소거 없음). Web-family 토큰은 BFF refresh 경로로 거부한다. 회전 응답은 새 refresh 만료를 연장하지만 절대 상한은 없다.</td></tr>
           </tbody></table>
         </article>
@@ -170,7 +110,7 @@
           <h3><span class="method-badge post">POST</span> <code>/api/v1/auth/app/logout</code></h3>
           <table><tbody>
             <tr><th>contract</th><td>auth: body의 refresh token(선택). rate/idem: 없음. input: <code>readJsonObject</code> payload — <code>refreshToken</code> 문자열/널(비문자열 null); 본문 생략 가능하나 명시적 <code>null</code> 본문은 422. success: <code>204</code> 빈 응답. errors: <code>J(AUTH_422_INVALID_INPUT)</code>, <code>413 HTTP_413</code>, <code>503 AUTH_503_STATE_STORE</code>.</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:620</code> → <code>AuthService.py:686</code> → explicit <code>manager.transaction()</code>(<code>:695</code>) → <code>auth.revokeRefresh</code>, <code>runtimeState.deleteRefreshGrace</code> → <code>t_token</code> w, <code>t_refresh_grace</code> w. 본문 생략은 <code>readJsonObject(allowEmpty=True)</code>로 허용하고 명시적 <code>null</code>·비객체는 422다.</td></tr>
+            <tr><th>wire</th><td><code>AuthRouter.py:590</code> → <code>AuthService.py:686</code> → explicit <code>manager.transaction()</code>(<code>:695</code>) → <code>auth.revokeRefresh</code>, <code>runtimeState.deleteRefreshGrace</code> → <code>t_token</code> w, <code>t_refresh_grace</code> w. 본문 생략은 <code>readJsonObject(allowEmpty=True)</code>로 허용하고 명시적 <code>null</code>·비객체는 422다.</td></tr>
             <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-json-payload-route">JsonPayloadRoute</a>(<code>readJsonObject</code>·<code>readOptional</code>), <a href="../2-tech/shared-backend.html#mod-runtime-state">RuntimeState</a>, <a href="../2-tech/shared-backend.html#mod-auth">Auth</a>, <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>.</td></tr>
             <tr><th>consumer</th><td>App <a href="./app-client.html#op-app-logout">7 Session.close</a> → <a href="../4-screen/app.html#scr-18">SCR-18</a>, <a href="../4-screen/app.html#scr-26">SCR-26</a>, <a href="../4-screen/app.html#scr-28">SCR-28</a>. Web 로그아웃은 BFF <a href="./web-bff.html#op-web-logout">LOGOUT</a>.</td></tr>
             <tr><th>edge</th><td>성공 시 refresh jti를 폐기하고 grace를 제거한다. access token은 만료까지 유효하므로 즉시 무효화가 필요하면 <code>auth_version</code>을 올리는 비밀번호 변경 등 별도 경로를 쓴다. <code>auth_version</code>은 이 로그아웃에서 변경하지 않는다.</td></tr>
@@ -181,7 +121,7 @@
           <h3><span class="method-badge get">GET</span> <code>/api/v1/auth/me</code></h3>
           <table><tbody>
             <tr><th>contract</th><td>auth: <code>A</code> Bearer. rate/idem/input: 없음. success: <code>200 {username}</code>. errors: <code>A</code>(401), <code>G</code>, <code>503</code> 선언(그러나 코드에서 auth_version DB 실패는 401이 됨).</td></tr>
-            <tr><th>wire</th><td><code>AuthRouter.py:650</code> → <code>AuthService.py:128</code> → <code>getCurrentUser</code> dependency만 사용(서비스 쿼리 없음) → <code>Auth.readCurrentAuthVersion</code>가 <code>t_user</code> r.</td></tr>
+            <tr><th>wire</th><td><code>AuthRouter.py:620</code> → <code>AuthService.py:128</code> → <code>getCurrentUser</code> dependency만 사용(서비스 쿼리 없음) → <code>Auth.readCurrentAuthVersion</code>가 <code>t_user</code> r.</td></tr>
             <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>(<code>getCurrentUser</code>, <code>readCurrentAuthVersion</code>), <a href="../2-tech/shared-backend.html#mod-response">Response</a>.</td></tr>
             <tr><th>consumer</th><td>App <a href="./app-client.html#op-app-validate">6 Session.validate</a> → <a href="../4-screen/app.html#scr-28">SCR-28 로그인 상태 확인 overlay</a>와 앱 재개 시 세션 검증. Web은 <a href="./web-bff.html#op-web-get-session">GET_SESSION</a>(BFF authorize)을 쓴다.</td></tr>
             <tr><th>edge</th><td>응답에는 <code>username</code>만 포함. <code>auth_version</code> 불일치·토큰 오류 401. <code>readCurrentAuthVersion</code>의 DB 오류는 <code>None</code>을 반환해 503 대신 401로 귀결되는 <a href="../2-tech/security-session.html#risks">관찰 리스크</a>가 있다.</td></tr>

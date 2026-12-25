@@ -196,7 +196,7 @@
         <h2><span class="sec-num">5</span> 함께 고정된 설계 결정</h2>
         <ul>
           <li><strong>Showcase 분리 호스트:</strong> 쿠키는 포트로 격리되지 않으므로 RFC 6265 §8.5에 따라 별도 호스트·별도 빌드·별도 인증서 계보를 사용한다. Showcase는 정적 픽스처만 쓰고 API 호출 0건이다.</li>
-          <li><strong>수기 API 경계:</strong> 공개 40개 작업은 FastAPI 네이티브 계약으로 고정, 프론트는 수기 API 퍼사드/상수, 백엔드는 Router→Service→named SQL. 새 DTO와 응답 Zod를 만들지 않는다. 기존 Pydantic DTO는 <a href="#dto-removal">V2-030에서 제거 완료했다</a>.</li>
+          <li><strong>수기 API 경계:</strong> 공개 18개 작업은 FastAPI 네이티브 계약으로 고정, 프론트는 수기 API 퍼사드/상수, 백엔드는 Router→Service→named SQL. 새 DTO와 응답 Zod를 만들지 않는다. 기존 Pydantic DTO는 <a href="#dto-removal">V2-030에서 제거 완료했다</a>.</li>
           <li><strong>DB 컬럼 식별:</strong> 물리 컬럼명은 1회 camelCase로 변환하며 자동 별칭·예외 레지스트리·번역을 두지 않는다. 컬럼 소유권/검사 결과는 진단이 아니라 차단 게이트다(<code>check_column_identity.py</code>). 2026-12-23 사용자 승인으로 순서가 있는 여러 마이그레이션을 지원한다. 범위 형식은 2.1.0이며 현재 <code>RELEASE</code>는 <code>60ae1800…5f6c</code>이다. 2.1.0은 <code>UPDATE … SET UPDATE_DT = CURRENT_TIMESTAMP</code>처럼 직접 대입한 <code>CURRENT_TIMESTAMP</code>만 서버 시계 쓰기로 허용한다.</li>
           <li><strong>App 경계:</strong> Expo 앱은 Web 프리셋으로 판정하지 않는다. Web과 App은 설치·배포 단위·인증 채널·세션 저장소가 분리되어 있다. 자세한 내용은 <a href="../1-plan/app.html">Expo 앱</a>.</li>
           <li><strong>복구 원칙:</strong> 운영 데이터 백업 복원 + <code>archive/v1-next</code> 태그 외의 자동 in-place 다운그레이드·혼합 배포는 허용하지 않는다. 배포 순서는 <a href="./ops-deploy.html">운영 · 배포 토폴로지</a>.</li>
@@ -222,9 +222,9 @@
       </section>
 
       <section class="spec-section" id="v2-032">
-        <h2><span class="sec-num">7</span> V2-032 백엔드 전면 정상화 결정 D1–D13 (계획 동결 U0 · U1 게이트 도구 반영)</h2>
+        <h2><span class="sec-num">7</span> V2-032 백엔드 전면 정상화 결정 D1–D13 (U1 게이트 도구 · U2 공개 API 18개 반영)</h2>
         <div class="callout warn">
-          <strong>V2-032 (U0 계획 동결 · U1 게이트 도구 반영):</strong> 아래 D1–D13은 2026-12-24 감사 기준 <strong>목표 결정</strong>이다. U1은 호스트 FastAPI 경로 깊이 검출 제거(D12 완료)와 컬럼 검사기 2.1.0(<code>column_identity_sha256</code> 갱신)만 반영했다. 현행 <code>T_DATA</code>·<code>dataNo</code> 공개 계약과 활성 프리셋은 그대로 유지하며, 제품 코드·스키마·공개 API는 U2부터 전환한다. Before/After 스키마·API·단계 계획은 <a href="../1-plan/v2-032.html">V2-032 계약</a>.
+          <strong>V2-032 (U0 계획 동결 · U1 게이트 도구 · U2 공개 API 18개 반영):</strong> 아래 D1–D13은 2026-12-24 감사 기준 <strong>목표 결정</strong>이다. U1은 호스트 FastAPI 경로 깊이 검출 제거(D12 완료)와 컬럼 검사기 2.1.0(<code>column_identity_sha256</code> 갱신)을, U2는 소비자 없는 Sample·Transaction 공개 API·데모 테이블 5개 제거와 <code>0004_drop_demo_tables</code>(D2 완료)를 반영했다. 현행 <code>T_DATA</code>·<code>dataNo</code> 업무 축과 활성 프리셋은 그대로 유지하며, 나머지 제품 스키마·API는 U3부터 전환한다. Before/After 스키마·API·단계 계획은 <a href="../1-plan/v2-032.html">V2-032 계약</a>.
         </div>
         <div class="table-wrap">
           <table>
@@ -233,7 +233,7 @@
             </thead>
             <tbody>
               <tr><td><code>D1</code></td><td>소유자 축은 <strong><code>TASK</code></strong>다. <code>T_TASK</code>, <code>query/task.sql</code>, <code>TaskRouter</code>, <code>TaskService</code>, <code>/api/v1/task</code>, <code>TASK_*</code>, UI 라벨 ‘업무’를 쓴다. Web 화면 URL <code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code>과 폴더 <code>features/tasks</code>는 화면 이름이므로 유지한다.</td></tr>
-              <tr><td><code>D2</code></td><td>공개 작업 40 → <strong>18</strong>. 별칭·410·기능 플래그를 두지 않는다. 사설 <code>/internal/bff-session/{login,authorize,logout,revoke-all}</code> 4경로는 유지한다.</td></tr>
+              <tr><td><code>D2</code></td><td>공개 작업 40 → <strong>18</strong>(U2 완료). 별칭·410·기능 플래그를 두지 않는다. 사설 <code>/internal/bff-session/{login,authorize,logout,revoke-all}</code> 4경로는 유지한다.</td></tr>
               <tr><td><code>D3</code></td><td>서비스 함수의 <code>@transaction()</code>만 트랜잭션을 연다. 주 DB는 호출 시점에 해석한다.</td></tr>
               <tr><td><code>D4</code></td><td>쓰기 순서: <code>RETURNING</code> 전체 행 → 트랜잭션 내부의 엄격한 출력 검증 → 커밋 → 라우터가 JSON 원시값(primitive)으로 봉투 구성.</td></tr>
               <tr><td><code>D5</code></td><td><code>ServiceError(code)</code>가 유일한 업무 오류다. 레지스트리·ko/en 카탈로그·응답 빌더를 각각 하나로 두고 코드가 응답 코드 자체가 되므로 <code>responseCode</code> 필드를 없앤다.</td></tr>

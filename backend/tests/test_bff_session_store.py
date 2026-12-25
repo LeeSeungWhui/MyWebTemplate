@@ -323,12 +323,10 @@ def testLoopbackListenersUseEncryptedSessionsAndOnePgRotation(monkeypatch):
             assert int(version) // 10_000 == 17
             for operation in ("login", "authorize", "logout", "revoke-all"):
                 expect(await http.post(webUrl + f"{PREFIX}/{operation}"), 404)
-            for operation in ("login", "refresh", "logout"):
-                expect(await http.post(webUrl + f"/api/v1/auth/{operation}", json=DEMO), 410, "AUTH_410_WEB_COOKIE_RETIRED")
             schema = (await http.get(webUrl + "/openapi.json")).json()
             assert all(not path.startswith("/internal/") for path in schema["paths"])
             assert (await http.get(privateUrl + "/openapi.json")).status_code == 404
-            print("TC-BFFSID-001: public 4101 internal 404; retired 410/no-store/no cookie; OpenAPI private paths 0")
+            print("TC-BFFSID-001: public 4101 internal 404; OpenAPI private paths 0")
 
             path = PREFIX + "/login"
             forged = signed(key, path)

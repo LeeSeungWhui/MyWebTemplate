@@ -68,7 +68,6 @@ jobs:
         run: |
           source ../env.sh >/dev/null
           sed -e 's/^runtime = DEV$/runtime = TEST/' -e 's/^port = 4001$/port = 4101/' \
-            -e 's/^disable_transaction_routes = true$/disable_transaction_routes = false/' \
             config.example.ini > config.test.ini
           trap 'rm -f config.test.ini' EXIT
           uv run --locked pytest -W error tests/test_openapi_contract.py tests/test_dashboard_service.py tests/test_dashboard_profile_hardening.py tests/test_operational_hardening.py::testApiDocsExposure tests/test_dashboard_cutover.py

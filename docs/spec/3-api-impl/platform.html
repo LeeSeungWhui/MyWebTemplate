@@ -14,14 +14,14 @@
     <main>
       <div class="page-head">
         <div>
-          <h1>헬스 · 트랜잭션 · 플랫폼 API</h1>
-          <p class="page-sub">공개 API(4001/4101)의 <code>/healthz</code>, <code>/readyz</code>와 개발 전용 트랜잭션 테스트 2개. 공개 40개 중 4개 블록.</p>
+          <h1>헬스 · 플랫폼 API</h1>
+          <p class="page-sub">공개 API(4001/4101)의 <code>/healthz</code>, <code>/readyz</code> 2개. 공개 18개 중 2개 블록.</p>
         </div>
         <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
 
       <section class="spec-section" id="platform-api">
-        <h2><span class="sec-num">1</span> 플랫폼 엔드포인트 4개</h2>
+        <h2><span class="sec-num">1</span> 플랫폼 엔드포인트 2개</h2>
         <p>오류 기호는 <a href="./index.html#error-sets">전체 API 목록 공통 오류 범례</a>를 따른다. 내부 BFF 리스너의 <code>/healthz</code>, <code>/readyz</code>는 <a href="./auth.html#ep-bff-healthz">auth.html의 리스너 블록</a>에 따로 있다.</p>
 
         <article class="info-box endpoint-block" id="ep-healthz" data-kind="public" data-method="GET" data-path="/healthz">
@@ -50,31 +50,7 @@
           </table>
         </article>
 
-        <article class="info-box endpoint-block" id="ep-tx-single" data-kind="public" data-method="POST" data-path="/api/v1/transaction/test/single">
-          <h3><span class="method-badge post">POST</span> <code>/api/v1/transaction/test/single</code></h3>
-          <table>
-            <tbody>
-              <tr><th>contract</th><td>auth: <code>A</code> Bearer. rate/idem: 없음. input: 본문 없음/무시. success: <code>200 {inserted}</code>. errors: <code>G</code>, <code>A</code>, <code>D</code>, <code>500</code>.</td></tr>
-              <tr><th>wire</th><td><code>TransactionRouter.py:28</code> → <code>getCurrentUser</code> → <code>TransactionService.py:31</code> → <code>@transaction</code> → <code>transaction.pingTestTable</code>, <code>transaction.insertValue</code> → <code>t_test_transaction</code> r/w.</td></tr>
-              <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>(getCurrentUser), <a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-response">Response</a>.</td></tr>
-              <tr><th>consumer</th><td>없음 (UI 없음; 개발/트랜잭션 회귀 테스트 전용).</td></tr>
-              <tr><th>edge</th><td><code>SERVER.disable_transaction_routes=true</code>이면 마운트되지 않는다. config.test.ini는 false라 테스트 설정 40개에 포함된다. PROD에서 강제 비활성화되지 않으므로 운영 INI에서 false이면 PROD에도 마운트될 수 있다(위험). 응답에는 <code>Cache-Control: no-store</code>를 명시하지 않는다.</td></tr>
-            </tbody>
-          </table>
-        </article>
 
-        <article class="info-box endpoint-block" id="ep-tx-unique" data-kind="public" data-method="POST" data-path="/api/v1/transaction/test/unique-violation">
-          <h3><span class="method-badge post">POST</span> <code>/api/v1/transaction/test/unique-violation</code></h3>
-          <table>
-            <tbody>
-              <tr><th>contract</th><td>auth: <code>A</code>. rate/idem: 없음. input: 없음. success: OpenAPI상 200 <code>{ok:true}</code>이나 실제 정상 경로에서는 항상 유니크 위반이 발생한다. errors: <code>G</code>, <code>A</code>, <code>409 TX_409_UNIQUE</code>, <code>500 TX_500_INTERNAL</code>.</td></tr>
-              <tr><th>wire</th><td><code>TransactionRouter.py:39</code> → <code>getCurrentUser</code> → <code>TransactionService.py:47</code> → <code>@transaction</code> rollback → <code>transaction.pingTestTable</code>, <code>transaction.insertValue</code>×2 → <code>t_test_transaction</code> r/w.</td></tr>
-              <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-transaction">Transaction</a>, <a href="../2-tech/shared-backend.html#mod-database">Database</a>, <a href="../2-tech/shared-backend.html#mod-service-error">ServiceError</a>(<code>TX_409_UNIQUE</code>/<code>TX_500_INTERNAL</code>).</td></tr>
-              <tr><th>consumer</th><td>없음 (UI 없음; 개발 회귀 테스트 전용).</td></tr>
-              <tr><th>edge</th><td>DB가 내려가도 라우터 서비스 코드가 <code>TX_500_INTERNAL</code>(500)로 변환하는 경로가 있다(인벤토리 관찰). <code>disable_transaction_routes</code> 규칙은 T1과 동일. 요청은 롤백되어 <code>t_test_transaction</code>에 행이 남지 않는다.</td></tr>
-            </tbody>
-          </table>
-        </article>
       </section>
     </main>
   </div>

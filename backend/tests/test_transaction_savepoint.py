@@ -14,26 +14,28 @@ def testSavepointPartialRollback(nestedApi):
     from lib.Transaction import transaction, savepoint
     from server import app
     from sqlalchemy.exc import IntegrityError
-    from service.TransactionService import ensureTables
     import anyio
 
     async def runScenario():
         async with app.router.lifespan_context(app):
             db = DB.dbManagers["main_db"]
             nestedConnection = None
+            insertNonce = """
+                INSERT INTO T_HOP_NONCE (KEY_ID, NONCE_ID, EXPIRE_DT)
+                VALUES (:keyId, :nonceId, CURRENT_TIMESTAMP)
+            """
 
             async def insertDuplicate():
                 nonlocal nestedConnection
                 nestedConnection = await db.fetchOne("SELECT pg_backend_pid() AS pid")
-                await db.execute("INSERT INTO T_TEST_TRANSACTION (VALUE) VALUES (:val)", {"val": "dup"})
-                await db.execute("INSERT INTO T_TEST_TRANSACTION (VALUE) VALUES (:val)", {"val": "dup"})
+                await db.execute(insertNonce, {"keyId": "savepoint", "nonceId": "dup"})
+                await db.execute(insertNonce, {"keyId": "savepoint", "nonceId": "dup"})
 
             @transaction("main_db")
             async def doOps():
-                await ensureTables()
                 outerConnection = await db.fetchOne("SELECT pg_backend_pid() AS pid")
                 assert outerConnection is not None
-                await db.execute("INSERT INTO T_TEST_TRANSACTION (VALUE) VALUES (:val)", {"val": "keep1"})
+                await db.execute(insertNonce, {"keyId": "savepoint", "nonceId": "keep1"})
                 if nestedApi == "decorator":
                     with pytest.raises(IntegrityError):
                         await transaction("main_db")(insertDuplicate)()
@@ -41,16 +43,13 @@ def testSavepointPartialRollback(nestedApi):
                     async with savepoint("main_db", "sp1"):
                         await insertDuplicate()
                 assert nestedConnection == outerConnection
-                await db.execute("INSERT INTO T_TEST_TRANSACTION (VALUE) VALUES (:val)", {"val": "keep2"})
+                await db.execute(insertNonce, {"keyId": "savepoint", "nonceId": "keep2"})
 
             await doOps()
-            rows = await db.fetchAll("SELECT VALUE AS value, COUNT(*) as cnt FROM T_TEST_TRANSACTION GROUP BY VALUE")
-            return {row["value"]: row["cnt"] for row in (rows or [])}
+            rows = await db.fetchAll("SELECT NONCE_ID AS value FROM T_HOP_NONCE")
+            return [row["value"] for row in (rows or [])]
 
-    countsByValue = anyio.run(runScenario)
-    assert countsByValue.get("keep1") == 1
-    assert countsByValue.get("keep2") == 1
-    assert "dup" not in countsByValue
+    assert sorted(anyio.run(runScenario)) == ["keep1", "keep2"]
 
 
 @pytest.mark.backend_db_free

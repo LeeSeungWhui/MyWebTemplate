@@ -44,7 +44,7 @@
                 <td>공개 API (uvicorn)</td>
                 <td><code>127.0.0.1:4001</code> / <code>127.0.0.1:4101</code></td>
                 <td><code>myweb</code> · <code>mywebtemplate-api.service</code> (2 workers, <code>--no-proxy-headers</code>)</td>
-                <td>FastAPI 공개 24개(PROD 기본, sample opt-in 26개) 및 <code>/healthz</code>, <code>/readyz</code>. INI <code>0640 root:myweb</code>, API INI에는 <code>[DATABASE]</code> 앱 자격증명만 두고 migrator 자격증명은 넣지 않는다.</td>
+                <td>FastAPI 공개 18개(모든 모드 동일, <code>/healthz</code>·<code>/readyz</code> 포함). INI <code>0640 root:myweb</code>, API INI에는 <code>[DATABASE]</code> 앱 자격증명만 두고 migrator 자격증명은 넣지 않는다.</td>
               </tr>
               <tr>
                 <td>내부 BFF 세션 저장소 (uvicorn)</td>
@@ -81,7 +81,7 @@
               <tr><td>Core <code>/dev</code></td><td>운영 Core에서 <code>/dev</code>, <code>/dev/...</code>는 dev 호스트(<code>308</code> 리다이렉트)로 보낸다. 프로덕션 문서·개발 경로 비노출.</td><td><code>10-mywebtemplate-web.conf</code></td></tr>
               <tr><td>API 내부 경로</td><td><code>/internal/bff-session</code> 공개 API vhost에서는 <code>404</code>; 내부 4002/4102에서만 접근 가능.</td><td><code>20-mywebtemplate-api.conf</code></td></tr>
               <tr><td><code>X-MyWeb-*</code></td><td>Core/API vhost가 외부 요청의 모든 <code>X-MyWeb-*</code> 헤더를 비우고, 신뢰 프록시가 설정한 loopback 헤더만 백엔드로 전달한다.</td><td><code>10-web.conf</code>, <code>20-api.conf</code></td></tr>
-              <tr><td>본문 상한</td><td>Core와 API에 <code>client_max_body_size 20m</code>. JSON 본문 작업(공개 19 + 내부 4)은 앱 <code>readJsonObject</code>에서 1 MiB(<code>1,048,576</code>B) 제한(<code>413 HTTP_413</code>)을 적용한다. 앱 전역 본문 크기 미들웨어와 <code>TrustedHost</code>는 없다.</td><td><code>10-web.conf:24</code>, <code>20-api.conf:18</code></td></tr>
+              <tr><td>본문 상한</td><td>Core와 API에 <code>client_max_body_size 20m</code>. JSON 본문 작업(공개 10 + 내부 4)은 앱 <code>readJsonObject</code>에서 1 MiB(<code>1,048,576</code>B) 제한(<code>413 HTTP_413</code>)을 적용한다. 앱 전역 본문 크기 미들웨어와 <code>TrustedHost</code>는 없다.</td><td><code>10-web.conf:24</code>, <code>20-api.conf:18</code></td></tr>
               <tr><td>Showcase 인증서</td><td>Showcase는 <strong>자체 인증서 계보</strong>를 사용한다. Core 인증서를 확장(certbot)하지 않는다. Showcase vhost는 보안 헤더를 추가하지 않고 앱의 CSP/HSTS에 맡긴다.</td><td><code>30-mywebtemplate-showcase.conf</code></td></tr>
               <tr><td>네트워크 경계</td><td>Core/Showcase cgroup IP는 루프백으로 제한한다. 외부 노출은 nginx만 담당.</td><td><code>deploy/README.md</code></td></tr>
               <tr><td>정적/보안 헤더</td><td>Core BFF가 요청별 CSP nonce, HSTS(https), nosniff, no-store를 생성한다. Showcase도 자체 CSP(nonce, <code>frame-ancestors 'none'</code>, <code>worker-src 'self'</code>)와 HSTS를 생성한다. API는 보안 헤더 일부만 제공(CSP/HSTS 없음).</td><td><code>securityHeaders.server.ts</code>, <code>Middleware.py</code></td></tr>
@@ -96,7 +96,7 @@
           <li><strong><code>APP_ENV</code> 정확 일치:</strong> 운영 5개 유닛(웹·Showcase·API·세션 store·migrator)은 모두 <code>APP_ENV=prod</code>여야 한다. <code>production</code>, 미설정, 오타는 거부된다. Showcase는 <code>APP_ENV</code>가 <code>dev</code>/<code>test</code>/<code>prod</code> 중 하나이고 <code>SHOWCASE_ORIGIN</code>이 빌드에 내장된 값과 같아야 부팅한다.</li>
           <li><strong>백엔드 런타임:</strong> <code>Config.resolveRuntimeMode</code>는 <code>APP_ENV</code>·<code>ENV</code>·<code>SERVER.runtime</code>을 함께 읽고, 값이 없거나 하나라도 <code>DEV</code>/<code>TEST</code>/<code>CI</code> 밖이면 <code>PROD</code>로 판정한다(미상 값은 PROD). PROD는 PostgreSQL만 허용하고 <code>MYWEB_STATE_TAG_SECRET</code> ≥32바이트, Hop 키, BFF AEAD 키(32바이트, JWT secret과 상이), SMTP 설정(메일 사용 시)을 검증한다.</li>
           <li><strong>시크릿·설정 노출:</strong> INI 파일은 <code>0640 root:myweb</code>; Core/Showcase는 읽지 못한다. 런타임 artifact는 디렉터리 <code>0755</code>, 파일 <code>0644</code>. 배포 env 예시는 JSON/비밀값을 넣지 않는다. 값이 JSON이면 셸에서 작은따옴표로 감싼다.</li>
-          <li><strong>문서·샘플:</strong> PROD에서 <code>/docs</code>, <code>/redoc</code>, <code>/openapi.json</code> 비활성. <code>MYWEB_ENABLE_SAMPLE_ROUTES=1</code>일 때만 <code>SampleReadOnlyRouter</code> 2개가 열리고 쓰기/PII는 0.</li>
+          <li><strong>문서 잠금:</strong> PROD에서 <code>/docs</code>, <code>/redoc</code>, <code>/openapi.json</code> 비활성. 공개 API는 모든 모드에서 18개이며 샘플·트랜잭션 라우터가 없다.</li>
           <li><strong>배포 순서:</strong> 백업+검증 → 역할/스키마 → env → migrator 1회성 실행(<code>alembic upgrade head</code>, <code>alembic check</code>, 시드) → TLS 확인 → 서비스 기동. 구현 단계 검증은 <code>render_deploy_qa.py --out</code>, <code>nginx -t</code>, <code>systemd-analyze verify</code>.</li>
           <li><strong>Python/Node:</strong> 프로덕션은 <code>uv sync --locked --no-dev</code>, Node <strong>26.15.0</strong>/pnpm <strong>11.5.1</strong>. CI/TEST 환경 변수나 Nitro dev server 폴백을 운영에 들이지 않는다.</li>
         </ul>
@@ -127,7 +127,7 @@
         <ul>
           <li><strong>복구 수단:</strong> DB 백업(<code>pg_dump</code>, 0600) 복원 + 레거시 Next.js v1 태그 <code>archive/v1-next</code>와 v1 유닛/nginx 설정 백업. in-place 스키마 다운그레이드나 자동 롤백은 없다.</li>
           <li><strong>스키마 아카이브:</strong> 2026-12-09 라이브 컷오버에서 v1 스키마는 <code>public_v1_archive</code>로 보존, 새 <code>public</code>은 migrator 소유. 앱 역할 <code>myweb_app</code>은 아카이브 USAGE/CREATE 없음, <code>alembic_version</code> 권한 없음, NOLOGIN 소유 역할 <code>myweb_owner</code>와 search_path <code>public</code> 고정.</li>
-          <li><strong>복원 검증:</strong> 복원 전 세 가지 권한 점검(앱 역할 CREATE 없음, 아카이브 USAGE 없음, 소유자 NOLOGIN)을 모두 false로 확인. 복원 후 <code>/healthz</code>, <code>/readyz</code>, 공개 24개 계약, 관리자/샘플 차단을 확인한다.</li>
+          <li><strong>복원 검증:</strong> 복원 전 세 가지 권한 점검(앱 역할 CREATE 없음, 아카이브 USAGE 없음, 소유자 NOLOGIN)을 모두 false로 확인. 복원 후 <code>/healthz</code>, <code>/readyz</code>, 공개 18개 계약, 샘플·트랜잭션 라우트 비노출을 확인한다.</li>
           <li><strong>운영 중 변경 금지:</strong> 마이그레이션은 반드시 one-shot migrator로 실행하고, API/세션 저장소는 시작 시 DDL을 하지 않는다. 스키마 변경은 새 Alembic revision과 백업·리허설 계획이 있어야 한다.</li>
           <li><strong>종료·배포 위험:</strong> Nitro는 RC이며 <a href="./decisions.html#nitro-adr">재검토 트리거</a>에 따라 Vite/Nitro/TanStack Start 변경 시 두 어댑터와 G1~G7을 다시 통과해야 한다. 배포 유닛에 <code>TimeoutStopSec</code>/<code>SERVER_SHUTDOWN_TIMEOUT</code>이 없어 ADR의 “stop timeout &gt; drain” 요구가 미설정 상태다.</li>
         </ul>

@@ -60,9 +60,7 @@ async function browserContext(browser, cookie, options = {}) {
 /** @description 의도한 HTTP 상태와 무관한 브라우저 오류·경고를 별도 집계 */
 function observe(context, diagnostics, consoleKinds) {
   context.on('request', (request) => {
-    const path = new URL(request.url()).pathname;
-    if (path.includes('/api/v1/sample/')) diagnostics.sampleRequests += 1;
-    if (path.startsWith('/_serverFn')) diagnostics.serverFunctions += 1;
+    if (new URL(request.url()).pathname.startsWith('/_serverFn')) diagnostics.serverFunctions += 1;
   });
   context.on('page', (page) => {
     page.on('pageerror', () => {
@@ -576,7 +574,6 @@ async function verifyDashboard(tls, browser, accounts, { setSessionMode, setDash
     consoleWarnings: 0,
     pageErrors: 0,
     expectedHttp: 0,
-    sampleRequests: 0,
     serverFunctions: 0,
   };
   const consoleKinds = [];

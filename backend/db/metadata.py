@@ -13,7 +13,6 @@ from sqlalchemy import (
     Integer,
     MetaData,
     Numeric,
-    REAL,
     String,
     Table,
     Text,
@@ -118,68 +117,6 @@ Index(
     sqlite_where=passwordResetToken.c.used_at_ms.is_(None),
 )
 Index("ix_password_reset_expires", passwordResetToken.c.expires_at_ms)
-
-transactionProbe = Table(
-    "t_test_transaction",
-    metadata,
-    Column("id", serialType(), primary_key=True),
-    Column("value", Text, unique=True),
-)
-
-sampleConfig = Table(
-    "t_sample_config",
-    metadata,
-    Column("config_key", Text, primary_key=True),
-    Column("config_json", Text, nullable=False),
-    Column("reg_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
-    Column("upd_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
-)
-
-sampleTask = Table(
-    "t_sample_task",
-    metadata,
-    Column("task_no", serialType(), primary_key=True),
-    Column("data_nm", Text, nullable=False),
-    Column("data_desc", Text),
-    Column("owner_nm", Text),
-    Column("stat_cd", Text, nullable=False),
-    Column("amt", REAL),
-    Column("attach_nm", Text),
-    Column("reg_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
-)
-
-sampleFormSubmit = Table(
-    "t_sample_form_submit",
-    metadata,
-    Column("form_no", serialType(), primary_key=True),
-    Column("user_nm", Text, nullable=False),
-    Column("user_eml", Text, nullable=False),
-    Column("phone_txt", Text, nullable=False),
-    Column("category_cd", Text, nullable=False),
-    Column("start_dt", Text, nullable=False),
-    Column("end_dt", Text, nullable=False),
-    Column("budget_range_txt", Text, nullable=False),
-    Column("requirement_txt", Text),
-    Column("feature_json", Text),
-    Column("ref_url", Text),
-    Column("attach_nm", Text),
-    Column("reg_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
-)
-
-sampleAdminUser = Table(
-    "t_sample_admin_user",
-    metadata,
-    Column("user_no", serialType(), primary_key=True),
-    Column("user_nm", Text, nullable=False),
-    Column("user_eml", Text, nullable=False, unique=True),
-    Column("role_cd", Text, nullable=False),
-    Column("stat_cd", Text, nullable=False),
-    Column("notify_email", Integer, nullable=False, server_default=text("0")),
-    Column("notify_sms", Integer, nullable=False, server_default=text("0")),
-    Column("notify_push", Integer, nullable=False, server_default=text("0")),
-    Column("profile_img_url", Text),
-    Column("reg_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
-)
 
 
 hopNonce = Table(

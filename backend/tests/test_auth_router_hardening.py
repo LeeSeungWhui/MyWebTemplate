@@ -131,7 +131,7 @@ def testAppLoginUsesCanonicalThrottleKey(monkeypatch):
     assert calls == [("demo@example.com", "auth.login")]
 
 
-def testSignupAndAllPasswordResetRoutesCommitNormalizedNamespacedThrottle(monkeypatch):
+def testSignupAndPasswordResetCommitNormalizedNamespacedThrottle(monkeypatch):
     calls = []
 
     async def captureRateLimit(request, username=None, *, namespace):
@@ -155,21 +155,11 @@ def testSignupAndAllPasswordResetRoutesCommitNormalizedNamespacedThrottle(monkey
         )
         assert response.status_code == 201
 
-        for path in (
-            "/api/v1/auth/passwordResetRequest",
-            "/api/v1/auth/password-reset/request",
-            "/api/v1/auth/passwordReset/request",
-        ):
-            response = client.post(path, json={"email": "  DEMO@EXAMPLE.COM "})
-            assert response.status_code == 200
-            assert response.json()["result"]["accepted"] is True
+        response = client.post("/api/v1/auth/password-reset/request", json={"email": "  DEMO@EXAMPLE.COM "})
+        assert response.status_code == 200
+        assert response.json()["result"]["accepted"] is True
 
-    assert calls == [
-        ("demo@example.com", "auth.signup"),
-        ("demo@example.com", "auth.password_reset"),
-        ("demo@example.com", "auth.password_reset"),
-        ("demo@example.com", "auth.password_reset"),
-    ]
+    assert calls == [("demo@example.com", "auth.signup"), ("demo@example.com", "auth.password_reset")]
 
 
 def testJsonMediaTypeAndSuppliedWebOriginPolicy(monkeypatch):
@@ -298,15 +288,6 @@ def testPasswordResetCompleteClearsCookiesAndReturnsNoToken(monkeypatch):
     deletedCookies = response.headers.get_list("set-cookie")
     assert len(deletedCookies) == 2
     assert all("max-age=0" in cookie.lower() for cookie in deletedCookies)
-
-    with TestClient(makeApp()) as client:
-        compatResponse = client.post(
-            "/api/v1/auth/passwordResetComplete",
-            json={"token": "A" * 43, "newPassword": "newpassword123"},
-        )
-
-    assert compatResponse.status_code == 200
-    assert compatResponse.json()["result"] == {"completed": True}
 
 
 def testPasswordResetCompleteConvergesInvalidTokenAndValidatesBody(monkeypatch):

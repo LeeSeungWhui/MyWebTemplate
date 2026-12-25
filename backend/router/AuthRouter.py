@@ -1,14 +1,12 @@
 """
 파일명: backend/router/AuthRouter.py
 작성자: LSH
-갱신일: 2026-12-22
-설명: 공개 인증 API. App JSON 토큰, 계정 관리 및 폐쇄된 Web 엔드포인트
+갱신일: 2026-12-25
+설명: 공개 인증 API. App JSON 토큰과 계정 관리
 """
 
 import re
-from collections.abc import Mapping
 from functools import lru_cache
-from types import MappingProxyType
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
@@ -35,24 +33,12 @@ class AuthPayloadRoute(JsonPayloadRoute):
     bodyErrorCode = "AUTH_422_INVALID_INPUT"
 
 
-class AppCredentialRoute(AuthPayloadRoute):
-    """App 로그인·갱신의 입력 오류는 Bearer 재인증 안내를 함께 보낸다."""
-
-    bodyErrorHeaders: Mapping[str, str] = MappingProxyType({"WWW-Authenticate": "Bearer"})
-
-
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"], route_class=AuthPayloadRoute)
-passwordResetRouter = APIRouter(prefix="/passwordReset", tags=["auth"], route_class=AuthPayloadRoute)
-passwordResetHyphenRouter = APIRouter(prefix="/password-reset", tags=["auth"], route_class=AuthPayloadRoute)
-appRouter = APIRouter(prefix="/app", tags=["auth"], route_class=AuthPayloadRoute)
-appCredentialRouter = APIRouter(prefix="/app", tags=["auth"], route_class=AppCredentialRoute)
 
 WEB_ORIGIN_PARAMETERS = {"parameters": [
     {"name": "Origin", "in": "header", "schema": {"type": "string"}},
     {"name": "Referer", "in": "header", "schema": {"type": "string"}},
 ]}
-RESET_REQUEST_RESPONSES = apiResponses(400, 403, 413, 422, 429, 500, 503)
-RESET_COMPLETE_RESPONSES = apiResponses(400, 403, 413, 422, 500, 503, cookies=True)
 
 
 def normalizeOrigin(value: str | None) -> str | None:
@@ -274,21 +260,6 @@ def appTokenResult(tokenPayload: dict) -> dict:
     }
 
 
-@router.post("/login", status_code=410, responses=apiErrorResponses(410),
-             operation_id="login_api_v1_auth_login_post", deprecated=True)
-@router.post("/refresh", status_code=410, responses=apiErrorResponses(410),
-             operation_id="refresh_api_v1_auth_refresh_post", deprecated=True)
-@router.post("/logout", status_code=410, responses=apiErrorResponses(410),
-             operation_id="logout_api_v1_auth_logout_post", deprecated=True)
-async def retiredWebCookieRoute() -> JSONResponse:
-    """The public Web cookie endpoints are permanently retired."""
-    return JSONResponse(
-        status_code=410,
-        content=errorResponse(message="웹 쿠키 인증은 더 이상 지원하지 않습니다", code="AUTH_410_WEB_COOKIE_RETIRED"),
-        headers={"Cache-Control": "no-store"},
-    )
-
-
 @router.post("/signup", status_code=201, responses=apiResponses(400, 403, 409, 413, 422, 429, 500, 503, status=201),
              openapi_extra=WEB_ORIGIN_PARAMETERS)
 async def signup(request: Request, response: Response,
@@ -343,9 +314,8 @@ async def signup(request: Request, response: Response,
     return successResponse(result=result)
 
 
-@router.post("/passwordResetRequest", responses=RESET_REQUEST_RESPONSES, openapi_extra=WEB_ORIGIN_PARAMETERS)
-@passwordResetRouter.post("/request", responses=RESET_REQUEST_RESPONSES, openapi_extra=WEB_ORIGIN_PARAMETERS)
-@passwordResetHyphenRouter.post("/request", responses=RESET_REQUEST_RESPONSES, openapi_extra=WEB_ORIGIN_PARAMETERS)
+@router.post("/password-reset/request", responses=apiResponses(400, 403, 413, 422, 429, 500, 503),
+             openapi_extra=WEB_ORIGIN_PARAMETERS)
 async def requestPasswordReset(request: Request, response: Response, backgroundTasks: BackgroundTasks):
     """
     설명: 비밀번호 재설정 요청을 접수하고 계정 존재 여부를 숨긴 채 동일 성공 응답 반환
@@ -389,8 +359,8 @@ async def requestPasswordReset(request: Request, response: Response, backgroundT
     return successResponse(result=result)
 
 
-@router.post("/passwordResetComplete", responses=RESET_COMPLETE_RESPONSES, openapi_extra=WEB_ORIGIN_PARAMETERS)
-@passwordResetHyphenRouter.post("/complete", responses=RESET_COMPLETE_RESPONSES, openapi_extra=WEB_ORIGIN_PARAMETERS)
+@router.post("/password-reset/complete", responses=apiResponses(400, 403, 413, 422, 500, 503, cookies=True),
+             openapi_extra=WEB_ORIGIN_PARAMETERS)
 async def completePasswordReset(request: Request, response: Response):
     """
     설명: 만료 전 일회용 token을 소비해 새 비밀번호로 변경
@@ -516,7 +486,7 @@ async def changePassword(request: Request, response: Response, user=Depends(getC
     return successResponse(result=result)
 
 
-@appCredentialRouter.post("/login", responses=apiResponses(400, 401, 413, 422, 429, 503))
+@router.post("/app/login", responses=apiResponses(400, 401, 413, 422, 429, 503))
 async def appLogin(request: Request, response: Response):
     """
     설명: 앱 로그인(JSON) 계약 전용 인증 핸들러(쿠키 미사용)
@@ -568,7 +538,7 @@ async def appLogin(request: Request, response: Response):
     return successResponse(result=appTokenResult(tokenPayload))
 
 
-@appCredentialRouter.post("/refresh", responses=apiResponses(400, 401, 413, 422, 503))
+@router.post("/app/refresh", responses=apiResponses(400, 401, 413, 422, 503))
 async def appRefresh(request: Request, response: Response):
     """
     설명: 앱 refresh_token(JSON body)으로 Access/Refresh 토큰 재발급
@@ -617,7 +587,7 @@ async def appRefresh(request: Request, response: Response):
     return successResponse(result=appTokenResult(tokenPayload))
 
 
-@appRouter.post("/logout", status_code=204, response_class=Response, responses=apiErrorResponses(400, 413, 422, 503))
+@router.post("/app/logout", status_code=204, response_class=Response, responses=apiErrorResponses(400, 413, 422, 503))
 async def appLogout(request: Request):
     """
     설명: 앱 로그아웃 처리. body의 refreshToken(옵션) 폐기
@@ -657,9 +627,3 @@ async def me(response: Response, user=Depends(getCurrentUser)):
     result = await AuthService.me(user)
     response.headers["Cache-Control"] = "no-store"
     return successResponse(result=result)
-
-
-router.include_router(passwordResetRouter)
-router.include_router(passwordResetHyphenRouter)
-router.include_router(appCredentialRouter)
-router.include_router(appRouter)

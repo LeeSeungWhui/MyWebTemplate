@@ -1,16 +1,15 @@
 """
 파일명: backend/lib/JsonPayloadRoute.py
 작성자: LSH
-갱신일: 2026-12-22
+갱신일: 2026-12-25
 설명: JSON 본문을 한 번 읽어 검사하는 공용 입력 경계와 도메인별 422 응답
 """
 
 import json
 import math
 import re
-from collections.abc import Callable, Coroutine, Mapping
+from collections.abc import Callable, Coroutine
 from email.message import Message
-from types import MappingProxyType
 from typing import Any
 
 from fastapi import HTTPException, Request, Response
@@ -109,13 +108,6 @@ def readText(value: object, *, minLength: int = 0, maxLength: int | None = None)
     return value
 
 
-def readInteger(value: object) -> int:
-    """설명: 정수만 허용. true와 1.0은 정수가 아니다. 갱신일: 2026-12-22"""
-    if type(value) is not int:
-        raise InvalidJsonBody
-    return value
-
-
 def readNumber(value: object) -> int | float:
     """설명: 정수·실수만 허용. 비유한 실수는 디코딩에서 이미 거절된다. 갱신일: 2026-12-22"""
     if type(value) is int or type(value) is float:
@@ -156,7 +148,6 @@ class JsonPayloadRoute(APIRoute):
     """본문 입력 오류만 도메인 코드의 422로 바꾼다. URL 오류와 출력 오류는 건드리지 않는다."""
 
     bodyErrorCode = "VALID_422_REQUEST"
-    bodyErrorHeaders: Mapping[str, str] = MappingProxyType({})
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         """설명: 입력값과 필드명을 담지 않은 도메인 422 응답을 연결. 갱신일: 2026-12-22"""
@@ -172,7 +163,7 @@ class JsonPayloadRoute(APIRoute):
                         message=translate("error.invalid_input", "잘못된 입력입니다", detectLocale(request)),
                         code=self.bodyErrorCode,
                     ),
-                    headers={**self.bodyErrorHeaders, "Cache-Control": "no-store"},
+                    headers={"Cache-Control": "no-store"},
                 )
 
         return handleRequest

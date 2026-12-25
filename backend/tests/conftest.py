@@ -31,8 +31,6 @@ INTEGRATION_TEST_FILES = {
     "test_i18n_observability.py",
     "test_observability.py",
     "test_profile_api.py",
-    "test_sample_public_api.py",
-    "test_transaction.py",
     "test_transaction_savepoint.py",
     "test_tx_logging.py",
 }
@@ -43,17 +41,12 @@ CLEANUP_SQL = """
     DELETE FROM T_BFF_SESSION_REVOCATION;
     DELETE FROM T_PASSWORD_RESET_TOKEN;
     DELETE FROM T_USER_LOG;
-    DELETE FROM T_TEST_TRANSACTION;
     DELETE FROM T_TOKEN;
     DELETE FROM T_HOP_NONCE;
     DELETE FROM T_RATE_LIMIT;
     DELETE FROM T_REFRESH_GRACE;
     DELETE FROM T_REQUEST_IDEMPOTENCY;
     DELETE FROM T_DATA;
-    DELETE FROM T_SAMPLE_FORM_SUBMIT;
-    DELETE FROM T_SAMPLE_ADMIN_USER;
-    DELETE FROM T_SAMPLE_CONFIG;
-    DELETE FROM T_SAMPLE_TASK;
 """
 
 

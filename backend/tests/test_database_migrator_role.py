@@ -129,9 +129,9 @@ def testAppRoleCannotRunDdlAndCanUseEveryMigratedTableAndSequence():
             assert await appConnection.fetchval("SELECT CURRENT_USER") == "myweb_app"
             for ddl in (
                 "CREATE TABLE public.t_ddl_privilege_probe (id integer)",
-                "ALTER TABLE public.t_test_transaction ADD COLUMN ddl_probe integer",
-                "DROP TABLE public.t_test_transaction",
-                "TRUNCATE TABLE public.t_test_transaction",
+                "ALTER TABLE public.t_data ADD COLUMN ddl_probe integer",
+                "DROP TABLE public.t_data",
+                "TRUNCATE TABLE public.t_data",
             ):
                 async with appConnection.transaction():
                     with pytest.raises(asyncpg.InsufficientPrivilegeError):

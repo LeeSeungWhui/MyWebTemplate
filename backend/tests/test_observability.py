@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import pgTestSettings
-from db_support import fetchRowPg
+from db_support import fetchRowPg, loginAsDemo
 
 
 baseDir = os.path.dirname(os.path.dirname(__file__))
@@ -357,10 +357,8 @@ def testGlobalExceptionHandlerAddsNoStoreFor500(monkeypatch):
 def testValidationExceptionHandlerAddsNoStoreFor422():
     from server import app
 
-    testPath = "/api/v1/sample/tasks"
-
     with TestClient(app) as client:
-        response = client.get(f"{testPath}?page=not-a-number")
+        response = client.get("/api/v1/dashboard?page=not-a-number", headers=loginAsDemo(client))
         assert response.status_code == 422
         assert response.headers.get("Cache-Control") == "no-store"
         payload = response.json()
