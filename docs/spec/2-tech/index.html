@@ -141,7 +141,7 @@
               <tr>
                 <td>CORS</td>
                 <td><code>lib/OriginPolicy.py</code>가 유일한 소유자다. <code>[CORS] allow_origins</code>의 명시적 HTTP(S) origin 목록 + 선택적 전체 일치 regex만 허용하고 <code>*</code>·<code>null</code>·과도한 regex는 기동 거부한다. CORS 미들웨어와 <code>requireWebOrigin</code>(Origin, 없으면 Referer)이 같은 정책을 쓰며 <code>frontendHost</code> 병합·localhost 별칭은 없다. GET/POST만 허용, 모든 헤더 허용, 기본 credentials true.</td>
-                <td><code>server.py:137-145</code>, <code>OriginPolicy.py:82-124</code></td>
+                <td><code>server.py:137-145</code>, <code>OriginPolicy.py:82-106</code></td>
               </tr>
               <tr>
                 <td>프록시 헤더</td>

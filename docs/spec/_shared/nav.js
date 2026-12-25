@@ -4,7 +4,7 @@ window.HWI_SPEC_NAV = {
   "project": "MyWebTemplate",
   "title": "기획 · 설계 포털",
   "slug": "mywebtemplate",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "status": "approved",
   "requireAuth": false,
   "tabs": [
