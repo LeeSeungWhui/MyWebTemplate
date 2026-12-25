@@ -121,7 +121,7 @@ async def getMyProfile(user: Any) -> dict[str, Any]:
     return convertProfileRow(row)
 
 
-@transaction("main_db")
+@transaction()
 async def updateMyProfile(user: Any, payload: dict[str, Any]) -> dict[str, Any]:
     """
     설명: 현재 인증 사용자 프로필 수정

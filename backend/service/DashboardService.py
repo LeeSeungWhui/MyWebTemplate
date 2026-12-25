@@ -1,14 +1,12 @@
 """
 파일명: backend/service/DashboardService.py
 작성자: LSH
-갱신일: 2026-12-22
+갱신일: 2026-12-25
 설명: 대시보드 업무(T_DATA) 목록/상세/CRUD/집계 서비스 로직
 """
 
 import json
 import math
-from collections.abc import AsyncIterator
-from contextlib import AsyncExitStack
 from datetime import date
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
@@ -17,6 +15,7 @@ from lib import Database as DB
 from lib.Config import effectiveListSize, getConfig
 from lib.Idempotency import runIdempotentWrite
 from lib.ServiceError import ServiceError
+from lib.Transaction import transaction
 
 DASHBOARD_STATUS_ORDER = ("ready", "pending", "running", "done", "failed")
 ALLOWED_STATUS = frozenset(DASHBOARD_STATUS_ORDER)
@@ -132,9 +131,10 @@ def normalizeDashboardJsonValue(value: Any) -> Any:
 
 def checkDashboardItem(item: Dict[str, Any]) -> None:
     """
-    설명: 공개할 업무 한 건의 정확한 키·타입·상태값·유한 금액을 커밋 전에 검사
-    실패 동작: 값을 담지 않은 ValueError. 입력 오류로 바꾸면 커밋되므로 InvalidJsonBody를 쓰지 않는다
-    갱신일: 2026-12-22
+    설명: 공개할 업무 한 건의 정확한 키·타입·상태값·유한 금액을 검사
+    처리 규칙: 쓰기와 멱등 재생은 커밋 전에 호출한다. 통과한 값은 JSON 원시값뿐이라 커밋 뒤 직렬화가 실패하지 않는다
+    실패 동작: 값을 담지 않은 ValueError
+    갱신일: 2026-12-25
     """
     if item.keys() != {"dataNo", "dataNm", "dataDesc", "statCd", "amt", "tagJson", "regDt"}:
         raise ValueError("Invalid dashboard item keys")
@@ -392,44 +392,29 @@ async def getDataTemplateDetail(dataNo: int, userId: str) -> Dict[str, Any]:
     return convertDashboardRow(row)
 
 
-async def dashboardWriteScope() -> AsyncIterator[AsyncExitStack]:
-    """
-    설명: 서비스에서 입력 검사 후 연 트랜잭션을 최종 응답 직렬화까지 유지
-    처리 규칙: FastAPI function 범위가 정상 종료될 때만 전송 전에 커밋
-    갱신일: 2026-12-16
-    """
-    async with AsyncExitStack() as scope:
-        yield scope
-
-
 async def createDataTemplate(
-    payload: Dict[str, Any], userId: str, idempotencyKey: str | None = None, *, scope: AsyncExitStack,
+    payload: Dict[str, Any], userId: str, idempotencyKey: str | None = None,
 ) -> Dict[str, Any]:
     """
-    설명: 업무를 신규 등록
-    반환값: 신규 생성된 업무 상세 dict, 생성 후보 확인 실패 시 ServiceError를 발생시킨
-    갱신일: 2026-02-22
+    설명: 업무를 신규 등록하고, 같은 멱등성 키의 재시도에는 처음 결과를 반환
+    반환값: 커밋된 업무 한 건
+    갱신일: 2026-12-25
     """
-    if not isinstance(payload, dict):
-        raise ServiceError("DASH_422_INVALID_INPUT")
     ownerUserId = normalizeUserId(userId)
     insertPayload = buildCreatePayload(payload)
     insertPayload["userId"] = ownerUserId
     return await runIdempotentWrite(
         f"dashboard.create.{ownerUserId}", idempotencyKey, insertPayload,
-        lambda: createDataTemplateInTransaction(insertPayload, ownerUserId),
-        dashboardScope=scope,
+        lambda: insertDataTemplate(insertPayload), accept=checkDashboardItem,
     )
 
 
-async def createDataTemplateInTransaction(
-    insertPayload: Dict[str, Any],
-    userId: str,
-) -> Dict[str, Any]:
+async def insertDataTemplate(insertPayload: Dict[str, Any]) -> Dict[str, Any]:
     """
-    설명: 업무를 신규 등록하는 트랜잭션 내부 단계
-    반환값: 신규 생성된 업무 상세 dict, 생성 후보 확인 실패 시 ServiceError를 발생시킨
-    갱신일: 2026-06-24
+    설명: 신규 업무 한 행을 저장하고 같은 트랜잭션에서 다시 읽음. 호출자가 연 트랜잭션 안에서만 사용
+    실패 동작: 저장된 행을 번호로 확인하지 못하면 DASH_500_CREATE_FAILED
+    반환값: DB가 저장한 행의 공개 표현
+    갱신일: 2026-12-25
     """
     db = DB.requireManager()
     if db.dialectName == "postgresql":
@@ -441,61 +426,64 @@ async def createDataTemplateInTransaction(
         dataNo = parseDataNo(await db.executeQuery("dashboard.create", insertPayload))
     if dataNo is None:
         raise ServiceError("DASH_500_CREATE_FAILED")
-    row = await db.fetchOneQuery("dashboard.detail", {"dataNo": dataNo, "userId": userId})
+    row = await db.fetchOneQuery("dashboard.detail", {"dataNo": dataNo, "userId": insertPayload["userId"]})
     if row is None or row["dataNo"] != dataNo:
         raise ServiceError("DASH_500_CREATE_FAILED")
     return convertDashboardRow(row)
 
 
-async def updateDataTemplate(
-    dataNo: int, payload: Dict[str, Any], userId: str, *, scope: AsyncExitStack,
-) -> Dict[str, Any]:
+async def updateDataTemplate(dataNo: int, payload: Dict[str, Any], userId: str) -> Dict[str, Any]:
     """
-    설명: 업무를 수정(부분 수정 지원)
-    반환값: 수정 완료 후 재조회한 업무 상세 dict
-    갱신일: 2026-02-22
+    설명: 전달한 항목만 수정. 입력 검사는 트랜잭션을 열기 전에 끝낸다
+    반환값: 커밋된 업무 한 건
+    갱신일: 2026-12-25
     """
-    if not isinstance(payload, dict):
-        raise ServiceError("DASH_422_INVALID_INPUT")
-    ownerUserId = normalizeUserId(userId)
     nextPayload = buildUpdatePayload(payload)
     nextPayload["dataNo"] = dataNo
-    nextPayload["userId"] = ownerUserId
+    nextPayload["userId"] = normalizeUserId(userId)
+    return await saveDataTemplate(nextPayload)
+
+
+@transaction()
+async def saveDataTemplate(nextPayload: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    설명: 소유한 업무 한 행을 수정하고 저장된 행을 커밋 전에 검사
+    실패 동작: 대상이 없으면 DASH_404_NOT_FOUND, 저장된 행이 계약과 다르면 롤백 후 ValueError
+    갱신일: 2026-12-25
+    """
     db = DB.requireManager()
-    await scope.enter_async_context(db.transaction())
     updatedResult = await db.executeQuery("dashboard.update", nextPayload)
     if parseAffectedRowCount(updatedResult) == 0:
         raise ServiceError("DASH_404_NOT_FOUND")
-    row = await db.fetchOneQuery("dashboard.detail", {"dataNo": dataNo, "userId": ownerUserId})
+    row = await db.fetchOneQuery("dashboard.detail", {"dataNo": nextPayload["dataNo"], "userId": nextPayload["userId"]})
     if row is None:
         raise ServiceError("DASH_404_NOT_FOUND")
+    if row["dataNo"] != nextPayload["dataNo"]:
+        raise ValueError("Wrong dashboard update target")
     return convertDashboardRow(row)
 
 
-async def deleteDataTemplate(dataNo: int, userId: str, *, scope: AsyncExitStack) -> Dict[str, Any]:
+@transaction()
+async def deleteDataTemplate(dataNo: int, userId: str) -> Dict[str, Any]:
     """
-    설명: 업무 삭제
-    반환값: 삭제된 업무 ID dict, 대상 미존재 시 ServiceError를 발생시킨
-    갱신일: 2026-02-22
+    설명: 소유한 업무 한 행을 삭제
+    실패 동작: 대상이 없으면 DASH_404_NOT_FOUND, 삭제된 행이 요청과 다르면 롤백 후 ValueError
+    반환값: 삭제한 업무 번호
+    갱신일: 2026-12-25
     """
     db = DB.requireManager()
-    ownerUserId = normalizeUserId(userId)
-    deleteBinds = {"dataNo": dataNo, "userId": ownerUserId}
-    await scope.enter_async_context(db.transaction())
-    databaseFamily = db.dialectName
-    if databaseFamily == "postgresql":
+    deleteBinds = {"dataNo": dataNo, "userId": normalizeUserId(userId)}
+    if db.dialectName == "postgresql":
         deletedRow = await db.fetchOneQuery("dashboard.deleteReturning", deleteBinds)
         if deletedRow is None:
             raise ServiceError("DASH_404_NOT_FOUND")
         if deletedRow.keys() != {"dataNo"} or parseDataNo(deletedRow["dataNo"]) != dataNo:
             raise ValueError("Wrong dashboard delete target")
-    elif databaseFamily == "sqlite":
+    else:
         await db.executeQuery("dashboard.delete", deleteBinds)
         affectedRow = await db.fetchOneQuery("dashboard.sqliteAffectedRows")
         if affectedRow is None or parseAffectedRowCount(affectedRow["affectedRows"]) != 1:
             raise ServiceError("DASH_404_NOT_FOUND")
-    else:
-        raise RuntimeError("unsupported dashboard database backend")
     return {"dataNo": dataNo}
 
 

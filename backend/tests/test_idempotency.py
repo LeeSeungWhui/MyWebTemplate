@@ -97,3 +97,61 @@ def test_postgres_journal_completion_failure_rolls_back_signup(monkeypatch):
             assert (await AuthService.signup(payload, "journal-rollback"))["userId"] == payload["email"]
 
     asyncio.run(verify())
+
+
+@pytest.mark.backend_integration
+def test_postgres_task_write_commits_all_or_nothing(monkeypatch):
+    from lib.Auth import createAccessToken
+    from server import app
+    from service import DashboardService
+
+    async def verify():
+        async with app.router.lifespan_context(app), httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app, raise_app_exceptions=False), base_url="http://testserver",
+        ) as client:
+            manager = DB.requireManager()
+            headers = {"Idempotency-Key": "task-all-or-nothing",
+                       "Authorization": f"Bearer {createAccessToken({'sub': 'demo@demo.demo'}).accessToken}"}
+
+            async def create():
+                response = await client.post("/api/v1/dashboard", json={"dataNm": "원자성", "statCd": "ready"}, headers=headers)
+                rows = await manager.fetchOne(
+                    "SELECT (SELECT COUNT(*) FROM T_DATA) AS tasks, (SELECT COUNT(*) FROM T_REQUEST_IDEMPOTENCY) AS entries",
+                )
+                return response, rows
+
+            def reject(item):
+                raise ValueError("Invalid dashboard item")
+
+            with monkeypatch.context() as patch:
+                patch.setattr(DashboardService, "checkDashboardItem", reject)
+                rejected, rows = await create()
+            assert rejected.status_code == 500 and rows == {"tasks": 0, "entries": 0}
+
+            execute = manager.executeQuery
+
+            async def loseConnectionBeforeCommit(query, values=None):
+                result = await execute(query, values)
+                if query == "idempotency.completeEntry":
+                    session = await manager.fetchOne("SELECT PG_BACKEND_PID() AS pid")
+                    assert session is not None
+                    async with manager.requireEngine().connect() as other:
+                        await other.exec_driver_sql(f"SELECT PG_TERMINATE_BACKEND({session['pid']}, 5000)")
+                return result
+
+            with monkeypatch.context() as patch:
+                patch.setattr(manager, "executeQuery", loseConnectionBeforeCommit)
+                lost, rows = await create()
+            assert lost.status_code == 503 and lost.json()["code"] == "DB_503_NOT_READY"
+            assert rows == {"tasks": 0, "entries": 0}
+
+            created, rows = await create()
+            assert created.status_code == 201 and rows == {"tasks": 1, "entries": 1}
+            replayed, rows = await create()
+            assert replayed.json()["result"] == created.json()["result"] and rows == {"tasks": 1, "entries": 1}
+            await manager.execute("UPDATE T_REQUEST_IDEMPOTENCY SET RESPONSE_JSON = :damaged", {"damaged": '{"dataNo": 1}'})
+            damaged, rows = await create()
+            assert damaged.status_code == 500 and damaged.json()["code"] == "HTTP_500_INTERNAL"
+            assert rows == {"tasks": 1, "entries": 1}
+
+    asyncio.run(verify())

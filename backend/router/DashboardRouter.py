@@ -5,9 +5,6 @@
 설명: 대시보드용 T_DATA 목록/상세/CRUD/집계 API. 토큰 인증 후 서비스 계층을 통해 처리
 """
 
-from contextlib import AsyncExitStack
-from typing import Annotated, Any
-
 from fastapi import APIRouter, Depends, Header, Request, Response
 
 from lib.Auth import getCurrentUser
@@ -21,13 +18,9 @@ from lib.JsonPayloadRoute import (
     readTextList,
     requireEmptyRequest,
 )
-from lib.RequestContext import getRequestId
 from lib.Response import apiResponses, successResponse
 from lib.ServiceError import ServiceError
 from service import DashboardService
-
-
-WriteScope = Annotated[AsyncExitStack, Depends(DashboardService.dashboardWriteScope, scope="function")]
 
 
 class DashboardPayloadRoute(JsonPayloadRoute):
@@ -46,32 +39,6 @@ def requireDataNo(dataNo: int) -> None:
 def readTags(value: object) -> str | list[str]:
     """설명: 태그 입력은 문자열 또는 문자열 목록만 허용. 갱신일: 2026-12-22"""
     return readTextList(value) if isinstance(value, list) else readText(value)
-
-
-def checkWriteResponse(
-    body: dict[str, Any], result: dict[str, Any], message: str, dataNo: int,
-) -> None:
-    """
-    설명: 쓰기 및 완료 재생의 결과·봉투·대상 번호를 직렬화 전에 대조
-    처리 규칙: 위반은 값 없는 ValueError로 끝내 업무와 원장을 함께 롤백
-    갱신일: 2026-12-22
-    """
-    if message != "deleted":
-        DashboardService.checkDashboardItem(result)
-    elif result.keys() != {"dataNo"}:
-        raise ValueError("Invalid dashboard delete result")
-    returnedDataNo = DashboardService.parseDataNo(result["dataNo"])
-    if (
-        body.keys() != {"status", "message", "result", "requestId"}
-        or body["status"] is not True
-        or body["message"] != message
-        or body["requestId"] != getRequestId()
-        or not body["requestId"]
-        or body["result"] is not result
-        or returnedDataNo is None
-        or returnedDataNo != dataNo
-    ):
-        raise ValueError("Invalid dashboard write response")
 
 
 @router.get("", responses=apiResponses(401, 422, 503))
@@ -147,7 +114,7 @@ async def getDataTemplateDetail(dataNo: int, response: Response, user=Depends(ge
 
 @router.post("", status_code=201, responses=apiResponses(400, 401, 409, 413, 422, 500, 503, status=201))
 async def createDataTemplate(
-    request: Request, response: Response, scope: WriteScope,
+    request: Request, response: Response,
     idempotencyKey: str | None = Header(default=None, alias="Idempotency-Key"),
     user=Depends(getCurrentUser),
 ):
@@ -165,22 +132,14 @@ async def createDataTemplate(
         "amt": readOptional(payload, "amt", readNumber),
         "tagJson": readOptional(payload, "tagJson", readTags),
     }
-    result = await DashboardService.createDataTemplate(
-        fields, userId=user.username, idempotencyKey=idempotencyKey, scope=scope,
-    )
-    dataNo = result["dataNo"]
-    body = successResponse(result=result, message="created")
-    checkWriteResponse(body, result, "created", dataNo)
+    result = await DashboardService.createDataTemplate(fields, userId=user.username, idempotencyKey=idempotencyKey)
     response.headers["Cache-Control"] = "no-store"
-    return body
+    return successResponse(result=result, message="created")
 
 
 @router.post("/{dataNo}/update", responses=apiResponses(400, 401, 404, 413, 422, 503),
              operation_id="updateDataTemplate_api_v1_dashboard__dataNo__update_post")
-async def updateDataTemplate(
-    dataNo: int, request: Request, response: Response, scope: WriteScope,
-    user=Depends(getCurrentUser),
-):
+async def updateDataTemplate(dataNo: int, request: Request, response: Response, user=Depends(getCurrentUser)):
     """
     설명: 부분 수정 payload(excludeNone)를 서비스에 위임해 수정 결과를 반환하 엔드포인트
     반환값: 수정 완료 엔티티를 포함한 successResponse(message=updated)
@@ -199,17 +158,15 @@ async def updateDataTemplate(
     changes = {key: value for key, value in fields.items() if value is not None}
     if not changes:
         raise ServiceError("DASH_422_INVALID_INPUT")
-    result = await DashboardService.updateDataTemplate(dataNo, changes, userId=user.username, scope=scope)
-    body = successResponse(result=result, message="updated")
-    checkWriteResponse(body, result, "updated", dataNo)
+    result = await DashboardService.updateDataTemplate(dataNo, changes, userId=user.username)
     response.headers["Cache-Control"] = "no-store"
-    return body
+    return successResponse(result=result, message="updated")
 
 
 @router.post("/{dataNo}/delete", responses=apiResponses(401, 404, 415, 422, 503),
              operation_id="deleteDataTemplate_api_v1_dashboard__dataNo__delete_post")
 async def deleteDataTemplate(
-    dataNo: int, response: Response, scope: WriteScope, user=Depends(getCurrentUser),
+    dataNo: int, response: Response, user=Depends(getCurrentUser),
     emptyBody: None = Depends(requireEmptyRequest),
 ):
     """
@@ -218,8 +175,6 @@ async def deleteDataTemplate(
     갱신일: 2026-12-12
     """
     requireDataNo(dataNo)
-    result = await DashboardService.deleteDataTemplate(dataNo, userId=user.username, scope=scope)
-    body = successResponse(result=result, message="deleted")
-    checkWriteResponse(body, result, "deleted", dataNo)
+    result = await DashboardService.deleteDataTemplate(dataNo, userId=user.username)
     response.headers["Cache-Control"] = "no-store"
-    return body
+    return successResponse(result=result, message="deleted")

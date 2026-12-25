@@ -151,7 +151,7 @@
         </div>
         <ul>
           <li>세션·레이트리밋·멱등성처럼 상태를 다루는 <code>lib</code> 모듈도 이름 붙은 쿼리를 실행한다.</li>
-          <li>대시보드 쓰기는 응답 검증과 직렬화가 끝난 뒤 커밋한다(<code>dashboardWriteScope</code>).</li>
+          <li>서비스는 <code>@transaction()</code>으로만 트랜잭션을 열고 저장된 행을 커밋 전에 검사한다. 라우터는 커밋된 결과로 응답을 만든다. <code>lib</code>의 상태 저장 모듈은 <code>DatabaseManager.transaction()</code>을 직접 쓴다.</li>
           <li>새 라우터는 <code>router/</code>에 두면 등록된다. 실행 모드에 따라 빠지는 라우터는 없다.</li>
         </ul>
         <p class="muted">관련: <a href="./shared-backend.html#module-index">공통 함수 카탈로그</a> · <a href="./database.html#queries">DB / ERD · 명명 쿼리</a> · <a href="./security-session.html#bff-session">보안 · 세션 · BFF 세션</a> · <a href="./dev-guide.html#add-domain">비즈니스 도메인 추가 가이드</a> · <a href="../3-api-impl/index.html#wiring-rules">와이어링 규칙</a>.</p>

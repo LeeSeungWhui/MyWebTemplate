@@ -839,11 +839,30 @@ class DatabaseManager:
             raise ServiceError("DB_503_NOT_READY")
         return self.engine
 
-    def transaction(self, *, isolation: str | None = None):
-        """Apply the shared transaction scope to this manager."""
-        from lib.Transaction import transactionScope
-
-        return transactionScope(self, isolation=isolation)
+    @asynccontextmanager
+    async def transaction(self, *, isolation: str | None = None) -> AsyncGenerator[None]:
+        """
+        설명: 바깥 트랜잭션은 커넥션 하나를 점유하고, 같은 작업 안의 중첩은 SAVEPOINT로 처리
+        실패 동작: 중첩 트랜잭션의 격리 수준은 바꿀 수 없으므로 ValueError. 본문 예외와 취소는 롤백 후 재전파
+        갱신일: 2026-12-25
+        """
+        with mapUnavailableDatabase():
+            active = self.activeConnection()
+            if active is not None:
+                if isolation is not None:
+                    raise ValueError("A nested transaction cannot change the isolation level")
+                async with active.begin_nested():
+                    yield
+                return
+            async with self.requireEngine().connect() as connection:
+                if isolation is not None:
+                    await connection.execution_options(isolation_level=isolation)
+                async with connection.begin():
+                    token = self.connectionContext.set((asyncio.current_task(), connection))
+                    try:
+                        yield
+                    finally:
+                        self.connectionContext.reset(token)
 
     @asynccontextmanager
     async def statementConnection(self) -> AsyncGenerator[AsyncConnection]:

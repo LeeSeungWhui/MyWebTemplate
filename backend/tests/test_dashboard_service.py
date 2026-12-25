@@ -1,7 +1,6 @@
 import asyncio
 import os
 import sys
-from contextlib import AsyncExitStack
 
 import pytest
 
@@ -50,24 +49,18 @@ def testCreateDataTemplateFailsClosedWhenInsertIdMissing(monkeypatch):
 
     fakeDb = FakeManager()
     monkeypatch.setattr(DB, "getManager", lambda _name=None: fakeDb)
-    monkeypatch.setitem(DB.dbManagers, "main_db", fakeDb)
-
-    async def create():
-        async with AsyncExitStack() as scope:
-            await DashboardService.createDataTemplate(
-                {
-                    "dataNm": "후보 조회 테스트",
-                    "dataDesc": "insert id 없음 fallback",
-                    "statCd": "ready",
-                    "amt": 1000,
-                    "tagJson": ["qa", "fallback"],
-                },
-                userId="demo@demo.demo",
-                scope=scope,
-            )
 
     with pytest.raises(ServiceError) as createError:
-        asyncio.run(create())
+        asyncio.run(DashboardService.createDataTemplate(
+            {
+                "dataNm": "후보 조회 테스트",
+                "dataDesc": "insert id 없음 fallback",
+                "statCd": "ready",
+                "amt": 1000,
+                "tagJson": ["qa", "fallback"],
+            },
+            userId="demo@demo.demo",
+        ))
 
     assert createError.value.code == "DASH_500_CREATE_FAILED"
     queryNameList = [call[0] for call in fakeDb.fetchQueryCalls]

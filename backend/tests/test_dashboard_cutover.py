@@ -1,4 +1,4 @@
-"""Exercise the mounted ASGI routes, service, journal and final serializer without a DB or lifespan."""
+"""Exercise the mounted ASGI routes, service, journal and commit order without a DB or lifespan."""
 
 import asyncio
 import json
@@ -48,7 +48,7 @@ class DashboardStore:
         self.release.set()
 
     @asynccontextmanager
-    async def transaction(self):
+    async def transaction(self, *, isolation=None):
         task = asyncio.current_task()
         if task is self.activeTask:
             self.events.append("savepoint")
@@ -399,79 +399,25 @@ def writeRequest(client, operation):
     return client.post(BASE, json=CREATE, headers={} if operation == "plain" else HEADERS)
 
 
-@pytest.mark.parametrize("operation", ["plain", "keyed", "update", "delete", "replay"])
-@pytest.mark.parametrize("fault", ["missing", "type", "target", "extra", "requestId", "status", "message", "serialize"])
-def testWriteFailuresRollbackBeforeSendAndRetry(client, store, monkeypatch, operation, fault):
+ROW_FAULTS = {"missing": None, "extra": "private-value", "wrong-target": 2, "unsafe": 2**53, "boolean": True, "string": "1",
+              "amount": "private-value", "status": "private-value"}
+
+
+@pytest.mark.parametrize(("operation", "fault"), [
+    (operation, fault) for operation in ("plain", "keyed", "update", "delete", "replay") for fault in ROW_FAULTS
+    if operation != "delete" or fault not in ("amount", "status")
+])
+def testInvalidRowsRollBackBeforeAnyResponseAndAllowRetry(client, store, monkeypatch, operation, fault):
     if operation in ("update", "delete"):
         store.rows[1] = "A", ROW.copy()
     elif operation == "replay":
         assertEnvelope(writeRequest(client, operation), 201)
     before = deepcopy((store.rows, store.entries))
+    begin = ["begin"]
     if operation in ("keyed", "replay"):
         # Housekeeping commits separately; a later rollback must not resurrect unrelated expired entries.
         store.entries["other", "expired"] = {"expiresAtMs": store.nowMs}
-    store.events.clear()
-    original = DashboardRouter.successResponse
-
-    def corrupt(result, message):
-        body = original(result=result, message=message)
-        if fault == "missing":
-            result.pop("dataNo" if operation == "delete" else "regDt")
-        elif fault == "type":
-            result["dataNo" if operation == "delete" else "amt"] = "private-value"
-        elif fault == "target":
-            result["dataNo"] += 1
-        elif fault == "extra":
-            result["private"] = "private-value"
-        elif fault == "requestId":
-            body.pop("requestId")
-        elif fault == "status":
-            body["status"] = 1
-        elif fault == "message":
-            body["message"] = "private-value"
-        return body
-
-    render = JSONResponse.render
-
-    def failSerialization(response, content):
-        if content["status"] is not True:
-            return render(response, content)
-        store.events.append("serializer failed")
-        raise ValueError("private-value")
-
-    with monkeypatch.context() as patch:
-        if fault == "serialize":
-            patch.setattr(JSONResponse, "render", failSerialization)
-        else:
-            patch.setattr(DashboardRouter, "successResponse", corrupt)
-        failed = writeRequest(client, operation)
-    assertEnvelope(failed, 500, "HTTP_500_INTERNAL")
-    assert "private-value" not in failed.text
-    assert (store.rows, store.entries) == before
-    begin = ["cleanup", "begin"] if operation in ("keyed", "replay") else ["begin"]
-    assert store.events == [*begin, *(["serializer failed"] if fault == "serialize" else []), "rollback", 500]
-    assert not any(event in (200, 201) for event in store.events)
-    store.events.clear()
-    expected = 200 if operation in ("delete", "update") else 201
-    result = assertEnvelope(writeRequest(client, operation), expected)
-    assert result["dataNo"] == 1
-    assert store.events == [*begin, "bytes", "commit", expected]
-    assert len(store.rows) == int(operation != "delete")
-    assert len(store.entries) == int(operation in ("keyed", "replay"))
-    if operation == "replay":
-        assert store.inserts == 1
-    if operation == "update":
-        assert store.rows[1][1]["amt"] == 0
-
-
-@pytest.mark.parametrize("fault", ["missing", "wrong-target", "unsafe", "boolean", "string", "extra"])
-@pytest.mark.parametrize("operation", ["keyed", "update", "delete", "replay"])
-def testInvalidStoredResultsFailClosed(client, store, monkeypatch, operation, fault):
-    if operation in ("update", "delete"):
-        store.rows[1] = "A", ROW.copy()
-    if operation == "replay":
-        assertEnvelope(writeRequest(client, operation), 201)
-    before = deepcopy((store.rows, store.entries))
+        begin = ["cleanup", "begin"]
     fetch = store.fetchOneQuery
 
     async def invalid(query, binds):
@@ -481,22 +427,23 @@ def testInvalidStoredResultsFailClosed(client, store, monkeypatch, operation, fa
         result = json.loads(row["responseJson"]) if operation == "replay" else row.copy()
         if fault == "missing":
             result.pop("dataNo" if operation == "delete" else "dataDesc")
-        elif fault == "extra":
-            result["userId"] = "private-value"
         else:
-            result["dataNo"] = {"wrong-target": 0 if operation == "replay" else 2,
-                                "unsafe": 2**53, "boolean": True, "string": "1"}[fault]
+            key = {"extra": "userId", "amount": "amt", "status": "statCd"}.get(fault, "dataNo")
+            result[key] = 0 if (operation, fault) == ("replay", "wrong-target") else ROW_FAULTS[fault]
         return {**row, "responseJson": json.dumps(result)} if operation == "replay" else result
 
     store.events.clear()
     with monkeypatch.context() as patch:
         patch.setattr(store, "fetchOneQuery", invalid)
-        response = writeRequest(client, operation)
-    assertEnvelope(response, 500)
-    assert "private-value" not in response.text
+        failed = writeRequest(client, operation)
+    assertEnvelope(failed, 500)
+    assert "private-value" not in failed.text
     assert (store.rows, store.entries) == before
-    assert store.events[-2:] == ["rollback", 500]
-    assertEnvelope(writeRequest(client, operation), 201 if operation in ("keyed", "replay") else 200)
+    assert store.events == [*begin, "rollback", 500]
+    store.events.clear()
+    expected = 200 if operation in ("delete", "update") else 201
+    assert assertEnvelope(writeRequest(client, operation), expected)["dataNo"] == 1
+    assert store.events == [*begin, "commit", "bytes", expected]
     if operation == "replay":
         assert store.inserts == 1
 
@@ -515,7 +462,7 @@ def testCommitFailureDoesNotRetryOrSendSuccess(client, store, operation, outcome
     assert store.inserts == int(operation in ("plain", "keyed", "replay"))
     assert store.events == [
         *(["cleanup"] if operation in ("keyed", "replay") else []), "begin",
-        "bytes", "rollback" if outcome == "aborted" else "unknown", 500,
+        "rollback" if outcome == "aborted" else "unknown", 500,
     ]
     if outcome == "aborted" or operation == "replay":
         assert (store.rows, store.entries) == before
@@ -539,23 +486,34 @@ def testInvalidKeyPerformsNoCleanupOrBusinessWrite(client, store):
 
 
 @pytest.mark.parametrize("sensitive", [False, True])
-def testOtherJournalConsumersRetainLocalTransactionAndUnkeyedCallback(store, sensitive):
+def testFreshAndReplayedResultsAreAcceptedBeforeCommit(store, sensitive):
     async def write():
         store.events.append("write")
         return {"saved": True}
 
-    async def submit(key):
-        return await Idempotency.runIdempotentWrite("other", key, {"value": 1}, write, sensitive=sensitive)
+    def accept(result):
+        assert result == {"saved": True}
+        store.events.append("accept")
 
-    assert asyncio.run(submit(None)) == {"saved": True}
-    assert store.events == ["write"] and not store.entries
-    store.events.clear()
-    assert asyncio.run(submit("other-retry")) == {"saved": True}
-    assert store.events == ["cleanup", "begin", "write", "commit"]
-    store.events.clear()
-    assert asyncio.run(submit("other-retry")) == {"saved": True}
-    assert store.events == ["cleanup", "begin", "commit"]
-    assert len(store.entries) == 1
+    def reject(result):
+        accept(result)
+        raise ValueError("Invalid result")
+
+    def submit(key, check):
+        store.events.clear()
+        return asyncio.run(Idempotency.runIdempotentWrite("other", key, {"value": 1}, write, accept=check, sensitive=sensitive))
+
+    for key, cleanup, entries in ((None, [], 0), ("other-retry", ["cleanup"], 1)):
+        with pytest.raises(ValueError, match="Invalid result"):
+            submit(key, reject)
+        assert store.events == [*cleanup, "begin", "write", "accept", "rollback"] and not store.entries
+        assert submit(key, accept) == {"saved": True}
+        assert store.events == [*cleanup, "begin", "write", "accept", "commit"] and len(store.entries) == entries
+    with pytest.raises(ValueError, match="Invalid result"):
+        submit("other-retry", reject)
+    assert store.events == ["cleanup", "begin", "accept", "rollback"]
+    assert submit("other-retry", accept) == {"saved": True}
+    assert store.events == ["cleanup", "begin", "accept", "commit"] and len(store.entries) == 1
 
 
 def testOwnerScopedReplayAfterLostResponseAndConflict(client, store):

@@ -54,7 +54,7 @@
                 <td>잘못된 설정·비대상 DB는 기동 거부 또는 503. <code>reloadConfig()</code>는 항상 거부(런타임 설정 변경 불가).</td>
               </tr>
               <tr id="mod-database">
-                <td><code>Database</code> <span class="tag shared">shared</span><br/>class <code>DatabaseRegistry</code> :125, class <code>DatabaseManager</code> :328, <code>getManager(name=None)</code>/<code>requireManager()</code> :267/:273, <code>executeQuery</code>/<code>fetchOneQuery</code>/<code>fetchAllQuery</code> :916/:920/:924, <code>transaction</code> :842, <code>loadQueries</code> :946, <code>mapUnavailableDatabase</code> :39, <code>dropRowValues</code> :53, <code>getSqlCount</code>/<code>resetSqlCount</code> :231/:290, <code>validateBindParameters</code> :716</td>
+                <td><code>Database</code> <span class="tag shared">shared</span><br/>class <code>DatabaseRegistry</code> :125, class <code>DatabaseManager</code> :328, <code>getManager(name=None)</code>/<code>requireManager()</code> :267/:273, <code>executeQuery</code>/<code>fetchOneQuery</code>/<code>fetchAllQuery</code> :935/:939/:943, <code>transaction</code> :843, <code>loadQueries</code> :965, <code>mapUnavailableDatabase</code> :39, <code>dropRowValues</code> :53, <code>getSqlCount</code>/<code>resetSqlCount</code> :231/:290, <code>validateBindParameters</code> :716</td>
                 <td>비동기 엔진/풀 레지스트리, named SQL 실행, SQL 카운트, named bind 검증, 인라인 리터럴 거부, 마스킹 SQL 로그, 쿼리 파일 로드·핫 리로드, 실패 행 상세값 제거.</td>
                 <td><code>server</code>, 서비스 4개, <code>session_router</code>, <code>Auth</code>, <code>BffSessionStore</code>, <code>Idempotency</code>, <code>Middleware</code>, <code>RateLimit</code>, <code>Transaction</code>, <code>UserAccessLog</code></td>
                 <td>connection·풀·자원·종료 오류(SQLSTATE 08/53/57 포함)는 <code>DB_503_NOT_READY</code>(503)로 변환한다. 데드락·SQL 결함은 500으로 전파하고 <code>dropRowValues</code>가 traceback의 PG <code>DETAIL</code> 행 값을 제거한다. 바인드 누락/불일치·인라인 리터럴은 예외. 중첩 트랜잭션은 Savepoint. 시작 시 DDL 없음.</td>
@@ -66,10 +66,10 @@
                 <td>등록된 오류 코드의 문구만 반환한다. 원시 예외·입력값을 번역 문구에 넣지 않는다.</td>
               </tr>
               <tr id="mod-idempotency">
-                <td><code>Idempotency</code> <span class="tag shared">shared</span><br/><code>normalizeIdempotencyKey(raw)</code> :20, <code>buildIdempotencyPayloadDigest(scopeType, payload, *, secret)</code> :33, <code>runIdempotentWrite(scopeType, idempotencyKey, payload, write, *, sensitive, dashboardScope)</code> :41</td>
-                <td>키 형식 <code>[A-Za-z0-9._:-]{8,120}</code>, 24시간(<code>TTL_MS=86_400_000</code>) 원장, scope/digest 매칭, 동시 <code>pending</code>·완료 응답 재생, 만료 정리, 응답 직렬화 후 commit.</td>
+                <td><code>Idempotency</code> <span class="tag shared">shared</span><br/><code>normalizeIdempotencyKey(raw)</code> :20, <code>buildIdempotencyPayloadDigest(scopeId, payload, *, secret)</code> :33, <code>runIdempotentWrite(scopeId, key, payload, write, *, accept, sensitive)</code> :41</td>
+                <td>키 형식 <code>[A-Za-z0-9._:-]{8,120}</code>, 24시간(<code>TTL_MS=86_400_000</code>) 원장, scope/digest 매칭, 완료 결과 재생. 트랜잭션은 <code>runIdempotentWrite</code>가 열고 <code>write</code>는 그 안에서 실행한다. <code>accept</code>는 새 결과와 재생 결과를 모두 커밋 전에 검사한다. 만료 정리는 선점보다 먼저 따로 커밋한다.</td>
                 <td><code>AuthService</code> signup, <code>DashboardService</code> create</td>
-                <td>잘못된 키 422 <code>IDEMPOTENCY_422_INVALID_INPUT</code>; 진행 중 409; payload 불일치 409; 런타임 설정 오류 503. 쓰기 실패 시 업무+새 원장 롤백. 응답 직렬화/출력 검증 실패 시 500 + 롤백. commit 결과 불명 시 재저장 금지.</td>
+                <td>잘못된 키 422 <code>IDEMPOTENCY_422_INVALID_INPUT</code>; 진행 중 409; payload 불일치 409; 런타임 설정 오류 503. <code>write</code>·<code>accept</code>·commit이 실패하면 업무+새 원장을 롤백하고 재시도하지 않는다. commit 결과 불명 시 재저장 금지.</td>
               </tr>
               <tr id="mod-json-payload-route">
                 <td><code>JsonPayloadRoute</code> <span class="tag shared">shared</span><br/>class <code>InvalidJsonBody</code> :25, <code>readJsonObject(request, *, allowEmpty)</code> :58, <code>checkKeys(payload, *, required, optional)</code> :91, <code>readText</code> :97, <code>readNumber</code> :109, <code>readFlag</code> :116, <code>readTextList</code> :123, <code>readOptional</code> :130, <code>requireEmptyRequest(request)</code> :136, class <code>JsonPayloadRoute</code> :145</td>
@@ -114,7 +114,7 @@
                 <td>잘못된 프로젝트 정의는 기동/빌드 거부. origin을 <code>PUBLIC_ORIGIN</code>에서 파생하지 않는다.</td>
               </tr>
               <tr id="mod-rate-limit">
-                <td><code>RateLimit</code> <span class="tag shared">shared</span><br/><code>parseRateLimitLimit(defaultValue=5)</code> :24, <code>consumeRateLimit(request, username, namespace)</code> :43, <code>refundRateLimit(slots)</code> :82, <code>reserveRateLimit(request, username, namespace, *, keepCodeList=())</code> :93</td>
+                <td><code>RateLimit</code> <span class="tag shared">shared</span><br/><code>parseRateLimitLimit(defaultValue=5)</code> :25, <code>consumeRateLimit(request, username, namespace)</code> :44, <code>refundRateLimit(slots)</code> :83, <code>reserveRateLimit(request, username, namespace, *, keepCodeList=())</code> :94</td>
                 <td>PG 기반 60초 윈도우·기본 5회 rate limit, IP/계정 버킷 분리, namespace별 정책. 원문 대신 HMAC 태그 저장. <code>reserveRateLimit</code>가 차감 후 정책에 따라 같은 창을 환급한다.</td>
                 <td><code>AuthRouter</code>, <code>session_router</code></td>
                 <td>초과 시 429 <code>AUTH_429_RATE_LIMIT</code> + <code>Retry-After</code>. 설정 오류 <code>AUTH_503_RUNTIME_CONFIG</code>, DB 오류 <code>DB_503_NOT_READY</code>. 인메모리 폴백 없음. signup·reset request는 항상 계산, login/password-change는 <code>keepCodeList</code>의 실패 코드만 유지하고 나머지는 환급(login <code>AUTH_401_INVALID</code>, password-change <code>AUTH_400_CURRENT_PASSWORD_INVALID</code>), reset complete·App refresh는 제한 없음(위험 기록). 환급 실패는 로그만 남기고 이미 계산한 응답 결과를 유지한다.</td>
@@ -162,10 +162,10 @@
                 <td>문법/중복 오류 시 기동·핫리로드 거부. 쿼리 이름은 62개 목록과 1:1.</td>
               </tr>
               <tr id="mod-transaction">
-                <td><code>Transaction</code> <span class="tag shared">shared</span><br/>class <code>TransactionError</code> :29, <code>transactionScope(manager, *, isolation)</code> :37, <code>transaction(dbNames, *, isolation, timeoutMs, retries, retryOn)</code> :59, <code>runInTransaction(...)</code> :139, <code>sleepBackoff</code> :173, class <code>Savepoint</code> :178, <code>savepoint(dbName, name)</code> :223, <code>transactionDefault()</code> :228</td>
-                <td><code>@transaction("main_db")</code> 데코레이터/컨텍스트, 중첩 시 savepoint 생성, 재시도·격리 수준 제어. <code>databaseWriteScope</code>류와 함께 commit 시점을 제어한다.</td>
-                <td><code>AuthService</code>, <code>ProfileService</code>, <code>Database</code>(lazy)</td>
-                <td>DB 오류 <code>DB_503_NOT_READY</code>; 예외 시 rollback. <strong>무프로덕션 호출자</strong>: <code>runInTransaction</code>, <code>savepoint</code>(직접 호출), <code>transactionDefault</code>은 현재 제품 호출자가 없다. 기본 DB 이름 하드코딩 <code>main_db</code>에 주의.</td>
+                <td><code>Transaction</code> <span class="tag shared">shared</span><br/><code>transaction(*, isolation=None)</code> :21</td>
+                <td>서비스 함수가 트랜잭션을 여는 <code>@transaction()</code> 데코레이터. 기본 DB는 호출할 때 확정하고, 중첩은 같은 커넥션의 SAVEPOINT다. 커밋이 끝난 뒤에만 결과를 반환한다. 실제 경계는 <code>DatabaseManager.transaction</code>이다.</td>
+                <td><code>AuthService</code>, <code>DashboardService</code>, <code>ProfileService</code>, <code>Idempotency</code></td>
+                <td>DB 미준비는 <code>DB_503_NOT_READY</code>. 예외·취소·커밋 실패는 롤백 후 전파하며 재시도하지 않는다. 4xx 업무 거절의 <code>tx.rollback</code>은 INFO, 그 밖은 ERROR. 중첩에서 격리 수준을 바꾸면 <code>ValueError</code>.</td>
               </tr>
               <tr id="mod-user-access-log">
                 <td><code>UserAccessLog</code> <span class="tag shared">shared</span><br/><code>getIpGeoConfig</code> :75, <code>normalizeIp</code>/<code>classifyIpLocal</code>/<code>buildLocationText</code> :153/:170/:195, <code>getIpGeoFromRemote</code> :220, class <code>IpGeoLookup</code> :293, <code>writeUserAccessLog(*, ...)</code> :366</td>
@@ -195,16 +195,6 @@
                 <td><code>requireManager</code> <span class="tag shared">shared</span></td>
                 <td><code>requireManager() → DatabaseManager</code> — <code>backend/lib/Database.py:273</code></td>
                 <td>서비스가 named SQL 실행에 쓰는 기본 manager를 얻는다. 없으면 503 <code>DB_503_NOT_READY</code>.</td>
-              </tr>
-              <tr id="sym-dashboard-write-scope">
-                <td><code>dashboardWriteScope</code> <span class="tag shared">shared</span></td>
-                <td><code>async dashboardWriteScope() → AsyncIterator[AsyncExitStack]</code> — <code>backend/service/DashboardService.py:395</code></td>
-                <td>대시보드 쓰기 트랜잭션을 응답 직렬화·검증까지 유지하는 FastAPI dependency scope. 정상 종료 시 커밋을 전송 전에 완료한다. <code>DashboardRouter</code> D4/D5/D6가 사용한다.</td>
-              </tr>
-              <tr id="sym-unused-helpers">
-                <td>무프로덕션 호출자 표기</td>
-                <td><code>runInTransaction</code>, <code>savepoint</code>, <code>transactionDefault</code> (<code>Transaction.py:139/223/228</code>)</td>
-                <td>현재 제품 코드에서는 호출자가 발견되지 않는다. 테스트/유틸 호환용으로만 카탈로그에 남기며, 새 제품 코드에서 쓰기 전에 실제 사용처·영향을 검토한다.</td>
               </tr>
               <tr id="sym-read-json-object">
                 <td><code>readJsonObject</code></td>

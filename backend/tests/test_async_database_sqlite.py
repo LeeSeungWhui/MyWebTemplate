@@ -5,7 +5,8 @@ import asyncio
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from lib.Database import DatabaseManager, dbManagers
+from lib import Transaction
+from lib.Database import DatabaseManager
 from lib.ServiceError import ServiceError
 from lib.Transaction import transaction
 
@@ -37,30 +38,30 @@ def testSqliteReturningWritesPersistAndBindsIgnoreLookalikes():
 
 def testNestedDecoratorRollsBackOnlyItsOwnWrites(monkeypatch):
     manager = DatabaseManager("sqlite+aiosqlite:///:memory:")
-    monkeypatch.setitem(dbManagers, "nested_test", manager)
+    monkeypatch.setattr(Transaction.DB, "requireManager", lambda: manager)
 
     async def insert(value: str):
         await manager.execute(
             "INSERT INTO scratch (label) VALUES (:label)", {"label": value}
         )
 
-    @transaction("nested_test")
+    @transaction()
     async def nested():
         await insert("rejected")
         await insert("rejected")
 
-    @transaction("nested_test")
+    @transaction()
     async def outer():
         await insert("first")
         with pytest.raises(IntegrityError):
             await nested()
         await insert("last")
 
-    @transaction("nested_test")
+    @transaction()
     async def successfulNested():
         await insert("must-roll-back")
 
-    @transaction("nested_test")
+    @transaction()
     async def failingOuter():
         await successfulNested()
         raise RuntimeError("outer rollback")

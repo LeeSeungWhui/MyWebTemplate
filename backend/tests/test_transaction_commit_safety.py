@@ -1,158 +1,87 @@
-from __future__ import annotations
+"""커밋이 끝나야만 성공으로 보고하는 @transaction() 계약."""
 
 import asyncio
+import logging
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
 
 import pytest
 
-from lib import Transaction as transactionModule
+from lib import Transaction
+from lib.ServiceError import ServiceError
 
 
-class CommitFailure(RuntimeError):
-    pass
+@pytest.fixture
+def database(monkeypatch):
+    """DB 없이 커밋과 롤백의 순서만 기록한다."""
+    db = SimpleNamespace(events=[], commitError=None)
+
+    @asynccontextmanager
+    async def scope(*, isolation=None):
+        db.events.append("begin")
+        try:
+            yield
+        except BaseException:
+            db.events.append("rollback")
+            raise
+        if db.commitError:
+            raise db.commitError
+        db.events.append("commit")
+
+    db.transaction = scope
+    monkeypatch.setattr(Transaction.DB, "requireManager", lambda: db)
+    return db
 
 
-class FakeTransactionContext:
-    def __init__(self, events: list[object], *, failCommit: bool = False):
-        self.events = events
-        self.failCommit = failCommit
+def testResultIsReturnedOnlyAfterCommit(database):
+    @Transaction.transaction()
+    async def operation(value, *, suffix):
+        database.events.append("write")
+        return value + suffix
 
-    async def __aenter__(self):
-        self.events.append("tx.enter")
-        return self
-
-    async def __aexit__(self, excType, exc, traceback):
-        self.events.append(("tx.exit", excType))
-        if excType is None and self.failCommit:
-            raise CommitFailure("commit failed")
-        return False
+    assert asyncio.run(operation("saved", suffix="!")) == "saved!"
+    assert database.events == ["begin", "write", "commit"]
 
 
-class FakeDatabase:
-    def __init__(self, transactionContext: FakeTransactionContext):
-        self.transactionContext = transactionContext
-
-    def transaction(self, **options):
-        return self.transactionContext
-
-
-class SequencedFakeDatabase:
-    def __init__(self, transactionContexts: list[FakeTransactionContext]):
-        self.transactionContexts = transactionContexts
-        self.transactionCalls = 0
-
-    def transaction(self, **options):
-        transactionContext = self.transactionContexts[self.transactionCalls]
-        self.transactionCalls += 1
-        return transactionContext
-
-
-class RecordingLogger:
-    def __init__(self, events: list[object]):
-        self.events = events
-        self.messages: list[tuple[str, str]] = []
-
-    def info(self, message: str) -> None:
-        self.messages.append(("info", message))
-        if "tx.commit" in message:
-            self.events.append("tx.commit.log")
-        elif "tx.end" in message:
-            self.events.append("tx.end.log")
-
-    def error(self, message: str) -> None:
-        self.messages.append(("error", message))
-
-
-def installFakeTransaction(
-    monkeypatch,
-    events: list[object],
-    *,
-    failCommit: bool = False,
-) -> RecordingLogger:
-    transactionContext = FakeTransactionContext(events, failCommit=failCommit)
-    monkeypatch.setitem(
-        transactionModule.dbManagers,
-        "commit_safety_db",
-        FakeDatabase(transactionContext),
-    )
-    logger = RecordingLogger(events)
-    monkeypatch.setattr(transactionModule, "logger", logger)
-    monkeypatch.setattr(transactionModule, "getRequestId", lambda: "test-request")
-    monkeypatch.setattr(transactionModule.DB, "getSqlCount", lambda: 0)
-    return logger
-
-
-def testTransactionCompletesCommitBeforeLoggingAndReturning(monkeypatch):
-    events: list[object] = []
-    installFakeTransaction(monkeypatch, events)
-
-    @transactionModule.transaction("commit_safety_db")
+def testCommitFailurePropagatesWithoutRetryOrSuccessLog(database, caplog):
+    @Transaction.transaction()
     async def operation():
-        events.append("operation")
-        return "success"
-
-    result = asyncio.run(operation())
-    events.append("returned")
-
-    assert result == "success"
-    assert events.index(("tx.exit", None)) < events.index("tx.commit.log")
-    assert events.index("tx.commit.log") < events.index("returned")
-
-
-def testTransactionPropagatesCommitFailureInsteadOfReturningSuccess(monkeypatch):
-    events: list[object] = []
-    logger = installFakeTransaction(monkeypatch, events, failCommit=True)
-
-    @transactionModule.transaction("commit_safety_db")
-    async def operation():
-        events.append("operation")
+        database.events.append("write")
         return "must-not-return"
 
-    with pytest.raises(CommitFailure, match="commit failed"):
+    database.commitError = RuntimeError("commit failed")
+    with caplog.at_level(logging.INFO), pytest.raises(RuntimeError, match="commit failed"):
         asyncio.run(operation())
-
-    assert events.count(("tx.exit", None)) == 1
-    assert not any("tx.commit" in message for level, message in logger.messages)
-    assert any("tx.rollback" in message for level, message in logger.messages)
-    assert "tx.end.log" in events
+    assert database.events == ["begin", "write"]
+    assert "tx.commit" not in caplog.text and "tx.rollback" in caplog.text
 
 
-def testTransactionRetriesCommitFailureAndReturnsOnlySuccessfulAttempt(monkeypatch):
-    events: list[object] = []
-    transactionContexts = [
-        FakeTransactionContext(events, failCommit=True),
-        FakeTransactionContext(events),
-    ]
-    database = SequencedFakeDatabase(transactionContexts)
-    monkeypatch.setitem(transactionModule.dbManagers, "commit_safety_db", database)
-
-    logger = RecordingLogger(events)
-    monkeypatch.setattr(transactionModule, "logger", logger)
-    monkeypatch.setattr(transactionModule, "getRequestId", lambda: "test-request")
-    monkeypatch.setattr(transactionModule.DB, "getSqlCount", lambda: 0)
-    backoffAttempts: list[int] = []
-
-    async def noOpSleepBackoff(attempt: int) -> None:
-        backoffAttempts.append(attempt)
-
-    monkeypatch.setattr(transactionModule, "sleepBackoff", noOpSleepBackoff)
-    operationCalls = 0
-
-    @transactionModule.transaction(
-        "commit_safety_db",
-        retries=1,
-        retryOn=(CommitFailure,),
-    )
+@pytest.mark.parametrize(("error", "level"), [
+    (ServiceError("DASH_404_NOT_FOUND"), logging.INFO),
+    (ServiceError("DB_503_NOT_READY"), logging.ERROR),
+    (ServiceError("UNREGISTERED"), logging.ERROR),
+    (ValueError("private-value"), logging.ERROR),
+    (asyncio.CancelledError(), logging.ERROR),
+])
+def testRollbackKeepsTheErrorAndAlertsOnlyOnFailures(database, caplog, error, level):
+    @Transaction.transaction()
     async def operation():
-        nonlocal operationCalls
-        operationCalls += 1
-        return f"attempt-{operationCalls}-result"
+        raise error
 
-    result = asyncio.run(operation())
+    with caplog.at_level(logging.INFO), pytest.raises(type(error)):
+        asyncio.run(operation())
+    assert database.events == ["begin", "rollback"]
+    records = [record for record in caplog.records if "tx.rollback" in record.message]
+    assert [record.levelno for record in records] == [level]
+    assert "private-value" not in records[0].message
 
-    assert result == "attempt-2-result"
-    assert result != "attempt-1-result"
-    assert operationCalls == 2
-    assert database.transactionCalls == 2
-    assert backoffAttempts == [1]
-    assert events.count(("tx.exit", None)) == 2
-    assert sum("tx.commit" in message for level, message in logger.messages) == 1
+
+def testDatabaseIsResolvedWhenTheFunctionRuns(monkeypatch):
+    monkeypatch.setattr(Transaction.DB, "getManager", lambda: None)
+
+    @Transaction.transaction()
+    async def operation():
+        pytest.fail("ran without a database")
+
+    with pytest.raises(ServiceError, match="DB_503_NOT_READY"):
+        asyncio.run(operation())

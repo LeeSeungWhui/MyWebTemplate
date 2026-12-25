@@ -140,7 +140,7 @@ def hashPasswordResetToken(rawToken: str) -> str:
     return hashlib.sha256(rawToken.encode("utf-8")).hexdigest()
 
 
-@transaction("main_db")
+@transaction()
 async def createPasswordResetTokenInTransaction(
     email: str,
     tokenHash: str,
@@ -252,7 +252,7 @@ async def requestPasswordReset(
     return {"accepted": True}
 
 
-@transaction("main_db")
+@transaction()
 async def changePasswordInTransaction(
     userId: str,
     currentPassword: str,
@@ -320,7 +320,7 @@ async def changePassword(userId: str | None, payload: dict) -> dict:
     return {"changed": True}
 
 
-@transaction("main_db")
+@transaction()
 async def completePasswordResetInTransaction(tokenHash: str, newPassword: str, nowMs: int) -> bool:
     db = DB.requireManager()
     ownerRow = await db.fetchOneQuery(
@@ -417,7 +417,7 @@ async def signup(payload: dict, idempotencyKey: str | None = None) -> dict:
     try:
         result = await runIdempotentWrite(
             "auth.signup", idempotencyKey, {"name": name, "email": email, "password": password},
-            lambda: signupInTransaction(name, email, password), sensitive=True,
+            lambda: signupInTransaction(name, email, password), accept=checkSignupResult, sensitive=True,
         )
     except Exception as error:
         reason = error.code.lower() if isinstance(error, ServiceError) else "exception"
@@ -427,12 +427,17 @@ async def signup(payload: dict, idempotencyKey: str | None = None) -> dict:
     return result
 
 
-@transaction("main_db")
+def checkSignupResult(result: dict) -> None:
+    """설명: 새 가입 결과와 재생 결과가 공개 계약과 같은지 커밋 전에 검사. 실패는 값 없는 ValueError. 갱신일: 2026-12-25"""
+    if result.keys() != {"userId", "userNm"} or not all(isinstance(value, str) and value for value in result.values()):
+        raise ValueError("Invalid signup result")
+
+
 async def signupInTransaction(name: str, email: str, password: str) -> dict:
     """
-    설명: 회원가입 DB 생성 트랜잭션 내부 단계
-    반환값: 성공 결과 dict
-    갱신일: 2026-06-24
+    설명: 중복을 확인하고 계정 한 행을 저장. runIdempotentWrite가 연 트랜잭션 안에서만 사용
+    반환값: 가입 결과 dict
+    갱신일: 2026-12-25
     """
     db = DB.requireManager()
 
@@ -466,7 +471,7 @@ async def signupInTransaction(name: str, email: str, password: str) -> dict:
     }
 
 
-@transaction("main_db")
+@transaction()
 async def ensureSeedUser(payload: dict) -> dict:
     """
     설명: 명시적으로 실행되는 데모/샘플 사용자 시드 upsert 수행
@@ -518,8 +523,7 @@ async def ensureSeedUser(payload: dict) -> dict:
 async def refresh(refreshToken: str) -> dict:
     """
     설명: 리프레시 토큰을 한 번 소비하고 새 토큰 쌍을 발급. 유예 시간 안의 재시도는 같은 쌍을 반환
-    처리 규칙: 거절 전에 쓰는 것은 만료 행 정리뿐이라 트랜잭션 안에서 던져도 폐기 기록이 사라지지 않는다.
-              Web 세션 토큰은 rejectBffRefresh가 계열 폐기를 커밋한 뒤에 거절한다
+    처리 규칙: Web 세션 토큰은 rejectBffRefresh가 계열 폐기를 커밋한 뒤에 거절한다
     실패 동작: 무효·재사용·버전 불일치는 AUTH_401_REFRESH_INVALID, DB 미준비는 DB_503_NOT_READY
     갱신일: 2026-12-25
     """
@@ -527,56 +531,71 @@ async def refresh(refreshToken: str) -> dict:
     if not payload:
         auditLog("auth.refresh", None, False, {"reason": "invalid_refresh"})
         raise ServiceError("AUTH_401_REFRESH_INVALID")
-    username, jti, authVersion = payload["sub"], payload["jti"], payload["authVersion"]
-    manager = DB.requireManager()
     if BFF_FAMILY_CLAIM in payload:
-        await rejectBffRefresh(manager, payload)
+        await rejectBffRefresh(DB.requireManager(), payload)
         raise ServiceError("AUTH_401_REFRESH_INVALID")
-    graceStore = RefreshGraceStore(manager)
-    async with manager.transaction():
-        if await readCurrentAuthVersion(username) != authVersion:
-            auditLog("auth.refresh", username, False, {"reason": "auth_version_mismatch"})
-            raise ServiceError("AUTH_401_REFRESH_INVALID")
-        nowMs = readCurrentEpochMs()
-        expiry = extractExpiryMs(payload, nowMs)
-        if expiry <= nowMs:
-            raise ServiceError("AUTH_401_REFRESH_INVALID")
-        await manager.executeQuery("auth.deleteExpiredTokenState", {"nowMs": nowMs})
-        claimed = await manager.fetchOneQuery(
-            "auth.claimRefresh", {"stateType": TOKEN_STATE_REVOKED, "tokenJti": jti, "expiresAtMs": expiry},
-        )
-        if claimed is None:
-            replay = None
-            if AuthConfig.refreshGraceMs > 0:
-                replay = await graceStore.read(jti, datetime.fromtimestamp(readCurrentEpochMs() / 1000, timezone.utc))
-            if replay is None:
-                auditLog("auth.refresh", username, False, {"reason": "reused_token"})
-                raise ServiceError("AUTH_401_REFRESH_INVALID")
-        else:
-            nowDt = datetime.fromtimestamp(nowMs / 1000, timezone.utc)
-            replay = RefreshReplay.create(nowDt)
-            await graceStore.save(jti, replay, nowDt, datetime.fromtimestamp(expiry / 1000, timezone.utc))
-        tokenPayload = issueTokens(username, bool(payload.get("remember")), authVersion, replay=replay)
-    auditLog("auth.refresh", username, True, {"grace": claimed is None})
+    tokenPayload, isReplay = await rotateRefreshInTransaction(payload)
+    auditLog("auth.refresh", payload["sub"], True, {"grace": isReplay})
     return tokenPayload
 
 
+@transaction()
+async def rotateRefreshInTransaction(payload: dict[str, Any]) -> tuple[dict, bool]:
+    """
+    설명: 리프레시 토큰의 소비 기록과 재시도용 발급 정보를 함께 저장하고 토큰 쌍을 발급
+    처리 규칙: 거절 전에 쓰는 것은 만료 행 정리뿐이라 트랜잭션 안에서 던져도 폐기 기록이 사라지지 않는다
+    반환값: (토큰 쌍, 유예 시간 안의 재발급 여부)
+    갱신일: 2026-12-25
+    """
+    username, jti, authVersion = payload["sub"], payload["jti"], payload["authVersion"]
+    manager = DB.requireManager()
+    graceStore = RefreshGraceStore(manager)
+    if await readCurrentAuthVersion(username) != authVersion:
+        auditLog("auth.refresh", username, False, {"reason": "auth_version_mismatch"})
+        raise ServiceError("AUTH_401_REFRESH_INVALID")
+    nowMs = readCurrentEpochMs()
+    expiry = extractExpiryMs(payload, nowMs)
+    if expiry <= nowMs:
+        raise ServiceError("AUTH_401_REFRESH_INVALID")
+    await manager.executeQuery("auth.deleteExpiredTokenState", {"nowMs": nowMs})
+    claimed = await manager.fetchOneQuery(
+        "auth.claimRefresh", {"stateType": TOKEN_STATE_REVOKED, "tokenJti": jti, "expiresAtMs": expiry},
+    )
+    if claimed is None:
+        replay = None
+        if AuthConfig.refreshGraceMs > 0:
+            replay = await graceStore.read(jti, datetime.fromtimestamp(readCurrentEpochMs() / 1000, timezone.utc))
+        if replay is None:
+            auditLog("auth.refresh", username, False, {"reason": "reused_token"})
+            raise ServiceError("AUTH_401_REFRESH_INVALID")
+    else:
+        nowDt = datetime.fromtimestamp(nowMs / 1000, timezone.utc)
+        replay = RefreshReplay.create(nowDt)
+        await graceStore.save(jti, replay, nowDt, datetime.fromtimestamp(expiry / 1000, timezone.utc))
+    return issueTokens(username, bool(payload.get("remember")), authVersion, replay=replay), claimed is None
+
+
 async def revokeRefreshToken(refreshToken: str | None) -> None:
-    """Idempotently revoke the refresh token and remove its replay descriptor."""
+    """설명: App 리프레시 토큰을 폐기. 토큰이 없거나 이미 무효면 아무 일도 하지 않는다. 갱신일: 2026-12-25"""
     if not refreshToken:
         return
     payload = decodeRefreshTokenPayload(refreshToken)
     if not payload or BFF_FAMILY_CLAIM in payload:
         return
-    manager = DB.requireManager()
-    async with manager.transaction():
-        await manager.executeQuery("auth.revokeRefresh", {
-            "stateType": TOKEN_STATE_REVOKED,
-            "tokenJti": payload["jti"],
-            "expiresAtMs": extractExpiryMs(payload, readCurrentEpochMs()),
-        })
-        await RefreshGraceStore(manager).discard(payload["jti"])
+    await revokeRefreshInTransaction(payload)
     auditLog("auth.logout", payload["sub"], True)
+
+
+@transaction()
+async def revokeRefreshInTransaction(payload: dict[str, Any]) -> None:
+    """설명: 폐기 기록을 남기고 재시도용 발급 정보를 함께 제거. 갱신일: 2026-12-25"""
+    manager = DB.requireManager()
+    await manager.executeQuery("auth.revokeRefresh", {
+        "stateType": TOKEN_STATE_REVOKED,
+        "tokenJti": payload["jti"],
+        "expiresAtMs": extractExpiryMs(payload, readCurrentEpochMs()),
+    })
+    await RefreshGraceStore(manager).discard(payload["jti"])
 
 
 async def authenticateUser(credentials: dict) -> tuple[str, int]:

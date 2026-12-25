@@ -2,7 +2,7 @@
 
 import json
 from types import SimpleNamespace
-from unittest.mock import ANY, AsyncMock
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.routing import APIRoute, iter_route_contexts
@@ -191,7 +191,7 @@ def testDashboardWireResults(publicApiClient, monkeypatch):
     detail.assert_awaited_once_with(1, userId="fixture")
     payload = {"dataNm": "업무", "statCd": "ready", "amt": 3, "tagJson": ["test"]}
     assertSuccess(publicApiClient.post(path, json=payload, headers={"Idempotency-Key": "task-001"}), 201, item)
-    create.assert_awaited_once_with({**payload, "dataDesc": None}, userId="fixture", idempotencyKey="task-001", scope=ANY)
+    create.assert_awaited_once_with({**payload, "dataDesc": None}, userId="fixture", idempotencyKey="task-001")
 
 
 def testProfileWireResultsPreservePartialUpdates(publicApiClient, monkeypatch):

@@ -73,7 +73,7 @@ def test_missing_state_key_distinguishes_readyz_and_auth_from_database_failure(m
                 pytest.fail("invalid idempotency configuration attempted a write")
 
             with pytest.raises(ServiceError, match="IDEMPOTENCY_503_RUNTIME_CONFIG"):
-                await runIdempotentWrite("test.config", "test-state-config", {}, mustNotWrite, sensitive=True)
+                await runIdempotentWrite("test.config", "test-state-config", {}, mustNotWrite, accept=lambda result: None, sensitive=True)
             assert any("invalid runtime state configuration: MYWEB_STATE_TAG_SECRET" in r.getMessage() for r in caplog.records)
             monkeypatch.setenv("MYWEB_STATE_TAG_SECRET", "한" * 10 + "ab")  # exactly 32 UTF-8 bytes
             assert (await client.get("/readyz")).status_code == 200

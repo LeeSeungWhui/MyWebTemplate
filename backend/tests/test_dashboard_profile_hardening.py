@@ -2,7 +2,6 @@ import asyncio
 import math
 import os
 import sys
-from contextlib import AsyncExitStack
 from pathlib import Path
 
 import pytest
@@ -141,14 +140,9 @@ def testDashboardDeleteRejectsZeroAffectedRows(monkeypatch):
 
     fakeDb = FakeDb()
     monkeypatch.setattr(DB, "getManager", lambda _name=None: fakeDb)
-    monkeypatch.setitem(DB.dbManagers, "main_db", fakeDb)
-
-    async def delete():
-        async with AsyncExitStack() as scope:
-            await DashboardService.deleteDataTemplate(77, userId="demo@demo.demo", scope=scope)
 
     with pytest.raises(ServiceError) as deleteError:
-        asyncio.run(delete())
+        asyncio.run(DashboardService.deleteDataTemplate(77, userId="demo@demo.demo"))
     assert deleteError.value.code == "DASH_404_NOT_FOUND"
 
 
