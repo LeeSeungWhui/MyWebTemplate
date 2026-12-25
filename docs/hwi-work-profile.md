@@ -53,6 +53,9 @@ react_common_css_imports:
   - 'frontend-web/apps/showcase/src/routes/__root.tsx -> frontend-web/apps/showcase/src/styles/app.css'
 react_common_link_components:
   - '@tanstack/react-router#Link'
+react_common_layers:
+  - 'frontend-web/apps/web/src -> lib < features/*.ts < api < features/*.tsx < routes < router.tsx + start.ts'
+  - 'frontend-web/apps/web/src -> lib < features/*Operations.ts < server < routes < router.tsx + start.ts'
 react_common_breakpoints: [768px, 1280px, 1468px]
 react_common_author: LSH
 react_common_a11y_min_score: 90
@@ -103,6 +106,19 @@ tanstack_start_auth_route_entries:
 tanstack_start_client_only_route_entries: []
 tanstack_start_server_fn_mode: deny
 tanstack_start_server_fn_auth: []
+tanstack_start_inline_error_operations:
+  - 'frontend-web/apps/web/src/features/settings/PasswordSettings.tsx -> CHANGE_PASSWORD'
+  - 'frontend-web/apps/web/src/features/settings/SessionSettings.tsx -> REVOKE_ALL'
+  - 'frontend-web/apps/web/src/features/tasks/TaskDetails.tsx -> GET_TASK'
+  - 'frontend-web/apps/web/src/features/tasks/TaskEditor.tsx -> CREATE_TASK'
+  - 'frontend-web/apps/web/src/features/tasks/TaskEditor.tsx -> UPDATE_TASK'
+  - 'frontend-web/apps/web/src/features/tasks/TaskUpdateEditor.tsx -> GET_TASK'
+  - 'frontend-web/apps/web/src/routes/-view.tsx -> GET_SESSION'
+  - 'frontend-web/apps/web/src/routes/_protected/route.tsx -> LOGOUT'
+  - 'frontend-web/apps/web/src/routes/forgot-password/-view.tsx -> REQUEST_RESET'
+  - 'frontend-web/apps/web/src/routes/login/-view.tsx -> LOGIN'
+  - 'frontend-web/apps/web/src/routes/reset-password/-view.tsx -> COMPLETE_RESET'
+  - 'frontend-web/apps/web/src/routes/signup/-view.tsx -> SIGNUP'
 tanstack_start_bff_policy_files:
   - frontend-web/apps/web/src/server/bffRoutes.server.ts
   - frontend-web/apps/web/src/server/bffError.server.ts
@@ -145,15 +161,11 @@ approval_required_for:
 [V2-032 계약](spec/1-plan/v2-032.html)은 2026-12-24 감사에 따른 전환 계약이며 U0–U10 구현·수용 검증(`ffa1593`)과 U11 라이브 컷오버(`1826584`)를 2026-12-25에 마쳤다. 활성 프리셋은 그대로 유지한다. U1은 컬럼 검사기 2.1.0과 그 `column_identity_sha256`, 호스트 FastAPI 경로 깊이 검출 제거를 반영했고, U2는 소비자 없는 Sample·Transaction 공개 API·데모 테이블 5개 제거와 `0004_drop_demo_tables`를 반영했다. U3은 단일 `ServiceError` 레지스트리·ko/en 카탈로그·단일 응답 빌더(D5), `lib/OriginPolicy.py`(D6), 레이트리밋 reserve/refund, 인증 버전 조회 실패 503, Hop `verifyRequestHop`/`consumeHopNonce` 분리를 반영했다. U4는 서비스 `@transaction()` 단일화(D3)와 커밋 전 출력 검사·멱등 재생 `accept()`(D4)를 반영했다. U5는 SQLite 지원·다중 DB 등록부·타입 기준선 파일을 제거하고(D7), 생성·수정 `RETURNING` 전체 행과 `column_identity` authority를 다시 고정했으며(D4), `lib`를 역할별로 나누고 세션 모듈을 `service/BffSessionService.py`·`internal/BffSessionServer.py`로 옮겼다. U6은 `0005_runtime_ledgers`로 `T_TOKEN_REVOCATION`·`T_PASSWORD_RESET_TOKEN`·`T_REQUEST_IDEMPOTENCY`·`T_USER_LOG`의 이름과 시각 타입을 정리하고 `T_PASSWORD_RESET_TOKEN` FK를 삭제했으며, 본문과 검색어의 NUL 문자를 422로 거절한다. U7은 `0006_user_axis`로 `T_USER`의 기본키를 `USER_ID`로 바꾸고 이름·BOOLEAN·시각 컬럼을 정리했으며, 가입(`userNm`, `emailTxt`)과 프로필(7키) 공개 이름을 Web·App과 함께 전환했다. U8은 `0007_task_axis`로 업무 테이블을 `T_TASK`로 옮기고 `/api/v1/task`와 업무 8키 공개 이름을 Web·App·컬럼 검사기와 함께 전환했다. U9는 런타임 Python의 헤더·docstring을 한국어 계약 설명으로, SQL 배치와 테스트 이름을 한 가지 형식으로 통일하고 이전 이름을 모두 없앴다. U10은 전체 시스템 수용 검증을 통과했다(G-LINT 0 diagnostics, G-BE0 `877 passed·100 skipped`, G-DB 격리 PG17 `977 passed·0 skipped`·`alembic check` 0·오류 코드 29개, G-RULE·G-COL·G-HOST 9/9·298·82·389, G-MAN·G-CLI·G-WEB Core 337·Core OFF artifact·SBOM·Showcase 105·G-APP 36+`expo install --check`+3플랫폼 export·G-SPEC, 네이티브 `:0` Chrome 19장; `output/prove/20261225-v2-032/prove-report.md`). G-ART는 U10에서 `NOT_RUN`(포트 4000–4002 라이브 점유), U11 중지 창에서 실행했으나 기존 ESM 오류로 실패(후속 수정), 호스팅 CI는 `1826584`에서 통과(backend `51754494365`, frontend-web `51754494361`), App Android/iOS 실기기 QA는 `BLOCKED`다. U11은 라이브 DB를 `0003_bff_session_store`에서 `0007_task_axis`로 올려 4개 서비스를 다시 열고, 마이그레이션 7개를 `0007_task_axis.py` 하나(`down_revision=None`)로 합치며 `column_identity_sha256`과 migration authority를 다시 고정했다(G-BE0 `878 passed·94 skipped`, 격리 PG17 `972 passed·0 skipped`). 상세는 [V2-032 단계 로드맵](spec/1-plan/v2-032.html#roadmap)에 있다. `TASK` 소유 축(D1), 40→18 공개 작업(D2), 서비스 `@transaction()` 커밋-전 검증(D3–D4), 단일 `ServiceError`(D5), `lib/OriginPolicy.py`(D6), SQLite 제거(D7), 전방 마이그레이션 `0004`–`0007`(D8), `INSERT_DT`/`UPDATE_DT` 정책(D9), `JsonPayloadRoute.py` 이름 유지(D10), 인증 프로토콜 경계(D11), 경로 깊이 검사기 제거(D12), `test`+camelCase(D13)가 구현된 목표 결정이다.
 
 <a id="v2-033-target"></a>
-### V2-033 프론트엔드 전면 정상화 목표 계약 (U8 완료, U9–U10 목표)
+### V2-033 프론트엔드 전면 정상화 목표 계약 (U9 완료, U10 목표)
 
-[V2-033 계약](spec/1-plan/v2-033.html)과 [결정 F1–F12](spec/2-tech/decisions.html#v2-033)는 2026-12-25 감사(기준 HEAD `3be92f2`)에 따른 **목표**다. 각 유닛의 구현·게이트·독립 리뷰가 끝나기 전에는 이 프로필의 활성 규칙·경로 목록·프리셋·`column_identity_sha256`을 바꾸지 않는다. 아래 항목은 표시한 유닛의 같은 커밋에서만 활성 규칙으로 옮기고 이 표에서 지운다.
+[V2-033 계약](spec/1-plan/v2-033.html)과 [결정 F1–F12](spec/2-tech/decisions.html#v2-033)는 2026-12-25 감사(기준 HEAD `3be92f2`)에 따른 **목표**다. 각 유닛의 구현·게이트·독립 리뷰가 끝나기 전에는 이 프로필의 활성 규칙·경로 목록·프리셋·`column_identity_sha256`을 바꾸지 않는다. U9까지의 항목은 모두 활성 규칙이며, 남은 U10은 전체 수용 검증이라 이 프로필에 옮길 항목이 없다.
 
-U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-commands--gates)에 추가하고 `srvx`를 제거했다. 호스트 프리셋은 `RC-08`의 유니온·함수 타입 `type` 별칭, 작업 상수의 리터럴 사실(`access`·`query`·`idempotent`·`bodyless`), 선택 키 `tanstack_start_form_context_files`를 허용한다. 작업 상수의 사실은 U4, 폼 문맥 키는 U7, `type` 별칭은 U8에서 쓰기 시작했다. U2에서 금액을 BE·Web·App 모두 10진수 문자열로 바꾸고, 업무 수정은 바뀐 항목만 보내며, 비밀번호를 유니코드 문자 8–256자로 통일했다. U3에서 오류 표시를 중앙 알람 기본으로 되돌리고 선택 항목을 `inlineError` 하나로 통일했다. 호스트 `RC-20`은 이 이름을 허용한다(기존 프로젝트의 `silentError`도 유지). U4에서 파사드를 `src/api/`로 옮겨 `lib`가 업무 모듈을 가져오지 않게 하고, 작업 상수 하나에서 파사드 등록과 BFF 허용 경로(`server/bffRoutes.server.ts`)를 함께 얻는다. 화면(`.tsx`)은 `queryClient`를 직접 쓰지 않는다. frontmatter의 경로 6종과 `column_identity_sha256`은 이 구조를 가리킨다. U5에서 BFF 안전 오류 판정을 `server/bffError.server.ts` 하나로 모으고 공개 API 호출에 본문 수신까지 10초 제한을 두었으며, 재설정 링크는 `#token=`, 로그인 복귀 주소는 `returnTo`만 읽는다. 설정의 보안 탭에서 모든 기기 로그아웃을 실행할 수 있다. U6에서 업무 화면을 `features/tasks/`의 네 조각으로 나누고, 범위를 벗어난 쪽은 로더가 옮기며, 화면 이동과 파생 상태를 맞추던 effect를 없앴다. U7에서 폼 문맥을 `packages/ui/src/form/formContexts.ts`로 옮겨 순환을 없애고, 공용 UI 시험과 커버리지를 `packages/ui`에서 따로 판정한다. U8에서 값 하나를 감싼 `interface`, 중복된 상태 목록과 Compiler 계측, 거짓 `@throws`, Showcase v1 문구를 정리하고 Showcase 커버리지 하한을 네 지표 모두 70으로 올렸다. 소스의 `@/` 별칭은 없앴다. frontmatter의 `@/api`는 규칙 게이트가 요구하는 앱 기준 표기이며 실제 import는 상대 경로다.
-
-| 유닛 | 같은 커밋에서 활성으로 바꿀 항목 |
-|---|---|
-| U9 | 새 검출기의 선택 키 `react_common_layers`, `tanstack_start_inline_error_operations`를 추가한다. |
+U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-commands--gates)에 추가하고 `srvx`를 제거했다. 호스트 프리셋은 `RC-08`의 유니온·함수 타입 `type` 별칭, 작업 상수의 리터럴 사실(`access`·`query`·`idempotent`·`bodyless`), 선택 키 `tanstack_start_form_context_files`를 허용한다. 작업 상수의 사실은 U4, 폼 문맥 키는 U7, `type` 별칭은 U8에서 쓰기 시작했다. U2에서 금액을 BE·Web·App 모두 10진수 문자열로 바꾸고, 업무 수정은 바뀐 항목만 보내며, 비밀번호를 유니코드 문자 8–256자로 통일했다. U3에서 오류 표시를 중앙 알람 기본으로 되돌리고 선택 항목을 `inlineError` 하나로 통일했다. 호스트 `RC-20`은 이 이름을 허용한다(기존 프로젝트의 `silentError`도 유지). U4에서 파사드를 `src/api/`로 옮겨 `lib`가 업무 모듈을 가져오지 않게 하고, 작업 상수 하나에서 파사드 등록과 BFF 허용 경로(`server/bffRoutes.server.ts`)를 함께 얻는다. 화면(`.tsx`)은 `queryClient`를 직접 쓰지 않는다. frontmatter의 경로 6종과 `column_identity_sha256`은 이 구조를 가리킨다. U5에서 BFF 안전 오류 판정을 `server/bffError.server.ts` 하나로 모으고 공개 API 호출에 본문 수신까지 10초 제한을 두었으며, 재설정 링크는 `#token=`, 로그인 복귀 주소는 `returnTo`만 읽는다. 설정의 보안 탭에서 모든 기기 로그아웃을 실행할 수 있다. U6에서 업무 화면을 `features/tasks/`의 네 조각으로 나누고, 범위를 벗어난 쪽은 로더가 옮기며, 화면 이동과 파생 상태를 맞추던 effect를 없앴다. U7에서 폼 문맥을 `packages/ui/src/form/formContexts.ts`로 옮겨 순환을 없애고, 공용 UI 시험과 커버리지를 `packages/ui`에서 따로 판정한다. U8에서 값 하나를 감싼 `interface`, 중복된 상태 목록과 Compiler 계측, 거짓 `@throws`, Showcase v1 문구를 정리하고 Showcase 커버리지 하한을 네 지표 모두 70으로 올렸다. 소스의 `@/` 별칭은 없앴다. frontmatter의 `@/api`는 규칙 게이트가 요구하는 앱 기준 표기이며 실제 import는 상대 경로다. U9에서 호스트 검출기 5종과 선택 키 2개를 활성으로 바꿨다. `react_common_layers`는 Core의 의존 방향을 두 줄로 적는다. 앞 줄은 화면, 뒤 줄은 서버 쪽이며 `<`의 왼쪽이 아래층이다. 파일은 자기 층과 아래층만 가져올 수 있고, 두 줄 가운데 하나라도 허용하면 통과한다. `tanstack_start_inline_error_operations`는 중앙 알람 대신 화면이 오류를 표시하는 파일과 작업이다. 적지 않은 사용과 쓰지 않는 행이 모두 실패하므로 호출을 바꾸는 커밋에서 함께 고친다. 두 키를 모르는 호스트는 프로필을 거절하므로 호스트 규칙 게이트를 먼저 반영한다.
 
 <a id="retirement"></a>
 ### V2-024 · 기존 계약을 유지한 생성기 폐기 (2026-12-16)
@@ -265,7 +277,7 @@ U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-comm
 - Approved server route roots: `frontend-web/apps/web/src/routes/api/**`
 
 ### 4. State / Component Model
-- Server state: TanStack Query. `QueryClient`는 router/request 단위로 생성하며 module singleton을 두지 않는다. `QueryCache`와 `MutationCache`의 직접 `onError`가 `extractApiError`로 `{code,message,requestId}`를 읽어 취소를 뺀 모든 오류를 중앙 알람으로 알린다. `inlineError: true`인 호출은 통신 실패까지 화면이 표시하고, `Api.loadData`의 오류는 라우트 오류 화면이 표시한다. 한 오류를 두 곳에서 알리지 않으며 서버 문구를 바꾸지 않는다. 작업별 표시 자리는 [V2-033 §4](spec/1-plan/v2-033.html#alarm)가 소유한다.
+- Server state: TanStack Query. `QueryClient`는 router/request 단위로 생성하며 module singleton을 두지 않는다. `QueryCache`와 `MutationCache`의 직접 `onError`가 `extractApiError`로 `{code,message,requestId}`를 읽어 취소를 뺀 모든 오류를 중앙 알람으로 알린다. `inlineError: true`인 호출은 통신 실패까지 화면이 표시하며 frontmatter의 `tanstack_start_inline_error_operations`에 적은 파일과 작업에서만 쓴다. `Api.loadData`의 오류는 라우트 오류 화면이 표시한다. 한 오류를 두 곳에서 알리지 않으며 서버 문구를 바꾸지 않는다. 작업별 표시 자리는 [V2-033 §4](spec/1-plan/v2-033.html#alarm)가 소유한다.
 - Applied URL state: TanStack Router `validateSearch` (Zod 4, jitless).
 - Submitted forms: `@myweb/ui/form`의 단일 `useAppForm` factory를 공유한다. `createFormHookContexts`는 `form/formContexts.ts`에서, `createFormHook`은 `form/useAppForm.ts`에서 한 번씩만 부른다. Showcase는 같은 factory를 `extendForm`으로 한 번 확장한다. 제출 경계는 `schema.parse()` 결과를 그대로 보낸다. 첫 무효 필드 포커스와 한글 IME `229` 가드를 유지한다.
 - Query는 서버 결과, Form은 편집 초안을 소유한다. `AppField`로 이름을 연결한 입력이 변경과 blur를 처리한다. 화면별 구독·단순 setter·복제 저장소·프록시를 만들지 않는다. 구독은 편집기 또는 행에 한정하며 전체 목록에 값을 전파하지 않는다.

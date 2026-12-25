@@ -16,7 +16,7 @@
         <div>
           <h1>V2-033 · 프론트엔드 전면 정상화</h1>
           <p class="page-sub">
-            Stage 1 기획·화면설계 승인 · U0 계약 동결 · <strong>U1 증명 도구 · U2 금액·부분 수정·비밀번호 · U3 오류 표시 · U4 레이어·작업 등록 · U5 BFF 오류·모든 기기 로그아웃 · U6 업무 화면·effect 제거 · U7 공용 UI · U8 잔여 정리 완료</strong> · 기준 HEAD <code>3be92f2</code> (2026-12-25)<br/>
+            Stage 1 기획·화면설계 승인 · U0 계약 동결 · <strong>U1 증명 도구 · U2 금액·부분 수정·비밀번호 · U3 오류 표시 · U4 레이어·작업 등록 · U5 BFF 오류·모든 기기 로그아웃 · U6 업무 화면·effect 제거 · U7 공용 UI · U8 잔여 정리 · U9 규칙 검출기 완료</strong> · 기준 HEAD <code>3be92f2</code> (2026-12-25)<br/>
             연결: <a href="../2-tech/decisions.html#v2-033">결정 F1–F12</a> ·
             <a href="../4-screen/scr-02-auth.html">SCR-02~05 인증</a> ·
             <a href="../4-screen/scr-03-dashboard.html">SCR-06 대시보드</a> ·
@@ -28,7 +28,7 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="review">U8 완료 · U9–U10 대기</span>
+        <span class="status-badge" data-status="review">U9 완료 · U10 대기</span>
       </div>
 
       <section class="spec-section" id="goal">
@@ -37,7 +37,7 @@
           <strong>목표:</strong> 2026-12-25 프론트엔드 감사에서 확인한 <code>P0 2건 · P1 20건 · P2 19그룹</code>을 U0–U10으로 해소한다. 금액이 조용히 0으로 저장되는 문제, 고치지 않은 항목까지 덮어쓰는 수정, 화면마다 갈라진 오류 표시, <code>lib</code>와 <code>features</code>의 상호 참조, 실행되지 않던 산출물 검사(<code>G-ART</code>)가 핵심이다.
         </div>
         <div class="callout warn">
-          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. 현재 U8까지 반영했다. 결과는 <a href="#u1-evidence">13절(U1)</a>, <a href="#u2-evidence">14절(U2)</a>, <a href="#u3-evidence">15절(U3)</a>, <a href="#u4-evidence">16절(U4)</a>, <a href="#u5-evidence">17절(U5)</a>, <a href="#u6-evidence">18절(U6)</a>, <a href="#u7-evidence">19절(U7)</a>, <a href="#u8-evidence">20절(U8)</a>에 있다.
+          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. 현재 U9까지 반영했다. 결과는 <a href="#u1-evidence">13절(U1)</a>, <a href="#u2-evidence">14절(U2)</a>, <a href="#u3-evidence">15절(U3)</a>, <a href="#u4-evidence">16절(U4)</a>, <a href="#u5-evidence">17절(U5)</a>, <a href="#u6-evidence">18절(U6)</a>, <a href="#u7-evidence">19절(U7)</a>, <a href="#u8-evidence">20절(U8)</a>, <a href="#u9-evidence">21절(U9)</a>에 있다.
         </div>
         <div class="table-wrap">
           <table>
@@ -379,15 +379,15 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>U1 (허용 · 완료)</td><td>작업 상수의 추가 사실: <code>access</code>, <code>query</code>, <code>idempotent: true</code>, <code>bodyless: true</code></td><td>정해진 이름과 리터럴 값만. <code>query</code>는 GET의 동결한 이름 목록(영문자·숫자·<code>_</code>), <code>idempotent</code>·<code>bodyless</code>는 POST에서만 쓴다. <code>method</code>·<code>path</code>는 계속 필수.</td></tr>
               <tr><td>U1 (허용 · 완료)</td><td>선택 키 <code>tanstack_start_form_context_files</code>(최대 1개)</td><td><code>createFormHookContexts</code>만 허용. 라우트 폴더 밖에 두며, 이 파일을 선언하면 팩토리는 문맥을 만들 수 없다. <code>createFormHook</code>은 계속 팩토리 한 곳.</td></tr>
               <tr><td>U3 (허용 · 완료)</td><td><code>RC-20</code>: <code>usePost</code>의 오류 표시 선택 항목으로 <code>inlineError</code> 허용</td><td>기존 프로젝트의 <code>silentError</code>도 계속 받는다. 둘 다 없으면 실패한다. 이 허용이 없으면 <code>silentError</code>를 지운 제품 코드가 G-RULE에서 막힌다.</td></tr>
-              <tr><td>U9 (차단)</td><td>import 순환(타입 전용 포함), <code>react_common_layers</code> 위반</td><td>Core의 순환 2건은 U4, 공용 폼 8파일의 순환은 U7, Showcase <code>lib/theme ↔ server/theme</code>는 U8에서 없앴다. 남은 순환은 두 앱의 <code>routeTree.gen.ts ↔ router.tsx</code>뿐이며 라우터가 만드는 파일이므로 검출기가 제외한다.</td></tr>
-              <tr><td>U9 (차단)</td><td><code>inlineError: true</code>는 <code>tanstack_start_inline_error_operations</code>에 적은 파일·작업만 허용. 등록했지만 쓰지 않는 행도 실패</td><td>중앙 알람을 끄고 표시하지 않는 화면을 막는다.</td></tr>
-              <tr><td>U9 (차단)</td><td>화면 <code>.tsx</code>의 <code>useQueryClient</code>·<code>queryClient</code> 접근</td><td><code>api/**</code>, <code>router.tsx</code>, <code>features/**/*.ts</code>와 <code>QueryClientProvider</code> 전달은 허용</td></tr>
-              <tr><td>U9 (차단)</td><td><code>useEffect</code> 본문에서 바로 부르는 라우터 이동, 부모 <code>on*</code> 콜백, 폼 값 쓰기</td><td>이벤트 구독 안의 콜백은 허용</td></tr>
-              <tr><td>U9 (차단)</td><td>본문에 <code>throw</code>가 있는데 <code>@throws 없음</code>, 던질 수 없는데 조건을 적은 JSDoc</td><td>호출한 함수의 예외까지 추론하지 않는다.</td></tr>
+              <tr><td>U9 (차단 · 완료)</td><td><code>RC-01</code>: import 순환(타입 전용 포함), <code>react_common_layers</code> 위반</td><td>Core의 순환 2건은 U4, 공용 폼 8파일의 순환은 U7, Showcase <code>lib/theme ↔ server/theme</code>는 U8에서 없앴다. 남은 순환은 두 앱의 <code>routeTree.gen.ts ↔ router.tsx</code>뿐이며 라우터가 만드는 파일이므로 검출기가 제외한다. 순환은 항상, 레이어는 키를 적은 프로젝트에서만 검사한다.</td></tr>
+              <tr><td>U9 (차단 · 완료)</td><td><code>RC-20</code>: <code>inlineError: true</code>는 <code>tanstack_start_inline_error_operations</code>에 적은 파일·작업만 허용. 등록했지만 쓰지 않는 행도 실패</td><td>중앙 알람을 끄고 표시하지 않는 화면을 막는다. 키를 적은 프로젝트에서만 검사하며, 이전 이름인 <code>silentError</code>도 똑같이 검사한다.</td></tr>
+              <tr><td>U9 (차단 · 완료)</td><td><code>RC-20</code>: 화면 <code>.tsx</code>의 <code>useQueryClient</code>·<code>queryClient</code> 접근</td><td><code>api/**</code>, <code>router.tsx</code>, <code>features/**/*.ts</code>와 <code>QueryClientProvider</code> 전달은 허용</td></tr>
+              <tr><td>U9 (차단 · 완료)</td><td><code>RC-17</code>: <code>useEffect</code> 본문에서 바로 부르는 라우터 이동, 부모 <code>on*</code> 콜백, 폼 값 쓰기</td><td>이벤트·타이머 구독 안의 콜백과 정리 함수, 반환값을 쓰는 공급 함수는 허용. 같은 파일의 함수나 <code>queueMicrotask</code>로 감싼 호출은 바로 부른 것으로 본다.</td></tr>
+              <tr><td>U9 (차단 · 완료)</td><td><code>RC-26</code>: 본문에 <code>throw</code>가 있는데 <code>@throws 없음</code>, 던질 수 없는데 조건을 적은 JSDoc</td><td>호출한 함수의 예외까지 추론하지 않는다. 다른 함수를 부르는 본문에 적은 조건은 통과한다.</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="muted">각 검출기는 <code>3be92f2</code>의 해당 코드에서 실패하고 U8 결과에서 통과해야 하며, 정상·위반 픽스처를 하나 이상 가진다. 이 프리셋을 쓰는 프로젝트는 현재 MyWebTemplate 하나다.</p>
+        <p class="muted">각 검출기는 <code>3be92f2</code>의 해당 코드에서 실패하고 U8 결과에서 통과해야 하며, 정상·위반 픽스처를 하나 이상 가진다. 확인 결과는 <a href="#u9-evidence">21절</a>에 있다. 이 프리셋을 쓰는 프로젝트는 현재 MyWebTemplate 하나다.</p>
       </section>
 
       <section class="spec-section" id="screen-changes">
@@ -455,7 +455,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr id="u6"><td><strong>U6</strong> (완료)</td><td>업무 화면 분해와 effect 제거(F10 화면).</td><td>G-RULE, G-WEB, G-COL, G-ART, G-SPEC. 뒤로가기·앞으로가기, 마지막 행 삭제, 범위 밖 URL, 404 네 경로. <a href="#u6-evidence">결과</a></td></tr>
               <tr id="u7"><td><strong>U7</strong> (완료)</td><td>공용 UI 순환 해제·중복 제거·시험 이동(F10 UI).</td><td>G-RULE, G-UI(시험 포함), G-WEB, G-SHOW, G-SPEC. 순환 0, 두 앱 Compiler 신원 유지. <a href="#u7-evidence">결과</a></td></tr>
               <tr id="u8"><td><strong>U8</strong> (완료)</td><td>P2 일괄 정리(F11 나머지, <code>type</code> 별칭 적용).</td><td>G-RULE, G-WEB, G-UI, G-SHOW, G-APP, G-MAN, G-CLI, G-SPEC. functions·branches 70 이상. <a href="#u8-evidence">결과</a></td></tr>
-              <tr id="u9"><td><strong>U9</strong></td><td>호스트 차단 검출기 5종과 프로필 선택 키.</td><td>G-HOST, G-RULE, G-SPEC. <code>3be92f2</code>에서 각각 실패, U8 결과에서 0건</td></tr>
+              <tr id="u9"><td><strong>U9</strong> (완료)</td><td>호스트 차단 검출기 5종과 프로필 선택 키.</td><td>G-HOST, G-RULE, G-SPEC. <code>3be92f2</code>에서 각각 실패, U8 결과에서 0건. <a href="#u9-evidence">결과</a></td></tr>
               <tr id="u10"><td><strong>U10</strong></td><td>전체 수용: 모든 게이트, 네이티브 <code>:0</code> Chrome QA(<a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a>), 누적 차이 독립 리뷰, 포털 발행, 호스팅 CI. 라이브 반영은 별도 승인.</td><td>전체 게이트. P0·P1 미해결 0</td></tr>
             </tbody>
           </table>
@@ -699,6 +699,41 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>App</td><td><code>ReactNativeTODO.txt</code>를 지웠다. 앱 코드는 바꾸지 않았다.</td><td>lint·typecheck·시험 40개·3플랫폼 export 통과</td></tr>
               <tr><td>커버리지 · 예산</td><td>Showcase의 하한을 네 지표 모두 70으로 올렸다. 카탈로그 예시, PDF·편집기·차트, 테마, 서버 경계의 시험을 추가했다.</td><td>시험 공용 UI 67·Core 477·Showcase 224 통과. lines / statements / functions / branches: 공용 UI 97.3 / 94.0 / 97.0 / 88.1, Core 93.5 / 91.5 / 91.6 / 87.6, Showcase 98.2 / 95.9 / 98.1 / 88.3. 라우트 JS 최대 Core <code>/dashboard/tasks</code> 192,795, Showcase <code>/component</code> 195,407바이트. G-ART 8개 모드 통과, 접근성 화면 상태 106개 위반 0</td></tr>
               <tr><td>남은 확인</td><td>호스팅 CI, 라이브 반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 함께), <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a>, App 실기기</td><td>대기 · <code>NOT_RUN</code> · <code>BLOCKED</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="u9-evidence">
+        <h2><span class="sec-num">21</span> U9 결과 (2026-12-26)</h2>
+        <p class="muted">별도 사본에서 확인했다. 아래 표의 import 순환과 레이어는 한 종으로 세므로 검출기는 모두 5종이다. 제품 코드와 시험은 바꾸지 않았고 저장소에서는 프로필과 이 포털만 바뀐다. 검출기는 저장소 밖의 호스트 규칙 게이트에 있으므로 호스트를 먼저, 프로필을 다음에 반영한다. 순서가 바뀌면 게이트가 모르는 키라며 프로필을 거절한다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">검출기</th><th class="col-l">막는 것</th><th>감사 기준 <code>3be92f2</code></th><th>U9</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>import 순환 (<code>RC-01</code>)</td><td>타입 import, 재수출, 리터럴 <code>import()</code>·<code>require()</code>까지 센 순환. 선택 키 없이 항상 검사한다.</td><td>4개(파일 14곳): Core <code>lib/api/index.ts ↔ parseCreate.ts</code>, Core·Showcase <code>lib/theme.ts ↔ server/theme.server.ts</code>, 공용 폼 8파일</td><td>0</td></tr>
+              <tr><td>레이어 (<code>RC-01</code>)</td><td>자기 층보다 위층을 가져오는 import와 <code>react_common_layers</code>의 어느 층에도 속하지 않는 파일</td><td>20건: 모두 <code>lib/api → features</code></td><td>0</td></tr>
+              <tr><td>알람 우회 (<code>RC-20</code>)</td><td><code>tanstack_start_inline_error_operations</code>에 없는 <code>inlineError</code>·<code>silentError</code>, 쓰지 않는 행, <code>Api.useGet</code>·<code>Api.usePost</code> 호출 밖에 적은 <code>true</code></td><td>11건: 빈 목록으로 검사하면 <code>silentError</code> 사용이 모두 걸린다</td><td>등록 12행, 미등록 0 · 쓰지 않는 행 0</td></tr>
+              <tr><td>화면의 <code>queryClient</code> 접근 (<code>RC-20</code>)</td><td>화면 <code>.tsx</code>에서 <code>useQueryClient</code>를 부르거나 <code>queryClient</code>를 읽고 만들고 넘겨받는 코드</td><td>7건: <code>TaskEditor.tsx</code>, 업무 화면, 대시보드 요약, 보호 레이아웃</td><td>0</td></tr>
+              <tr><td>effect 안의 이동·부모 알림·폼 쓰기 (<code>RC-17</code>)</td><td>effect가 바로 부르는 라우터 이동, 부모 <code>on*</code> 알림, 폼 값 쓰기</td><td>4건: <code>onMissing</code> 2, <code>onSearch</code> 1, 재설정 화면의 <code>setFieldValue</code> 1</td><td>0</td></tr>
+              <tr><td>거짓 <code>@throws</code> (<code>RC-26</code>)</td><td>본문이 예외를 던지는데 “없음”으로 적은 것과, 던질 수 없는 본문에 조건을 적은 것</td><td>4건: <code>forwardBff</code>, <code>sessionRequest</code>, <code>loginSession</code>, <code>authorizeSession</code></td><td>0</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">항목</th><th class="col-l">결과</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>레이어 선언</td><td>Core에 두 줄을 적었다. <code>lib &lt; features/*.ts &lt; api &lt; features/*.tsx &lt; routes &lt; router.tsx + start.ts</code>, <code>lib &lt; features/*Operations.ts &lt; server &lt; routes &lt; router.tsx + start.ts</code>. 한 줄이라도 허용하면 통과한다. <code>api/transport.ts</code>와 <code>lib/theme.ts</code>의 서버 import는 프로필의 <code>tanstack_start_server_import_edges</code>가 계속 허용한다. <code>api/transport.ts</code>를 <code>router.tsx</code>만 가져오는 규칙처럼 파일 하나를 가리키는 조건은 <code>apiBoundary</code> 시험이 맡는다.</td></tr>
+              <tr><td>알람 등록</td><td><a href="#alarm">4절</a>의 화면 표시 작업 11개와 같다. <code>GET_TASK</code>는 상세와 수정 화면이 따로 부르므로 12행이다.</td></tr>
+              <tr><td>판정 기준</td><td>부모 콜백은 결과를 버리는 호출만 막는다. <code>PdfViewer</code>의 <code>onLoadBytes()</code>처럼 반환값을 동기화에 쓰는 공급 함수는 허용한다. <code>@throws</code>의 조건은 본문에 <code>throw</code>도 호출·생성·<code>await</code>도 없을 때만 거짓으로 본다. 호출한 함수의 예외는 추론하지 않으므로 리뷰에서 확인한다.</td></tr>
+              <tr><td>검출기 시험</td><td>검출기마다 정상·위반 픽스처를 두었다. G-HOST: unittest 303, 픽스처 전체, Node 402 통과. 규칙 ID는 늘리지 않아 40개 그대로다. 두 선택 키가 없는 프로젝트에는 순환·<code>queryClient</code> 접근·effect·<code>@throws</code> 검사만 새로 적용되며, 이 프리셋을 쓰는 프로젝트는 현재 MyWebTemplate 하나다.</td></tr>
+              <tr><td>저장소 게이트</td><td>G-RULE <code>--changed</code>와 <code>--all</code> 오류·경고 0, FastAPI·DB 프리셋과 컬럼 정체성 0, G-COL, G-SPEC 통과. 제품 코드가 같으므로 G-WEB·G-UI·G-SHOW·G-ART는 다시 실행하지 않았다.</td></tr>
+              <tr><td>남은 확인</td><td>U10 전체 수용, 호스팅 CI, 라이브 반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 함께)은 대기 중이고, <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a>는 <code>NOT_RUN</code>, App 실기기는 <code>BLOCKED</code>다. 호스팅 CI에는 호스트 규칙 게이트가 없으므로 이 검출기 5종은 로컬 게이트에서만 막는다.</td></tr>
             </tbody>
           </table>
         </div>

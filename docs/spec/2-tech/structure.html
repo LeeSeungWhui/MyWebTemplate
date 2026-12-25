@@ -97,7 +97,7 @@
           <li><strong><code>query</code></strong> <code>Database</code>가 이름으로 SQL 실행 →</li>
           <li><strong>응답</strong> <code>router</code>가 공통 봉투로 반환.</li>
         </ol>
-        <p class="muted"><code>service/</code>는 FastAPI·<code>router/</code>를 import하지 않는다. 이 방향은 리뷰와 규칙으로 지킨다(규칙 게이트가 import 방향을 자동 차단하는 것은 아니다). V2-030에서 <code>dto/</code>를 제거했다.</p>
+        <p class="muted"><code>service/</code>는 FastAPI·<code>router/</code>를 import하지 않는다. 이 방향은 리뷰와 규칙으로 지킨다(규칙 게이트의 import 방향 검사는 Web에만 적용된다). V2-030에서 <code>dto/</code>를 제거했다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -211,9 +211,9 @@
               <tr><th class="col-s">규칙</th><th class="col-l">강제 수단</th></tr>
             </thead>
             <tbody>
-              <tr><td>위 표의 의존 방향</td><td>apiBoundary 테스트(타입 import 포함)</td></tr>
+              <tr><td>위 표의 의존 방향, 모듈 순환 금지</td><td>규칙 게이트(RC-01, 프로필 <code>react_common_layers</code>)가 의존 방향과 순환을, apiBoundary 테스트가 의존 방향을 검사한다. 둘 다 타입 import를 포함한다</td></tr>
               <tr><td>화면·로더는 <code>Api</code> 3메서드만 호출한다. <code>lib/api/client.ts</code>에서는 타입만 가져온다</td><td>타입 <code>never</code> 가드 (<code>lib/api/parseEmpty.ts:11-26</code>), apiBoundary 테스트, 규칙 게이트(RC-20·TS-03), 리뷰</td></tr>
-              <tr><td>화면(<code>.tsx</code>)은 <code>queryClient</code>를 만지지 않는다. 만들고 공급하는 <code>router.tsx</code>와 <code>__root.tsx</code>만 예외다. 저장값 반영과 무효화는 <code>features/**/*.ts</code>의 캐시 모듈이 맡는다. <code>react-query</code>의 실행 코드는 정해진 5개 파일만 가져온다</td><td>apiBoundary 테스트</td></tr>
+              <tr><td>화면(<code>.tsx</code>)은 <code>queryClient</code>를 만지지 않는다. 만들고 공급하는 <code>router.tsx</code>와 <code>__root.tsx</code>만 예외다. 저장값 반영과 무효화는 <code>features/**/*.ts</code>의 캐시 모듈이 맡는다. <code>react-query</code>의 실행 코드는 정해진 5개 파일만 가져온다</td><td>규칙 게이트(RC-20), apiBoundary 테스트</td></tr>
               <tr><td>BFF 허용 경로는 작업 상수에서만 나온다. 방식·경로·공개 범위·검색 조건·멱등 키·본문 금지를 따로 적은 표와 대조한다</td><td>bffBoundary 테스트(작업 16개)</td></tr>
               <tr><td><code>fetch</code>는 <code>api/transport.ts</code>, <code>server/bffTransport.server.ts</code>, <code>server/sessionAuth.server.ts</code>에만 둔다</td><td>규칙 게이트(RC-20), 리뷰</td></tr>
               <tr><td>브라우저 번들은 <code>server/**</code>, <code>*.server.*</code>를 포함할 수 없다. 서버 본문으로 넘어가는 공용 파일은 <code>api/transport.ts</code>와 <code>lib/theme.ts</code>뿐이다</td><td>Vite <code>importProtection: error</code>, 규칙 게이트(TS-06)</td></tr>
