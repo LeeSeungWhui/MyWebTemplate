@@ -5,9 +5,7 @@
   "scripts": {
     "dev": "vite dev --host 127.0.0.1 --port 4100 --strictPort",
     "build": "pnpm run build:prod",
-    "build:nitro": "vite build --mode nitro",
-    "build:srvx": "vite build --mode srvx",
-    "build:prod": "vite build --mode prod-nitro",
+    "build:prod": "vite build",
     "compiler:check": "node tools/compiler-check.mjs",
     "artifact:test": "node tools/artifact-test.mjs",
     "start:prod": "NITRO_HOST=${NITRO_HOST:-127.0.0.1} NITRO_PORT=${NITRO_PORT:-4100} node dist/prod/nitro/server/index.mjs",
@@ -24,7 +22,6 @@
     "react-dom": "19.3.1",
     "use-immer": "0.11.0",
     "zustand": "5.1.0",
-    "srvx": "1.0.8",
     "zod": "4.4.3"
   },
   "devDependencies": {

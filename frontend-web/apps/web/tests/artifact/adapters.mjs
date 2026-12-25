@@ -1,8 +1,8 @@
 /**
  * 파일명: tests/artifact/adapters.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-08
- * 설명: Nitro와 srvx의 정적 자산 및 진행 중인 요청 종료 계측
+ * 갱신일: 2026-12-25
+ * 설명: Nitro 산출물의 정적 자산 및 진행 중인 요청 종료 계측
  */
 
 import { execFileSync } from 'node:child_process';

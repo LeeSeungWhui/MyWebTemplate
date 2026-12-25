@@ -1,7 +1,7 @@
 /**
  * 파일명: vite.config.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: Core Start 빌드, React Compiler 정책 및 클라이언트 서버 경계
  */
 
@@ -19,6 +19,7 @@ import { resolveShowcaseUrl } from './src/lib/showcaseUrl.ts';
 
 const APP_ROOT = resolve(import.meta.dirname, 'src');
 const UI_ROOT = resolve(import.meta.dirname, '../../packages/ui/src');
+const OUTPUT_DIR = resolve(import.meta.dirname, 'dist/prod');
 
 /** Compiler 계측 결과 저장소 */
 interface CompilerCollector {
@@ -114,18 +115,12 @@ const installRequestBoundary = (middlewares: Connect.Server): void => {
 };
 
 /**
- * @description 어댑터마다 실제 클라이언트 번들의 Compiler 계측 저장
+ * @description 실제 클라이언트 번들의 Compiler 계측 저장
  * @param collector - 빌드 단위 계측 결과 저장소
- * @param outputDir - Nitro·srvx 산출물 루트
- * @param adapter - 서버 어댑터 종류
  * @returns 클라이언트 환경에서만 실행되는 Compiler 게이트 플러그인
  * @throws 없음
  */
-const createCompilerRuntimeGate = (
-  collector: CompilerCollector,
-  outputDir: string,
-  adapter: 'nitro' | 'srvx',
-): Plugin => ({
+const createCompilerRuntimeGate = (collector: CompilerCollector): Plugin => ({
   name: 'myweb:compiler-runtime-gate',
   apply: 'build',
   applyToEnvironment: (environment) => environment.name === 'client',
@@ -144,13 +139,11 @@ const createCompilerRuntimeGate = (
       }
     }
     if (!hasCompilerRuntime) throw new Error('React Compiler runtime missing from the client build');
-    const reportPath = resolve(outputDir, 'compiler-report.json');
-    mkdirSync(outputDir, { recursive: true });
+    mkdirSync(OUTPUT_DIR, { recursive: true });
     writeFileSync(
-      reportPath,
+      resolve(OUTPUT_DIR, 'compiler-report.json'),
       `${JSON.stringify(
         {
-          adapter,
           CompileSuccess: collector.viewSuccesses.size,
           CompileError: collector.compileErrors.size,
           unexpectedBailout: collector.unexpectedBailouts.size,
@@ -226,11 +219,6 @@ const recordCompilerEvent = (
 
 export default defineConfig(({ command, mode }) => {
   const collector = createCompilerCollector();
-  const isBuild = command === 'build';
-  const adapter = mode === 'srvx' || mode === 'prod-srvx' ? 'srvx' : 'nitro';
-  const usesNitro = isBuild && adapter === 'nitro';
-  const buildTarget = mode === 'nitro' || mode === 'srvx' ? mode : 'prod';
-  const outputDir = resolve(import.meta.dirname, 'dist', buildTarget);
   const { VITE_SHOWCASE_URL: showcaseUrlInput } = loadEnv(mode, import.meta.dirname, 'VITE_SHOWCASE_URL');
   const showcaseUrl = resolveShowcaseUrl(showcaseUrlInput);
 
@@ -242,21 +230,19 @@ export default defineConfig(({ command, mode }) => {
     resolve: { alias: { '@': APP_ROOT } },
     ssr: { noExternal: ['@myweb/ui'] },
     // Nitro treats Vite's outDir as public input. Do not point it at the artifact parent.
-    ...(usesNitro ? {} : { build: { outDir: outputDir } }),
     plugins: [
       requestTargetBoundaryPluginObj,
       tailwindcss(),
       tanstackStart({
-        ...(isBuild && adapter === 'srvx' ? { server: { entry: './server/srvxEntry.ts' } } : {}),
         importProtection: {
           behavior: 'error',
           client: { files: ['**/*.server.*', '**/server/**'] },
         },
       }),
-      usesNitro &&
+      command === 'build' &&
         nitro({
           preset: 'node-server',
-          output: { dir: resolve(outputDir, 'nitro') },
+          output: { dir: resolve(OUTPUT_DIR, 'nitro') },
           plugins: [resolve(import.meta.dirname, 'src/server/nitroBoundary.ts')],
         }),
       babel({
@@ -273,7 +259,7 @@ export default defineConfig(({ command, mode }) => {
         ],
       }),
       react(),
-      createCompilerRuntimeGate(collector, outputDir, adapter),
+      createCompilerRuntimeGate(collector),
     ],
   };
 });

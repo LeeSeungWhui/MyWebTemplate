@@ -50,7 +50,7 @@
               </tr>
               <tr>
                 <td>프로덕션 어댑터</td>
-                <td>Nitro <code>3.0.261103-rc</code> (srvx <code>1.0.8</code> 대비 선택)</td>
+                <td>Nitro <code>3.0.261103-rc</code> 단독 (비교 후보 srvx <code>1.0.8</code>은 V2-033 U1에서 제거)</td>
                 <td>아래 ADR 참조. 어댑터는 매 빌드 단일 프로덕션 산출물을 내며 dev server 폴백 없음.</td>
               </tr>
               <tr>
@@ -131,7 +131,7 @@
               </tr>
               <tr>
                 <td>재검토 트리거</td>
-                <td>Nitro는 RC이므로 Vite·Nitro·TanStack Start 중 하나라도 업그레이드하면 <strong>두 후보 모두</strong> 재빌드하고 아래 G1~G7을 다시 수행한다.</td>
+                <td>Nitro는 RC이므로 Vite·Nitro·TanStack Start 중 하나라도 업그레이드하면 Nitro 산출물을 다시 빌드하고 아래 G1~G7과 G-ART를 다시 수행한다. 위 비교 수치는 당시 기록이다. 다른 어댑터를 검토할 때는 별도 사본에서 비교한다.</td>
                 <td>ADR은 프로덕션 TLS·배포 승인 자체를 대신하지 않는다.</td>
               </tr>
             </tbody>
@@ -150,7 +150,7 @@
               <tr><td>G4</td><td><code>CompileSuccess &gt; 0</code>, CompileError 0, 예상치 못한 bailout 0, 런타임이 번들에 포함.</td></tr>
               <tr><td>G5</td><td>Biome·ESLint 0 warnings, tsgo, Vitest, 한글 IME, rule-gate 통과.</td></tr>
               <tr><td>G6</td><td>과거 SDK 재생성 비교는 V2-024에서 <strong>폐기</strong>됐다. 생성기·SDK를 다시 도입하지 않는다.</td></tr>
-              <tr><td>G7</td><td>어댑터 비교와 <code>build:prod</code> 고정 결과가 일치하고 판정 파일에 <code>all_passed: true</code>가 기록된다.</td></tr>
+              <tr><td>G7</td><td><code>build:prod</code>의 Nitro 산출물이 위 검사를 모두 통과하고 판정 파일에 <code>all_passed: true</code>가 기록된다.</td></tr>
             </tbody>
           </table>
         </div>

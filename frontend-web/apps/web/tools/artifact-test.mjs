@@ -1,7 +1,7 @@
 /**
  * 파일명: tools/artifact-test.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-25
  * 설명: 실제 Nitro·TLS·4101/4102·PostgreSQL 격리 Go 스모크
  */
 
@@ -35,6 +35,7 @@ const observer = fileURLToPath(new URL('../tests/artifact/upstream-observer.mjs'
 const startedAt = new Date().toISOString();
 const backendDir = join(repo, 'backend');
 const python = join(backendDir, '.venv/bin/python');
+const productionEntry = 'dist/prod/nitro/server/index.mjs';
 const guardedPorts = new Set([3000, 4000, 4001, 4002, 4100, 4101, 4102, 4110, 4443]);
 const knownModes = [
   'headers',
@@ -46,7 +47,6 @@ const knownModes = [
   'dashboard',
   'showcase',
 ];
-const candidates = ['nitro', 'srvx'];
 const requested = process.argv.slice(2);
 const selected = requested.length > 0 ? requested : ['headers', 'isolation', 'trust'];
 const evidenceUnit = selected.includes('dashboard') ? 'fe-web-dashboard-002' : 'fe-web-auth-004';
@@ -205,16 +205,11 @@ async function verifyProdStartup(executable, env) {
   return { invalidConfigsRejected: checks.length };
 }
 
-/** @description Vite 없이 프로덕션 build artifact와 파일 단위 Compiler 결과 사용 */
-async function withArtifact(target, run) {
-  const root = join(app, 'dist', target);
-  const { adapter } = JSON.parse(await readFile(join(root, 'compiler-report.json'), 'utf8'));
-  check(candidates.includes(adapter) && (target === 'prod' || target === adapter), 'built adapter identity');
-  const entry = adapter === 'nitro' ? 'nitro/server/index.mjs' : 'server/srvxEntry.js';
-  const publicDir = join(root, adapter === 'nitro' ? 'nitro/public' : 'client');
-  const executable = join(root, entry);
+/** @description Vite 없이 프로덕션 Nitro 산출물 하나를 기동 */
+async function withArtifact(run) {
+  const executable = join(app, productionEntry);
   await access(executable);
-  const observations = join(sandbox.path, `${target}-upstream.jsonl`);
+  const observations = join(sandbox.path, 'upstream.jsonl');
   const dashboardFault = join(sandbox.path, 'dashboard-fault');
   await writeFile(observations, '');
   const env = {
@@ -226,7 +221,6 @@ async function withArtifact(target, run) {
     BFF_SESSION_STORE_ORIGIN: sessionOrigin,
     NITRO_HOST: '127.0.0.1',
     NITRO_PORT: '4100',
-    PORT: '4100',
     SERVER_SHUTDOWN_TIMEOUT: '5',
     NITRO_UNIX_SOCKET: undefined,
     NITRO_SSL_CERT: undefined,
@@ -236,16 +230,14 @@ async function withArtifact(target, run) {
     MYWEB_QA_UPSTREAM_OBSERVATIONS: observations,
     MYWEB_QA_DASHBOARD_FAULT: selected.includes('dashboard') ? dashboardFault : undefined,
   };
-  if (target === 'prod') report.productionStartup = await verifyProdStartup(executable, env);
+  report.productionStartup ??= await verifyProdStartup(executable, env);
   const web = start(process.execPath, ['--import', observer, executable], app, env);
   try {
-    await awaitHttp(web, `${webListener}/login`, `${target} artifact`);
+    await awaitHttp(web, `${webListener}/login`, 'production artifact');
     check(webListeners().join() === '127.0.0.1:4100', 'Web listener is not loopback-only');
     return await run({
-      adapter,
-      entry: `dist/${target}/${entry}`,
       observations,
-      publicDir,
+      publicDir: join(app, 'dist/prod/nitro/public'),
       web,
       /** @description 스모크에서만 통계를 실패 상태로 바꾸는 격리 제어 */
       setDashboardFault: (enabled) => writeFile(dashboardFault, enabled ? '1' : ''),
@@ -279,7 +271,7 @@ const backendEnv = {
   MYWEB_SESSION_AEAD_KID: 'go-smoke',
   MYWEB_SESSION_AEAD_KEY: randomBytes(32).toString('base64url'),
 };
-const report = { webOrigin, backendOrigin: apiOrigin, sessionOrigin, modeResults: {} };
+const report = { webOrigin, backendOrigin: apiOrigin, sessionOrigin, productionEntry, modeResults: {} };
 let baseline;
 let originalHygiene;
 let browser;
@@ -328,81 +320,63 @@ try {
     });
     report.browserVersion = browser.version();
   }
-  if (selected.includes('adapters')) {
-    report.candidates = {};
-    for (const candidate of candidates) {
-      report.candidates[candidate] = await measure(() =>
-        withArtifact(candidate, async (artifact) => ({
-          entry: artifact.entry,
-          assets: await verifyAssets(artifact.publicDir),
-          drain: await verifyDrain(artifact.web, artifact.observations, accounts[0]),
-        })),
+  const observedBrowser = browser ? observeBrowserCsp(browser) : undefined;
+  const smoke = {
+    showcase: () => verifyShowcasePair(observedBrowser, accounts[0]),
+    headers: () => verifyHeaders(tls, observedBrowser),
+    dashboard: (artifact) =>
+      verifyDashboard(tls, observedBrowser, accounts, {
+        setSessionMode,
+        setDashboardFault: artifact.setDashboardFault,
+        dbOperation,
+      }),
+    isolation: async () => {
+      const ssr = await measure(() => verifyIsolation(tls, accounts.slice(0, 2)));
+      const browserFlow = await measure(() => verifyLoginFlow(observedBrowser, accounts[0], true));
+      const accountRoutes = await measure(() =>
+        verifyAccountRoutes(tls, observedBrowser, accounts[2], (...values) => dbOperation('reset-token', values)),
       );
-    }
+      const passed = [ssr, browserFlow, accountRoutes].every((result) => result.status === 'PASS');
+      return {
+        status: passed ? 'PASS' : 'FAIL',
+        ssr,
+        browser: browserFlow,
+        accounts: accountRoutes,
+      };
+    },
+    trust: (artifact) =>
+      verifyTrust(tls, {
+        observations: artifact.observations,
+        account: accounts[1],
+        setSessionMode,
+      }),
+    ime: () => verifyLoginFlow(observedBrowser, accounts[0], true),
+    'login-list-filter-logout': () => verifyLoginFlow(observedBrowser, accounts[0]),
+    adapters: async (artifact) => ({
+      assets: await verifyAssets(artifact.publicDir),
+      drain: await verifyDrain(artifact.web, artifact.observations, accounts[0]),
+    }),
+  };
+  // Each mode owns one server process: the drain check ends its server without affecting the others.
+  for (const mode of selected) report.modeResults[mode] = await measure(() => withArtifact(smoke[mode]));
+  if (observedBrowser) {
+    const details = observedBrowser.summary(webOrigin);
+    const allRoutes = [
+      '/',
+      '/login',
+      '/signup',
+      '/forgot-password',
+      '/reset-password',
+      '/dashboard',
+      '/dashboard/tasks',
+      '/dashboard/settings',
+    ];
+    const fullRun = ['headers', 'isolation', 'dashboard'].every((mode) => selected.includes(mode));
+    const missingRoutes = fullRun ? allRoutes.filter((path) => !details.paths.includes(path)) : [];
+    const pass = details.documents > 0 && details.violations === 0 && missingRoutes.length === 0;
+    report.coreCsp = { status: pass ? 'PASS' : 'FAIL', ...details, missingRoutes };
+    failed ||= !pass;
   }
-  await withArtifact('prod', async (artifact) => {
-    report.selectedAdapter = artifact.adapter;
-    report.productionEntry = artifact.entry;
-    const observedBrowser = browser ? observeBrowserCsp(browser) : undefined;
-    const smoke = {
-      showcase: () => verifyShowcasePair(observedBrowser, accounts[0]),
-      headers: () => verifyHeaders(tls, observedBrowser),
-      dashboard: () =>
-        verifyDashboard(tls, observedBrowser, accounts, {
-          setSessionMode,
-          setDashboardFault: artifact.setDashboardFault,
-          dbOperation,
-        }),
-      isolation: async () => {
-        const ssr = await measure(() => verifyIsolation(tls, accounts.slice(0, 2)));
-        const browserFlow = await measure(() => verifyLoginFlow(observedBrowser, accounts[0], true));
-        const accountRoutes = await measure(() =>
-          verifyAccountRoutes(tls, observedBrowser, accounts[2], (...values) => dbOperation('reset-token', values)),
-        );
-        const passed = [ssr, browserFlow, accountRoutes].every((result) => result.status === 'PASS');
-        return {
-          status: passed ? 'PASS' : 'FAIL',
-          ssr,
-          browser: browserFlow,
-          accounts: accountRoutes,
-        };
-      },
-      trust: () =>
-        verifyTrust(tls, {
-          observations: artifact.observations,
-          account: accounts[1],
-          setSessionMode,
-        }),
-      ime: () => verifyLoginFlow(observedBrowser, accounts[0], true),
-      'login-list-filter-logout': () => verifyLoginFlow(observedBrowser, accounts[0]),
-      adapters: async () => {
-        check(report.candidates[artifact.adapter]?.status === 'PASS', 'selected adapter candidate status');
-        return {
-          assets: await verifyAssets(artifact.publicDir),
-          drain: await verifyDrain(artifact.web, artifact.observations, accounts[0]),
-        };
-      },
-    };
-    for (const mode of selected) report.modeResults[mode] = await measure(smoke[mode]);
-    if (observedBrowser) {
-      const details = observedBrowser.summary(webOrigin);
-      const allRoutes = [
-        '/',
-        '/login',
-        '/signup',
-        '/forgot-password',
-        '/reset-password',
-        '/dashboard',
-        '/dashboard/tasks',
-        '/dashboard/settings',
-      ];
-      const fullRun = ['headers', 'isolation', 'dashboard'].every((mode) => selected.includes(mode));
-      const missingRoutes = fullRun ? allRoutes.filter((path) => !details.paths.includes(path)) : [];
-      const pass = details.documents > 0 && details.violations === 0 && missingRoutes.length === 0;
-      report.coreCsp = { status: pass ? 'PASS' : 'FAIL', ...details, missingRoutes };
-      failed ||= !pass;
-    }
-  });
 } catch (error) {
   failed = true;
   report.environment = { status: 'BLOCKED', reason: describe(error) };

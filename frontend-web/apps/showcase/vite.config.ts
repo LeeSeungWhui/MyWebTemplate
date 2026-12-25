@@ -118,8 +118,6 @@ interface BucketReport {
 
 /** Compiler 계측 보고 */
 interface CompilerReport {
-  /** 서버 어댑터 종류 */
-  adapter: 'nitro';
   /** 전체 뷰 컴파일 성공 수 */
   CompileSuccess: number;
   /** 전체 컴파일 오류 수 */
@@ -310,7 +308,6 @@ const createCompilerGate = (collector: CompilerCollector): Plugin => ({
     if (!hasRuntime) throw new Error('React Compiler runtime missing from the Showcase client build');
     mkdirSync(OUTPUT_DIR, { recursive: true });
     const compilerReportObj: CompilerReport = {
-      adapter: 'nitro',
       CompileSuccess: collector.viewSuccesses.size,
       CompileError: collector.compileErrors.size,
       unexpectedBailout: collector.unexpectedBailouts.size,

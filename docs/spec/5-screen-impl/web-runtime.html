@@ -15,7 +15,7 @@
       <div class="page-head">
         <div>
           <h1>Web 런타임 · API 퍼사드</h1>
-          <p class="page-sub">Core Web의 유일한 API 경계 <code>Api.loadData/useGet/usePost</code>, 16개 작업 상수·비공개 <code>OPERATION_POLICIES</code>,queryKey·오류·알림·테마·서버 10모듈, features 검증·파서·가드.</p>
+          <p class="page-sub">Core Web의 유일한 API 경계 <code>Api.loadData/useGet/usePost</code>, 16개 작업 상수·비공개 <code>OPERATION_POLICIES</code>,queryKey·오류·알림·테마·서버 9모듈, features 검증·파서·가드.</p>
         </div>
         <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
@@ -83,7 +83,7 @@
       </section>
 
       <section class="spec-section" id="web-server-modules">
-        <h2><span class="sec-num">4</span> 서버 경계 모듈 10개 <span class="tag shared">shared</span></h2>
+        <h2><span class="sec-num">4</span> 서버 경계 모듈 9개 <span class="tag shared">shared</span></h2>
         <p>경로: <code>frontend-web/apps/web/src/server/</code>. 이 모듈들은 서버 전용이며 <code>vite.config.ts</code>의 TanStack Start <code>importProtection</code>은 <code>behavior: 'error'</code>이고 client에서 <code>**/*.server.*</code>·<code>**/server/**</code> import를 빌드 오류로 차단한다. 서버/클라이언트 분기는 <code>createIsomorphicFn</code>(<code>lib/api/client.ts</code> 전송, <code>lib/theme.ts</code> 초기 테마)으로 한다.</p>
         <div class="table-wrap">
           <table>
@@ -96,14 +96,13 @@
               <tr id="server-logger"><td><code>logger.server.ts</code><br/><span class="tag shared">shared</span></td><td><code>logBffFailure</code> :22. <code>myweb:bff:&lt;event&gt;</code> 로그(4개 이벤트)만 남기며 요청 본문/시크릿을 기록하지 않는다.</td></tr>
               <tr id="server-security-headers"><td><code>securityHeaders.server.ts</code><br/><span class="tag shared">shared</span></td><td><code>setSecurityHeaders</code> :18. 요청별 CSP nonce, CSP, HTTPS HSTS, nosniff, Referrer-Policy, no-store 응답 헤더.</td></tr>
               <tr id="server-theme"><td><code>theme.server.ts</code><br/><span class="tag shared">shared</span></td><td><code>parseTheme</code> :18. SSR 쿠키 <code>mw-theme</code>에서 정확히 <code>light</code> 또는 <code>dark</code>만 수용.</td></tr>
-              <tr id="server-request-boundary"><td><code>requestBoundary.ts</code><br/><span class="tag shared">shared</span></td><td><code>rejectRawRequest</code> :19. 원시 타깃/잘못된 경로를 라우팅 전 400/404로 거부.</td></tr>
+              <tr id="server-request-boundary"><td><code>requestBoundary.ts</code><br/><span class="tag shared">shared</span></td><td><code>rejectRawRequest</code> :37. 원시 타깃/잘못된 경로를 라우팅 전 400/404로 거부.</td></tr>
               <tr id="server-nitro-boundary"><td><code>nitroBoundary.ts</code><br/><span class="tag shared">shared</span></td><td>default Nitro plugin :16. prod 설정 assert, 서버 펑션/금지 경로 경계, Nitro fetch 래핑.</td></tr>
-              <tr id="server-srvx-entry"><td><code>srvxEntry.ts</code><br/><span class="tag shared">shared</span></td><td>srvx 진입 핸들러 :36. <code>127.0.0.1</code>, <code>PORT</code>(기본 4100), 선택적 srvx 어댑터 경로(현행 프로덕션은 Nitro).</td></tr>
             </tbody>
           </table>
         </div>
         <div class="callout warn">
-          <strong>V2-033 목표 (U1·U4·U5 · 미구현):</strong> <code>srvxEntry.ts</code>를 제거하고 <code>bffRoutes.server.ts</code>(허용 경로 도출)와 <code>bffError.server.ts</code>(안전 오류)를 추가한다. <a href="../1-plan/v2-033.html#bff">BFF 계약</a>
+          <strong>V2-033 목표 (U4·U5 · 미구현):</strong> <code>bffRoutes.server.ts</code>(허용 경로 도출)와 <code>bffError.server.ts</code>(안전 오류)를 추가한다. <a href="../1-plan/v2-033.html#bff">BFF 계약</a>
         </div>
       </section>
 

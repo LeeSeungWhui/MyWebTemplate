@@ -239,7 +239,7 @@
               <tr><th class="col-s">구분</th><th class="col-l">내용</th></tr>
             </thead>
             <tbody>
-              <tr><td>운영 위험</td><td>Nitro는 RC(3.0.261103-rc)라 Vite/Nitro/Start 변경 시 후보 둘과 G1~G7을 재실행해야 한다. ADR 측정 시 Node 26.3.0이었으나 현재 고정은 26.15.0. 컷오버 후 빠른 롤백 수단이 없다. 실제 사용자 성능은 미측정(실험실만).</td></tr>
+              <tr><td>운영 위험</td><td>Nitro는 RC(3.0.261103-rc)라 Vite/Nitro/Start 변경 시 Nitro 산출물로 G1~G7을 재실행해야 한다. ADR 측정 시 Node 26.3.0이었으나 현재 고정은 26.15.0. 컷오버 후 빠른 롤백 수단이 없다. 실제 사용자 성능은 미측정(실험실만).</td></tr>
               <tr><td>코드 관찰 (이번 범위 밖, 수정 안 함)</td><td>BFF 공개 API fetch 타임아웃 없음(해소 계획: <a href="./v2-033.html#bff">V2-033 U5</a>). 재설정 완료·App 리프레시 레이트리밋 없음. <code>t_user_log</code>·오래된 재설정 토큰 정리 없음. 배포 문서의 <code>MYWEB_SESSION_HOST/PORT</code>는 코드가 읽지 않음.</td></tr>
               <tr><td>결함 주입 / 테스트 주의</td><td><code>/tmp</code>는 Node 분석기를 중단시키고 거짓 “consumer parser failed”를 만든다. <code>$HOME/.cache</code>를 사용. 승인·격리 DB 없이는 <code>MYWEB_TEST_DB_MUTATION_APPROVED=0</code>으로 실행.</td></tr>
             </tbody>

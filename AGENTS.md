@@ -95,7 +95,7 @@ If docs and code disagree, report the drift. Do not silently merge the two state
 
 - Core (`frontend-web/apps/web`) and the separate Showcase (`frontend-web/apps/showcase`, introduced in V2-011) each use TanStack Start on Vite 8 (`@rolldown/plugin-babel` + `reactCompilerPreset()` before `@vitejs/plugin-react`). The single project profile scans both app/route roots, `frontend-web/packages/ui/src/{components,form,styles}`, and the Showcase-only component/`controls`/`form` roots. Require shared UI quality plus separate quality, Vitest and Compiler results for each app (exact Core 8 and Showcase 9 view identities plus every reached UI/form adapter).
 - Loaders preload through `Api.loadData` only; views use `Api.useGet`/`Api.usePost`. `QueryClient` is per router/request, never a module singleton.
-- Production server adapter: Nitro chosen (see `docs/spec/2-tech/decisions.html`); rerun both adapters and the 7-gate PoC (`G1`–`G7`) on Vite/Nitro/Start upgrades.
+- Production server adapter: Nitro chosen (see `docs/spec/2-tech/decisions.html`); rerun the Nitro artifact and the 7-gate PoC (`G1`–`G7`) on Vite/Nitro/Start upgrades. The rejected `srvx` adapter was removed in V2-033; compare another adapter only in a separate copy.
 - Formatting/general lint uses Biome with `--error-on-warnings`; React Compiler/Hooks + TanStack Query/Router rules run via minimal blocking ESLint (`--max-warnings 0`) plus `hwi-rule-gate` (`tanstack-start-rule-preset`, `fastapi-backend-rule-preset`, `db-naming-rule-preset`).
 
 ## Manual Product Extensions
