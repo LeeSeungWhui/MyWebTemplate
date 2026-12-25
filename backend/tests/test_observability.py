@@ -342,7 +342,7 @@ def testValidationExceptionHandlerAddsNoStoreFor422():
     from server import app
 
     with TestClient(app) as client:
-        response = client.get("/api/v1/dashboard?page=not-a-number", headers=loginAsDemo(client))
+        response = client.get("/api/v1/task?page=not-a-number", headers=loginAsDemo(client))
         assert response.status_code == 422
         assert response.headers.get("Cache-Control") == "no-store"
         payload = response.json()

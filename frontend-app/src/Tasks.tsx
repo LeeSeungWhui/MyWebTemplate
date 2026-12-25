@@ -14,6 +14,7 @@ import {
   type Filters,
   sorts,
   statuses,
+  taskDate,
   taskDraft,
 } from './model.ts';
 import {
@@ -45,19 +46,19 @@ export function TaskRow({
   item,
   open,
 }: {
-  item: { dataNm: string; statCd: keyof typeof statuses; amt: number; regDt: string | null };
+  item: { taskNm: string; taskSt: keyof typeof statuses; taskAmt: number; insertDt: string };
   open: () => void;
 }) {
   const c = useContext(Palette);
   return (
     <View style={[styles.divider, { borderColor: c.line }]}>
       <Copy kind="label" tone="accent">
-        {statuses[item.statCd]} · {item.regDt?.slice(0, 10) ?? '등록일 없음'}
+        {statuses[item.taskSt]} · {taskDate(item.insertDt)}
       </Copy>
-      <Copy kind="heading">{item.dataNm}</Copy>
+      <Copy kind="heading">{item.taskNm}</Copy>
       <View style={styles.split}>
-        <Copy>{amountFormat.format(item.amt)}원</Copy>
-        <Button compact label="상세 보기" accessibilityLabel={`${item.dataNm} 상세 보기`} onPress={open} />
+        <Copy>{amountFormat.format(item.taskAmt)}원</Copy>
+        <Button compact label="상세 보기" accessibilityLabel={`${item.taskNm} 상세 보기`} onPress={open} />
       </View>
     </View>
   );
@@ -99,7 +100,7 @@ export function Tasks(props: TaskProps) {
   function edit(patch: Partial<Filters>) {
     setDraft((prev) => ({ ...prev, ...patch }));
   }
-  const filtered = !!(filters.q || filters.statCd);
+  const filtered = !!(filters.q || filters.taskSt);
   function open(target: Selection) {
     setNotice('');
     select(target);
@@ -143,8 +144,8 @@ export function Tasks(props: TaskProps) {
         <Copy kind="label">상태</Copy>
         <Choices
           options={{ '': '전체', ...statuses }}
-          value={draft.statCd}
-          choose={(statCd) => edit({ statCd })}
+          value={draft.taskSt}
+          choose={(taskSt) => edit({ taskSt })}
         />
         <Copy kind="label">정렬</Copy>
         <Choices options={sorts} value={draft.sort} choose={(sort) => edit({ sort })} />
@@ -167,7 +168,7 @@ export function Tasks(props: TaskProps) {
       <Copy tone="muted">
         {[
           filters.q,
-          filters.statCd ? statuses[filters.statCd] : '전체',
+          filters.taskSt ? statuses[filters.taskSt] : '전체',
           sorts[filters.sort],
           `${filters.size}개씩`,
         ]
@@ -177,10 +178,10 @@ export function Tasks(props: TaskProps) {
       <LoadState load={load} />
       {data && filters.page <= data.last && (
         <>
-          {data.dataTemplateList.length ? (
+          {data.taskList.length ? (
             <Panel>
-              {data.dataTemplateList.map((item) => (
-                <TaskRow key={item.dataNo} item={item} open={() => open(item.dataNo)} />
+              {data.taskList.map((item) => (
+                <TaskRow key={item.taskId} item={item} open={() => open(item.taskId)} />
               ))}
             </Panel>
           ) : (
@@ -225,18 +226,18 @@ function Editor({
   drafts,
   committed,
 }: TaskProps & { selection: Open; drafts: Map<Open, LocalDraft>; committed: (message: string) => void }) {
-  const dataNo = selection === 'new' ? undefined : selection;
+  const taskId = selection === 'new' ? undefined : selection;
   const detail = useLoad(
     useCallback(
-      async (signal: AbortSignal) => (dataNo === undefined ? null : session.detail(dataNo, signal)),
-      [session, dataNo],
+      async (signal: AbortSignal) => (taskId === undefined ? null : session.detail(taskId, signal)),
+      [session, taskId],
     ),
     revision,
   );
   const { data: item, refresh } = detail;
   const [draft, setDraft] = useState(() => drafts.get(selection));
   const [confirm, setConfirm] = useState(false);
-  const [editing, setEditing] = useState(!dataNo || !!draft);
+  const [editing, setEditing] = useState(!taskId || !!draft);
   const titleRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const amountRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const action = useAction();
@@ -255,31 +256,31 @@ function Editor({
     drafts.delete(selection);
     setDraft(undefined);
     action.clear();
-    if (!dataNo) select(null);
+    if (!taskId) select(null);
     else setEditing(false);
   }
   function write(remove: boolean) {
     void action.submit(async () => {
-      if (remove && dataNo) {
+      if (remove && taskId) {
         setWriting(true);
         try {
-          await session.remove(dataNo);
+          await session.remove(taskId);
         } finally {
           setWriting(false);
         }
-        drafts.delete(dataNo);
+        drafts.delete(taskId);
         committed('업무를 삭제했습니다.');
         select(null);
         return;
       }
-      const dataNm = validate(checkTitle(fields.dataNm), '제목은 1~200자로 입력해 주세요.', titleRef);
-      if (dataNm === undefined) return;
-      const amt = validate(checkAmount(fields.amt), '금액을 올바른 숫자로 입력해 주세요.', amountRef);
-      if (amt === undefined) return;
+      const taskNm = validate(checkTitle(fields.taskNm), '제목은 1~200자로 입력해 주세요.', titleRef);
+      if (taskNm === undefined) return;
+      const taskAmt = validate(checkAmount(fields.taskAmt), '금액을 올바른 숫자로 입력해 주세요.', amountRef);
+      if (taskAmt === undefined) return;
       // Tags are display-only here. Do not overwrite edits made on the Web.
-      const body = dataNo
-        ? { dataNm, dataDesc: fields.dataDesc, statCd: fields.statCd, amt }
-        : { ...fields, dataNm, amt };
+      const body = taskId
+        ? { taskNm, taskDesc: fields.taskDesc, taskSt: fields.taskSt, taskAmt }
+        : { ...fields, taskNm, taskAmt };
       const attempt = draft?.attempt ?? new Attempt();
       if (!draft) {
         const next = { fields, attempt };
@@ -288,13 +289,13 @@ function Editor({
       }
       setWriting(true);
       try {
-        const saved = await session.save(body, dataNo ? { dataNo } : { key: attempt.id(randomUUID) });
+        const saved = await session.save(body, taskId ? { taskId } : { key: attempt.id(randomUUID) });
         drafts.delete(selection);
         setDraft(undefined);
         setEditing(false);
-        committed(dataNo ? '변경 사항을 저장했습니다.' : '업무를 등록했습니다.');
-        if (dataNo) refresh();
-        else select(saved.dataNo);
+        committed(taskId ? '변경 사항을 저장했습니다.' : '업무를 등록했습니다.');
+        if (taskId) refresh();
+        else select(saved.taskId);
         return '저장했습니다.';
       } finally {
         setWriting(false);
@@ -305,7 +306,7 @@ function Editor({
     <Page>
       <View style={styles.split}>
         <Button label="목록" icon="arrow-left" onPress={() => select(null)} disabled={action.busy} />
-        <Copy kind="title">{dataNo ? (editing ? '업무 수정' : '업무 상세') : '업무 등록'}</Copy>
+        <Copy kind="title">{taskId ? (editing ? '업무 수정' : '업무 상세') : '업무 등록'}</Copy>
       </View>
       {missing ? (
         <Panel>
@@ -322,41 +323,41 @@ function Editor({
       ) : (
         <>
           <LoadState load={detail} />
-          {editing && (!dataNo || item || draft) ? (
+          {editing && (!taskId || item || draft) ? (
             <Panel>
               <Field
                 label="제목"
                 inputRef={titleRef}
                 editable={!action.busy}
-                value={fields.dataNm}
-                onChangeText={(dataNm) => change({ dataNm })}
+                value={fields.taskNm}
+                onChangeText={(taskNm) => change({ taskNm })}
                 placeholder="업무 제목 · 최대 200자"
               />
               <Field
                 label="설명"
                 multiline
                 editable={!action.busy}
-                value={fields.dataDesc}
-                onChangeText={(dataDesc) => change({ dataDesc })}
+                value={fields.taskDesc}
+                onChangeText={(taskDesc) => change({ taskDesc })}
               />
               <Field
                 label="금액 (원)"
                 inputRef={amountRef}
                 editable={!action.busy}
-                value={fields.amt}
-                onChangeText={(amt) => change({ amt })}
+                value={fields.taskAmt}
+                onChangeText={(taskAmt) => change({ taskAmt })}
                 keyboardType="numbers-and-punctuation"
               />
               <Copy kind="label">상태</Copy>
               <Choices
-                value={fields.statCd}
+                value={fields.taskSt}
                 options={statuses}
-                choose={(statCd) => change({ statCd })}
+                choose={(taskSt) => change({ taskSt })}
                 disabled={action.busy}
               />
               <Feedback action={action} />
               <Button
-                label={dataNo ? '수정 저장' : '등록 저장'}
+                label={taskId ? '수정 저장' : '등록 저장'}
                 primary
                 disabled={blocked}
                 onPress={() => write(false)}
@@ -370,16 +371,13 @@ function Editor({
             item && (
               <Panel>
                 <Copy kind="label" tone="accent">
-                  {statuses[item.statCd]} · {item.regDt?.slice(0, 10) ?? '등록일 없음'}
+                  {statuses[item.taskSt]} · {taskDate(item.insertDt)}
                 </Copy>
-                <Copy kind="title">{item.dataNm}</Copy>
-                <Copy>{item.dataDesc || '설명이 없습니다.'}</Copy>
-                <Copy kind="heading">{amountFormat.format(item.amt)}원</Copy>
+                <Copy kind="title">{item.taskNm}</Copy>
+                <Copy>{item.taskDesc || '설명이 없습니다.'}</Copy>
+                <Copy kind="heading">{amountFormat.format(item.taskAmt)}원</Copy>
                 <Copy tone="muted">
-                  태그 ·{' '}
-                  {(Array.isArray(item.tagJson)
-                    ? item.tagJson.join(', ')
-                    : item.tagJson === '[]' ? '' : item.tagJson) || '없음'}
+                  태그 · {item.tagJson.join(', ') || '없음'}
                 </Copy>
                 <Feedback action={action} />
                 {confirm ? (

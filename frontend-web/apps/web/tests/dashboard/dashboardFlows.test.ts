@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/dashboard/dashboardFlows.test.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: 대시보드 병렬 사전 적재와 안전한 실패 투영 회귀 검증
  */
 
@@ -22,15 +22,14 @@ const REQUEST_ID = '2e4a7d7e-0f0b-4a5e-9b7c-8d9e0f1a2b3c';
 const statsPayload: TaskStats = {
   status: true,
   message: '',
-  result: { totalCount: 3, totalAmount: 1200, statusSummaryList: [] },
+  result: { totalCount: 3, totalTaskAmt: 1200, taskStSummaryList: [] },
 };
 const listPayload: TaskList = {
   status: true,
   message: '',
-  count: 0,
   result: {
-    dataTemplateList: [],
-    listMetaObj: { page: 1, size: 5, sort: 'reg_dt_desc', q: '', statCd: '', totalCount: 0 },
+    taskList: [],
+    listMetaObj: { page: 1, size: 5, sort: 'insert_dt_desc', q: '', taskSt: '', totalCount: 0 },
   },
 };
 
@@ -57,19 +56,19 @@ test('loads stats and the latest five tasks in parallel with one canonical key e
     startedPathList.push(requestUrl.pathname);
     if (startedPathList.length === 2) resolveBothStarted();
     await bothStarted;
-    if (requestUrl.pathname.endsWith('/api/v1/dashboard/stats')) return Response.json(statsPayload);
-    expect(requestUrl.pathname.endsWith('/api/v1/dashboard')).toBe(true);
+    if (requestUrl.pathname.endsWith('/api/v1/task/stats')) return Response.json(statsPayload);
+    expect(requestUrl.pathname.endsWith('/api/v1/task')).toBe(true);
     expect(requestUrl.searchParams.get('size')).toBe('5');
-    expect(requestUrl.searchParams.get('sort')).toBe('reg_dt_desc');
+    expect(requestUrl.searchParams.get('sort')).toBe('insert_dt_desc');
     return Response.json(listPayload);
   };
   const context = createRouteContext(fetchImpl);
   await loadDashboard({ context });
   expect(startedPathList).toHaveLength(2);
   expect(context.queryClient.getQueryData(queryKey(GET_STATS))).toEqual(statsPayload);
-  expect(context.queryClient.getQueryData(queryKey(LIST_TASKS, { query: { size: 5, sort: 'reg_dt_desc' } }))).toEqual(
-    listPayload,
-  );
+  expect(
+    context.queryClient.getQueryData(queryKey(LIST_TASKS, { query: { size: 5, sort: 'insert_dt_desc' } })),
+  ).toEqual(listPayload);
   expect(context.queryClient.getQueryData(dashboardIssueKeyList)).toBeUndefined();
 });
 
@@ -101,7 +100,7 @@ test('drops a backend message with markup or control characters from the safe pr
     return Response.json(
       {
         status: false,
-        code: 'DASH_500',
+        code: 'TASK_500',
         message: '<script>alert(1)</script>',
         requestId: 'not-a-uuid',
       },

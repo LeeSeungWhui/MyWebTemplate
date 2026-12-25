@@ -7,7 +7,6 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -16,17 +15,19 @@ from fastapi.testclient import TestClient
 
 from lib import Database as DB, Idempotency
 from lib.Auth import AuthConfig, getCurrentUser
-from lib.Config import effectiveListSize, getConfig
-from router import DashboardRouter
 
 
-BASE = "/api/v1/dashboard"
-CREATE = {"dataNm": "한글 & ?", "statCd": "ready"}
+BASE = "/api/v1/task"
+CREATE = {"taskNm": "한글 & ?", "taskSt": "ready"}
 HEADERS = {"Idempotency-Key": "synthetic-retry"}
-ROW = {"dataNo": 1, **CREATE, "dataDesc": "원문", "amt": 2.5, "tagJson": '["보존"]', "regDt": None}
+NOW = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+STAMP = "2026-01-02T03:04:05.000+00:00"
+ROW = {"taskId": 1, **CREATE, "taskDesc": "원문", "taskAmt": Decimal("2.5"), "tagJson": '["보존"]',
+       "insertDt": NOW, "updateDt": NOW}
+ITEM = {**ROW, "taskAmt": 2.5, "tagJson": ["보존"], "insertDt": STAMP, "updateDt": STAMP}
 
 
-class DashboardStore:
+class TaskStore:
     """Simulate query results and savepoints; all application decisions stay in the real service."""
 
 
@@ -37,7 +38,7 @@ class DashboardStore:
         self.events = []
         self.binds = {}
         self.commitError = None
-        self.nowDt = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+        self.nowDt = NOW
         self.owner = SimpleNamespace(username="A")
         self.activeTask = None
         self.lock = asyncio.Lock()
@@ -76,16 +77,16 @@ class DashboardStore:
                 self.activeTask = None
 
     def owned(self, binds):
-        saved = self.rows.get(binds["dataNo"])
+        saved = self.rows.get(binds["taskId"])
         return saved[1] if saved and saved[0] == binds["userId"] else None
 
     async def fetchAllQuery(self, query, binds=None):
         assert binds is not None
         self.binds[query] = binds
         rows = [row for owner, row in self.rows.values() if owner == binds["userId"]]
-        if query == "dashboard.statusSummary":
-            return [{"statCd": "ready", "count": len(rows), "amountSum": sum(row["amt"] for row in rows)}] if rows else []
-        assert query == "dashboard.list"
+        if query == "task.statusSummary":
+            return [{"taskSt": "ready", "taskCnt": len(rows), "taskAmtSum": sum(row["taskAmt"] for row in rows)}] if rows else []
+        assert query == "task.list"
         return rows[binds["offset"]:binds["offset"] + binds["limit"]]
 
     async def fetchOneQuery(self, query, binds):
@@ -101,30 +102,32 @@ class DashboardStore:
                                  "payloadDigestTxt": binds["payloadDigestTxt"], "expireDt": binds["expireDt"]}
             return {"requestSt": "pending"}
         self.binds[query] = binds
-        if query == "dashboard.listCount":
+        if query == "task.listCount":
             return {"totalCount": sum(owner == binds["userId"] for owner, _ in self.rows.values())}
-        if query == "dashboard.detail":
+        if query == "task.detail":
             return self.owned(binds)
         assert self.activeTask is asyncio.current_task()
-        if query == "dashboard.deleteReturning":
+        if query == "task.deleteReturning":
             if self.owned(binds) is None:
                 return None
-            del self.rows[binds["dataNo"]]
-            return {"dataNo": binds["dataNo"]}
-        if query == "dashboard.update":
+            del self.rows[binds["taskId"]]
+            return {"taskId": binds["taskId"]}
+        if query == "task.update":
             row = self.owned(binds)
             if row is None:
                 return None
-            for name in ("dataNm", "dataDesc", "statCd", "amt", "tagJson"):
+            for name in ("taskNm", "taskDesc", "taskSt", "taskAmt", "tagJson"):
                 if binds["set" + name[0].upper() + name[1:]]:
                     row[name] = binds[name]
+            row["updateDt"] = self.nowDt + timedelta(seconds=1)
             return row.copy()
-        assert query == "dashboard.createReturning"
+        assert query == "task.createReturning"
         self.inserts += 1
-        dataNo = max(self.rows, default=0) + 1
-        row = {"dataNo": dataNo, "dataNm": binds["dataNm"], "statCd": binds["statCd"],
-               "dataDesc": binds["dataDesc"], "amt": binds["amt"], "tagJson": binds["tagJson"], "regDt": None}
-        self.rows[dataNo] = binds["userId"], row
+        taskId = max(self.rows, default=0) + 1
+        row = {"taskId": taskId, "taskNm": binds["taskNm"], "taskSt": binds["taskSt"],
+               "taskDesc": binds["taskDesc"], "taskAmt": binds["taskAmt"], "tagJson": binds["tagJson"],
+               "insertDt": NOW, "updateDt": NOW}
+        self.rows[taskId] = binds["userId"], row
         self.inserted.set()
         await self.release.wait()
         return row.copy()
@@ -145,7 +148,7 @@ class DashboardStore:
 def store(monkeypatch):
     from server import app
 
-    db = DashboardStore()
+    db = TaskStore()
     monkeypatch.setattr(DB, "getManager", lambda: db)
     monkeypatch.setattr(Idempotency, "datetime", SimpleNamespace(now=lambda _zone: db.nowDt))
     monkeypatch.setitem(app.dependency_overrides, getCurrentUser, lambda: db.owner)
@@ -192,28 +195,28 @@ def assertEnvelope(response, status, code=None):
     return body.get("result")
 
 
-def testDashboardServesOnlyOwnedRows(client, store):
-    store.rows[1] = "A", {**ROW, "amt": Decimal("2.5"), "regDt": datetime(2026, 12, 16)}
-    store.rows[2] = "B", {**ROW, "dataNo": 2, "amt": 100}
+def testTaskServesOnlyOwnedRows(client, store):
+    store.rows[1] = "A", ROW.copy()
+    store.rows[2] = "B", {**ROW, "taskId": 2, "taskAmt": Decimal(100)}
     detail = assertEnvelope(client.get(BASE + "/1"), 200)
-    assert detail == {**ROW, "regDt": "2026-12-16T00:00:00"}
+    assert detail == ITEM
     listing = assertEnvelope(client.get(BASE), 200)
-    assert listing["dataTemplateList"] == [detail]
+    assert listing["taskList"] == [detail]
     assert listing["listMetaObj"]["totalCount"] == 1
     stats = assertEnvelope(client.get(BASE + "/stats"), 200)
-    assert stats == {"totalCount": 1, "totalAmount": 2.5,
-                     "statusSummaryList": [{"statCd": "ready", "count": 1, "amountSum": 2.5}]}
-    assertEnvelope(client.get(BASE + "/2"), 404, "DASH_404_NOT_FOUND")
-    assertEnvelope(client.post(BASE + "/2/update", json={"amt": 0}), 404, "DASH_404_NOT_FOUND")
-    assertEnvelope(client.post(BASE + "/2/delete"), 404, "DASH_404_NOT_FOUND")
-    assert store.rows[2][1]["amt"] == 100
+    assert stats == {"totalCount": 1, "totalTaskAmt": 2.5,
+                     "taskStSummaryList": [{"taskSt": "ready", "taskCnt": 1, "taskAmtSum": 2.5}]}
+    assertEnvelope(client.get(BASE + "/2"), 404, "TASK_404_NOT_FOUND")
+    assertEnvelope(client.post(BASE + "/2/update", json={"taskAmt": 0}), 404, "TASK_404_NOT_FOUND")
+    assertEnvelope(client.post(BASE + "/2/delete"), 404, "TASK_404_NOT_FOUND")
+    assert store.rows[2][1]["taskAmt"] == 100
     assert store.events.count("rollback") == 2
 
 
 @pytest.mark.parametrize(("method", "suffix"), [
     ("GET", ""), ("GET", "/stats"), ("GET", "/1"), ("POST", ""), ("POST", "/1/update"), ("POST", "/1/delete"),
 ])
-def testDashboardAuthAndUnavailableStore(client, store, monkeypatch, method, suffix):
+def testTaskAuthAndUnavailableStore(client, store, monkeypatch, method, suffix):
     from server import app
 
     with monkeypatch.context() as patch:
@@ -228,112 +231,79 @@ def testDashboardAuthAndUnavailableStore(client, store, monkeypatch, method, suf
     assert not store.binds and "begin" not in store.events
 
 
-@pytest.mark.parametrize("sort", ["data_nm_asc", "data_nm_desc", "reg_dt_asc", "reg_dt_desc", "amt_asc", "amt_desc",
-                                  "unsupported_asc", None])
+@pytest.mark.parametrize("sort", ["task_nm_asc", "task_nm_desc", "insert_dt_asc", "insert_dt_desc", "task_amt_asc", "task_amt_desc",
+                                  " TASK_NM_ASC ", "", None])
 def testSortAndPaginationAtServiceBoundary(client, store, sort):
-    query = {"q": "  한글 & ?  ", "statCd": " READY ", "page": " 100001 ", "size": "501"}
-    if sort:
+    query = {"q": "  한글 & ?  ", "taskSt": " READY ", "page": " 100001 ", "size": "501"}
+    if sort is not None:
         query["sort"] = sort
     result = assertEnvelope(client.get(BASE, params=query), 200)
-    expected = "reg_dt_desc" if sort in (None, "unsupported_asc") else sort
-    size = effectiveListSize(getConfig(), 500, section="API_POLICY.dashboard.list", maximum=500)
+    expected = (sort or "").strip().lower() or "insert_dt_desc"
+    size = 200  # config.example.ini의 [API_POLICY.task.list]. 100이면 INI 섹션 이름이 예전 것이다.
     assert result["listMetaObj"] == {"page": 100000, "size": size, "sort": expected,
-                                     "q": "한글 & ?", "statCd": "ready", "totalCount": 0}
-    filters = {"userId": "A", "q": "한글 & ?", "qLike": "%한글 & ?%", "statCd": "ready"}
-    assert store.binds["dashboard.listCount"] == filters
-    assert store.binds["dashboard.list"] == {**filters, "sort": expected, "offset": 99999 * size, "limit": size}
+                                     "q": "한글 & ?", "taskSt": "ready", "totalCount": 0}
+    filters = {"userId": "A", "q": "한글 & ?", "qLike": "%한글 & ?%", "taskSt": "ready"}
+    assert store.binds["task.listCount"] == filters
+    assert store.binds["task.list"] == {**filters, "sort": expected, "offset": 99999 * size, "limit": size}
 
 
-@pytest.mark.parametrize("query", ["status=ready", "status=ready&statCd=done", "statCd=invalid", "page=1.5", "size=0.1",
-                                   "sort=title_asc", "sort=title_desc", "sort=%20TITLE_ASC%20",
-                                   "sort=title_asc&statCd=ready", "sort=title_desc&statCd=ready",
-                                   "status=ready&statCd=done&sort=data_nm_asc", "status=ready&statCd=done&sort=data_nm_desc"])
-def testRejectedDashboardQueriesNeverDispatch(client, store, query):
+@pytest.mark.parametrize("query", ["taskSt=invalid", "page=1.5", "size=0.1", "sort=unsupported_asc", "sort=task_nm",
+                                   "sort=task_nm_asc&sort=unsupported", "sort=insert_dt_desc%3BDROP"])
+def testRejectedTaskQueriesNeverDispatch(client, store, query):
     assertEnvelope(client.get(BASE + "?" + query), 422)
     assert not store.binds
 
 
-@pytest.mark.parametrize("query", ["foo=1", "pageSize=5", "_=1", "foo=1&pageSize=5&_=1"])
+@pytest.mark.parametrize("query", ["foo=1", "pageSize=5", "status=done", "foo=1&pageSize=5&_=1"])
 def testUnrelatedQueryKeysRemainIgnored(client, store, query):
-    result = assertEnvelope(client.get(f"{BASE}?{query}&statCd=ready"), 200)
+    result = assertEnvelope(client.get(f"{BASE}?{query}&taskSt=ready"), 200)
     assert result["listMetaObj"] == {
-        "page": 1, "size": 20, "sort": "reg_dt_desc", "q": "", "statCd": "ready", "totalCount": 0,
+        "page": 1, "size": 20, "sort": "insert_dt_desc", "q": "", "taskSt": "ready", "totalCount": 0,
     }
-    assert store.binds["dashboard.list"]["statCd"] == "ready"
+    assert store.binds["task.list"]["taskSt"] == "ready"
 
 
-@pytest.mark.parametrize("query", ["status", "status=&statCd=ready", "foo=1&status=done&status=&statCd=done"])
-def testRetiredStatusCannotHideAmongIgnoredQueryKeys(client, store, query):
-    assertEnvelope(client.get(BASE + "?" + query), 422, "DASH_422_INVALID_INPUT")
-    assert not store.binds
+def testRepeatedSortKeepsLastValue(client, store):
+    result = assertEnvelope(client.get(BASE + "?sort=task_amt_desc&foo=1&sort=task_nm_asc"), 200)
+    assert result["listMetaObj"]["sort"] == "task_nm_asc"
+    assert store.binds["task.list"]["sort"] == "task_nm_asc"
 
 
-@pytest.mark.parametrize("sorts", [
-    ["title_asc", "amt_desc"],
-    ["amt_desc", "title_asc"],
-    ["  TiTLe_DeSC ", "data_nm_asc"],
-    ["data_nm_asc", "  TiTLe_DeSC "],
-    ["reg_dt_desc", " TITLE_ASC ", "amt_asc"],
-])
-def testRetiredSortCannotHideAmongRepeatedKeys(client, store, monkeypatch, sorts):
-    listing = AsyncMock()
-    monkeypatch.setattr(DashboardRouter.DashboardService, "listDataTemplates", listing)
-    assertEnvelope(client.get(BASE, params={"sort": sorts}), 422, "DASH_422_INVALID_INPUT")
-    listing.assert_not_called()
-    assert not store.binds
-
-
-def testRepeatedSortKeepsLastValueAndAuthPrecedence(client, store, monkeypatch):
-    from server import app
-
-    with monkeypatch.context() as patch:
-        patch.delitem(app.dependency_overrides, getCurrentUser)
-        patch.setattr(AuthConfig, "tokenEnable", True)
-        response = client.get(BASE + "?sort=title_desc&sort=amt_asc")
-        assertEnvelope(response, 401, "AUTH_401_UNAUTHORIZED")
-        assert response.headers["WWW-Authenticate"] == "Bearer"
-        assert not store.binds
-
-    result = assertEnvelope(client.get(BASE + "?sort=amt_desc&foo=1&sort=data_nm_asc"), 200)
-    assert result["listMetaObj"]["sort"] == "data_nm_asc"
-    assert store.binds["dashboard.list"]["sort"] == "data_nm_asc"
-
-
-def testDashboardPaginationDefaultsAndMinimum(client, store):
+def testTaskPaginationDefaultsAndMinimum(client, store):
     for query, page, size in (("", 1, 20), ("?page=1&size=0", 1, 1), ("?page=-1&size=-2", 1, 1)):
         result = assertEnvelope(client.get(BASE + query), 200)
-        assert result["listMetaObj"] == {"page": page, "size": size, "sort": "reg_dt_desc", "q": "", "statCd": "", "totalCount": 0}
-        assert store.binds["dashboard.list"]["offset"] == 0
+        assert result["listMetaObj"] == {"page": page, "size": size, "sort": "insert_dt_desc", "q": "", "taskSt": "", "totalCount": 0}
+        assert store.binds["task.list"]["offset"] == 0
 
 
 @pytest.mark.parametrize("suffix", ["", "/1/update"])
-def testDashboardInvalidWritesNeverStartTransaction(client, store, suffix):
+def testInvalidTaskWritesNeverStartTransaction(client, store, suffix):
     target = BASE + suffix
-    for key in ("title", "description", "status", "amount", "tags", "id", "createdAt", "dataId", "dataNo", "regDt", "userId", "extra"):
+    for key in ("title", "unknown", "taskId", "insertDt", "updateDt", "userId", "extra"):
         for payload in ({key: "private-value"}, {**CREATE, key: "private-value"}):
             response = client.post(target, json=payload)
-            assertEnvelope(response, 422, "DASH_422_INVALID_INPUT")
+            assertEnvelope(response, 422, "TASK_422_INVALID_INPUT")
             assert "private-value" not in response.text
-    for bad in ({"dataNm": " "}, {"dataNm": "가" * 201}, {"statCd": "unknown"}, {"statCd": " "}, {"dataNm": 1},
-                {"amt": True}, {"amt": "1"}, {"tagJson": [1]}, {"dataDesc": 3}, {"tagJson": {}}):
-        assertEnvelope(client.post(target, json={**CREATE, **bad}), 422, "DASH_422_INVALID_INPUT")
-    for content in (b"{", b'{"dataNm":"test","statCd":"ready","amt":1e309}', b"null", b"[]"):
+    for bad in ({"taskNm": " "}, {"taskNm": "가" * 201}, {"taskSt": "unknown"}, {"taskSt": " "}, {"taskNm": 1},
+                {"taskAmt": True}, {"taskAmt": "1"}, {"tagJson": [1]}, {"taskDesc": 3}, {"tagJson": {}}, {"tagJson": "A, B"}, {"tagJson": '["A"]'}):
+        assertEnvelope(client.post(target, json={**CREATE, **bad}), 422, "TASK_422_INVALID_INPUT")
+    for content in (b"{", b'{"taskNm":"test","taskSt":"ready","taskAmt":1e309}', b"null", b"[]"):
         assertEnvelope(client.post(target, content=content, headers={"Content-Type": "application/json"}),
-                       422, "DASH_422_INVALID_INPUT")
-    for payload in ({}, {"amt": None}, {"dataNm": None, "statCd": None, "tagJson": None}):
-        assertEnvelope(client.post(target, json=payload), 422, "DASH_422_INVALID_INPUT")
+                       422, "TASK_422_INVALID_INPUT")
+    for payload in ({}, {"taskAmt": None}, {"taskNm": None, "taskSt": None, "tagJson": None}):
+        assertEnvelope(client.post(target, json=payload), 422, "TASK_422_INVALID_INPUT")
     assert "begin" not in store.events and not store.binds
 
 
 @pytest.mark.parametrize(("invalid", "status", "code"), [
-    ("0", 404, "DASH_404_NOT_FOUND"), ("-1", 404, "DASH_404_NOT_FOUND"),
-    (str(2**53), 404, "DASH_404_NOT_FOUND"), (str(2**63), 404, "DASH_404_NOT_FOUND"),
+    ("0", 404, "TASK_404_NOT_FOUND"), ("-1", 404, "TASK_404_NOT_FOUND"),
+    (str(2**53), 404, "TASK_404_NOT_FOUND"), (str(2**63), 404, "TASK_404_NOT_FOUND"),
     ("1.5", 422, "VALID_422_REQUEST"), ("not-a-number", 422, "VALID_422_REQUEST"),
 ])
 def testInvalidDataNoNeverReachesPersistence(client, store, invalid, status, code):
     path = f"{BASE}/{invalid}"
     assertEnvelope(client.get(path), status, code)
-    assertEnvelope(client.post(path + "/update", json={"amt": 0}), status, code)
+    assertEnvelope(client.post(path + "/update", json={"taskAmt": 0}), status, code)
     assertEnvelope(client.post(path + "/delete"), status, code)
     assert not store.binds and "begin" not in store.events
 
@@ -350,7 +320,7 @@ def testAnonymousDeleteRejectsFramingOnlyAfterAuthentication(client, store, monk
     assert not store.binds and "begin" not in store.events
 
 
-def testDashboardDeleteRequiresEmptyRequestAfterAuth(client, store):
+def testTaskDeleteRequiresEmptyRequestAfterAuth(client, store):
     path = BASE + "/1/delete"
     for headers, content in (({}, b"{}"), ({"Content-Type": "application/json"}, b"{}"),
                              ({"Content-Length": "0"}, b"x"), ({"Content-Length": "1"}, b""),
@@ -364,45 +334,47 @@ def testDashboardDeleteRequiresEmptyRequestAfterAuth(client, store):
             request.headers.pop("content-length", None)
         else:
             request.headers["content-length"] = length
-        assert assertEnvelope(client.send(request), 200) == {"dataNo": 1}
+        assert assertEnvelope(client.send(request), 200) == {"taskId": 1}
         assert not store.rows
 
 
-def testDashboardDefaultsAndPartialUpdateBinds(client, store):
-    for options in ({}, {"dataDesc": None, "amt": None, "tagJson": None}):
+def testTaskDefaultsAndPartialUpdateBinds(client, store):
+    for options in ({}, {"taskDesc": None, "taskAmt": None, "tagJson": None}):
         created = assertEnvelope(client.post(BASE, json={**CREATE, **options}), 201)
-        assert created == {**CREATE, "dataNo": store.inserts, "regDt": None, "dataDesc": "", "amt": 0, "tagJson": "[]"}
-    item = {"dataNm": "가" * 200, "dataDesc": "원문", "statCd": "running", "amt": 2.5, "tagJson": [" 보존 ", " "]}
-    created = assertEnvelope(client.post(BASE, json={**item, "dataNm": f' {item["dataNm"]} '}), 201)
-    assert created == {**item, "dataNo": 3, "regDt": None, "tagJson": '["보존"]'}
+        assert created == {**ITEM, "taskId": store.inserts, "taskDesc": "", "taskAmt": 0, "tagJson": []}
+    item = {"taskNm": "가" * 200, "taskDesc": "원문", "taskSt": "running", "taskAmt": 2.5, "tagJson": [" 보존 ", " "]}
+    created = assertEnvelope(client.post(BASE, json={**item, "taskNm": f' {item["taskNm"]} '}), 201)
+    assert created == {**ITEM, **item, "taskId": 3, "tagJson": ["보존"]}
     path = BASE + "/3/update"
-    updated = assertEnvelope(client.post(path, json={"amt": 0}), 200)
-    assert updated == {**created, "amt": 0}
-    assert store.binds["dashboard.update"] == {
-        "dataNo": 3, "userId": "A", "setDataNm": False, "dataNm": None, "setDataDesc": False, "dataDesc": None,
-        "setStatCd": False, "statCd": None, "setAmt": True, "amt": 0, "setTagJson": False, "tagJson": None,
+    updated = assertEnvelope(client.post(path, json={"taskAmt": 0}), 200)
+    assert updated == {**created, "taskAmt": 0, "updateDt": "2026-01-02T03:04:06.000+00:00"}
+    assert store.binds["task.update"] == {
+        "taskId": 3, "userId": "A", "setTaskNm": False, "taskNm": None, "setTaskDesc": False, "taskDesc": None,
+        "setTaskSt": False, "taskSt": None, "setTaskAmt": True, "taskAmt": 0, "setTagJson": False, "tagJson": None,
     }
-    cleared = assertEnvelope(client.post(path, json={"dataDesc": "", "amt": None, "tagJson": None}), 200)
-    assert cleared == {**updated, "dataDesc": ""}
-    for tagJson in ('[" A ", "B"]', " A, , B ", ["A", " B "]):
-        assert assertEnvelope(client.post(path, json={"tagJson": tagJson}), 200) == {**cleared, "tagJson": '["A", "B"]'}
+    cleared = assertEnvelope(client.post(path, json={"taskDesc": "", "taskAmt": None, "tagJson": None}), 200)
+    assert cleared == {**updated, "taskDesc": ""}
+    tagged = assertEnvelope(client.post(path, json={"tagJson": [" A, B ", "", "C"]}), 200)
+    assert tagged == {**cleared, "tagJson": ["A, B", "C"]}
+    assert store.binds["task.update"]["tagJson"] == '["A, B", "C"]'
+    assert assertEnvelope(client.post(path, json={"tagJson": []}), 200) == cleared | {"tagJson": []}
 
 
 def writeRequest(client, operation):
     if operation == "update":
-        return client.post(BASE + "/1/update", json={"amt": 0})
+        return client.post(BASE + "/1/update", json={"taskAmt": 0})
     if operation == "delete":
         return client.post(BASE + "/1/delete")
     return client.post(BASE, json=CREATE, headers={} if operation == "plain" else HEADERS)
 
 
 ROW_FAULTS = {"missing": None, "extra": "private-value", "wrong-target": 2, "unsafe": 2**53, "boolean": True, "string": "1",
-              "amount": "private-value", "status": "private-value"}
+              "amount": "private-value", "status": "private-value", "tags": "private-value"}
 
 
 @pytest.mark.parametrize(("operation", "fault"), [
     (operation, fault) for operation in ("plain", "keyed", "update", "delete", "replay") for fault in ROW_FAULTS
-    if not (operation == "delete" and fault in ("amount", "status"))
+    if not (operation == "delete" and fault in ("amount", "status", "tags"))
     # A new row has no requested number to compare with.
     and not (operation in ("plain", "keyed") and fault == "wrong-target")
 ])
@@ -421,13 +393,13 @@ def testInvalidRowsRollBackBeforeAnyResponseAndAllowRetry(client, store, monkeyp
 
     async def invalid(query, binds):
         row = await fetch(query, binds)
-        if query not in ("dashboard.createReturning", "dashboard.update", "dashboard.deleteReturning", "idempotency.getEntry"):
+        if query not in ("task.createReturning", "task.update", "task.deleteReturning", "idempotency.getEntry"):
             return row
         result = json.loads(row["responseJson"]) if operation == "replay" else row.copy()
         if fault == "missing":
-            result.pop("dataNo" if operation == "delete" else "dataDesc")
+            result.pop("taskId" if operation == "delete" else "taskDesc")
         else:
-            key = {"extra": "userId", "amount": "amt", "status": "statCd"}.get(fault, "dataNo")
+            key = {"extra": "userId", "amount": "taskAmt", "status": "taskSt", "tags": "tagJson"}.get(fault, "taskId")
             result[key] = 0 if (operation, fault) == ("replay", "wrong-target") else ROW_FAULTS[fault]
         return {**row, "responseJson": json.dumps(result)} if operation == "replay" else result
 
@@ -441,10 +413,26 @@ def testInvalidRowsRollBackBeforeAnyResponseAndAllowRetry(client, store, monkeyp
     assert store.events == [*begin, "rollback", 500]
     store.events.clear()
     expected = 200 if operation in ("delete", "update") else 201
-    assert assertEnvelope(writeRequest(client, operation), expected)["dataNo"] == 1
+    assert assertEnvelope(writeRequest(client, operation), expected)["taskId"] == 1
     assert store.events == [*begin, "commit", "bytes", expected]
     if operation == "replay":
         assert store.inserts == 1
+
+
+@pytest.mark.parametrize("operation", ["plain", "keyed"])
+def testCreateWithoutReturnedRowRollsBack(client, store, monkeypatch, operation):
+    fetch = store.fetchOneQuery
+
+    async def loseRow(query, binds):
+        row = await fetch(query, binds)
+        return None if query == "task.createReturning" else row
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "fetchOneQuery", loseRow)
+        assertEnvelope(writeRequest(client, operation), 500, "HTTP_500_INTERNAL")
+    assert store.inserts == 1 and not store.rows and not store.entries
+    assert store.events[-2:] == ["rollback", 500]
+    assert assertEnvelope(writeRequest(client, operation), 201)["taskId"] == 1
 
 
 @pytest.mark.parametrize("operation", ["plain", "keyed", "update", "delete", "replay"])
@@ -468,7 +456,7 @@ def testCommitFailureDoesNotRetryOrSendSuccess(client, store, operation, outcome
     elif operation == "delete":
         assert not store.rows
     elif operation == "update":
-        assert store.rows[1][1]["amt"] == 0
+        assert store.rows[1][1]["taskAmt"] == 0
     else:
         assert len(store.rows) == 1 and len(store.entries) == int(operation == "keyed")
     if operation == "keyed":
@@ -517,14 +505,14 @@ def testFreshAndReplayedResultsAreAcceptedBeforeCommit(store, sensitive):
 
 def testOwnerScopedReplayAfterLostResponseAndConflict(client, store):
     # Ignore the first response body to model a lost acknowledgement.
-    assert client.post(BASE, json={**CREATE, "amt": None}, headers=HEADERS).status_code == 201
-    replay = assertEnvelope(client.post(BASE, json={"dataNm": " 한글 & ? ", "statCd": " READY ", "amt": 0}, headers=HEADERS), 201)
-    assert replay == store.rows[1][1]
-    assertEnvelope(client.post(BASE, json={**CREATE, "amt": 1}, headers=HEADERS), 409, "IDEMPOTENCY_409_PAYLOAD_MISMATCH")
+    assert client.post(BASE, json={**CREATE, "taskAmt": None}, headers=HEADERS).status_code == 201
+    replay = assertEnvelope(client.post(BASE, json={"taskNm": " 한글 & ? ", "taskSt": " READY ", "taskAmt": 0}, headers=HEADERS), 201)
+    assert replay == {**ITEM, "taskDesc": "", "taskAmt": 0, "tagJson": []}
+    assertEnvelope(client.post(BASE, json={**CREATE, "taskAmt": 1}, headers=HEADERS), 409, "IDEMPOTENCY_409_PAYLOAD_MISMATCH")
     assert store.inserts == len(store.entries) == 1
     store.owner.username = "B"
     second = assertEnvelope(writeRequest(client, "keyed"), 201)
-    assert second["dataNo"] == 2
+    assert second["taskId"] == 2
     assert assertEnvelope(writeRequest(client, "keyed"), 201) == second
     assert store.inserts == len(store.entries) == 2
     store.owner.username = "A"
@@ -567,24 +555,5 @@ def testExpiryBoundaryAndPendingJournal(client, store, delta):
     if delta < 0:
         assert result == first and store.inserts == 1
     else:
-        assert result["dataNo"] != first["dataNo"] and store.inserts == 2
+        assert result["taskId"] != first["taskId"] and store.inserts == 2
     assert len(store.entries) == 1
-
-
-@pytest.mark.parametrize("delta", [-1, 0, 1])
-def testPriorContractCannotReplayAcrossExpiry(client, store, delta):
-    assertEnvelope(writeRequest(client, "keyed"), 201)
-    (scope, _), entry = next(iter(store.entries.items()))
-    previous = {"title": CREATE["dataNm"], "description": "", "status": "ready", "amount": 0.0,
-                "tags": "[]", "userId": "A"}
-    entry["payloadDigestTxt"] = Idempotency.buildIdempotencyPayloadDigest(scope, previous)
-    entry["responseJson"] = json.dumps({"id": 1, "title": CREATE["dataNm"], "status": "ready"})
-    store.nowDt = entry["expireDt"] + timedelta(milliseconds=delta)
-    response = writeRequest(client, "keyed")
-    if delta < 0:
-        assertEnvelope(response, 409, "IDEMPOTENCY_409_PAYLOAD_MISMATCH")
-        assert store.inserts == 1
-    else:
-        result = assertEnvelope(response, 201)
-        assert result == store.rows[2][1] and "id" not in result
-        assert store.inserts == 2

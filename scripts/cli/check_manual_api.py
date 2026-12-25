@@ -59,9 +59,9 @@ APP = (
 )
 CONTRACT_TESTS = (
     "backend/tests/test_openapi_contract.py",
-    "backend/tests/test_dashboard_service.py",
-    "backend/tests/test_dashboard_profile_hardening.py",
-    "backend/tests/test_dashboard_cutover.py",
+    "backend/tests/test_task_service.py",
+    "backend/tests/test_task_hardening.py",
+    "backend/tests/test_task_cutover.py",
     "frontend-web/apps/web/tests/api/apiFacade.test.tsx",
     "frontend-web/apps/web/tests/api/apiTypes.test.ts",
     "frontend-web/apps/web/tests/artifact/bffBoundary.test.ts",
@@ -183,9 +183,9 @@ def check(root: Path):
     yield from workflow_issues(root, "frontend-web.yml", "web_paths", paths, {
         "column-identity": IDENTITY,
         "manual-api": (GUARD, "python3 -B -m unittest scripts/cli/test_check_manual_api.py",
-                       ("uv run --locked pytest -W error tests/test_openapi_contract.py tests/test_dashboard_service.py "
-                        "tests/test_dashboard_profile_hardening.py tests/test_operational_hardening.py::testApiDocsExposure "
-                        "tests/test_dashboard_cutover.py")),
+                       ("uv run --locked pytest -W error tests/test_openapi_contract.py tests/test_task_service.py "
+                        "tests/test_task_hardening.py tests/test_operational_hardening.py::testApiDocsExposure "
+                        "tests/test_task_cutover.py")),
         "app": APP,
         "test": ("pnpm -C frontend-web install --frozen-lockfile", '"${core[@]}" exec vitest run',
                  '"${showcase[@]}" exec vitest run', "node --test frontend-web/tools/*.test.mjs",

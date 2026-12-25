@@ -83,7 +83,7 @@ class ManualApiTest(unittest.TestCase):
             "import { read as list } from '../other/renamed.gen';",
             "export { fetchThing } from './replacement/generated/sdk';",
             "const load = import('./copy/sdk');",
-            "import { listDataTemplatesApiV1DashboardGetOptions as list } from './other';",
+            "import { listTasksApiV1TaskGetOptions as list } from './other';",
         ):
             with self.subTest(source=source):
                 name = "frontend-app/src/api/consumer.ts"
@@ -96,7 +96,7 @@ class ManualApiTest(unittest.TestCase):
     def test_contract_tests_cannot_be_removed_or_skipped(self):
         for name, replacement in (
             ("backend/tests/test_openapi_contract.py", ""),
-            ("backend/tests/test_dashboard_cutover.py", ""),
+            ("backend/tests/test_task_cutover.py", ""),
             ("backend/tests/test_openapi_contract.py", "@pytest.mark.xfail\ndef testRoutes(): assert False"),
             ("backend/tests/test_openapi_contract.py", "pytest.importorskip('optional')\ndef testRoutes(): assert False"),
             ("frontend-app/tests/session.test.ts", "test.skip('logout', logoutTest);"),
@@ -109,7 +109,7 @@ class ManualApiTest(unittest.TestCase):
 
     def test_missing_dashboard_consumers_block_the_cli(self):
         for name in (
-            "backend/tests/test_dashboard_cutover.py",
+            "backend/tests/test_task_cutover.py",
             "frontend-web/apps/web/tests/api/apiFacade.test.tsx",
             "frontend-web/apps/web/tests/api/apiTypes.test.ts",
             "frontend-web/apps/web/tests/dashboard/dashboardFlows.test.ts",
@@ -158,9 +158,9 @@ class ManualApiTest(unittest.TestCase):
             (WEB, "test -s", "test -f"), (WEB, "xargs -0 sha256sum", "xargs -0 echo"),
             (WEB, "actions/upload-artifact@v4", "actions/download-artifact@v4"),
             (WEB, "if-no-files-found: error", "if-no-files-found: warn"),
-            (WEB, "tests/test_dashboard_service.py", ""),
-            (WEB, "tests/test_dashboard_profile_hardening.py", ""),
-            (WEB, " tests/test_dashboard_cutover.py", ""),
+            (WEB, "tests/test_task_service.py", ""),
+            (WEB, "tests/test_task_hardening.py", ""),
+            (WEB, " tests/test_task_cutover.py", ""),
             (WEB, "paths: *web_paths", "paths: *web_paths\n    types: [closed]"),
             (WEB, "paths: *web_paths", "paths: *web_paths\n    branches: [unreachable]"),
             (BACKEND, "  pull_request:", "    branches-ignore: ['**']\n  pull_request:"),

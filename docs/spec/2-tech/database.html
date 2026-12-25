@@ -15,7 +15,7 @@
       <div class="page-head">
         <div>
           <h1>DB / ERD 명세</h1>
-          <p class="page-sub">PostgreSQL 17 단일 스토어. Alembic 6개 리비전의 11개 테이블 + <code>alembic_version</code>, 물리 컬럼명·타입·NULL·키·인덱스, 58개 명명 SQL 쿼리, 역할·가드·무-DDL 경계.</p>
+          <p class="page-sub">PostgreSQL 17 단일 스토어. Alembic 7개 리비전의 11개 테이블 + <code>alembic_version</code>, 물리 컬럼명·타입·NULL·키·인덱스, 58개 명명 SQL 쿼리, 역할·가드·무-DDL 경계.</p>
         </div>
         <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
@@ -25,7 +25,7 @@
         <div class="grid-3">
           <div class="info-box">
             <h3><code>0001_v2_initial</code> · 6 테이블</h3>
-            <p><code>t_data</code>, <code>t_user</code>, <code>t_token</code>(<code>0005</code>에서 <code>t_token_revocation</code>으로 교체), <code>t_password_reset_token</code>, <code>t_request_idempotency</code>, <code>t_user_log</code>. U2의 <code>0004</code>에서 데모 5개 테이블을 삭제한다.</p>
+            <p><code>t_data</code>(<code>0007</code>에서 <code>t_task</code>로 교체), <code>t_user</code>, <code>t_token</code>(<code>0005</code>에서 <code>t_token_revocation</code>으로 교체), <code>t_password_reset_token</code>, <code>t_request_idempotency</code>, <code>t_user_log</code>. U2의 <code>0004</code>에서 데모 5개 테이블을 삭제한다.</p>
           </div>
           <div class="info-box">
             <h3><code>0002_runtime_state_store</code> · 3 테이블</h3>
@@ -47,6 +47,10 @@
             <h3><code>0006_user_axis</code> · <code>t_user</code> 정리</h3>
             <p>비어 있는 이름·이메일은 <code>user_id</code>로, 빈 권한은 <code>user</code>로 채우고 <code>NOT NULL</code>로 바꾼다. 비밀번호 해시·이메일·인증 버전 이름을 바꾸고 알림 정수 3개를 <code>BOOLEAN</code>(<code>x &lt;&gt; 0</code>)으로 변환한다. <code>insert_dt</code>·<code>update_dt</code>를 추가하고 <code>user_no</code>를 지운 뒤 <code>user_id</code>를 기본키로 올린다. 기존 계정의 두 시각은 적용 시각이다. <code>downgrade()</code>는 거부한다.</p>
           </div>
+          <div class="info-box">
+            <h3><code>0007_task_axis</code> · <code>t_data</code> → <code>t_task</code></h3>
+            <p>새 테이블을 만들어 번호를 그대로 옮기고 시퀀스를 이어 붙인 뒤 <code>t_data</code>를 지운다. 삭제된 업무의 번호도 다시 쓰지 않는다. 빈 설명은 <code>''</code>, 빈 금액은 <code>0</code>이 된다. JSON 배열 태그는 원소를 그대로, 쉼표로 적은 태그는 나눠서 문자열 배열로 옮긴다. 시간대 없는 <code>reg_dt</code>는 DB <code>TimeZone</code>으로 해석하고, <code>update_dt</code>는 등록 시각과 같게 시작한다. <code>downgrade()</code>는 거부한다.</p>
+          </div>
         </div>
         <p class="muted">타입 표기: <code>bigserial</code>은 PostgreSQL <code>BigInteger</code> PK, <code>ts</code>는 <code>timestamp without time zone</code>, <code>tstz</code>는 <code>timestamptz</code>, <code>CT</code>는 <code>CURRENT_TIMESTAMP</code>, <code>NN</code>은 <code>NOT NULL</code>이다. 전체 테이블에 <strong>CHECK 제약은 없다</strong>.</p>
         <div class="table-wrap">
@@ -55,10 +59,10 @@
               <tr><th class="col-s">테이블</th><th>컬럼 · 타입 · NULL · 기본값</th><th class="col-l">PK / UNIQUE / 인덱스 / FK</th></tr>
             </thead>
             <tbody>
-              <tr id="tbl-t-data">
-                <td><code>t_data</code><br/><span class="muted">0001</span></td>
-                <td><code>data_no</code> bigserial NN; <code>user_id</code> text NN; <code>data_nm</code> text NN; <code>data_desc</code> text NULL; <code>stat_cd</code> text NN; <code>amt</code> numeric NULL; <code>tag_json</code> text NULL; <code>reg_dt</code> ts <strong>NULL</strong> CT</td>
-                <td>PK <code>data_no</code>. <strong><code>user_id</code> 인덱스 없음</strong>. FK/CHECK 없음.</td>
+              <tr id="tbl-t-task">
+                <td><code>t_task</code><br/><span class="muted">0001 → 0007</span></td>
+                <td><code>task_id</code> bigint identity NN; <code>user_id</code> text NN; <code>task_nm</code> text NN; <code>task_desc</code> text NN <code>''</code>; <code>task_st</code> text NN; <code>task_amt</code> numeric NN <code>0</code>; <code>tag_json</code> text NN <code>'[]'</code>; <code>insert_dt</code>, <code>update_dt</code> tstz NN CT</td>
+                <td>PK <code>task_id</code>; <code>ix_task_user_id_insert_dt</code>(<code>user_id</code>, <code>insert_dt</code>). FK 없음. 태그는 문자열만 담은 JSON 배열이며 DB가 아니라 서비스가 검사한다.</td>
               </tr>
               <tr id="tbl-t-request-idempotency">
                 <td><code>t_request_idempotency</code><br/><span class="muted">0001 → 0005</span></td>
@@ -132,7 +136,7 @@
             </thead>
             <tbody>
               <tr><td><code>t_password_reset_token.user_id</code> → <code>t_user.user_id</code></td><td>논리 링크, N:1</td><td>부분 UNIQUE로 활성 토큰 1개 제한. 토큰을 쓸 때 사용자 행을 먼저 잠그고, 사용자가 없으면 무효 토큰으로 응답한다. 사용자 행을 지워도 토큰 행은 남으므로 지우는 쪽이 함께 정리한다.</td></tr>
-              <tr><td><code>t_data.user_id</code></td><td>논리 링크, N:1 → <code>t_user.user_id</code></td><td><strong>인덱스 없음</strong>. 목록/통계는 <code>WHERE user_id = :userId</code>로 전체 스캔 가능. 사용자 삭제 기능과 FK 정리 없음.</td></tr>
+              <tr><td><code>t_task.user_id</code></td><td>논리 링크, N:1 → <code>t_user.user_id</code></td><td><code>ix_task_user_id_insert_dt</code>로 소유자 행만 읽는다. 사용자 삭제 기능과 FK 정리 없음.</td></tr>
               <tr><td><code>t_bff_session.user_id</code></td><td>논리 링크, N:1 → <code>t_user.user_id</code></td><td>물리 FK 없음. <code>ix_bff_session_user_id</code>·<code>family_id</code>·<code>expire_dt</code> 인덱스만 있다.</td></tr>
               <tr><td><code>t_user_log.user_id</code></td><td>논리 링크, N:1 → <code>t_user.user_id</code></td><td>FK 없음. <code>ix_user_log_user_id_insert_dt</code>. 감사 로그이며 purge 기능이 없다(운영 리스크 참고).</td></tr>
               <tr><td><code>t_bff_session_revocation.user_id</code></td><td>선택적 논리 링크, NULL 허용</td><td>전역/패밀리/세션/리프레시 폐기 원장의 사용자 식별자. FK 없음.</td></tr>
@@ -150,7 +154,7 @@
 
       <section class="spec-section" id="queries">
         <h2><span class="sec-num">3</span> 명명 SQL 쿼리 58개 (7파일)</h2>
-        <p><code>backend/query/*.sql</code> 파일은 <code>-- name: &lt;key&gt;</code> 형식으로 명명 쿼리를 선언하고 <code>QueryRegistry.py</code>가 중복을 거부하며 로드한다. 개수: <strong>auth 15 + bffSession 14 + runtimeState 13 + dashboard 7 + common 3 + profile 2 + idempotency 4 = 58</strong>.</p>
+        <p><code>backend/query/*.sql</code> 파일은 <code>-- name: &lt;key&gt;</code> 형식으로 명명 쿼리를 선언하고 <code>QueryRegistry.py</code>가 중복을 거부하며 로드한다. 개수: <strong>auth 15 + bffSession 14 + runtimeState 13 + task 7 + common 3 + profile 2 + idempotency 4 = 58</strong>.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -202,13 +206,13 @@
               <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.readRefreshGrace</code> :75</td><td>유효 설명자 읽기.</td></tr>
               <tr class="sql-query" data-file="runtimeState"><td>runtimeState.sql</td><td><code>runtimeState.deleteRefreshGrace</code> :81</td><td>설명자 삭제.</td></tr>
 
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.list</code> :1</td><td>소유자 범위 페이지: 검색·상태·6정렬·tie <code>data_no DESC</code>.</td></tr>
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.listCount</code> :28</td><td>같은 필터 총건수.</td></tr>
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.detail</code> :40</td><td>소유한 행 1건.</td></tr>
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.createReturning</code> :52</td><td>insert returning 전체 행 7개 컬럼.</td></tr>
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.update</code> :76</td><td>set-flag 부분 갱신, returning 전체 행 7개 컬럼.</td></tr>
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.deleteReturning</code> :93</td><td>delete returning <code>data_no</code>.</td></tr>
-              <tr class="sql-query" data-file="dashboard"><td>dashboard.sql</td><td><code>dashboard.statusSummary</code> :100</td><td>상태별 count·sum.</td></tr>
+              <tr class="sql-query" data-file="task"><td>task.sql</td><td><code>task.list</code> :1</td><td>소유자 범위 페이지: 검색·상태·6정렬·tie <code>task_id DESC</code>.</td></tr>
+              <tr class="sql-query" data-file="task"><td>task.sql</td><td><code>task.listCount</code> :29</td><td>같은 필터 총건수.</td></tr>
+              <tr class="sql-query" data-file="task"><td>task.sql</td><td><code>task.detail</code> :41</td><td>소유한 행 1건.</td></tr>
+              <tr class="sql-query" data-file="task"><td>task.sql</td><td><code>task.createReturning</code> :54</td><td>insert returning 공개 컬럼 8개.</td></tr>
+              <tr class="sql-query" data-file="task"><td>task.sql</td><td><code>task.update</code> :79</td><td>set-flag 부분 갱신과 <code>update_dt</code> 기록, returning 공개 컬럼 8개.</td></tr>
+              <tr class="sql-query" data-file="task"><td>task.sql</td><td><code>task.deleteReturning</code> :98</td><td>delete returning <code>task_id</code>.</td></tr>
+              <tr class="sql-query" data-file="task"><td>task.sql</td><td><code>task.statusSummary</code> :105</td><td>상태별 <code>taskCnt</code>·<code>taskAmtSum</code>.</td></tr>
 
               <tr class="sql-query" data-file="common"><td>common.sql</td><td><code>common.ping</code> :4</td><td><code>/readyz</code> DB 프로브(<code>t_user</code>).</td></tr>
               <tr class="sql-query" data-file="common"><td>common.sql</td><td><code>common.userAccessLogInsert</code> :9</td><td>접근 로그 행 삽입.</td></tr>

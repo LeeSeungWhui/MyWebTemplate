@@ -2,7 +2,7 @@
 파일명: backend/lib/Response.py
 작성자: LSH
 갱신일: 2026-12-25
-설명: 공통 응답 스키마/헬퍼. { status, message, result, count. , code. , requestId }
+설명: 공통 응답 스키마/헬퍼. { status, message, result, code. , requestId }
 """
 
 import re
@@ -37,8 +37,8 @@ def isSafeErrorMessage(message: object) -> bool:
     )
 
 
-def successResponse(result: Any = None, message: str = "success", *, count: int | None = None) -> Dict[str, Any]:
-    """Build the public success envelope, with explicit pagination count."""
+def successResponse(result: Any = None, message: str = "success") -> Dict[str, Any]:
+    """Build the public success envelope."""
     if isinstance(result, list):
         raise TypeError("Use a named result field for lists")
     response = {
@@ -49,8 +49,6 @@ def successResponse(result: Any = None, message: str = "success", *, count: int 
     requestId = getRequestId()
     if requestId is not None:
         response["requestId"] = requestId
-    if count is not None:
-        response["count"] = count
     return response
 
 

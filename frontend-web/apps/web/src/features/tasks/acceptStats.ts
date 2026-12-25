@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/tasks/acceptStats.ts
  * 작성자: LSH
- * 갱신일: 2026-12-16
+ * 갱신일: 2026-12-25
  * 설명: 업무 통계와 상태별 수치의 허용값 판정
  */
 
@@ -14,8 +14,8 @@ import type { Task } from './readTask';
 interface TaskStats
   extends Success<{
     totalCount: number;
-    totalAmount: number;
-    statusSummaryList: { statCd: Task['statCd']; count: number; amountSum: number }[];
+    totalTaskAmt: number;
+    taskStSummaryList: { taskSt: Task['taskSt']; taskCnt: number; taskAmtSum: number }[];
   }> {}
 
 /**
@@ -26,42 +26,40 @@ interface TaskStats
  */
 const acceptStats = (reply: HttpReply): TaskStats => {
   const envelope = readSuccess(reply);
-  const { totalCount, totalAmount, statusSummaryList } = envelope.result;
+  const { totalCount, totalTaskAmt, taskStSummaryList } = envelope.result;
   if (
     typeof totalCount !== 'number' ||
     !Number.isSafeInteger(totalCount) ||
     totalCount < 0 ||
-    typeof totalAmount !== 'number' ||
-    !Number.isFinite(totalAmount) ||
-    !Array.isArray(statusSummaryList)
+    typeof totalTaskAmt !== 'number' ||
+    !Number.isFinite(totalTaskAmt) ||
+    !Array.isArray(taskStSummaryList)
   )
     throw new Error('Invalid task stats');
   return {
     ...envelope,
     result: {
       totalCount,
-      totalAmount,
-      statusSummaryList: statusSummaryList.map((summary) => {
-        const row = readObject(summary);
-        const { statCd, count, amountSum } = row;
+      totalTaskAmt,
+      taskStSummaryList: taskStSummaryList.map((summary) => {
+        const { taskSt, taskCnt, taskAmtSum } = readObject(summary);
         if (
-          'status' in row ||
-          (statCd !== 'ready' &&
-            statCd !== 'pending' &&
-            statCd !== 'running' &&
-            statCd !== 'done' &&
-            statCd !== 'failed')
+          taskSt !== 'ready' &&
+          taskSt !== 'pending' &&
+          taskSt !== 'running' &&
+          taskSt !== 'done' &&
+          taskSt !== 'failed'
         )
           throw new Error('Invalid task status');
         if (
-          typeof count !== 'number' ||
-          !Number.isSafeInteger(count) ||
-          count < 0 ||
-          typeof amountSum !== 'number' ||
-          !Number.isFinite(amountSum)
+          typeof taskCnt !== 'number' ||
+          !Number.isSafeInteger(taskCnt) ||
+          taskCnt < 0 ||
+          typeof taskAmtSum !== 'number' ||
+          !Number.isFinite(taskAmtSum)
         )
           throw new Error('Invalid summary');
-        return { statCd, count, amountSum };
+        return { taskSt, taskCnt, taskAmtSum };
       }),
     },
   };

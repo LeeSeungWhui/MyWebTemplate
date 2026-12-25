@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/home.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-25
  * 설명: 공개 홈 URL의 서버 렌더링과 키보드 본문 이동 스모크
  */
 
@@ -152,12 +152,12 @@ test.each([
 });
 
 test.each([
-  ['sort=amt_asc', ''],
-  ['q=a&sort=amt_desc', '?q=a'],
-  ['sort=data_nm_asc', ''],
-  ['sort=data_nm_desc', ''],
-  ['sort=reg_dt_asc', ''],
-  ['sort=reg_dt_desc', ''],
+  ['sort=task_amt_asc', ''],
+  ['q=a&sort=task_amt_desc', '?q=a'],
+  ['sort=task_nm_asc', ''],
+  ['sort=task_nm_desc', ''],
+  ['sort=insert_dt_asc', ''],
+  ['sort=insert_dt_desc', ''],
   ['sort=unsupported', ''],
   ['sort=123', ''],
 ])('ignores sort in the task-list URL ?%s like 024', async (search, expectedQuery) => {
@@ -172,38 +172,24 @@ test.each([
       return Response.json({
         status: true,
         message: '',
-        count: 0,
         result: {
-          dataTemplateList: [],
+          taskList: [],
           listMetaObj: {
             page: 1,
             size: 20,
             q: url.searchParams.get('q') ?? '',
-            statCd: '',
-            sort: 'reg_dt_desc',
+            taskSt: '',
+            sort: 'insert_dt_desc',
             totalCount: 0,
           },
         },
       });
     };
   });
-  expect(requests).toEqual([`/api/bff/api/v1/dashboard${expectedQuery}`]);
+  expect(requests).toEqual([`/api/bff/api/v1/task${expectedQuery}`]);
   expectLandmarks(html);
   expect(html).toContain('업무 목록');
-  expect(html).not.toContain('조건을 다시 선택해');
 });
-
-test.each(['status=ready', 'status=done&statCd=ready', 'sort=title_asc', 'sort=title_desc'])(
-  'opens an obsolete tasks link with a reselect message, not an unfiltered SSR request: %s',
-  async (query) => {
-    membership = 'member';
-    const html = await renderPage(`/dashboard/tasks?${query}`);
-    expect(html).toContain('조건을 다시 선택해');
-    expectLandmarks(html);
-    expect(html).toContain('필터 적용');
-    expect(html).not.toContain('업무 목록을 불러오는 중입니다.');
-  },
-);
 
 test.each(['/dashboard', '/dashboard/tasks'])('renders all five task status tones in %s', async (path) => {
   membership = 'member';
@@ -218,30 +204,30 @@ test.each(['/dashboard', '/dashboard/tasks'])('renders all five task status tone
   const list: TaskList = {
     status: true,
     message: '',
-    count: 5,
     result: {
-      dataTemplateList: samples.map(([statCd], index) => ({
-        dataNo: index + 1,
-        dataNm: title,
-        statCd,
-        dataDesc: '',
-        amt: 8354.678901,
+      taskList: samples.map(([taskSt], index) => ({
+        taskId: index + 1,
+        taskNm: title,
+        taskSt,
+        taskDesc: '',
+        taskAmt: 8354.678901,
         tagJson: [],
-        regDt: null,
+        insertDt: '2026-12-24T14:30:00.000+00:00',
+        updateDt: '2026-12-24T14:30:00.000+00:00',
       })),
-      listMetaObj: { page: 1, size: 5, sort: 'reg_dt_desc', q: '', statCd: '', totalCount: 5 },
+      listMetaObj: { page: 1, size: 5, sort: 'insert_dt_desc', q: '', taskSt: '', totalCount: 5 },
     },
   };
   const html = await renderPage(path, ({ queryClient }) => {
-    queryClient.setQueryData(queryKey(LIST_TASKS, { query: { size: 5, sort: 'reg_dt_desc' } }), list);
+    queryClient.setQueryData(queryKey(LIST_TASKS, { query: { size: 5, sort: 'insert_dt_desc' } }), list);
     queryClient.setQueryData(queryKey(LIST_TASKS, { query: {} }), list);
     queryClient.setQueryData(queryKey(GET_STATS), {
       status: true,
       message: '',
       result: {
         totalCount: 5,
-        totalAmount: 12_345.678901,
-        statusSummaryList: samples.map(([statCd]) => ({ statCd, count: 1, amountSum: 0 })),
+        totalTaskAmt: 12_345.678901,
+        taskStSummaryList: samples.map(([taskSt]) => ({ taskSt, taskCnt: 1, taskAmtSum: 0 })),
       },
     });
   });

@@ -9,6 +9,7 @@ from sqlalchemy import (
     CHAR,
     Column,
     DateTime,
+    Identity,
     Index,
     Integer,
     MetaData,
@@ -58,18 +59,20 @@ userLog = Table(
 )
 Index("ix_user_log_user_id_insert_dt", userLog.c.user_id, userLog.c.insert_dt)
 
-dashboardData = Table(
-    "t_data",
+task = Table(
+    "t_task",
     metadata,
-    Column("data_no", BigInteger, primary_key=True),
+    Column("task_id", BigInteger, Identity(), primary_key=True),
     Column("user_id", Text, nullable=False),
-    Column("data_nm", Text, nullable=False),
-    Column("data_desc", Text),
-    Column("stat_cd", Text, nullable=False),
-    Column("amt", Numeric),
-    Column("tag_json", Text),
-    Column("reg_dt", DateTime, server_default=func.current_timestamp()),
+    Column("task_nm", Text, nullable=False),
+    Column("task_desc", Text, nullable=False, server_default=text("''")),
+    Column("task_st", Text, nullable=False),
+    Column("task_amt", Numeric, nullable=False, server_default=text("0")),
+    Column("tag_json", Text, nullable=False, server_default=text("'[]'")),
+    Column("insert_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("update_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
+Index("ix_task_user_id_insert_dt", task.c.user_id, task.c.insert_dt)
 
 tokenRevocation = Table(
     "t_token_revocation",

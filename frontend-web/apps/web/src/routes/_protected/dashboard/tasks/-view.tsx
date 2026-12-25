@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/_protected/dashboard/tasks/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: 업무 조회, URL 필터 및 조합 중 입력을 보존하는 보호 화면
  */
 
@@ -33,7 +33,7 @@ import * as Api from '../../../../lib/api';
 import type { ApiRouteContext } from '../../../../lib/api/client';
 import { extractApiError } from '../../../../lib/api/extractApiError';
 import { queryKey } from '../../../../lib/api/queryKey';
-import { isRetiredTaskSearch, type TaskSearch } from './-loader';
+import type { TaskSearch } from './-loader';
 
 const TASK_FILTER_FORM_ID = 'task-filter-form';
 const TASK_ROW_CLASS_NAME =
@@ -48,7 +48,7 @@ const pageSizeOptionList: SelectOption[] = PAGE_SIZE_VALUE_LIST.map((pageSizeVal
 /** 펼친 업무 항목 */
 interface TaskExpansionItem {
   /** 펼친 업무 식별자 */
-  dataNo: number;
+  taskId: number;
 }
 
 /** 업무 대화상자 상태 */
@@ -56,7 +56,7 @@ interface TaskDialogState {
   /** 열린 대화상자 종류 */
   kind?: 'create' | 'update' | 'delete';
   /** 수정·삭제 대상 업무 식별자 */
-  dataNo?: number;
+  taskId?: number;
 }
 
 /** 업무 목록 화면 계약 */
@@ -79,25 +79,22 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const reselect = isRetiredTaskSearch(search);
-  const taskListQuery = Api.useGet(
-    LIST_TASKS,
-    { query: { q: search.q, statCd: search.statCd, page: search.page, size: search.pageSize } },
-    { enabled: !reselect },
-  );
+  const taskListQuery = Api.useGet(LIST_TASKS, {
+    query: { q: search.q, taskSt: search.taskSt, page: search.page, size: search.pageSize },
+  });
   const deleteTaskMutation = Api.usePost(DELETE_TASK, {
     silentError: true,
     showLoading: false,
   });
-  const taskListResult = reselect ? undefined : taskListQuery.data?.result;
-  const taskItemList = taskListResult?.dataTemplateList ?? [];
+  const taskListResult = taskListQuery.data?.result;
+  const taskItemList = taskListResult?.taskList ?? [];
   const taskMetaObj = taskListResult?.listMetaObj;
   const appliedPage = search.page ?? 1;
   const appliedPageSize = taskMetaObj?.size ?? search.pageSize ?? 20;
   const totalPages = Math.max(1, Math.ceil((taskMetaObj?.totalCount ?? 0) / appliedPageSize));
   const hasOverrun = taskMetaObj !== undefined && appliedPage > totalPages;
-  const isListReady = !reselect && taskListQuery.isSuccess && !hasOverrun;
-  const hasFilters = Boolean(search.q || search.statCd);
+  const isListReady = taskListQuery.isSuccess && !hasOverrun;
+  const hasFilters = Boolean(search.q || search.taskSt);
   const canRecover =
     hasOverrun &&
     taskListQuery.isSuccess &&
@@ -106,7 +103,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
     !taskListQuery.isPlaceholderData &&
     taskMetaObj.page === appliedPage &&
     taskMetaObj.q === (search.q ?? '') &&
-    taskMetaObj.statCd === (search.statCd ?? '');
+    taskMetaObj.taskSt === (search.taskSt ?? '');
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [expandedTaskList, updateExpandedTaskList] = useImmer<TaskExpansionItem[]>([]);
@@ -123,14 +120,14 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
     formId: TASK_FILTER_FORM_ID,
     defaultValues: {
       keyword: search.q ?? '',
-      statCd: search.statCd ?? '',
+      taskSt: search.taskSt ?? '',
       pageSize: String(appliedPageSize),
     },
     validators: { onSubmit: taskFilterValidation },
     onSubmitInvalid: ({ formApi }) => {
       const keywordIssue = firstFieldError(formApi.getFieldMeta('keyword')?.errors ?? []);
       if (!validate(keywordIssue === undefined, keywordIssue, keywordRef)) return;
-      const statusIssue = firstFieldError(formApi.getFieldMeta('statCd')?.errors ?? []);
+      const statusIssue = firstFieldError(formApi.getFieldMeta('taskSt')?.errors ?? []);
       if (!validate(statusIssue === undefined, statusIssue, statusRef)) return;
       const pageSizeIssue = firstFieldError(formApi.getFieldMeta('pageSize')?.errors ?? []);
       if (!validate(pageSizeIssue === undefined, pageSizeIssue, pageSizeRef)) return;
@@ -141,7 +138,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
       const filterValues = taskFilterValidation.parse(value);
       await onSearch({
         q: filterValues.keyword || undefined,
-        statCd: filterValues.statCd || undefined,
+        taskSt: filterValues.taskSt || undefined,
         page: 1,
         pageSize: Number(filterValues.pageSize),
       });
@@ -156,15 +153,15 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
   /* 5. 함수 ======================================================================================================================= */
   /**
    * @description 목록 순서가 아닌 안정 업무 ID로 상세 열림 상태 전환
-   * @param dataNo - 대상 업무 식별자
+   * @param taskId - 대상 업무 식별자
    * @returns 없음
    * @throws 없음
    */
-  const handleToggleDetails = (dataNo: number): void => {
+  const handleToggleDetails = (taskId: number): void => {
     updateExpandedTaskList((expandedDraft) => {
-      const expandedIndex = expandedDraft.findIndex((entry) => entry.dataNo === dataNo);
+      const expandedIndex = expandedDraft.findIndex((entry) => entry.taskId === taskId);
       if (expandedIndex >= 0) expandedDraft.splice(expandedIndex, 1);
-      else expandedDraft.push({ dataNo });
+      else expandedDraft.push({ taskId });
     });
   };
 
@@ -176,33 +173,33 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
   const handleOpenCreate = (): void => {
     updateTaskDialogState((dialogDraft) => {
       dialogDraft.kind = 'create';
-      dialogDraft.dataNo = undefined;
+      dialogDraft.taskId = undefined;
     });
   };
 
   /**
    * @description 지정한 업무의 수정 대화상자 열기
-   * @param dataNo - 대상 업무 식별자
+   * @param taskId - 대상 업무 식별자
    * @returns 없음
    * @throws 없음
    */
-  const handleOpenUpdate = (dataNo: number): void => {
+  const handleOpenUpdate = (taskId: number): void => {
     updateTaskDialogState((dialogDraft) => {
       dialogDraft.kind = 'update';
-      dialogDraft.dataNo = dataNo;
+      dialogDraft.taskId = taskId;
     });
   };
 
   /**
    * @description 지정한 업무의 삭제 확인 대화상자 열기
-   * @param dataNo - 대상 업무 식별자
+   * @param taskId - 대상 업무 식별자
    * @returns 없음
    * @throws 없음
    */
-  const handleOpenDelete = (dataNo: number): void => {
+  const handleOpenDelete = (taskId: number): void => {
     updateTaskDialogState((dialogDraft) => {
       dialogDraft.kind = 'delete';
-      dialogDraft.dataNo = dataNo;
+      dialogDraft.taskId = taskId;
     });
   };
 
@@ -214,71 +211,71 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
   const handleCloseDialog = (): void => {
     updateTaskDialogState((dialogDraft) => {
       dialogDraft.kind = undefined;
-      dialogDraft.dataNo = undefined;
+      dialogDraft.taskId = undefined;
     });
   };
 
   /**
    * @description 생성·수정 확정 뒤 대화상자 종료와 현재 및 나머지 검색 키 갱신
-   * @param dataNo - 저장된 업무 식별자
+   * @param taskId - 저장된 업무 식별자
    * @param isNew - 신규 생성 여부
    * @returns 없음
    * @throws 없음
    */
-  const handleSavedTask = (dataNo: number, isNew: boolean): void => {
+  const handleSavedTask = (taskId: number, isNew: boolean): void => {
     handleCloseDialog();
     setToastMessage(isNew ? '업무를 등록했습니다.' : '업무를 수정했습니다.');
-    void refreshTaskQueries(context, dataNo);
+    void refreshTaskQueries(context, taskId);
   };
 
   /**
    * @description 삭제된 행을 모든 목록에서 먼저 제외하고 건수와 페이지는 서버에서 다시 확정
-   * @param dataNo - 더 이상 접근할 수 없는 업무 식별자
+   * @param taskId - 더 이상 접근할 수 없는 업무 식별자
    * @param message - 삭제 결과 안내
    * @returns 없음
    * @throws 없음
    */
-  const handleRemovedTask = (dataNo: number, message: string): void => {
-    removedTaskFocusRef.current = dataNo;
+  const handleRemovedTask = (taskId: number, message: string): void => {
+    removedTaskFocusRef.current = taskId;
     updateTaskDialogState((dialogDraft) => {
-      if (dialogDraft.dataNo === dataNo) return {};
+      if (dialogDraft.taskId === taskId) return {};
     });
     setToastMessage(message);
     context.queryClient.setQueriesData<typeof taskListQuery.data>({ queryKey: queryKey(LIST_TASKS) }, (previous) => {
-      if (!previous?.result.dataTemplateList.some((task) => task.dataNo === dataNo)) return undefined;
-      const dataTemplateList = previous.result.dataTemplateList.filter((task) => task.dataNo !== dataNo);
-      return { ...previous, count: dataTemplateList.length, result: { ...previous.result, dataTemplateList } };
+      if (!previous?.result.taskList.some((task) => task.taskId === taskId)) return undefined;
+      const taskList = previous.result.taskList.filter((task) => task.taskId !== taskId);
+      return { ...previous, result: { ...previous.result, taskList } };
     });
     updateExpandedTaskList((expandedDraft) => {
-      const expandedIndex = expandedDraft.findIndex((entry) => entry.dataNo === dataNo);
+      const expandedIndex = expandedDraft.findIndex((entry) => entry.taskId === taskId);
       if (expandedIndex >= 0) expandedDraft.splice(expandedIndex, 1);
     });
     void refreshTaskQueries(context);
     context.queryClient.removeQueries({
-      queryKey: queryKey(GET_TASK, { path: { dataNo } }),
+      queryKey: queryKey(GET_TASK, { path: { taskId } }),
       exact: true,
     });
   };
 
   /**
    * @description 삭제가 확정된 ID 및 목록 조회 무효화
-   * @param dataNo - 삭제할 업무 식별자
+   * @param taskId - 삭제할 업무 식별자
    * @returns 없음
    * @throws 없음
    */
-  const handleDeleteTask = async (dataNo: number): Promise<void> => {
+  const handleDeleteTask = async (taskId: number): Promise<void> => {
     try {
-      await deleteTaskMutation.mutateAsync({ path: { dataNo } });
+      await deleteTaskMutation.mutateAsync({ path: { taskId } });
     } catch (deleteError) {
       const deleteIssue = extractApiError(deleteError);
-      if (deleteIssue.code === 'DASH_404_NOT_FOUND') {
-        handleRemovedTask(dataNo, deleteIssue.message);
+      if (deleteIssue.code === 'TASK_404_NOT_FOUND') {
+        handleRemovedTask(taskId, deleteIssue.message);
         return;
       }
       if (!deleteIssue.isTransportError && !deleteIssue.isCanceled) setToastMessage(deleteIssue.message);
       return;
     }
-    handleRemovedTask(dataNo, '업무를 삭제했습니다.');
+    handleRemovedTask(taskId, '업무를 삭제했습니다.');
   };
 
   /**
@@ -287,8 +284,8 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
    * @throws 없음
    */
   const handleConfirmDelete = (): void => {
-    if (taskDialogState.kind !== 'delete' || taskDialogState.dataNo === undefined) return;
-    void handleDeleteTask(taskDialogState.dataNo);
+    if (taskDialogState.kind !== 'delete' || taskDialogState.taskId === undefined) return;
+    void handleDeleteTask(taskDialogState.taskId);
   };
 
   /**
@@ -297,7 +294,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
    * @throws 없음
    */
   const handleClearFilters = (): void => {
-    filterForm.reset({ keyword: '', statCd: '', pageSize: String(appliedPageSize) });
+    filterForm.reset({ keyword: '', taskSt: '', pageSize: String(appliedPageSize) });
     keywordRef.current?.focus();
     void onSearch({ page: 1, pageSize: search.pageSize });
   };
@@ -311,7 +308,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
   const handlePageChange = (nextPage: number): void => {
     void onSearch({
       q: search.q,
-      statCd: search.statCd,
+      taskSt: search.taskSt,
       page: Math.min(nextPage, totalPages),
       pageSize: search.pageSize,
     });
@@ -338,9 +335,9 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
   /* 6. useEffect ================================================================================================================== */
   /** @description 삭제된 행과 해당 대화상자가 모두 사라진 뒤, 초점이 유실된 경우에만 복구 */
   useEffect(() => {
-    const dataNo = removedTaskFocusRef.current;
-    if (dataNo === undefined || taskDialogState.dataNo === dataNo) return;
-    if (taskListResult?.dataTemplateList.some((task) => task.dataNo === dataNo)) return;
+    const taskId = removedTaskFocusRef.current;
+    if (taskId === undefined || taskDialogState.taskId === taskId) return;
+    if (taskListResult?.taskList.some((task) => task.taskId === taskId)) return;
     removedTaskFocusRef.current = undefined;
     if (taskDialogState.kind) return;
     const focused = document.activeElement;
@@ -354,12 +351,12 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
     recoveryRef.current = taskMetaObj;
     void context.queryClient.invalidateQueries({
       queryKey: queryKey(LIST_TASKS, {
-        query: { q: search.q, statCd: search.statCd, page: totalPages, size: search.pageSize },
+        query: { q: search.q, taskSt: search.taskSt, page: totalPages, size: search.pageSize },
       }),
       exact: true,
       refetchType: 'none',
     });
-    void onSearch({ q: search.q, statCd: search.statCd, page: totalPages, pageSize: search.pageSize }, true);
+    void onSearch({ q: search.q, taskSt: search.taskSt, page: totalPages, pageSize: search.pageSize }, true);
   }, [canRecover, context, hasOverrun, onSearch, search, taskMetaObj, totalPages]);
 
   /* 7. 렌더링 ===================================================================================================================== */
@@ -401,7 +398,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
               )}
             </filterForm.AppField>
           </div>
-          <filterForm.AppField name="statCd">
+          <filterForm.AppField name="taskSt">
             {(field) => (
               <field.Select
                 id="task-filter-status"
@@ -427,10 +424,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
         </form>
       </filterForm.AppForm>
       <section aria-label="검색 결과" className="space-y-3">
-        {reselect ? (
-          <Alert>이전 링크의 검색 조건은 사용할 수 없습니다. 조건을 다시 선택해 필터를 적용해 주세요.</Alert>
-        ) : null}
-        {!reselect && (taskListQuery.isPending || (hasOverrun && !taskListQuery.isError)) ? (
+        {taskListQuery.isPending || (hasOverrun && !taskListQuery.isError) ? (
           <div className="grid gap-3">
             <p role="status" className="text-sm text-muted">
               업무 목록을 불러오는 중입니다.
@@ -439,7 +433,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
             <Skeleton />
           </div>
         ) : null}
-        {!reselect && taskListQuery.isError ? (
+        {taskListQuery.isError ? (
           <div className="space-y-3">
             <Alert tone="error">업무 목록을 불러오지 못했습니다.</Alert>
             <Button type="button" tone="secondary" loading={taskListQuery.isFetching} onClick={handleRetry}>
@@ -452,7 +446,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
             <p role="status" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
               <strong className="font-semibold text-content tabular-nums">업무 {taskMetaObj.totalCount}건</strong>
               {search.q ? <span className="max-w-full wrap-anywhere">검색어: {search.q}</span> : null}
-              {search.statCd ? <span>상태: {taskStatusLabelMap[search.statCd]}</span> : null}
+              {search.taskSt ? <span>상태: {taskStatusLabelMap[search.taskSt]}</span> : null}
               {taskListQuery.isFetching ? <span>새로고침 중…</span> : null}
             </p>
             {hasFilters ? (
@@ -483,11 +477,11 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
             </div>
             <ul aria-busy={taskListQuery.isFetching} className="divide-y divide-line">
               {taskItemList.map((taskRow) => {
-                const isExpanded = expandedTaskList.some((entry) => entry.dataNo === taskRow.dataNo);
-                const detailsId = `task-details-${taskRow.dataNo}`;
+                const isExpanded = expandedTaskList.some((entry) => entry.taskId === taskRow.taskId);
+                const detailsId = `task-details-${taskRow.taskId}`;
                 return (
                   <li
-                    key={taskRow.dataNo}
+                    key={taskRow.taskId}
                     className={`grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-y-2 py-3 tablet:py-2.5 ${TASK_ROW_CLASS_NAME}`}
                   >
                     <Button
@@ -496,36 +490,36 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
                       aria-controls={detailsId}
                       tone="link"
                       size="sm"
-                      onClick={() => handleToggleDetails(taskRow.dataNo)}
+                      onClick={() => handleToggleDetails(taskRow.taskId)}
                       className="min-w-0 text-left wrap-anywhere break-keep underline-offset-[0.25rem] before:size-2 before:shrink-0 before:-rotate-45 before:border-r before:border-b hover:underline aria-expanded:before:rotate-45"
                     >
-                      {taskRow.dataNm}
+                      {taskRow.taskNm}
                     </Button>
                     <span>
-                      <Badge tone={taskStatusToneMap[taskRow.statCd]}>{taskStatusLabelMap[taskRow.statCd]}</Badge>
+                      <Badge tone={taskStatusToneMap[taskRow.taskSt]}>{taskStatusLabelMap[taskRow.taskSt]}</Badge>
                     </span>
                     <span className="min-w-0 text-sm tabular-nums wrap-anywhere tablet:text-right">
                       <span className="sr-only">금액: </span>
-                      {taskAmountFormat.format(taskRow.amt)}
+                      {taskAmountFormat.format(taskRow.taskAmt)}
                     </span>
                     <div className="flex flex-wrap justify-end gap-1.5">
                       <Button
                         type="button"
-                        aria-label={`${taskRow.dataNm} 수정`}
+                        aria-label={`${taskRow.taskNm} 수정`}
                         tone="secondary"
                         size="sm"
                         disabled={deleteTaskMutation.isPending}
-                        onClick={() => handleOpenUpdate(taskRow.dataNo)}
+                        onClick={() => handleOpenUpdate(taskRow.taskId)}
                       >
                         수정
                       </Button>
                       <Button
                         type="button"
-                        aria-label={`${taskRow.dataNm} 삭제`}
+                        aria-label={`${taskRow.taskNm} 삭제`}
                         tone="secondary"
                         size="sm"
                         disabled={deleteTaskMutation.isPending}
-                        onClick={() => handleOpenDelete(taskRow.dataNo)}
+                        onClick={() => handleOpenDelete(taskRow.taskId)}
                       >
                         삭제
                       </Button>
@@ -535,7 +529,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
                       hidden={!isExpanded}
                       className="col-span-full min-w-0 rounded-md bg-surface-subtle p-4"
                     >
-                      {isExpanded ? <TaskDetails dataNo={taskRow.dataNo} onMissing={handleRemovedTask} /> : null}
+                      {isExpanded ? <TaskDetails taskId={taskRow.taskId} onMissing={handleRemovedTask} /> : null}
                     </div>
                   </li>
                 );
@@ -548,9 +542,9 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
         ) : null}
       </section>
       {taskDialogState.kind === 'create' ? <TaskEditor onClose={handleCloseDialog} onSaved={handleSavedTask} /> : null}
-      {taskDialogState.kind === 'update' && taskDialogState.dataNo !== undefined ? (
+      {taskDialogState.kind === 'update' && taskDialogState.taskId !== undefined ? (
         <TaskUpdateEditor
-          dataNo={taskDialogState.dataNo}
+          taskId={taskDialogState.taskId}
           onClose={handleCloseDialog}
           onMissing={handleRemovedTask}
           onSaved={handleSavedTask}

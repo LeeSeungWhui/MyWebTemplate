@@ -31,7 +31,7 @@ async def snapshot(connection):
         "otherConnections": await connection.fetchval(
             "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()"
         ),
-        **{table: await connection.fetchval(f"SELECT count(*) FROM {table}") for table in (*EMPTY_STORES, "t_data", "t_user_log")},
+        **{table: await connection.fetchval(f"SELECT count(*) FROM {table}") for table in (*EMPTY_STORES, "t_task", "t_user_log")},
     }
 
 
@@ -103,7 +103,7 @@ async def run(operation):
                 raise RuntimeError("test DB still has other connections")
             for table in EMPTY_STORES:
                 await connection.execute(f"DELETE FROM {table}")
-            for table in ("t_data", "t_user_log", "t_user"):
+            for table in ("t_task", "t_user_log", "t_user"):
                 await connection.execute(f"DELETE FROM {table} WHERE USER_ID = ANY($1::text[])", accounts)
             remaining = await snapshot(connection)
             if remaining != before:

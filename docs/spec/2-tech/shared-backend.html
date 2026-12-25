@@ -32,7 +32,7 @@
               <tr id="mod-auth">
                 <td><code>Auth</code> <span class="tag shared">shared</span><br/><code>getCurrentUser(request, token)</code> :419, <code>createAccessToken(...)</code> :354, <code>createRefreshToken(data)</code> :406, <code>decodeAuthToken(token, *, expectedTokenType)</code> :281, <code>readCurrentAuthVersion(username)</code> :334, <code>hashPassword</code>/<code>verifyPassword</code> :42/:47, <code>AuthConfig</code>/<code>initConfig</code> :76/:91, <code>resolveAuthRuntimePolicy</code> :170, <code>configureAuth(config)</code> :226, <code>bindAuthUsernameToRequestState</code> :345</td>
                 <td>Bearer 파싱·JWT HS256 발급/검증, Argon2id 해시/검증(스레드 실행), TEST/CI 보안 완화 정책, 요청 상태 사용자 바인딩. <code>getCurrentUser</code>는 매 요청 <code>auth_version_cnt</code>을 DB에서 읽어 토큰 claim과 비교한다.</td>
-                <td><code>AuthRouter</code>, <code>DashboardRouter</code>, <code>ProfileRouter</code>, <code>AuthService</code>, <code>BffSessionService</code>, <code>RefreshGraceStore</code>, <code>server</code>·<code>BffSessionServer</code>(<code>configureAuth</code>)</td>
+                <td><code>AuthRouter</code>, <code>TaskRouter</code>, <code>ProfileRouter</code>, <code>AuthService</code>, <code>BffSessionService</code>, <code>RefreshGraceStore</code>, <code>server</code>·<code>BffSessionServer</code>(<code>configureAuth</code>)</td>
                 <td>토큰 누락·무효·<code>auth_version_cnt</code> 불일치는 401 <code>AUTH_401_UNAUTHORIZED</code>. <code>auth_version_cnt</code> DB 조회 실패는 <code>DB_503_NOT_READY</code>(503)로 전파하고 서버 설정 오류는 503 <code>AUTH_503_RUNTIME_CONFIG</code>다.</td>
               </tr>
               <tr id="mod-bff-session-service">
@@ -54,7 +54,7 @@
                 <td>connection·풀·자원·종료 오류(SQLSTATE 08/53/57 포함)는 <code>DB_503_NOT_READY</code>(503)로 변환한다. 데드락·SQL 결함은 500으로 전파하고 <code>dropRowValues</code>가 traceback의 PG <code>DETAIL</code> 행 값을 제거한다. 바인드 누락/불일치·인라인 리터럴은 예외. 중첩 트랜잭션은 Savepoint. 시작 시 DDL 없음.</td>
               </tr>
               <tr id="mod-i18n">
-                <td><code>I18n</code> <span class="tag shared">shared</span><br/><code>MESSAGES</code> :11, <code>detectLocale(request)</code> :81, <code>translate(code, locale)</code> :150</td>
+                <td><code>I18n</code> <span class="tag shared">shared</span><br/><code>MESSAGES</code> :11, <code>detectLocale(request)</code> :77, <code>translate(code, locale)</code> :146</td>
                 <td>오류 코드별 한국어/영어 문구 카탈로그, <code>Accept-Language</code> 품질값 해석, 기본 ko.</td>
                 <td><code>ServiceError</code></td>
                 <td>등록된 오류 코드의 문구만 반환한다. 원시 예외·입력값을 번역 문구에 넣지 않는다.</td>
@@ -62,13 +62,13 @@
               <tr id="mod-idempotency">
                 <td><code>Idempotency</code> <span class="tag shared">shared</span><br/><code>normalizeIdempotencyKey(raw)</code> :20, <code>buildIdempotencyPayloadDigest(scopeId, payload, *, secret)</code> :33, <code>runIdempotentWrite(scopeId, key, payload, write, *, accept, sensitive)</code> :41</td>
                 <td>키 형식 <code>[A-Za-z0-9._:-]{8,120}</code>, 24시간(<code>TTL_MS=86_400_000</code>) 원장, scope/digest 매칭, 완료 결과 재생. 트랜잭션은 <code>runIdempotentWrite</code>가 열고 <code>write</code>는 그 안에서 실행한다. <code>accept</code>는 새 결과와 재생 결과를 모두 커밋 전에 검사한다. 만료 정리는 선점보다 먼저 따로 커밋한다.</td>
-                <td><code>AuthService</code> signup, <code>DashboardService</code> create</td>
+                <td><code>AuthService</code> signup, <code>TaskService</code> create</td>
                 <td>잘못된 키 422 <code>IDEMPOTENCY_422_INVALID_INPUT</code>; 진행 중 409; payload 불일치 409; 런타임 설정 오류 503. <code>write</code>·<code>accept</code>·commit이 실패하면 업무+새 원장을 롤백하고 재시도하지 않는다. commit 결과 불명 시 재저장 금지.</td>
               </tr>
               <tr id="mod-json-payload-route">
                 <td><code>JsonPayloadRoute</code> <span class="tag shared">shared</span><br/>class <code>InvalidJsonBody</code> :25, <code>readJsonObject(request, *, allowEmpty)</code> :58, <code>checkKeys(payload, *, required, optional)</code> :91, <code>readText</code> :97, <code>readNumber</code> :109, <code>readFlag</code> :116, <code>readTextList</code> :123, <code>readOptional</code> :130, <code>requireEmptyRequest(request)</code> :136, class <code>JsonPayloadRoute</code> :145</td>
                 <td>JSON 본문을 한 번 읽어 1 MiB 초과 시 413, strict UTF-8·중복 키·NaN/Infinity·<code>1e999</code>·NUL·고립 surrogate를 422 도메인 오류로 변환(입력 에코 금지). 라우터별 키·타입 검사 보조, <code>allowEmpty=True</code>는 App logout 전용, 본문 있는 삭제는 415.</td>
-                <td><code>AuthRouter</code>, <code>DashboardRouter</code>, <code>ProfileRouter</code>, <code>BffSessionServer</code></td>
+                <td><code>AuthRouter</code>, <code>TaskRouter</code>, <code>ProfileRouter</code>, <code>BffSessionServer</code></td>
                 <td>본문 형식·스키마 위반은 도메인 422; 1,048,576바이트 초과는 413 <code>HTTP_413</code>; 본문 있는 삭제는 415. 공용 입력 경계 적용은 <a href="../1-plan/v2-030.html#input">V2-030 §3</a>.</td>
               </tr>
               <tr id="mod-logger">
@@ -134,7 +134,7 @@
               <tr id="mod-request-context">
                 <td><code>RequestContext</code> <span class="tag shared">shared</span><br/><code>setRequestId</code> :16, <code>getRequestId</code> :25, <code>resetRequestId</code> :34</td>
                 <td>요청 ID를 <code>ContextVar</code>에 저장해 로그·오류 응답·SQL 로그가 같은 값을 쓰게 한다.</td>
-                <td><code>AuthService</code>, <code>DashboardRouter</code>, <code>BffSessionServer</code>, <code>Logger</code>, <code>Middleware</code>, <code>Response</code>, <code>Transaction</code></td>
+                <td><code>AuthService</code>, <code>TaskRouter</code>, <code>BffSessionServer</code>, <code>Logger</code>, <code>Middleware</code>, <code>Response</code>, <code>Transaction</code></td>
                 <td>요청 경계에서 set/reset. 응답 500에도 같은 requestId 노출.</td>
               </tr>
               <tr id="mod-request-trust">
@@ -144,7 +144,7 @@
                 <td>트리밍/헤더 형식/시계 ±30초/서명 실패 시 <code>AUTH_403_FORBIDDEN</code>, 키링·설정 오류는 503. 공개 API에서 <code>X-MyWeb-*</code>가 하나라도 있으면 <code>public-api</code>로 검증·nonce 소비하며 실패 시 403. nonce 재사용 403. DB 오류는 <code>DB_503_NOT_READY</code>. 세부는 <a href="./security-session.html#hop-v1">Hop Signature v1</a>.</td>
               </tr>
               <tr id="mod-response">
-                <td><code>Response</code> <span class="tag shared">shared</span><br/><code>NO_STORE_HEADERS</code> :18, <code>SAFE_ERROR_CODE_PATTERN</code> :19, <code>UNSAFE_ERROR_MESSAGE_PATTERN</code> :20, <code>isSafeErrorCode</code> :23, <code>isSafeErrorMessage</code> :28, <code>successResponse(result, message, *, count)</code> :40, <code>errorResponse(message, result, *, code)</code> :57, <code>apiErrorResponses</code> :87, <code>apiResponses</code> :100</td>
+                <td><code>Response</code> <span class="tag shared">shared</span><br/><code>NO_STORE_HEADERS</code> :18, <code>SAFE_ERROR_CODE_PATTERN</code> :19, <code>UNSAFE_ERROR_MESSAGE_PATTERN</code> :20, <code>isSafeErrorCode</code> :23, <code>isSafeErrorMessage</code> :28, <code>successResponse(result, message)</code> :40, <code>errorResponse(message, result, *, code)</code> :55, <code>apiErrorResponses</code> :85, <code>apiResponses</code> :98</td>
                 <td>공통 성공/오류 봉투 생성, 코드·메시지 안전성 검사(제어문자·HTML 금지, 길이 제한), <code>result:null</code> 직렬화, 헤더·OpenAPI 응답 선언(<code>apiResponses</code>/<code>apiErrorResponses</code>는 전달된 상태만 선언하고 호출부가 413을 포함; <code>BaseModel</code> 분기 제거). 쿠키 헤더 상수·헬퍼는 없다.</td>
                 <td><code>server</code>, 라우터 4개, <code>BffSessionServer</code>, <code>JsonPayloadRoute</code>, <code>ServiceError</code></td>
                 <td>안전하지 않은 오류 메시지는 일반 문구로 대체. 오류 봉투에 원문 입력을 넣지 않는다. <code>requestId</code>는 현재 컨텍스트에서 채운다.</td>
@@ -156,7 +156,7 @@
                 <td>키 누락·짧음은 기동 거부/설정 503. 시크릿 로그 출력 금지.</td>
               </tr>
               <tr id="mod-service-error">
-                <td><code>ServiceError</code> <span class="tag shared">shared</span><br/><code>SERVICE_ERROR_SPECS</code> :23, class <code>ServiceError</code> :59, <code>httpErrorCode(statusCode)</code> :69, <code>buildServiceErrorResponse(request, error)</code> :74</td>
+                <td><code>ServiceError</code> <span class="tag shared">shared</span><br/><code>SERVICE_ERROR_SPECS</code> :23, class <code>ServiceError</code> :57, <code>httpErrorCode(statusCode)</code> :67, <code>buildServiceErrorResponse(request, error)</code> :72</td>
                 <td>오류 코드→HTTP 상태·<code>I18n</code> 문구 레지스트리, 프레임워크 상태 코드 변환, 요청 언어 기반 안전 오류 봉투 생성. <code>SERVICE_ERROR_SPECS</code>가 아래 카탈로그와 HTTP 상태의 단일 소스다.</td>
                 <td><code>server</code>, 라우터 4개, 서비스 4개, <code>BffSessionServer</code>, <code>BffSessionService</code>, <code>Database</code>, <code>Idempotency</code>, <code>JsonPayloadRoute</code>, <code>Middleware</code>, <code>RateLimit</code>, <code>RequestTrust</code>, <code>OriginPolicy</code>, <code>Transaction</code></td>
                 <td>미등록 코드는 ERROR 로그 후 <code>HTTP_500_INTERNAL</code>로 안전 투영한다. 401은 <code>WWW-Authenticate: Bearer</code>를, 모든 오류는 <code>Cache-Control: no-store</code>를 붙인다.</td>
@@ -176,7 +176,7 @@
               <tr id="mod-transaction">
                 <td><code>Transaction</code> <span class="tag shared">shared</span><br/><code>transaction(*, isolation=None)</code> :21</td>
                 <td>서비스 함수가 트랜잭션을 여는 <code>@transaction()</code> 데코레이터. 기본 DB는 호출할 때 확정하고, 중첩은 같은 커넥션의 SAVEPOINT다. 커밋이 끝난 뒤에만 결과를 반환한다. 실제 경계는 <code>DatabaseManager.transaction</code>이다.</td>
-                <td><code>AuthService</code>, <code>BffSessionService</code>, <code>DashboardService</code>, <code>ProfileService</code>, <code>Idempotency</code></td>
+                <td><code>AuthService</code>, <code>BffSessionService</code>, <code>TaskService</code>, <code>ProfileService</code>, <code>Idempotency</code></td>
                 <td>DB 미준비는 <code>DB_503_NOT_READY</code>. 예외·취소·커밋 실패는 롤백 후 전파하며 재시도하지 않는다. 4xx 업무 거절의 <code>tx.rollback</code>은 INFO, 그 밖은 ERROR. 중첩에서 격리 수준을 바꾸면 <code>ValueError</code>.</td>
               </tr>
               <tr id="mod-user-access-log">
@@ -220,7 +220,7 @@
 
       <section class="spec-section" id="service-error-catalog">
         <h2><span class="sec-num">3</span> <code>ServiceError</code> 카탈로그</h2>
-        <p>공통 오류 <code>G/A/V/D/J/O/R/I</code> 정의는 <a href="../3-api-impl/index.html#error-sets">3-api-impl 전체 API 목록</a>에 있다. 아래는 <code>backend/lib/ServiceError.py:23-98</code>의 등록 코드→기본 HTTP status와 <code>backend/lib/I18n.py</code>의 기본 한국어 문구다. 문구는 <code>Accept-Language</code>에 따라 ko/en으로 선택된다.</p>
+        <p>공통 오류 <code>G/A/V/D/J/O/R/I</code> 정의는 <a href="../3-api-impl/index.html#error-sets">3-api-impl 전체 API 목록</a>에 있다. 아래는 <code>backend/lib/ServiceError.py:23-96</code>의 등록 코드→기본 HTTP status와 <code>backend/lib/I18n.py</code>의 기본 한국어 문구다. 문구는 <code>Accept-Language</code>에 따라 ko/en으로 선택된다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -241,10 +241,8 @@
               <tr><td><code>AUTH_422_INVALID_INPUT</code></td><td>422</td><td>잘못된 입력입니다</td></tr>
               <tr><td><code>AUTH_429_RATE_LIMIT</code></td><td>429</td><td>요청이 너무 많습니다</td></tr>
               <tr><td><code>AUTH_503_RUNTIME_CONFIG</code></td><td>503</td><td>서버 설정이 올바르지 않습니다</td></tr>
-              <tr><td><code>DASH_401_UNAUTHORIZED</code></td><td>401</td><td>인증이 필요합니다</td></tr>
-              <tr><td><code>DASH_404_NOT_FOUND</code></td><td>404</td><td>데이터를 찾을 수 없습니다</td></tr>
-              <tr><td><code>DASH_422_INVALID_INPUT</code></td><td>422</td><td>잘못된 입력입니다</td></tr>
-              <tr><td><code>DASH_500_CREATE_FAILED</code></td><td>500</td><td>데이터 생성에 실패했습니다</td></tr>
+              <tr><td><code>TASK_404_NOT_FOUND</code></td><td>404</td><td>업무를 찾을 수 없습니다</td></tr>
+              <tr><td><code>TASK_422_INVALID_INPUT</code></td><td>422</td><td>잘못된 입력입니다</td></tr>
               <tr><td><code>DB_503_NOT_READY</code></td><td>503</td><td>데이터베이스가 준비되지 않았습니다</td></tr>
               <tr><td><code>HTTP_400</code></td><td>400</td><td>요청이 올바르지 않습니다</td></tr>
               <tr><td><code>HTTP_404_NOT_FOUND</code></td><td>404</td><td>요청한 리소스를 찾을 수 없습니다</td></tr>
@@ -270,7 +268,7 @@
           <strong>V2-030 적용 완료:</strong> <code>backend/dto/</code> 8파일·89클래스·613줄을 제거했고 <code>response_model=</code>은 0건이다(구현 검증·리뷰 PASS, 전체 QA PASS (2026-12-23)). 요청은 <code>lib/JsonPayloadRoute.py</code>의 <code>readJsonObject</code>·<code>checkKeys</code>·typed readers(<code>readText</code>/<code>readNumber</code>/<code>readFlag</code>/<code>readTextList</code>/<code>readOptional</code>)로 검사하고, 서비스는 명시 키 dict를 반환한다. 입력 에코는 0이며 1 MiB 초과는 413, 그 밖의 본문 형식 오류는 도메인 422, 본문 있는 삭제는 415다.
         </div>
         <ul>
-          <li><strong>응답 검사:</strong> <code>ProfileService.checkProfileRow</code>는 정확한 7키·문자열·불리언(<code>userId,userNm,emailTxt,roleCd,emailNotifyYn,smsNotifyYn,pushNotifyYn</code>), <code>DashboardService.checkDashboardItem</code>은 정확한 7키·타입·<code>statCd</code>·유한 <code>amt</code>를 검사한다. 누락·추가 키는 500(쓰기 작업은 롤백)이다.</li>
+          <li><strong>응답 검사:</strong> <code>ProfileService.checkProfileRow</code>는 정확한 7키·문자열·불리언(<code>userId,userNm,emailTxt,roleCd,emailNotifyYn,smsNotifyYn,pushNotifyYn</code>), <code>TaskService.checkTaskItem</code>은 정확한 8키·타입·<code>taskSt</code>·유한 <code>taskAmt</code>를 검사한다. 누락·추가 키는 500(쓰기 작업은 롤백)이다.</li>
           <li><strong>남은 내부 Pydantic:</strong> <code>backend/lib/Auth.py</code>의 <code>Token</code>·<code>TokenData</code>와 FastAPI 내부 OAuth/문서 모델만 남는다. <code>backend/dto/</code>는 없다.</li>
           <li><strong>응답 모델:</strong> 라우트 핸들러는 <code>-&gt; dict</code> 반환 주석이나 <code>response_model=</code>을 쓰지 않고 <code>successResponse(...)</code>/<code>errorResponse(...)</code> 명시 dict를 반환한다. <code>healthz</code>/<code>readyz</code>도 암묵 응답 모델이 없다. 상세: <a href="../1-plan/v2-030.html">V2-030</a> · <a href="./decisions.html#dto-removal">DTO 제거 결정</a>.</li>
         </ul>

@@ -56,12 +56,12 @@ export const statuses = {
   failed: '실패',
 };
 export const sorts = {
-  reg_dt_desc: '최신순',
-  reg_dt_asc: '오래된 순',
-  amt_desc: '높은 금액순',
-  amt_asc: '낮은 금액순',
-  data_nm_asc: '제목 오름차순',
-  data_nm_desc: '제목 내림차순',
+  insert_dt_desc: '최신순',
+  insert_dt_asc: '오래된 순',
+  task_amt_desc: '높은 금액순',
+  task_amt_asc: '낮은 금액순',
+  task_nm_asc: '제목 오름차순',
+  task_nm_desc: '제목 내림차순',
 };
 export const amountFormat = new Intl.NumberFormat('ko-KR', { maximumSignificantDigits: 21 });
 
@@ -80,7 +80,7 @@ const searchTerm = zod
 const filters = zod
   .object({
     q: searchTerm,
-    statCd: zod.enum(Object.keys(statuses) as (keyof typeof statuses)[]).or(zod.literal('')),
+    taskSt: zod.enum(Object.keys(statuses) as (keyof typeof statuses)[]).or(zod.literal('')),
     page: zod.number().optional(),
     sort: zod.enum(Object.keys(sorts) as (keyof typeof sorts)[]),
     size: zod
@@ -93,26 +93,25 @@ const filters = zod
   .transform((values) => ({ ...values, page: 1 }));
 export const checkFilters = filters.safeParse;
 export type Filters = zod.infer<typeof filters>;
-export const defaults: Filters = { q: '', statCd: '', sort: 'reg_dt_desc', size: 20, page: 1 };
+export const defaults: Filters = { q: '', taskSt: '', sort: 'insert_dt_desc', size: 20, page: 1 };
 const pageNumber = zod
   .int()
   .transform((page) => Math.max(1, Math.min(100000, page)))
   .catch(1);
 export function listPath(filters: Filters) {
   const page = pageNumber.parse(filters.page);
-  const { q, statCd, sort, size } = filters;
+  const { q, taskSt, sort, size } = filters;
   if (
-    'status' in filters ||
     typeof sort !== 'string' ||
     !Object.hasOwn(sorts, sort) ||
-    typeof statCd !== 'string' ||
-    (statCd !== '' && !Object.hasOwn(statuses, statCd))
+    typeof taskSt !== 'string' ||
+    (taskSt !== '' && !Object.hasOwn(statuses, taskSt))
   )
     throw new Error('검색 조건을 다시 선택해 주세요.');
   const search = new URLSearchParams({ page: String(page), size: String(size), sort });
   if (q) search.set('q', q);
-  if (statCd) search.set('statCd', statCd);
-  return `dashboard?${search.toString()}`;
+  if (taskSt) search.set('taskSt', taskSt);
+  return `task?${search.toString()}`;
 }
 
 export const checkTitle = zod
@@ -121,16 +120,22 @@ export const checkTitle = zod
   .refine((value) => value.length >= 1 && value.length <= 200).safeParse;
 export const checkAmount = zod.string().trim().min(1).pipe(zod.coerce.number()).safeParse;
 export type Draft = {
-  dataNm: string;
-  dataDesc: string;
-  statCd: keyof typeof statuses;
-  tagJson: string | string[];
-  amt: string;
+  taskNm: string;
+  taskDesc: string;
+  taskSt: keyof typeof statuses;
+  tagJson: string[];
+  taskAmt: string;
 };
-export function taskDraft(item?: Omit<Draft, 'amt'> & { amt: number }): Draft {
-  if (!item) return { dataNm: '', dataDesc: '', statCd: 'ready', amt: '0', tagJson: [] };
-  const { dataNm, dataDesc, statCd, tagJson, amt } = item;
-  return { dataNm, dataDesc, statCd, tagJson, amt: String(amt) };
+export function taskDraft(item?: Omit<Draft, 'taskAmt'> & { taskAmt: number }): Draft {
+  if (!item) return { taskNm: '', taskDesc: '', taskSt: 'ready', taskAmt: '0', tagJson: [] };
+  const { taskNm, taskDesc, taskSt, tagJson, taskAmt } = item;
+  return { taskNm, taskDesc, taskSt, tagJson, taskAmt: String(taskAmt) };
+}
+// The API returns UTC; a task registered after midnight belongs to the device's day.
+export function taskDate(insertDt: string) {
+  const date = new Date(insertDt);
+  const two = (part: number) => String(part).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 }
 export type Preferences = { emailNotifyYn: boolean; smsNotifyYn: boolean; pushNotifyYn: boolean };
 export function preferences({ emailNotifyYn, smsNotifyYn, pushNotifyYn }: Preferences): Preferences {

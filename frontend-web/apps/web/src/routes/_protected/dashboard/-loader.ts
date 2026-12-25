@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/_protected/dashboard/-loader.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: 대시보드 요약과 최근 업무의 병렬 사전 적재 계약
  */
 
@@ -30,7 +30,7 @@ const loadStatsPreload = async (context: ApiRouteContext): Promise<void> => {
  */
 const loadRecentPreload = async (context: ApiRouteContext): Promise<void> => {
   await Api.loadData(context, LIST_TASKS, {
-    query: { size: 5, sort: 'reg_dt_desc' },
+    query: { size: 5, sort: 'insert_dt_desc' },
   });
 };
 

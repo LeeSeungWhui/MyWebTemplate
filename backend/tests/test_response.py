@@ -23,10 +23,9 @@ def testSuccessResponseIncludesNullResultAndRequestId():
     }
 
 
-def testSuccessResponseKeepsExplicitPaginationCount():
+def testSuccessResponseRequiresNamedListField():
     result = {"itemList": [{"id": 1}, {"id": 2}]}
-    assert successResponse(result=result, count=42)["count"] == 42
-    assert "count" not in successResponse(result=result)
+    assert successResponse(result=result)["result"] == result
     with pytest.raises(TypeError, match="named result"):
         successResponse(result=result["itemList"])
 

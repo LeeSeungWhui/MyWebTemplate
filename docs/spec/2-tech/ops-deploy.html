@@ -108,7 +108,7 @@
       <section class="spec-section" id="rollout-027">
         <h2><span class="sec-num">4</span> V2-027 롤아웃 드레인 제약 (오케스트레이션 리허설 조건)</h2>
         <div class="callout warn">
-          <strong>아래는 별도 승인된 격리 전체 QA/운영 전환의 리허설 조건이지 자동 운영 지시가 아니다.</strong> V2-027 컬럼 컷오버(<code>{dataId} → {dataNo}</code>, <code>statCd/amt/tagJson</code>)은 구버전·신버전 소비자가 공존하면 데이터 손실·409 오작동 위험이 있다. 혼합 배포는 금지한다.
+          <strong>아래는 별도 승인된 격리 전체 QA/운영 전환의 리허설 조건이지 자동 운영 지시가 아니다.</strong> 업무 이름 컷오버(V2-027, V2-032 U8의 <code>/api/v1/task/{taskId}</code>)는 구버전·신버전 소비자가 공존하면 데이터 손실·409 오작동 위험이 있다. 혼합 배포는 금지한다. U8 배포 때는 백엔드·Web·App을 함께 바꾸고 INI의 <code>[API_POLICY.dashboard.list]</code>를 <code>[API_POLICY.task.list]</code>로 고친다. 고치지 않으면 목록 상한이 200건에서 공용 기본값 100건으로 조용히 줄어든다. <code>./setup.sh</code>로 만든 로컬 사본은 설정 파일이 보호되므로 고치지 말고 새 사본을 만든다. 이전 App 빌드는 새 API에서 동작하지 않는다.
         </div>
         <ol class="flow-steps">
           <li><strong>쓰기 차단:</strong> 새 쓰기와 진행 중 쓰기(retry 포함)를 멈춘다. 이전 후보의 오래된 탭·설치된 App·SSR 캐시·예약 제출이 모두 퇴역할 때까지 기다린다.</li>

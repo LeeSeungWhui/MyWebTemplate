@@ -19,46 +19,37 @@ function success(payload: unknown) {
     !isObject(payload.result)
   )
     throw new Failure(badResponse);
-  return { result: payload.result, count: payload.count };
+  return { result: payload.result };
 }
 
 function positiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
-function knownStatus(statCd: unknown): statCd is keyof typeof statuses {
-  return typeof statCd === 'string' && Object.hasOwn(statuses, statCd);
+function knownStatus(taskSt: unknown): taskSt is keyof typeof statuses {
+  return typeof taskSt === 'string' && Object.hasOwn(statuses, taskSt);
 }
 
 function task(value: unknown) {
   if (!isObject(value)) throw new Failure(badResponse);
-  const { dataNo, dataNm, dataDesc, statCd, amt, tagJson, regDt } = value;
+  const { taskId, taskNm, taskDesc, taskSt, taskAmt, tagJson, insertDt, updateDt } = value;
   if (
-    'id' in value ||
-    'title' in value ||
-    'description' in value ||
-    'status' in value ||
-    'amount' in value ||
-    'tags' in value ||
-    'createdAt' in value ||
-    !positiveInteger(dataNo) ||
-    typeof dataNm !== 'string' ||
-    typeof dataDesc !== 'string' ||
-    !knownStatus(statCd) ||
-    typeof amt !== 'number' ||
-    !Number.isFinite(amt) ||
-    !(typeof tagJson === 'string' || Array.isArray(tagJson)) ||
-    !(regDt === null || typeof regDt === 'string')
+    !positiveInteger(taskId) ||
+    typeof taskNm !== 'string' ||
+    typeof taskDesc !== 'string' ||
+    !knownStatus(taskSt) ||
+    typeof taskAmt !== 'number' ||
+    !Number.isFinite(taskAmt) ||
+    !Array.isArray(tagJson) ||
+    typeof insertDt !== 'string' ||
+    typeof updateDt !== 'string'
   )
     throw new Failure(badResponse);
-  const labels =
-    typeof tagJson === 'string'
-      ? tagJson
-      : Array.from(tagJson, (tag: unknown) => {
-          if (typeof tag !== 'string') throw new Failure(badResponse);
-          return tag;
-        });
-  return { dataNo, dataNm, dataDesc, statCd, amt, tagJson: labels, regDt };
+  const labels = Array.from(tagJson, (tag: unknown) => {
+    if (typeof tag !== 'string') throw new Failure(badResponse);
+    return tag;
+  });
+  return { taskId, taskNm, taskDesc, taskSt, taskAmt, tagJson: labels, insertDt, updateDt };
 }
 
 function profile(value: Record<string, unknown>) {
@@ -249,45 +240,43 @@ export class Session {
   }
   async overview(signal: AbortSignal) {
     const [{ result }, recent] = await Promise.all([
-      this.authorized('GET', 'dashboard/stats', 200, { signal }),
+      this.authorized('GET', 'task/stats', 200, { signal }),
       this.list({ ...defaults, size: 5 }, signal),
     ]);
-    const { totalCount, totalAmount, statusSummaryList } = result;
+    const { totalCount, totalTaskAmt, taskStSummaryList } = result;
     if (
       typeof totalCount !== 'number' ||
       !Number.isSafeInteger(totalCount) ||
-      typeof totalAmount !== 'number' ||
-      !Number.isFinite(totalAmount) ||
-      !Array.isArray(statusSummaryList)
+      typeof totalTaskAmt !== 'number' ||
+      !Number.isFinite(totalTaskAmt) ||
+      !Array.isArray(taskStSummaryList)
     )
       throw new Failure(badResponse);
-    const summary = Array.from(statusSummaryList, (row: unknown) => {
+    const summary = Array.from(taskStSummaryList, (row: unknown) => {
       if (!isObject(row)) throw new Failure(badResponse);
-      const { statCd, count, amountSum } = row;
+      const { taskSt, taskCnt, taskAmtSum } = row;
       if (
-        'status' in row ||
-        !knownStatus(statCd) ||
-        typeof count !== 'number' ||
-        !Number.isSafeInteger(count) ||
-        typeof amountSum !== 'number' ||
-        !Number.isFinite(amountSum)
+        !knownStatus(taskSt) ||
+        typeof taskCnt !== 'number' ||
+        !Number.isSafeInteger(taskCnt) ||
+        typeof taskAmtSum !== 'number' ||
+        !Number.isFinite(taskAmtSum)
       )
         throw new Failure(badResponse);
-      return { statCd, count, amountSum };
+      return { taskSt, taskCnt, taskAmtSum };
     });
     return {
-      stats: { totalCount, totalAmount, statusSummaryList: summary },
-      recent: recent.dataTemplateList,
+      stats: { totalCount, totalTaskAmt, taskStSummaryList: summary },
+      recent: recent.taskList,
     };
   }
   async list(filters: Filters, signal: AbortSignal) {
-    const { page, size, sort, q, statCd } = filters;
-    const { result, count } = await this.authorized('GET', listPath(filters), 200, { signal });
-    const { dataTemplateList, listMetaObj: meta } = result;
+    const { page, size, sort, q, taskSt } = filters;
+    const { result } = await this.authorized('GET', listPath(filters), 200, { signal });
+    const { taskList, listMetaObj: meta } = result;
     if (
-      !Number.isSafeInteger(count) ||
-      !Array.isArray(dataTemplateList) ||
-      dataTemplateList.length > size ||
+      !Array.isArray(taskList) ||
+      taskList.length > size ||
       !isObject(meta) ||
       !Number.isSafeInteger(meta.page) ||
       !Number.isSafeInteger(meta.size) ||
@@ -296,8 +285,7 @@ export class Session {
       size <= 0 ||
       meta.sort !== sort ||
       meta.q !== q ||
-      'status' in meta ||
-      meta.statCd !== statCd ||
+      meta.taskSt !== taskSt ||
       typeof meta.totalCount !== 'number' ||
       !Number.isSafeInteger(meta.totalCount) ||
       meta.totalCount < 0
@@ -305,48 +293,48 @@ export class Session {
       throw new Failure(badResponse);
     const { totalCount } = meta;
     return {
-      dataTemplateList: Array.from(dataTemplateList, task),
-      listMetaObj: { page, size, sort, q, statCd, totalCount },
+      taskList: Array.from(taskList, task),
+      listMetaObj: { page, size, sort, q, taskSt, totalCount },
       last: Math.max(1, Math.ceil(totalCount / size)),
     };
   }
-  async detail(dataNo: number, signal: AbortSignal) {
-    if (!positiveInteger(dataNo)) throw new Failure(badResponse);
-    const { result } = await this.authorized('GET', `dashboard/${dataNo}`, 200, { signal });
+  async detail(taskId: number, signal: AbortSignal) {
+    if (!positiveInteger(taskId)) throw new Failure(badResponse);
+    const { result } = await this.authorized('GET', `task/${taskId}`, 200, { signal });
     const item = task(result);
-    if (item.dataNo !== dataNo) throw new Failure(badResponse);
+    if (item.taskId !== taskId) throw new Failure(badResponse);
     return item;
   }
   async save(
     fields: {
-      dataNm: string;
-      dataDesc?: string | null;
-      statCd: string;
-      amt?: number | null;
-      tagJson?: string | string[] | null;
+      taskNm: string;
+      taskDesc?: string | null;
+      taskSt: string;
+      taskAmt?: number | null;
+      tagJson?: string[] | null;
     },
-    target: { dataNo: number } | { key: string },
+    target: { taskId: number } | { key: string },
   ) {
-    const { dataNm, dataDesc, statCd, amt, tagJson } = fields;
-    const body = { dataNm, dataDesc, statCd, amt, tagJson };
+    const { taskNm, taskDesc, taskSt, taskAmt, tagJson } = fields;
+    const body = { taskNm, taskDesc, taskSt, taskAmt, tagJson };
     if (Object.keys(fields).some((key) => !Object.hasOwn(body, key)) || Object.keys(target).length !== 1)
       throw new Failure(badResponse);
-    if ('dataNo' in target) {
-      const { dataNo } = target;
-      if (!positiveInteger(dataNo)) throw new Failure(badResponse);
-      const { result } = await this.authorized('POST', `dashboard/${dataNo}/update`, 200, { body });
+    if ('taskId' in target) {
+      const { taskId } = target;
+      if (!positiveInteger(taskId)) throw new Failure(badResponse);
+      const { result } = await this.authorized('POST', `task/${taskId}/update`, 200, { body });
       const item = task(result);
-      if (item.dataNo !== dataNo) throw new Failure(badResponse);
+      if (item.taskId !== taskId) throw new Failure(badResponse);
       return item;
     }
     if (typeof target.key !== 'string' || !target.key.trim()) throw new Failure(badResponse);
-    const { result } = await this.authorized('POST', 'dashboard', 201, { body, key: target.key });
+    const { result } = await this.authorized('POST', 'task', 201, { body, key: target.key });
     return task(result);
   }
-  async remove(dataNo: number) {
-    if (!positiveInteger(dataNo)) throw new Failure(badResponse);
-    const { result } = await this.authorized('POST', `dashboard/${dataNo}/delete`, 200);
-    if ('id' in result || result.dataNo !== dataNo) throw new Failure(badResponse);
+  async remove(taskId: number) {
+    if (!positiveInteger(taskId)) throw new Failure(badResponse);
+    const { result } = await this.authorized('POST', `task/${taskId}/delete`, 200);
+    if (result.taskId !== taskId) throw new Failure(badResponse);
   }
   async profile(signal: AbortSignal) {
     const { result } = await this.authorized('GET', 'profile/me', 200, { signal });

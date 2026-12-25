@@ -1,7 +1,7 @@
 /**
  * 파일명: src/server/originPolicy.server.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: BFF 공개 Origin·업스트림·세션 동작 허용 정책
  */
 
@@ -13,14 +13,14 @@ import { resolvePublicOrigin } from '../lib/api/resolvePublicOrigin.ts';
 const isProduction = process.env.APP_ENV === 'prod';
 const PUBLIC_ORIGIN = resolvePublicOrigin(process.env.PUBLIC_ORIGIN, isProduction);
 const BFF_PREFIX = '/api/bff';
-const TASKS_PATH = '/api/v1/dashboard';
+const TASKS_PATH = '/api/v1/task';
 const PROFILE_PATH = '/api/v1/profile/me';
 const PASSWORD_CHANGE_PATH = '/api/v1/auth/password-change';
 
-/** 대시보드 목록 허용 쿼리 키 */
-interface DashboardQueryKeyMap {
+/** 업무 목록 허용 쿼리 키 */
+interface TaskQueryKeyMap {
   /** 허용 쿼리 키 */
-  [dashboardQueryKey: string]: true | undefined;
+  [taskQueryKey: string]: true | undefined;
 }
 
 /** 공개 경로 표시 */
@@ -41,11 +41,11 @@ interface ProtectedMethodMap {
   [protectedPath: string]: string | undefined;
 }
 
-const DASHBOARD_QUERY_KEY_MAP: DashboardQueryKeyMap = {
+const TASK_QUERY_KEY_MAP: TaskQueryKeyMap = {
   page: true,
   size: true,
   q: true,
-  statCd: true,
+  taskSt: true,
   sort: true,
 };
 const PUBLIC_PATH_MAP: PublicPathMap = {
@@ -217,7 +217,7 @@ const resolveBffTarget = (url: string, method: string): BffTarget => {
       const queryKeyName = pair.slice(0, delimiter);
       if (
         delimiter < 0 ||
-        DASHBOARD_QUERY_KEY_MAP[queryKeyName] !== true ||
+        TASK_QUERY_KEY_MAP[queryKeyName] !== true ||
         visitedQueryKeyList.includes(queryKeyName) ||
         /[?\\]|%(?![\da-f]{2})/i.test(pair.slice(delimiter + 1))
       ) {

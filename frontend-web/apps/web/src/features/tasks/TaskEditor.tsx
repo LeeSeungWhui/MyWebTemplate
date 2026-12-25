@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/tasks/TaskEditor.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-23
+ * 갱신일: 2026-12-25
  * 설명: 업무 생성·수정 폼과 모달 내 저장 상태
  */
 
@@ -30,9 +30,9 @@ interface TaskEditorProps {
   /** 대화상자 닫기 요청 */
   onClose: () => void;
   /** 접근할 수 없는 대상이 삭제된 경우 목록 갱신 */
-  onMissing?: (dataNo: number, message: string) => void;
+  onMissing?: (taskId: number, message: string) => void;
   /** 저장 성공 뒤 상위 목록 동기화 */
-  onSaved: (dataNo: number, isNew: boolean) => void;
+  onSaved: (taskId: number, isNew: boolean) => void;
 }
 
 /** 동일 입력 재시도에 재사용할 멱등성 시도 값 */
@@ -73,18 +73,18 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
   const taskForm = useAppForm({
     formId: TASK_EDITOR_FORM_ID,
     defaultValues: {
-      dataNm: initial?.dataNm ?? '',
-      dataDesc: initial?.dataDesc ?? '',
-      statCd: String(initial?.statCd ?? 'ready'),
-      amt: initial ? String(initial.amt) : '',
+      taskNm: initial?.taskNm ?? '',
+      taskDesc: initial?.taskDesc ?? '',
+      taskSt: String(initial?.taskSt ?? 'ready'),
+      taskAmt: initial ? String(initial.taskAmt) : '',
     },
     validators: { onSubmit: taskValidation },
     onSubmitInvalid: ({ formApi }) => {
-      const titleIssue = getFieldError(formApi, 'dataNm');
+      const titleIssue = getFieldError(formApi, 'taskNm');
       if (!validate(titleIssue === undefined, titleIssue, titleRef)) return;
-      const statusIssue = getFieldError(formApi, 'statCd');
+      const statusIssue = getFieldError(formApi, 'taskSt');
       if (!validate(statusIssue === undefined, statusIssue, statusRef)) return;
-      const amountIssue = getFieldError(formApi, 'amt');
+      const amountIssue = getFieldError(formApi, 'taskAmt');
       if (!validate(amountIssue === undefined, amountIssue, amountRef)) return;
       focusInvalidField(TASK_EDITOR_FORM_ID);
     },
@@ -93,12 +93,12 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
       setSaveErrorMessage('');
       const taskBody = taskValidation.parse(value);
       try {
-        const dataNo = await persistTask(taskBody);
-        onSaved(dataNo, !initial);
+        const taskId = await persistTask(taskBody);
+        onSaved(taskId, !initial);
       } catch (saveError) {
         const saveIssue = extractApiError(saveError);
-        if (initial && onMissing && saveIssue.code === 'DASH_404_NOT_FOUND') {
-          onMissing(initial.dataNo, saveIssue.message);
+        if (initial && onMissing && saveIssue.code === 'TASK_404_NOT_FOUND') {
+          onMissing(initial.taskId, saveIssue.message);
           return;
         }
         if (!saveIssue.isTransportError && !saveIssue.isCanceled) setSaveErrorMessage(saveIssue.message);
@@ -127,12 +127,12 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
    */
   const persistTask = async (body: TaskInput): Promise<number> => {
     if (initial) {
-      const savedTask = await updateTaskMutation.mutateAsync({ body, path: { dataNo: initial.dataNo } });
-      const detailKey = queryKey(GET_TASK, { path: { dataNo: initial.dataNo } });
+      const savedTask = await updateTaskMutation.mutateAsync({ body, path: { taskId: initial.taskId } });
+      const detailKey = queryKey(GET_TASK, { path: { taskId: initial.taskId } });
       // 저장 전에 시작한 상세 조회가 늦게 도착해 저장값을 덮지 않도록 먼저 취소한다.
       await queryClient.cancelQueries({ queryKey: detailKey, exact: true });
       queryClient.setQueryData<typeof savedTask>(detailKey, (cached) => cached && savedTask);
-      return initial.dataNo;
+      return initial.taskId;
     }
     const serializedBody = JSON.stringify(body);
     const previousAttempt = idempotencyAttemptRef.current;
@@ -162,19 +162,19 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
           className="flex max-h-[max(11rem,calc(90dvh-7.5rem))] min-w-0 flex-col gap-3"
         >
           <div className="-mx-1.5 grid min-h-0 gap-3 overflow-y-auto px-1.5 py-1.5">
-            <taskForm.AppField name="dataNm">
+            <taskForm.AppField name="taskNm">
               {(field) => <field.Input id="task-title" ref={titleRef} label="제목" maxLength={200} />}
             </taskForm.AppField>
-            <taskForm.AppField name="dataDesc">
+            <taskForm.AppField name="taskDesc">
               {(field) => <field.Textarea id="task-description" label="설명" rows={2} compact />}
             </taskForm.AppField>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] items-start gap-3">
-              <taskForm.AppField name="statCd">
+              <taskForm.AppField name="taskSt">
                 {(field) => (
                   <field.Select id="task-status" ref={statusRef} label="업무 상태" options={taskStatusOptionList} />
                 )}
               </taskForm.AppField>
-              <taskForm.AppField name="amt">
+              <taskForm.AppField name="taskAmt">
                 {(field) => <field.NumberInput id="task-amount" ref={amountRef} label="금액" step="any" />}
               </taskForm.AppField>
             </div>

@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/_protected/dashboard/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: 보호 대시보드의 업무 지표와 최근 목록
  */
 
@@ -30,15 +30,12 @@ const DashboardView = (): JSX.Element => {
   /* 2. 서버 데이터 ================================================================================================================ */
   const statsQuery = Api.useGet(GET_STATS);
   const recentQuery = Api.useGet(LIST_TASKS, {
-    query: { size: 5, sort: 'reg_dt_desc' },
+    query: { size: 5, sort: 'insert_dt_desc' },
   });
   const statsResult = statsQuery.data?.result;
   const recentResult = recentQuery.data?.result;
-  const statusSummaryList = statsResult?.statusSummaryList ?? [];
-  const recentTaskList = (recentResult?.dataTemplateList ?? []).toSorted((leftTask, rightTask) => {
-    const dateOrder = (rightTask.regDt ?? '').localeCompare(leftTask.regDt ?? '');
-    return dateOrder || rightTask.dataNo - leftTask.dataNo;
-  });
+  const taskStSummaryList = statsResult?.taskStSummaryList ?? [];
+  const recentTaskList = recentResult?.taskList ?? [];
   const isDashboardPending = statsQuery.isPending || recentQuery.isPending;
   const isDashboardFailed = statsQuery.isError || recentQuery.isError;
   const isRefreshing = statsQuery.isFetching || recentQuery.isFetching;
@@ -109,15 +106,17 @@ const DashboardView = (): JSX.Element => {
           </div>
           <div>
             <dt>진행 중</dt>
-            <dd className="text-accent">{statusSummaryList.find(({ statCd }) => statCd === 'running')?.count ?? 0}</dd>
+            <dd className="text-accent">
+              {taskStSummaryList.find(({ taskSt }) => taskSt === 'running')?.taskCnt ?? 0}
+            </dd>
           </div>
           <div>
             <dt>완료</dt>
-            <dd>{statusSummaryList.find(({ statCd }) => statCd === 'done')?.count ?? 0}</dd>
+            <dd>{taskStSummaryList.find(({ taskSt }) => taskSt === 'done')?.taskCnt ?? 0}</dd>
           </div>
           <div>
             <dt>합계 금액</dt>
-            <dd>{taskAmountFormat.format(statsResult.totalAmount)}</dd>
+            <dd>{taskAmountFormat.format(statsResult.totalTaskAmt)}</dd>
           </div>
         </dl>
       ) : null}
@@ -140,18 +139,18 @@ const DashboardView = (): JSX.Element => {
             <ul className={`divide-y divide-line ${surfaceClassName}`}>
               {recentTaskList.map((recentTaskItem) => (
                 <li
-                  key={recentTaskItem.dataNo}
+                  key={recentTaskItem.taskId}
                   className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3 tablet:grid-cols-[minmax(0,1fr)_6rem_minmax(7rem,25%)] tablet:gap-x-5 desktop:px-6"
                 >
-                  <span className="min-w-0 font-medium wrap-anywhere break-keep">{recentTaskItem.dataNm}</span>
+                  <span className="min-w-0 font-medium wrap-anywhere break-keep">{recentTaskItem.taskNm}</span>
                   <span>
-                    <Badge tone={taskStatusToneMap[recentTaskItem.statCd]}>
-                      {taskStatusLabelMap[recentTaskItem.statCd]}
+                    <Badge tone={taskStatusToneMap[recentTaskItem.taskSt]}>
+                      {taskStatusLabelMap[recentTaskItem.taskSt]}
                     </Badge>
                   </span>
                   <span className="col-span-2 min-w-0 text-sm text-muted tabular-nums wrap-anywhere tablet:col-span-1 tablet:text-right tablet:text-content">
                     <span className="sr-only">금액: </span>
-                    {taskAmountFormat.format(recentTaskItem.amt)}
+                    {taskAmountFormat.format(recentTaskItem.taskAmt)}
                   </span>
                 </li>
               ))}

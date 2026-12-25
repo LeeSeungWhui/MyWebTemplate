@@ -12,7 +12,7 @@ vcs_adapter: git
 db_naming_sql_dialect: postgresql
 column_identity_mode: diagnostic
 column_identity_scope: scripts/cli/column_identity/scope.json
-column_identity_sha256: a0fd29f9f40eaf6999b33a409d3014ef80a04b9fd92156ce111349d5b18bea95
+column_identity_sha256: 0ce91a95651287ab001e799792003fcaf942d8c47212959363cfe6059309bd5f
 source_roots:
   - frontend-web
   - backend
@@ -128,15 +128,15 @@ approval_required_for:
 
 [기획·로드맵](spec/1-plan/roadmap-ops.html)과 [V2-029](spec/1-plan/v2-029.html)·[V2-030](spec/1-plan/v2-030.html)·[V2-031](spec/1-plan/v2-031.html) 계약을 우선한다. 이 절은 실행 시점별 전환 계획이다. 지금 활성인 프리셋·경고 차단·수동 검사·명령 또는 공개 키를 바꾸지 않는다.
 
-- 025는 [컬럼 정체성 검사](spec/2-tech/dev-guide.html#core-rules)대로 별도 승인한 공용 선택 모드와 호스팅 CI에 동일 버전을 적용한다. 물리 열을 lower camelCase로만 표기한다(`AMT → amt`, `DATA_NM → dataNm`). 의미상 개명·일괄 누락은 실패, 분석 불능은 차단한다. 봉투·실제 집계·표시 라벨은 원본 값과 구분한다. 진단 누락·검사 생략·억제는 허용하지 않는다.
+- 025는 [컬럼 정체성 검사](spec/2-tech/dev-guide.html#core-rules)대로 별도 승인한 공용 선택 모드와 호스팅 CI에 동일 버전을 적용한다. 물리 열을 lower camelCase로만 표기한다(`TASK_AMT → taskAmt`, `TASK_NM → taskNm`). 의미상 개명·일괄 누락은 실패, 분석 불능은 차단한다. 봉투·실제 집계·표시 라벨은 원본 값과 구분한다. 진단 누락·검사 생략·억제는 허용하지 않는다.
 - 025~026은 검사기 시험과 실제 제품 결과를 분리한다. 기존 검사는 계속 필수다. 026은 전체 업무를 독립적으로 조사하되 대시보드 외의 제품을 바꾸거나 전부 일괄 강제하지 않는다. 027 후보부터 대시보드 여섯 작업의 실제 동일 키 검사를 로컬·호스팅 양쪽에서 필수로 차단한다.
 - 027은 [대시보드 전환](spec/1-plan/roadmap-ops.html)의 공개 계약과 직접 App 소비자 변경을 별도 승인한 뒤에만 수행한다. (당시 샘플 통계의 `status` 키를 분리 보존하는 조건은 V2-032 U2의 샘플 API 삭제로 종료됐다.) 이전 클라이언트·원장·복구 조건을 확인하기 전 혼합 배포하지 않는다.
 - 028~029는 Web의 입력 선택과 오류 표시 연결만 정리한다. 세 가지 Api 호출, 비공개 등록, 입력 전용 Zod, 필드별 문구·순서·ref, Alert 종료 후 포커스와 주석은 유지한다. 030은 [V2-030 계약](spec/1-plan/v2-030.html)대로 `backend/dto/`와 `response_model`을 제거하고 공용 입력 경계로 바꾼다. 컬럼 검사기 2.0.0과 제품 전환은 한 번에 반영하며 공개 키·경로·상태와 Web·App 코드는 바꾸지 않는다. 031은 030 직후의 별도 Web·Backend 사본에서만 새 업무를 직접 작성한다. 공용·제품 채택에는 별도 결정이 필요하다.
 
 <a id="v2-032-target"></a>
-### V2-032 백엔드 전면 정상화 목표 계약 (U7 계정 축 반영, U8 이후 미착수)
+### V2-032 백엔드 전면 정상화 목표 계약 (U8 업무 축 반영, U9 이후 미착수)
 
-[V2-032 계약](spec/1-plan/v2-032.html)은 2026-12-24 감사에 따른 향후 전환 목표다. 현행 `T_DATA`·`dataNo` 공개 계약과 활성 프리셋은 그대로 유지한다. U1은 컬럼 검사기 2.1.0과 그 `column_identity_sha256`, 호스트 FastAPI 경로 깊이 검출 제거를 반영했고, U2는 소비자 없는 Sample·Transaction 공개 API·데모 테이블 5개 제거와 `0004_drop_demo_tables`를 반영했다. U3은 단일 `ServiceError` 레지스트리·ko/en 카탈로그·응답 빌더(D5), `lib/OriginPolicy.py`(D6), 레이트리밋 reserve/refund, 인증 버전 조회 실패 503, Hop `verifyRequestHop`/`consumeHopNonce` 분리를 반영했다(G-RULE/G-COL/G-MAN/G-LINT/G-CLI/G-WEB/G-APP/G-SPEC pass, G-BE0 918 passed·90 skipped, 격리 PG17 1,008 passed·0 skipped, Web 350·Showcase 105·App 35 tests). U4는 서비스 `@transaction()` 단일화(D3)와 커밋 전 출력 검사·멱등 재생 `accept()`(D4)를 반영했다(G-BE0 896 passed·91 skipped, 격리 PG17 987 passed·0 skipped). U5는 SQLite 지원·다중 DB 등록부·`ty-baseline.json`을 제거하고(D7), 생성·수정 `RETURNING` 전체 행과 `column_identity` authority를 다시 고정했으며(D4), `lib`를 역할별로 나누고 세션 모듈을 `service/BffSessionService.py`·`internal/BffSessionServer.py`로 옮겼다(G-BE0 855 passed·91 skipped, 격리 PG17 946 passed·0 skipped, `ty` 진단 0). U6은 `0005_runtime_ledgers`로 `T_TOKEN_REVOCATION`·`T_PASSWORD_RESET_TOKEN`·`T_REQUEST_IDEMPOTENCY`·`T_USER_LOG`의 이름과 시각 타입을 정리하고 `T_PASSWORD_RESET_TOKEN` FK를 삭제했으며, 본문과 검색어의 NUL 문자를 422로 거절한다(G-BE0 863 passed·93 skipped, 격리 PG17 956 passed·0 skipped). U7은 `0006_user_axis`로 `T_USER`의 기본키를 `USER_ID`로 바꾸고 이름·BOOLEAN·시각 컬럼을 정리했으며, 가입(`userNm`, `emailTxt`)과 프로필(7키) 공개 이름을 Web·App과 함께 전환했다(G-BE0 866 passed·95 skipped, 격리 PG17 961 passed·0 skipped). U8~U10 구현 전까지 이 절은 실행 규칙이 아니며, 실제 전환은 [V2-032 단계 로드맵](spec/1-plan/v2-032.html#roadmap)의 각 유닛 승인과 함께 해당 절·프로필·검사기를 같은 변경에서 갱신한다. `TASK` 소유 축(D1), 40→18 공개 작업(D2), 서비스 `@transaction()` 커밋-전 검증(D3–D4), 단일 `ServiceError`(D5), `lib/OriginPolicy.py`(D6), SQLite 제거(D7), 전방 마이그레이션 `0004`–`0007`(D8), `INSERT_DT`/`UPDATE_DT` 정책(D9), `JsonPayloadRoute.py` 이름 유지(D10), 인증 프로토콜 경계(D11), 경로 깊이 검사기 제거(D12), `test`+camelCase(D13)가 목표 결정이다.
+[V2-032 계약](spec/1-plan/v2-032.html)은 2026-12-24 감사에 따른 향후 전환 목표다. 활성 프리셋은 그대로 유지한다. U1은 컬럼 검사기 2.1.0과 그 `column_identity_sha256`, 호스트 FastAPI 경로 깊이 검출 제거를 반영했고, U2는 소비자 없는 Sample·Transaction 공개 API·데모 테이블 5개 제거와 `0004_drop_demo_tables`를 반영했다. U3은 단일 `ServiceError` 레지스트리·ko/en 카탈로그·응답 빌더(D5), `lib/OriginPolicy.py`(D6), 레이트리밋 reserve/refund, 인증 버전 조회 실패 503, Hop `verifyRequestHop`/`consumeHopNonce` 분리를 반영했다(G-RULE/G-COL/G-MAN/G-LINT/G-CLI/G-WEB/G-APP/G-SPEC pass, G-BE0 918 passed·90 skipped, 격리 PG17 1,008 passed·0 skipped, Web 350·Showcase 105·App 35 tests). U4는 서비스 `@transaction()` 단일화(D3)와 커밋 전 출력 검사·멱등 재생 `accept()`(D4)를 반영했다(G-BE0 896 passed·91 skipped, 격리 PG17 987 passed·0 skipped). U5는 SQLite 지원·다중 DB 등록부·`ty-baseline.json`을 제거하고(D7), 생성·수정 `RETURNING` 전체 행과 `column_identity` authority를 다시 고정했으며(D4), `lib`를 역할별로 나누고 세션 모듈을 `service/BffSessionService.py`·`internal/BffSessionServer.py`로 옮겼다(G-BE0 855 passed·91 skipped, 격리 PG17 946 passed·0 skipped, `ty` 진단 0). U6은 `0005_runtime_ledgers`로 `T_TOKEN_REVOCATION`·`T_PASSWORD_RESET_TOKEN`·`T_REQUEST_IDEMPOTENCY`·`T_USER_LOG`의 이름과 시각 타입을 정리하고 `T_PASSWORD_RESET_TOKEN` FK를 삭제했으며, 본문과 검색어의 NUL 문자를 422로 거절한다(G-BE0 863 passed·93 skipped, 격리 PG17 956 passed·0 skipped). U7은 `0006_user_axis`로 `T_USER`의 기본키를 `USER_ID`로 바꾸고 이름·BOOLEAN·시각 컬럼을 정리했으며, 가입(`userNm`, `emailTxt`)과 프로필(7키) 공개 이름을 Web·App과 함께 전환했다(G-BE0 866 passed·95 skipped, 격리 PG17 961 passed·0 skipped). U8은 `0007_task_axis`로 `T_DATA`를 `T_TASK`로 옮기고 `/api/v1/task`와 업무 8키 공개 이름을 Web·App·컬럼 검사기와 함께 전환했다(G-BE0 872 passed·99 skipped, 격리 PG17 971 passed·0 skipped). U9~U10 구현 전까지 이 절은 실행 규칙이 아니며, 실제 전환은 [V2-032 단계 로드맵](spec/1-plan/v2-032.html#roadmap)의 각 유닛 승인과 함께 해당 절·프로필·검사기를 같은 변경에서 갱신한다. `TASK` 소유 축(D1), 40→18 공개 작업(D2), 서비스 `@transaction()` 커밋-전 검증(D3–D4), 단일 `ServiceError`(D5), `lib/OriginPolicy.py`(D6), SQLite 제거(D7), 전방 마이그레이션 `0004`–`0007`(D8), `INSERT_DT`/`UPDATE_DT` 정책(D9), `JsonPayloadRoute.py` 이름 유지(D10), 인증 프로토콜 경계(D11), 경로 깊이 검사기 제거(D12), `test`+camelCase(D13)가 목표 결정이다.
 
 <a id="retirement"></a>
 ### V2-024 · 기존 계약을 유지한 생성기 폐기 (2026-12-16)
@@ -146,7 +146,7 @@ approval_required_for:
 - **현행:** Web은 수기 작업 모드다. TypeScript 6은 ESLint 실행기와 별도 App 도구에만 남는다. 공통 CI 검사는 `python3 -B scripts/cli/check_manual_api.py .`이며, 제품의 HTTP 계약은 서버와 실제 소비자 시험으로 대조한다.
 - **제품 구현 전 별도 승인:** 호스트의 공용 preset·검사기·회귀 시험에 선택 기능만 먼저 추가한다. `RC-01`은 수기 모드의 작업 전용 모듈에서만 이름 있는 불변 작업 상수 export를 허용한다. 일반 모듈·혼합 export·기본 export·가변 객체는 허용하지 않는다. 미지정 프로젝트의 기존 판정은 그대로이며 잘못된 모드·혼합 설정은 거절한다. [호스트 변경 전후 동결·차이와 독립 검토](spec/1-plan/qa-prove.html)가 제품 구현 선행 조건이다.
 - **024 전환:** frontmatter에 `tanstack_start_api_mode: manual`, `tanstack_start_generated_api_roots: []`, `tanstack_start_codegen_manifests: []`를 명시한다. 기존 세 preset과 스캔 범위를 유지한다. 우회·예외 등록은 금지한다.
-- 작업 파일은 `const LIST_TASKS = Object.freeze({ method: 'GET', path: '/api/v1/dashboard' });` 선언과 파일 끝 `export { LIST_TASKS };`를 분리한다. 파사드와 호출부가 직접 명명 import한다. `TS-03`은 비공개 `const OPERATION_POLICIES = [{ operation: LIST_TASKS, input: parseInput, accept: acceptTasks }] as const;`에 등록한 객체와 호출 메서드의 일치를 요구한다. loader와 `useGet`은 GET, `usePost`는 POST만 받는다. 조회 옵션 `enabled/select`와 RC-20 쓰기 옵션 `silentError/showLoading/invalidateKeys/successMessage`를 유지한다. `TS-04` 폼 규칙은 그대로다.
+- 작업 파일은 `const LIST_TASKS = Object.freeze({ method: 'GET', path: '/api/v1/task' });` 선언과 파일 끝 `export { LIST_TASKS };`를 분리한다. 파사드와 호출부가 직접 명명 import한다. `TS-03`은 비공개 `const OPERATION_POLICIES = [{ operation: LIST_TASKS, input: parseInput, accept: acceptTasks }] as const;`에 등록한 객체와 호출 메서드의 일치를 요구한다. loader와 `useGet`은 GET, `usePost`는 POST만 받는다. 조회 옵션 `enabled/select`와 RC-20 쓰기 옵션 `silentError/showLoading/invalidateKeys/successMessage`를 유지한다. `TS-04` 폼 규칙은 그대로다.
 - `TS-10`은 생성 비교 대신 등록 작업·실제 서버 HTTP 계약·소비자 시험·CI 연결과 폐기물 차단을 확인한다. 네이티브 개발 문서와 운영 차단, 상태·키·주소를 유지한다. Web 16쌍·App 15쌍과 Showcase 업무 통신 0을 구분한다. GitHub 호스팅 러너에서도 **저장소 자체의 공통 차단 검사**와 실제 계약 시험을 필수 실행한다. 호스트 HWI 도구의 유무에 의존하지 않는다. `frontend-app/**` 단독 변경도 App 필수 작업(동결 설치·lint·tsc·시험)을 기동한다.
 - [키·복원 계약](spec/5-screen-impl/web-runtime.html#web-query-keys): `src/lib/api/queryKey.ts` 한 곳에서 GET 작업과 선택적 query 또는 path로 키를 만든다. 실행 권한은 객체 참조로, 캐시는 직렬화 가능한 값의 구조로 대조한다. `Api` 메서드를 추가하지 않는다.
 - 024에서 Zod는 필요한 사용자 입력(기존 폼·URL 검색 조건·BFF `loginCredentials`)에만 쓴다. `TS-04`는 유지한다. Web·App 응답, 캐시 스냅샷, BFF 로그인·인가 결과는 Zod나 스키마 복제 없이 필요한 값만 직접 확인한다. 기존 거절·투영과 비정상 세션 응답 503을 유지한다.
@@ -169,7 +169,7 @@ approval_required_for:
 | 017~019 이력 | 017 R4 수기 26곳·88줄이 기준이다. 018 `attempt-20261215`는 `ready_for_prove`이지 제품 채택이 아니다. 019의 수기 스키마는 미채택이다. 당시 QA·판정은 동결한다. [과거 생성 전용 행](spec/1-plan/roadmap-ops.html)은 별도 사용자 허가가 없으면 BLOCKED다. |
 | 020 격리 비교 | 생성된 거래처나 과거 원장이 없는 새 Web 전용 사본에서 네 필드를 직접 작성한 뒤 `memoTxt`를 더한다. 기존 명세와 Web·App 생성 클라이언트는 동결한다. 신규 명부 작성·실행·검증에 재생성이 필요 없어야 한다. |
 | 021 제품 반영 후보 | `TRIP-GO-01~04` 전부 PASS, 독립 리뷰 통과, 전후 코드를 본 사용자의 명시적 채택과 아래 규칙 정합성이 필요하다. 기존 `create:page`·`create:crud`와 전용 지원물을 함께 폐기하고, 사본에 거래처와 창고를 직접 등록해 재현한다. 기존 API 생성물은 아직 바꾸지 않는다. |
-| 022 공동 전환 후보 | **구현 전** 인증·프로필 등 Web·Showcase·App의 모든 직접 SDK·생성 Zod 의존 제거로 범위를 넓히는 사용자 승인과 규칙 변경 승인이 필요하다. 비대시보드는 의존 제거에 필요한 소비 코드만 바꾸고 외부 동작은 보존한다. [대시보드 여섯 작업](spec/3-api-impl/dashboard.html)만 공개 변경한다. 마지막 소비자까지 옮긴 뒤 전용 명세·SDK 생성 도구와 산출물·CI를 같은 후보에서 폐기한다. |
+| 022 공동 전환 후보 | **구현 전** 인증·프로필 등 Web·Showcase·App의 모든 직접 SDK·생성 Zod 의존 제거로 범위를 넓히는 사용자 승인과 규칙 변경 승인이 필요하다. 비대시보드는 의존 제거에 필요한 소비 코드만 바꾸고 외부 동작은 보존한다. [대시보드 여섯 작업](spec/3-api-impl/task.html)만 공개 변경한다. 마지막 소비자까지 옮긴 뒤 전용 명세·SDK 생성 도구와 산출물·CI를 같은 후보에서 폐기한다. |
 | 023 인수 | 깨끗한 사본에서 창고를 직접 작성하고 기존 업무까지 검증한다. 세 루트 지문을 유지하며 App 기능 추가·운영 전환은 제외한다. App에 Web preset을 적용하지 않는다. 022 구현의 실제 API·빌드와 공동 전체 QA의 Android·iOS **실기기**를 구분한다. 016 판정은 바꾸지 않는다. |
 
 **실험과 규칙 준수를 따로 판정한다.** 다음은 020 당시의 판정 조건으로, 현재 제품은 024 기준이다. 020 사본도 §6 검사를 실행한다. `TS-03`(loader·조회), `TS-04`(폼), `TS-10`(생성 계약) 및 Backend 검증 경계와 충돌하면 해당 경로·규칙·실제 결과를 남긴다. 읽기 시험은 계속할 수 있지만 **해결 전에는 020 리뷰 통과나 021 진입이 불가능하다.** 자동 검사가 발견하지 못한 수동 위반도 같다.
@@ -355,7 +355,7 @@ approval_required_for:
 - `requestId`: `backend/lib/Response.py`는 요청 문맥이 있을 때만 값을 넣는다. 신규 표준 JSON API는 서버가 요청 ID를 부여하고 성공·실패 JSON 모두에 필수로 반환한다. 공개 명세 대상이면 OpenAPI에도 필수다. 기존 API에서 필수로 바꾸는 작업은 공개 계약 변경이다.
 - Success helper: `successResponse`
 - Error helper: `errorResponse` plus `ServiceError`
-- SQL style: PostgreSQL 17, `backend/query/*.sql` with `-- name: <key>`, named bind parameters, zero runtime DDL, Alembic migrations (`0001_v2_initial`, `0002_runtime_state_store`, `0003_bff_session_store`, `0004_drop_demo_tables`, `0005_runtime_ledgers`, `0006_user_axis`)
+- SQL style: PostgreSQL 17, `backend/query/*.sql` with `-- name: <key>`, named bind parameters, zero runtime DDL, Alembic migrations (`0001_v2_initial`, `0002_runtime_state_store`, `0003_bff_session_store`, `0004_drop_demo_tables`, `0005_runtime_ledgers`, `0006_user_axis`, `0007_task_axis`)
 - V2-015: [플랫폼 구현 계약](spec/3-api-impl/platform.html)을 적용한다. 원본에는 실험 테이블이 없다. 생성한 소비자에서만 Alembic의 현재 단일 head 뒤에 명부별 revision이 추가된다. 새 명부 결과의 `<entity>List`와 `listMetaObj`, 테이블·SQL 별칭·마이그레이션의 명명과 앱 역할의 실제 권한은 자동 검사와 별도로 대조한다.
 - Warning policy: yes
 
@@ -387,7 +387,7 @@ approval_required_for:
 1. **업무 DTO를 만들지 않는다** (`FASTAPI-BE-010`~`012`, `037`, `047`). 요청·검색·수정·응답 운반용 `BaseModel`, `dataclass`, `TypedDict`, 동적 모델을 만들지 않는다. 위치나 이름을 바꿔도 같다. FastAPI 내부 타입, 동작을 가진 인프라 객체, OpenAPI에서 생성한 SDK 타입은 업무 DTO가 아니다.
 2. **실제 판단만 작성한다.** [일반 JSON 업무](#plain-json)는 공통 처리기가 한 번 읽은 값에 작업별 허용 키·필수 여부와 필요한 값 검사를 적용한다. 형식·범위·중첩·정규화 규칙은 실제 사용하는 함수에 한 번 둔다. 조회·등록·수정의 허용 범위는 분리한다. 필드 정의표·전송 모델·자체 검증 문법·수기 JSON Schema로 같은 내용을 다시 쓰지 않는다. 기존 명세 소비 계약은 별도로 유지하고 문서에만 규칙을 덧붙이지 않는다.
 3. **검증한 값이 실제로 흘러야 한다.** 웹은 Zod 파싱 결과를 제출하고 서버는 이를 신뢰하지 않고 독립 검증한다. 공통 처리기가 본문 필수·선택·금지, 크기·매체형, 디코딩, 미등록 키와 타입을 검사한다. URL 문자열 해석과 JSON 검증을 구분한다. 숫자 자리에 `true`, 숫자 문자열, 비유한 수는 거절한다. 검증한 일반 `dict` 대신 원문을 넘기거나 모델로 왕복하지 않는다. Service는 권한·저장 상태·업무 제약을 판단한다.
-4. **생략은 값이 아니다.** 필수값은 `payload["dataNm"]`, 부분 수정은 `"amt" in payload`처럼 존재 여부로 판단한다. 생략·`null`·`""`의 효과를 작업별로 정하고 유효한 `0`·`false`를 `or` 기본값으로 덮지 않는다. 공백 제거 전후 길이와 상태값 보정처럼 구조 검사와 다른 조건은 적용 순서까지 명시한다.
+4. **생략은 값이 아니다.** 필수값은 `payload["taskNm"]`, 부분 수정은 `"taskAmt" in payload`처럼 존재 여부로 판단한다. 생략·`null`·`""`의 효과를 작업별로 정하고 유효한 `0`·`false`를 `or` 기본값으로 덮지 않는다. 공백 제거 전후 길이와 상태값 보정처럼 구조 검사와 다른 조건은 적용 순서까지 명시한다.
 5. **출력도 검증한다.** 공개할 열을 SQL에서 명시하고 결과 키와 값이 해당 작업의 공개 범위를 만족하는지 확인한다. 미등록 결과·필수값 누락을 조용히 버리지 않는다. 쓰기는 재생 결과를 포함한 출력 검증을 모두 통과한 뒤에만 커밋한다. 위반 시 안전한 500과 관련 쓰기·원장 롤백을 검증한다.
 
 #### 같은 값은 SQL부터 폼과 저장까지 같은 키로 쓴다
@@ -396,15 +396,15 @@ approval_required_for:
 
 | SQL 조회 | 서비스·JSON·웹에서 쓰는 키(공개 명세·SDK가 있으면 동일) | 저장·조건 | 금지 예 |
 |---|---|---|---|
-| `DATA_NM AS "dataNm"` | `dataNm` (화면 라벨은 ‘제목’) | `DATA_NM = :dataNm` | `title`, `:title` |
-| `DATA_NO AS "dataNo"` | `dataNo` (상세·수정·삭제 경로 포함) | `WHERE DATA_NO = :dataNo` | `id → dataId → :id` |
-| `STAT_CD AS "statCd"` | `statCd` (목록 필터 포함) | `STAT_CD = :statCd` | `status`로 바꿔 전송 |
-| `AMT AS "amt"` | `amt` (편집 문자열은 제출 시 숫자로 변환) | `AMT = :amt` | `amount` |
-| `REG_DT AS "regDt"` | `regDt` (읽기 전용) | 클라이언트 수정 불가 | `createdAt` |
+| `TASK_NM AS "taskNm"` | `taskNm` (화면 라벨은 ‘제목’) | `TASK_NM = :taskNm` | `title`, `:title` |
+| `TASK_ID AS "taskId"` | `taskId` (상세·수정·삭제 경로 포함) | `WHERE TASK_ID = :taskId` | `id → dataId → :id` |
+| `TASK_ST AS "taskSt"` | `taskSt` (목록 필터 포함) | `TASK_ST = :taskSt` | `status`로 바꿔 전송 |
+| `TASK_AMT AS "taskAmt"` | `taskAmt` (편집 문자열은 제출 시 숫자로 변환) | `TASK_AMT = :taskAmt` | `amount` |
+| `INSERT_DT AS "insertDt"` | `insertDt` (읽기 전용) | 클라이언트 수정 불가 | `createdAt` |
 | `PHONE_TXT AS "phoneTxt"` | `phoneTxt` (수기 명부) | `PHONE_TXT = :phoneTxt` | 제출할 때 `phone`으로 교체 |
 
-- **금지:** `row.get("title", row.get("dataNm"))`, 응답 직전 일괄 키 변환, 웹 제출 직전 매퍼, 기존 키와 새 키 동시 허용. 내부 계약이 깨졌을 때 빈 문자열·빈 목록·가짜 성공으로 감추지 않는다.
-- **구분:** 표시 라벨·형식과 저장 필드는 다르다. 집계 `SUM(AMT) AS "totalAmt"`는 새 값이다. 조인의 동명 열은 `creatorObj.userNm`·`approverObj.userNm`처럼 역할을 구분한다. 제3자가 고정한 규격만 연동 지점에서 변환하고 원본·방향을 기록한다. 우리 웹과 생성기는 외부 규격이 아니다.
+- **금지:** `row.get("title", row.get("taskNm"))`, 응답 직전 일괄 키 변환, 웹 제출 직전 매퍼, 기존 키와 새 키 동시 허용. 내부 계약이 깨졌을 때 빈 문자열·빈 목록·가짜 성공으로 감추지 않는다.
+- **구분:** 표시 라벨·형식과 저장 필드는 다르다. 집계 `SUM(TASK_AMT) AS "taskAmtSum"`는 새 값이다. 조인의 동명 열은 `creatorObj.userNm`·`approverObj.userNm`처럼 역할을 구분한다. 제3자가 고정한 규격만 연동 지점에서 변환하고 원본·방향을 기록한다. 우리 웹과 생성기는 외부 규격이 아니다.
 - **범위:** 같은 키여도 입력 전체를 SQL에 넘기거나 조회 행 전체를 반환하지 않는다. 인증에서 얻은 `userId`를 목록·건수·상세·변경·집계에 일관되게 바인딩한다. 생성일·권한·소유자는 본문으로 선택하지 않는다. 새 테이블은 `DB-NAME-003`·`004`의 `TASK_ID`, `TASK_ST`, `INSERT_DT` 등을 사용한다. 이 예시가 기존 테이블 개명이나 새 FK 추가를 허용하지 않는다.
 
 #### 웹과 함께 판정하는 완료 조건
@@ -413,7 +413,7 @@ approval_required_for:
 
 | 대상 | 통과 조건 | 실패 사례 |
 |---|---|---|
-| 구조·필드 (`011`, `037`, `046`, `DB-NAME-006`, `TS-04`) | 업무 DTO 없이 검증된 사전 전달. 변경 필드마다 실제 조회 → 응답 → 폼 → 제출 → 바인드 → 재조회 추적. `amt: 0`만 수정하면 나머지 값 유지 | DTO를 다른 폴더로 이동, 검증한 뒤 원문 저장, 전환 후 `title` 단독 또는 `dataNm`과 함께 전송해도 수락 |
+| 구조·필드 (`011`, `037`, `046`, `DB-NAME-006`, `TS-04`) | 업무 DTO 없이 검증된 사전 전달. 변경 필드마다 실제 조회 → 응답 → 폼 → 제출 → 바인드 → 재조회 추적. `taskAmt: 0`만 수정하면 나머지 값 유지 | DTO를 다른 폴더로 이동, 검증한 뒤 원문 저장, 전환 후 `title` 단독 또는 `dataNm`과 함께 전송해도 수락 |
 | 입력·권한 (`016`, `017`, `042`, `045`, `TS-08`) | 보호 JSON 쓰기의 미인증·잘못된 JSON 입력이 겹칠 때 기존 401·Bearer 우선순위 유지, 인증 후 구조 오류는 마스킹한 422. 본문 금지 삭제는 BFF와 직접 API 각각 정상 빈 요청은 허용하고 `{}`는 저장 전 거절 | 타인 행 수정·삭제, 실패 후 저장값 변경, 본문 파라미터가 없다는 이유만으로 빈 본문 검증 인정 |
 | 결과·오류 (`013`, `014`, `031`, `033`, `036`, `RC-20`~`21`) | 공개 출력 검증 후 한 번만 응답 구성. 출력 계약 위반은 안전한 500. 목록은 업무명 `*List`와 `listMetaObj`. 업무 실패는 `ServiceError`로 전달하고 웹은 안전한 서버 문구를 한 번만 표시. 통신 실패·세션 제어와 구분 | DB 장애를 0건으로 반환, 미등록 출력이나 필수값 누락을 정상 처리, 내부 진단 노출 |
 | 저장·재시도 (`021`, `022`, `041`) | 정규화한 값을 멱등성 판정과 실제 쓰기에 함께 사용. 관련 쓰기는 한 트랜잭션. 같은 사용자·작업·키·입력 재시도 시 한 번만 저장. 신규 저장 상세는 `RETURNING` 또는 재조회로 확인 | 중간 실패 시 일부만 저장, 이전 입력을 저장 결과로 반환, 같은 키의 다른 입력까지 성공 |

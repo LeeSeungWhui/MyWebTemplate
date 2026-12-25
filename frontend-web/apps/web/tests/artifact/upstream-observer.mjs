@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/artifact/upstream-observer.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-25
  * 설명: 두 고정 업스트림에 전달된 안전한 메타데이터 계측
  */
 
@@ -41,7 +41,7 @@ globalThis.fetch = (input, init) => {
     );
     if (
       audience === 'public-api' &&
-      target.pathname === '/api/v1/dashboard/stats' &&
+      target.pathname === '/api/v1/task/stats' &&
       dashboardFault &&
       existsSync(dashboardFault) &&
       readFileSync(dashboardFault, 'utf8') === '1'

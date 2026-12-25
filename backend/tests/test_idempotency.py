@@ -103,7 +103,7 @@ def test_postgres_journal_completion_failure_rolls_back_signup(monkeypatch):
 def test_postgres_task_write_commits_all_or_nothing(monkeypatch):
     from lib.Auth import createAccessToken
     from server import app
-    from service import DashboardService
+    from service import TaskService
 
     async def verify():
         async with app.router.lifespan_context(app), httpx.AsyncClient(
@@ -114,17 +114,17 @@ def test_postgres_task_write_commits_all_or_nothing(monkeypatch):
                        "Authorization": f"Bearer {createAccessToken({'sub': 'demo@demo.demo'}).accessToken}"}
 
             async def create():
-                response = await client.post("/api/v1/dashboard", json={"dataNm": "원자성", "statCd": "ready"}, headers=headers)
+                response = await client.post("/api/v1/task", json={"taskNm": "원자성", "taskSt": "ready"}, headers=headers)
                 rows = await manager.fetchOne(
-                    "SELECT (SELECT COUNT(*) FROM T_DATA) AS tasks, (SELECT COUNT(*) FROM T_REQUEST_IDEMPOTENCY) AS entries",
+                    "SELECT (SELECT COUNT(*) FROM T_TASK) AS tasks, (SELECT COUNT(*) FROM T_REQUEST_IDEMPOTENCY) AS entries",
                 )
                 return response, rows
 
             def reject(item):
-                raise ValueError("Invalid dashboard item")
+                raise ValueError("Invalid task item")
 
             with monkeypatch.context() as patch:
-                patch.setattr(DashboardService, "checkDashboardItem", reject)
+                patch.setattr(TaskService, "checkTaskItem", reject)
                 rejected, rows = await create()
             assert rejected.status_code == 500 and rows == {"tasks": 0, "entries": 0}
 
@@ -149,7 +149,7 @@ def test_postgres_task_write_commits_all_or_nothing(monkeypatch):
             assert created.status_code == 201 and rows == {"tasks": 1, "entries": 1}
             replayed, rows = await create()
             assert replayed.json()["result"] == created.json()["result"] and rows == {"tasks": 1, "entries": 1}
-            await manager.execute("UPDATE T_REQUEST_IDEMPOTENCY SET RESPONSE_JSON = :damaged", {"damaged": '{"dataNo": 1}'})
+            await manager.execute("UPDATE T_REQUEST_IDEMPOTENCY SET RESPONSE_JSON = :damaged", {"damaged": '{"taskId": 1}'})
             damaged, rows = await create()
             assert damaged.status_code == 500 and damaged.json()["code"] == "HTTP_500_INTERNAL"
             assert rows == {"tasks": 1, "entries": 1}

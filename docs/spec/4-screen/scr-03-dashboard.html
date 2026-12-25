@@ -16,8 +16,8 @@
         <div>
           <h1>SCR-06 · 대시보드 요약</h1>
           <p class="page-sub">
-            연결: <a href="../1-plan/dashboard.html">1. 대시보드 기획설계</a> ·
-            <a href="../3-api-impl/dashboard.html">3. 대시보드 API구현설계</a> ·
+            연결: <a href="../1-plan/task.html">1. 대시보드 기획설계</a> ·
+            <a href="../3-api-impl/task.html">3. 대시보드 API구현설계</a> ·
             <a href="../5-screen-impl/scr-03-dashboard.html">5. 대시보드 구현설계</a>
           </p>
         </div>
@@ -50,9 +50,9 @@
             <h3>영역별 동작 설명</h3>
             <ol class="behavior-list">
               <li><strong>공통 작업 공간 셸</strong> — 탐색 메뉴 “대시보드”, “업무”, “설정”과 “로그아웃” 버튼(처리 중 “로그아웃 중…”). 모바일에서는 “메뉴” 버튼으로 <code>Drawer title="작업 공간"</code>을 연다. 셸 가드는 진입 시 신선한 멤버십을 검사해 미인증이면 로그인으로 리다이렉트하고, 멤버십 확인 불가 시 <code>ProtectedError</code>를 렌더한다. 셸 로그아웃 성공 시 <code>/login</code>으로 이동한다.</li>
-              <li><strong>로더 · 새로고침</strong> — 로더는 <code>GET_STATS</code>와 <code>LIST_TASKS {size: 5, sort: 'reg_dt_desc'}</code>를 병렬 실행하고 실패 시 투영된 이슈를 <code>['dashboard-load-issue']</code>에 저장한다. 헤더 제목 “대시보드”와 “새로고침”(진행 중 “새로고침 중…”) 버튼으로 두 쿼리를 최신화한다.</li>
+              <li><strong>로더 · 새로고침</strong> — 로더는 <code>GET_STATS</code>와 <code>LIST_TASKS {size: 5, sort: 'insert_dt_desc'}</code>를 병렬 실행하고 실패 시 투영된 이슈를 <code>['dashboard-load-issue']</code>에 저장한다. 헤더 제목 “대시보드”와 “새로고침”(진행 중 “새로고침 중…”) 버튼으로 두 쿼리를 최신화한다.</li>
               <li><strong>로딩 · 오류</strong> — 로딩 문구 “업무 현황을 불러오는 중입니다.”, 실패 시 “업무 현황을 불러오지 못했습니다.” + “다시 시도”. 공통 셸 실패 화면은 “작업 공간을 열 수 없습니다.”, “잠시 후 다시 시도해 주세요.”, “오류 코드: ”, “요청 ID: ”, “다시 시도”, “홈으로 이동”을 표시한다. 로딩 셸은 “작업 공간을 불러오는 중입니다.”를 표시한다.</li>
-              <li><strong>업무 요약 (<code>&lt;dl aria-label="업무 요약"&gt;</code>)</strong> — 네 항목을 한 목록으로 표시한다: “전체 업무”, “진행 중”, “완료”, “합계 금액”. <code>GET /api/v1/dashboard/stats</code>의 <code>totalCount</code>, <code>totalAmount</code>, <code>statusSummaryList[{statCd,count,amountSum}]</code>에서 계산하며 상태별 카드 반복을 만들지 않는다.</li>
+              <li><strong>업무 요약 (<code>&lt;dl aria-label="업무 요약"&gt;</code>)</strong> — 네 항목을 한 목록으로 표시한다: “전체 업무”, “진행 중”, “완료”, “합계 금액”. <code>GET /api/v1/task/stats</code>의 <code>totalCount</code>, <code>totalTaskAmt</code>, <code>taskStSummaryList[{taskSt,taskCnt,taskAmtSum}]</code>에서 계산하며 상태별 카드 반복을 만들지 않는다.</li>
               <li><strong>최근 업무</strong> — 제목 “최근 업무”, 링크 “업무 전체 보기” / “업무 목록으로 이동”(<code>/dashboard/tasks</code>). 최근 5건의 제목·상태·금액(스크린리더용 “금액: ” 접두)을 보여주고 없으면 “등록된 업무가 없습니다.”와 “업무 목록에서 첫 업무를 등록해 보세요.”를 표시한다.</li>
               <li><strong>상태 복구</strong> — 이 화면에는 폼·다이얼로그·쓰기 동작이 없다. <code>GET_STATS</code>/<code>LIST_TASKS</code>의 401·503 오류는 인라인으로 표시하고 다른 탭의 신원 변경 시 진행 중 쿼리를 취소한다.</li>
             </ol>

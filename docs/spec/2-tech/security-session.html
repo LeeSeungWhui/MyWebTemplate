@@ -125,7 +125,7 @@
               </tr>
               <tr>
                 <td>멱등성 원장</td>
-                <td><code>t_request_idempotency</code> PK(<code>scope_id</code>, <code>idempotency_id</code>), <code>payload_digest_txt</code> HMAC/SHA-256, <code>response_json</code>, <code>expire_dt</code> 24시간. 범위: <code>auth.signup</code>, <code>dashboard.create.{userId}</code>. 키 <code>[A-Za-z0-9._:-]{8,120}</code>. 커밋 전에 새 결과와 재생 결과를 모두 검사하고, 커밋이 끝난 뒤 전송.</td>
+                <td><code>t_request_idempotency</code> PK(<code>scope_id</code>, <code>idempotency_id</code>), <code>payload_digest_txt</code> HMAC/SHA-256, <code>response_json</code>, <code>expire_dt</code> 24시간. 범위: <code>auth.signup</code>, <code>task.create.{userId}</code>. 키 <code>[A-Za-z0-9._:-]{8,120}</code>. 커밋 전에 새 결과와 재생 결과를 모두 검사하고, 커밋이 끝난 뒤 전송.</td>
                 <td>잘못된 키 422; 처리중 409; payload 불일치 409; 설정오류 503. 실패 시 업무+새 원장 롤백, commit 결과 불명 시 원장 확인 후 재저장 금지.</td>
               </tr>
               <tr>

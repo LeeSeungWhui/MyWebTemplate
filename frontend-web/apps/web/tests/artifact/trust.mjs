@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/artifact/trust.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-25
  * 설명: Hop Signature v1·CSRF·실제 PostgreSQL 한도와 장애 분리 검증
  */
 
@@ -11,7 +11,7 @@ import { canonicalHop, signHop } from '../../src/server/hopSignature.server.ts';
 import { readHopKey } from '../../src/server/originPolicy.server.ts';
 import { apiOrigin, authCookiePair, bffPrefix, check, loginRequest, tasksPath, webOrigin } from './fixtures.mjs';
 
-const dashboard = `${bffPrefix}/api/v1/dashboard`;
+const dashboard = `${bffPrefix}/api/v1/task`;
 const login = `${bffPrefix}/auth/login`;
 const logout = `${bffPrefix}/auth/logout`;
 const vectorsPath = new URL('../../../../../docs/contracts/hop-signature-v1-vectors.json', import.meta.url);
@@ -136,9 +136,9 @@ async function verifyTrust(tls, { observations, account, setSessionMode }) {
   const accountCookie = await loginRequest(tls, account);
   const before = (await readObservations(observations)).length;
   const matrix = [
-    ['encoded separator', 'GET', `${bffPrefix}/api%2Fv1/dashboard`, 400],
-    ['userinfo marker', 'GET', `${bffPrefix}/a@localhost/api/v1/dashboard`, 400],
-    ['noncanonical parent', 'GET', `${bffPrefix}/api/v1/other/../dashboard`, 400],
+    ['encoded separator', 'GET', `${bffPrefix}/api%2Fv1/task`, 400],
+    ['userinfo marker', 'GET', `${bffPrefix}/a@localhost/api/v1/task`, 400],
+    ['noncanonical parent', 'GET', `${bffPrefix}/api/v1/other/../task`, 400],
     ['unknown endpoint', 'GET', `${bffPrefix}/api/v1/auth/me`, 404],
     ['App login', 'POST', `${bffPrefix}/api/v1/auth/app/login`, 404],
     ['App logout', 'POST', `${bffPrefix}/api/v1/auth/app/logout`, 404],

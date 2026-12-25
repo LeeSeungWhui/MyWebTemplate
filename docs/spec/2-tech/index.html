@@ -59,7 +59,7 @@
           <li><strong>Nitro SSR loader</strong> → <code>await Api.loadData(context, operation, params)</code>. 라우터는 요청별 <code>QueryClient</code>를 만들고 SSR 완료 뒤 승인된 성공 데이터만 dehydrate한다.</li>
           <li><strong>client.ts in-process</strong> → <code>forwardBff</code>. SSR에서는 GET만 허용(비-GET 405), 브라우저 쿠키는 전달하지 않고 서버가 든 SID로 내부 호출한다.</li>
           <li><strong>내부 authorize</strong> → <code>127.0.0.1:4002</code> <code>POST /internal/bff-session/authorize</code> (Hop Signature v1, <code>aud=bff-session</code>). 응답의 단기 access token을 메모리에서만 사용한다.</li>
-          <li><strong>공개 API</strong> → <code>127.0.0.1:4001</code> 대상 GET (Hop Signature v1, <code>aud=public-api</code>) + <code>Authorization: Bearer ...</code>. 업무 데이터는 <code>t_data</code>를 소유자 조건(<code>USER_ID</code>)으로 조회한다.</li>
+          <li><strong>공개 API</strong> → <code>127.0.0.1:4001</code> 대상 GET (Hop Signature v1, <code>aud=public-api</code>) + <code>Authorization: Bearer ...</code>. 업무 데이터는 <code>t_task</code>를 소유자 조건(<code>USER_ID</code>)으로 조회한다.</li>
           <li><strong>safe projection</strong> → BFF 검증(JSON, <code>status:false</code>, 안전 코드/메시지/requestId)을 통과한 응답만 사용. 화면 캐시 키는 <a href="../5-screen-impl/web-runtime.html#web-query-keys">queryKey</a> 규칙을 따른다.</li>
           <li><strong>hydration</strong> → 승인된 성공 목록/요약/프로필/멤버십만 브라우저로 전달. 상세(<code>GET_TASK</code>), mutation, 원시 오류는 SSR hydrate에서 제외한다.</li>
         </ol>
@@ -68,7 +68,7 @@
         <ol class="flow-steps">
           <li>브라우저 <code>Api.usePost</code> → <code>/api/bff/**</code> (POST). 상태 변경 요청은 <code>Origin</code>이 <code>PUBLIC_ORIGIN</code>과 정확히 일치해야 한다. GET은 Origin 생략 허용, 경로·메서드·허용 쿼리 키 위반은 업스트림 호출 전 400/404/405.</li>
           <li>BFF가 허용목록(<code>originPolicy.server.ts</code>)을 통과한 요청만 <code>authorize</code>(4002)로 SID를 검증하고 단기 Bearer를 얻는다.</li>
-          <li>공개 API(4001)로 전달. <code>Idempotency-Key</code>는 <code>POST /api/v1/auth/signup</code>과 <code>POST /api/v1/dashboard</code>에만 전달한다. 삭제 경로는 본문 없는 POST만 허용한다.</li>
+          <li>공개 API(4001)로 전달. <code>Idempotency-Key</code>는 <code>POST /api/v1/auth/signup</code>과 <code>POST /api/v1/task</code>에만 전달한다. 삭제 경로는 본문 없는 POST만 허용한다.</li>
           <li>응답은 안전 봉투만 브라우저로 반환하고, 안전하지 않은 업스트림 오류는 <code>BFF_&lt;status&gt;</code>·<code>BFF_AUTH_REQUIRED</code> 등으로 투영한다. <code>sessionAuth.server.ts</code>가 성공/만료 조건에 따라 <code>__Host-sid</code>를 설정/삭제한다.</li>
         </ol>
 
@@ -98,8 +98,8 @@
             <tbody>
               <tr>
                 <td>성공</td>
-                <td><code>{status:true, message, result, requestId, count?}</code></td>
-                <td><code>count</code>는 목록 응답에만 선택적으로 포함. <code>result</code>는 항상 존재. 목록은 <code>result.listMetaObj.totalCount</code>와 최상위 <code>count</code>를 함께 쓴다.</td>
+                <td><code>{status:true, message, result, requestId}</code></td>
+                <td><code>result</code>는 항상 존재한다. 목록의 전체 건수는 <code>result.listMetaObj.totalCount</code>에만 있다.</td>
               </tr>
               <tr>
                 <td>오류</td>
@@ -185,7 +185,7 @@
           <li><strong>Web API 퍼사드:</strong> <code>Api.loadData</code>·<code>useGet</code>·<code>usePost</code> 3메서드만 공개한다. 화면은 <code>client</code>·<code>fetch</code>·<code>queryKey</code>·<code>method/url</code>을 직접 받지 않는다. 운영 상수는 <code>Object.freeze</code>, 정책 표 <code>OPERATION_POLICIES</code>는 비공개 상수다.</li>
           <li><strong>SSR:</strong> 로더는 <code>await Api.loadData</code> 후 <code>void</code> 반환. <code>QueryClient</code>는 라우터/요청별 생성한다. SSR에서는 상세·mutation·원시 오류를 직렬화하지 않고 승인된 성공 목록/요약/프로필/멤버십만 hydrate한다.</li>
           <li><strong>Zod:</strong> 사용자 입력(폼·검색 스키마·BFF 로그인 입력 스키마)에만 사용한다. HTTP 응답·SSR 스냅샷·BFF authorize 결과에는 사용하지 않는다. 웹은 <code>zod</code> + <code>jitless</code>(CSP), Showcase는 <code>zod/mini</code>.</li>
-          <li><strong>문자열:</strong> 컬럼명은 물리명을 1회 camelCase로 변환한다(<code>DATA_NM → dataNm</code>, <code>AMT → amt</code>). 화면 라벨은 한국어를 유지하고 자동 번역하지 않는다.</li>
+          <li><strong>문자열:</strong> 컬럼명은 물리명을 1회 camelCase로 변환한다(<code>TASK_NM → taskNm</code>, <code>TASK_AMT → taskAmt</code>). 화면 라벨은 한국어를 유지하고 자동 번역하지 않는다.</li>
           <li><strong>상태:</strong> 스칼라 <code>useState</code>, 중첩 편집 <code>useImmer</code>, SSR 격리 상태는 Zustand <code>createStore</code> + Provider. Valtio는 제거됐다.</li>
           <li><strong>규칙 프리셋(평문 경로):</strong> <code>/home/hwi/.omp/agent/skills/hwi-rule-gate/references/tanstack-start-rule-preset.md</code>, <code>/home/hwi/.omp/agent/skills/hwi-rule-gate/references/fastapi-backend-rule-preset.md</code>, <code>/home/hwi/.omp/agent/skills/hwi-rule-gate/references/db-naming-rule-preset.md</code>. Web·Backend만 대상이며 Expo App에 Web 프리셋을 적용하지 않는다.</li>
           <li><strong>수동 OpenAPI:</strong> 공개 18개 작업을 네이티브 FastAPI 스펙으로 고정하고, SDK·OpenAPI 생성기·다중 API 래퍼·커스텀 레지스트리는 사용하지 않는다.</li>

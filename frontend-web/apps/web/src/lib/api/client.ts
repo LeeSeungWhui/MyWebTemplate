@@ -1,7 +1,7 @@
 /**
  * 파일명: src/lib/api/client.ts
  * 작성자: LSH
- * 갱신일: 2026-12-16
+ * 갱신일: 2026-12-25
  * 설명: 요청별 고정 BFF 전송과 성공·오류 분리
  */
 
@@ -94,13 +94,12 @@ const sendRequest = async (
 ): Promise<HttpReply> => {
   if (
     request.path &&
-    (!/^\/api\/v1\/dashboard\/\{dataNo\}(?:\/(?:update|delete))?$/.test(operation.path) ||
-      !Number.isSafeInteger(request.path.dataNo) ||
-      request.path.dataNo <= 0 ||
-      'dataId' in request.path)
+    (!/^\/api\/v1\/task\/\{taskId\}(?:\/(?:update|delete))?$/.test(operation.path) ||
+      !Number.isSafeInteger(request.path.taskId) ||
+      request.path.taskId <= 0)
   )
     throw new Error('Invalid task path');
-  const path = request.path ? operation.path.replace('{dataNo}', String(request.path.dataNo)) : operation.path;
+  const path = request.path ? operation.path.replace('{taskId}', String(request.path.taskId)) : operation.path;
   if (/[{}]/.test(path)) throw new Error('Unresolved API path');
   const bffUrl = new URL(`/api/bff${path}`, 'http://bff.invalid');
   if (request.query) {

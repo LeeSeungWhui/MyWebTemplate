@@ -97,10 +97,10 @@ test('task search and editor keep the failed draft and retry key; zero is submit
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const writes: { key: string | null; body: unknown }[] = [];
   const reads: string[] = [];
-  const body = { dataNm: '새 업무', dataDesc: '', amt: 0, statCd: 'ready', tagJson: [] };
-  const saved = { ...body, dataNo: 1, regDt: null };
+  const body = { taskNm: '새 업무', taskDesc: '', taskAmt: 0, taskSt: 'ready', tagJson: [] };
+  const saved = { ...body, taskId: 1, insertDt: '2026-12-24T15:30:00.123+00:00', updateDt: '2026-12-24T15:30:00.123+00:00' };
   const session = await member((path, init) => {
-    if (path === 'dashboard') {
+    if (path === 'task') {
       writes.push({
         key: new Headers(init.headers).get('Idempotency-Key'),
         body: JSON.parse(String(init.body)),
@@ -108,14 +108,13 @@ test('task search and editor keep the failed draft and retry key; zero is submit
       return writes.length === 1 ? new Response(null, { status: 503 }) : ok(saved, 201);
     }
     reads.push(path);
-    if (path === 'dashboard/1') return ok(saved);
+    if (path === 'task/1') return ok(saved);
     const q = new URLSearchParams(path.split('?')[1]).get('q') ?? '';
     return new Response(
       JSON.stringify({
         status: true,
         message: 'ok',
-        count: 0,
-        result: { listMetaObj: { ...defaults, q, totalCount: 0 }, dataTemplateList: [] },
+        result: { listMetaObj: { ...defaults, q, totalCount: 0 }, taskList: [] },
       }),
     );
   });
@@ -156,7 +155,7 @@ test('task search and editor keep the failed draft and retry key; zero is submit
     { key: writes[0]?.key, body },
   ]);
   expect(reads.filter((path) => path.endsWith('&q=%EA%B0%92'))).toHaveLength(2);
-  expect(reads).toContain('dashboard/1');
+  expect(reads).toContain('task/1');
   expect(alert).toHaveBeenCalledTimes(3);
 });
 
@@ -164,31 +163,31 @@ test('task filters select both name sorts; editing a Web task does not send its 
   const reads: string[] = [];
   const writes: unknown[] = [];
   const item = {
-    dataNo: 2,
-    dataNm: '공동 업무',
-    dataDesc: '설명',
-    amt: 1.25,
-    statCd: 'done',
+    taskId: 2,
+    taskNm: '공동 업무',
+    taskDesc: '설명',
+    taskAmt: 1.25,
+    taskSt: 'done',
     tagJson: ['기존'],
-    regDt: null,
+    insertDt: '2026-12-24T15:30:00.123+00:00',
+    updateDt: '2026-12-24T15:30:00.123+00:00',
   };
   const session = await member((path, init) => {
-    if (path === 'dashboard/2/update') {
+    if (path === 'task/2/update') {
       const body = JSON.parse(String(init.body));
       writes.push([new Headers(init.headers).get('Idempotency-Key'), body]);
       Object.assign(item, { tagJson: ['웹 수정'] }, body);
       return ok(item);
     }
-    if (path === 'dashboard/2') return ok(item);
+    if (path === 'task/2') return ok(item);
     reads.push(path);
     const params = new URLSearchParams(path.split('?')[1]);
-    const meta = { ...defaults, sort: params.get('sort'), statCd: params.get('statCd') ?? '', totalCount: 1 };
+    const meta = { ...defaults, sort: params.get('sort'), taskSt: params.get('taskSt') ?? '', totalCount: 1 };
     return new Response(
       JSON.stringify({
         status: true,
         message: 'ok',
-        count: 1,
-        result: { listMetaObj: meta, dataTemplateList: [item] },
+        result: { listMetaObj: meta, taskList: [item] },
       }),
     );
   });
@@ -197,18 +196,19 @@ test('task filters select both name sorts; editing a Web task does not send its 
   await press('완료');
   await press('제목 오름차순');
   await press('검색 적용');
-  await waitFor(() => expect(reads).toContain('dashboard?page=1&size=20&sort=data_nm_asc&statCd=done'));
+  await waitFor(() => expect(reads).toContain('task?page=1&size=20&sort=task_nm_asc&taskSt=done'));
   await press('제목 내림차순');
   await press('검색 적용');
-  await waitFor(() => expect(reads).toContain('dashboard?page=1&size=20&sort=data_nm_desc&statCd=done'));
+  await waitFor(() => expect(reads).toContain('task?page=1&size=20&sort=task_nm_desc&taskSt=done'));
   await screen.findByText('공동 업무');
   await press('공동 업무 상세 보기');
   await screen.findByText('태그 · 기존');
+  expect(screen.getByText('완료 · 2026-12-25')).toBeTruthy();
   await press('수정');
   await change('금액 (원)', '0');
   await press('수정 저장');
   await screen.findByText('태그 · 웹 수정');
-  expect(writes).toEqual([[null, { dataNm: '공동 업무', dataDesc: '설명', amt: 0, statCd: 'done' }]]);
+  expect(writes).toEqual([[null, { taskNm: '공동 업무', taskDesc: '설명', taskAmt: 0, taskSt: 'done' }]]);
 });
 
 test('settings retain a failed name, save name and notifications separately, refetch, and open only the Core security tab', async () => {

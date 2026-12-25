@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/artifact/bffBoundary.test.ts
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: CDN 없이도 재현 가능한 BFF allowlist·리다이렉트·키 설정 계약
  */
 
@@ -16,7 +16,7 @@ vi.mock('@tanstack/react-start/server', () => ({ getRequestIP: () => '127.0.0.1'
 
 const testKey = Buffer.alloc(32, 3).toString('base64url');
 const origin = 'http://127.0.0.1:4100';
-const dashboard = `${origin}/api/bff/api/v1/dashboard`;
+const dashboard = `${origin}/api/bff/api/v1/task`;
 const sid = 'J'.repeat(43);
 const bearer = 'header.payload.signature';
 
@@ -33,9 +33,9 @@ beforeEach(() => {
 test('keeps the raw allowed query and rejects unauthorized or ambiguous paths', () => {
   const allowed = resolveBffTarget(`${dashboard}?q=%ED%95%9C+%2B%20`, 'GET');
   expect(allowed.status).toBe(200);
-  expect(allowed.backendUrl?.href).toBe('http://127.0.0.1:4101/api/v1/dashboard?q=%ED%95%9C+%2B%20');
-  expect(resolveBffTarget(`${dashboard}?q=one?&statCd=ready`, 'GET').status).toBe(400);
-  expect(resolveBffTarget(`${dashboard}?q=%ED%95%9C&statCd=ready&page=2&size=5`, 'GET').status).toBe(200);
+  expect(allowed.backendUrl?.href).toBe('http://127.0.0.1:4101/api/v1/task?q=%ED%95%9C+%2B%20');
+  expect(resolveBffTarget(`${dashboard}?q=one?&taskSt=ready`, 'GET').status).toBe(400);
+  expect(resolveBffTarget(`${dashboard}?q=%ED%95%9C&taskSt=ready&page=2&size=5`, 'GET').status).toBe(200);
   expect(resolveBffTarget(`${dashboard}?page=1&page=2`, 'GET').status).toBe(400);
   expect(resolveBffTarget(`${dashboard}?page=1`, 'POST').status).toBe(400);
   expect(resolveBffTarget(`${dashboard}/42`, 'PUT')).toEqual({ status: 405, allow: 'GET' });
@@ -79,8 +79,8 @@ test('keeps the raw allowed query and rejects unauthorized or ambiguous paths', 
 
 test.each([
   ['?status=ready', 'GET', 400],
-  ['?status=ready&statCd=done', 'GET', 400],
-  ['?statCd=ready&statCd=done', 'GET', 400],
+  ['?status=ready&taskSt=done', 'GET', 400],
+  ['?taskSt=ready&taskSt=done', 'GET', 400],
   ['?page=1&page=2', 'GET', 400],
   ['/dataId', 'GET', 404],
   ['/0', 'GET', 404],
@@ -202,7 +202,7 @@ test('bodyless POST delete reaches the authorized upstream without an adapter bo
   const upstream = vi
     .fn<(target: URL, init: RequestInit) => Promise<Response>>()
     .mockResolvedValueOnce(Response.json({ result: { accessToken: bearer } }))
-    .mockResolvedValueOnce(Response.json({ result: { dataNo: 42 } }));
+    .mockResolvedValueOnce(Response.json({ result: { taskId: 42 } }));
   vi.stubGlobal('fetch', upstream);
   const bodyless = new Request(`${dashboard}/42/delete`, {
     method: 'POST',
@@ -211,7 +211,7 @@ test('bodyless POST delete reaches the authorized upstream without an adapter bo
   });
   expect((await forwardBff(bodyless, bodyless)).status).toBe(200);
   const [deleteTarget, deleteInit] = upstream.mock.calls[1] ?? [];
-  expect(deleteTarget?.pathname).toBe('/api/v1/dashboard/42/delete');
+  expect(deleteTarget?.pathname).toBe('/api/v1/task/42/delete');
   expect(deleteInit?.method).toBe('POST');
   expect(deleteInit?.body).toBeNull();
   const framed = new Request(`${dashboard}/42/delete`, {
@@ -239,7 +239,7 @@ test.each<HeadersInit>([
   const upstream = vi
     .fn()
     .mockResolvedValueOnce(Response.json({ result: { accessToken: bearer } }))
-    .mockResolvedValueOnce(Response.json({ result: { dataNo: 42 } }));
+    .mockResolvedValueOnce(Response.json({ result: { taskId: 42 } }));
   vi.stubGlobal('fetch', upstream);
   const request = new Request(`${dashboard}/42/delete`, {
     method: 'POST',
@@ -347,7 +347,7 @@ test('projects only a correlated safe backend error envelope', async () => {
       Response.json(
         {
           status: false,
-          code: 'DASH_404_NOT_FOUND',
+          code: 'TASK_404_NOT_FOUND',
           message: '데이터를 찾을 수 없습니다',
           requestId,
         },
@@ -363,7 +363,7 @@ test('projects only a correlated safe backend error envelope', async () => {
   const body = await response.json();
   expect(body).toEqual({
     status: false,
-    code: 'DASH_404_NOT_FOUND',
+    code: 'TASK_404_NOT_FOUND',
     message: '데이터를 찾을 수 없습니다',
     requestId: response.headers.get('x-request-id'),
   });
@@ -542,10 +542,10 @@ test('forwards idempotency-key only to registered creates and signup', async () 
     'content-type': 'application/json',
     'idempotency-key': 'retry-key',
   };
-  const dashboardRequest = new Request(`${origin}/api/bff/api/v1/dashboard`, {
+  const dashboardRequest = new Request(`${origin}/api/bff/api/v1/task`, {
     method: 'POST',
     headers: idempotencyHeaders,
-    body: JSON.stringify({ dataNm: '새 업무', statCd: 'ready' }),
+    body: JSON.stringify({ taskNm: '새 업무', taskSt: 'ready' }),
   });
   await forwardBff(dashboardRequest, dashboardRequest);
   expect(new Headers(upstream.mock.calls[1]?.[1].headers).get('idempotency-key')).toBe('retry-key');

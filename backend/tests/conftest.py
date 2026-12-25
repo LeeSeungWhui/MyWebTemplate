@@ -26,7 +26,7 @@ mutationApproved = os.environ.get(TEST_DB_MUTATION_APPROVAL_ENV) == "1"
 INTEGRATION_TEST_FILES = {
     "test_audit_logging.py",
     "test_auth.py",
-    "test_dashboard_api.py",
+    "test_task_api.py",
     "test_i18n.py",
     "test_i18n_observability.py",
     "test_observability.py",
@@ -46,7 +46,7 @@ CLEANUP_SQL = """
     DELETE FROM T_RATE_LIMIT;
     DELETE FROM T_REFRESH_GRACE;
     DELETE FROM T_REQUEST_IDEMPOTENCY;
-    DELETE FROM T_DATA;
+    DELETE FROM T_TASK;
 """
 
 

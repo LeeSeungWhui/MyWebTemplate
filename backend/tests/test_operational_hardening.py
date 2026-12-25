@@ -315,7 +315,7 @@ def testOperationalSecurityHeadersOnValidationError(monkeypatch):
 
     monkeypatch.setitem(app.dependency_overrides, getCurrentUser, lambda: SimpleNamespace(username="fixture"))
     with TestClient(app) as client:
-        response = client.get("/api/v1/dashboard?page=oops")
+        response = client.get("/api/v1/task?page=oops")
 
     assert response.status_code == 422
     assert response.headers.get("Cache-Control") == "no-store"

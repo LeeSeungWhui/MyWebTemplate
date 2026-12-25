@@ -10,15 +10,15 @@
       "input": {
         "aud": "public-api",
         "method": "get",
-        "pathWithQuery": "/api/v1/dashboard?q=%ED%95%9C+%2B%20",
+        "pathWithQuery": "/api/v1/task?q=%ED%95%9C+%2B%20",
         "clientIp": "192.0.2.10",
         "requestId": "123e4567-e89b-42d3-a456-426614174000",
         "tsUnixSec": 1796691600,
         "nonceHex": "000102030405060708090a0b0c0d0e0f"
       },
       "canonicalClientIp": "192.0.2.10",
-      "canonicalUtf8": "v1\npublic-api\nGET\n/api/v1/dashboard?q=%ED%95%9C+%2B%20\n192.0.2.10\n123e4567-e89b-42d3-a456-426614174000\n1796691600\n000102030405060708090a0b0c0d0e0f",
-      "signature": "N6-Vr2DCbIlBsl1JqWzkLIj2_BDBA-z6XiOjW2g5kmM"
+      "canonicalUtf8": "v1\npublic-api\nGET\n/api/v1/task?q=%ED%95%9C+%2B%20\n192.0.2.10\n123e4567-e89b-42d3-a456-426614174000\n1796691600\n000102030405060708090a0b0c0d0e0f",
+      "signature": "36aA-EhwVs5GU612dlidQdwiHXd97k8KUvnjEbK5MbM"
     },
     {
       "name": "session-v6-rfc5952",
@@ -61,15 +61,15 @@
       "input": {
         "aud": "public-api",
         "method": "POST",
-        "pathWithQuery": "/api/v1/dashboard/42/update",
+        "pathWithQuery": "/api/v1/task/42/update",
         "clientIp": "198.51.100.7",
         "requestId": "123e4567-e89b-42d3-8456-426614174003",
         "tsUnixSec": 1796691603,
         "nonceHex": "303132333435363738393a3b3c3d3e3f"
       },
       "canonicalClientIp": "198.51.100.7",
-      "canonicalUtf8": "v1\npublic-api\nPOST\n/api/v1/dashboard/42/update\n198.51.100.7\n123e4567-e89b-42d3-8456-426614174003\n1796691603\n303132333435363738393a3b3c3d3e3f",
-      "signature": "eVu6Yxe6kOKarKJqPm_Z4ZNzWwXUw54gSOosJ52vL9Y"
+      "canonicalUtf8": "v1\npublic-api\nPOST\n/api/v1/task/42/update\n198.51.100.7\n123e4567-e89b-42d3-8456-426614174003\n1796691603\n303132333435363738393a3b3c3d3e3f",
+      "signature": "xkRoOxbORspGC9vuQgJEAk_CEYScp7zW7e2jCBwcc1s"
     },
     {
       "name": "public-v4-action-delete",
@@ -78,15 +78,15 @@
       "input": {
         "aud": "public-api",
         "method": "POST",
-        "pathWithQuery": "/api/v1/dashboard/42/delete",
+        "pathWithQuery": "/api/v1/task/42/delete",
         "clientIp": "198.51.100.7",
         "requestId": "123e4567-e89b-42d3-9456-426614174004",
         "tsUnixSec": 1796691604,
         "nonceHex": "404142434445464748494a4b4c4d4e4f"
       },
       "canonicalClientIp": "198.51.100.7",
-      "canonicalUtf8": "v1\npublic-api\nPOST\n/api/v1/dashboard/42/delete\n198.51.100.7\n123e4567-e89b-42d3-9456-426614174004\n1796691604\n404142434445464748494a4b4c4d4e4f",
-      "signature": "5Zn9hYxMHoiyd8MjrTyMSpMgLc2Qe8XpGwwZ6aQATlc"
+      "canonicalUtf8": "v1\npublic-api\nPOST\n/api/v1/task/42/delete\n198.51.100.7\n123e4567-e89b-42d3-9456-426614174004\n1796691604\n404142434445464748494a4b4c4d4e4f",
+      "signature": "wsxv6nJ_k0jq6cs_Y4KdxGUXapRS-UO1F9AstE3Bux4"
     }
   ]
 }

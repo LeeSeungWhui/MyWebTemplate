@@ -2,7 +2,7 @@
 /**
  * 파일명: tests/coreComponents.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-25
  * 설명: Lean Core 컴포넌트의 접근성 및 입력 상호작용 검사
  */
 
@@ -405,22 +405,23 @@ test.each([
     notificationStore,
   };
   routerState.context = taskContext;
-  queryClient.setQueryData(queryKey(GET_TASK, { path: { dataNo: 1 } }), {
+  queryClient.setQueryData(queryKey(GET_TASK, { path: { taskId: 1 } }), {
     status: true,
     message: '',
     result: {
-      dataNo: 1,
-      dataNm: '업무',
-      dataDesc: '',
-      statCd: 'ready',
-      amt: amount,
+      taskId: 1,
+      taskNm: '업무',
+      taskDesc: '',
+      taskSt: 'ready',
+      taskAmt: amount,
       tagJson: [],
-      regDt: null,
+      insertDt: '2026-12-24T14:30:00.000+00:00',
+      updateDt: '2026-12-24T14:30:00.000+00:00',
     },
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <TaskDetails dataNo={1} onMissing={vi.fn()} />
+      <TaskDetails taskId={1} onMissing={vi.fn()} />
     </QueryClientProvider>,
   );
   expect(container.textContent).toContain(`금액: ${expected}`);

@@ -29,7 +29,7 @@
           <li><strong>검증 실패:</strong> 재검증 응답의 사용자 identity가 현재와 다르면 세션 만료. SecureStore 쓰기 실패 시 메모리 전용으로 전환하고 “기기에 저장하지 못했습니다. 이번 실행 중에만 로그인합니다.” 안내. 삭제 실패는 세션 만료 + 해제 오류 문구.</li>
           <li><strong>로그아웃:</strong> 진행 중 요청 abort → 서버 <code>Session.close</code>(refresh 폐기) → 로컬 vault 삭제. 로그아웃은 서버 폐기 성공 여부를 boolean으로 반환하며, 폐기 실패 시 기기 로그아웃은 성공해도 서버 종료가 확인되지 않았다는 문구를 남긴다.</li>
           <li><strong>429 대기:</strong> <code>Retry-After</code>(초 또는 날짜)를 해석하고 기본 60초. 대기 키는 <code>method + path + guest email</code>이며, 계정이 바뀌면 이전 대기는 해제된다. 로그아웃은 대기를 저장하지 않는다. reset 완료는 <code>account: null</code>이므로 대기 키를 저장하지 않는다. 대기 중인 호출은 요청을 보내지 않는다.</li>
-          <li><strong>서버 오류 문구 필터:</strong> 서버 <code>message</code>는 코드가 <code>AUTH|DASH|PROFILE|PROF|IDEMPOTENCY</code> 패턴이고, 한국어·180자 이하·안전 문자이고 비밀 유사 문자열이 없을 때만 노출한다. 그 외는 클라이언트 기본 문구로 대체한다.</li>
+          <li><strong>서버 오류 문구 필터:</strong> 서버 <code>message</code>는 코드가 <code>AUTH|TASK|PROFILE|PROF|IDEMPOTENCY</code> 패턴이고, 한국어·180자 이하·안전 문자이고 비밀 유사 문자열이 없을 때만 노출한다. 그 외는 클라이언트 기본 문구로 대체한다.</li>
         </ul>
         <div class="callout warn">
           <strong>보안·범위:</strong> App은 WebView가 아니며 쿠키·BFF·4002 세션 저장소를 쓰지 않는다. Web <code>Origin</code>을 보내지 않는다. 비밀번호 변경은 Core Web <code>https://.../dashboard/settings?tab=security</code>를 브라우저로 열며 자격증명 인계가 없다. 앱 Web 미리보기는 반드시 <code>http://127.0.0.1:4100</code>이며 Core dev 4100과 동시에 실행하지 않는다. 앱 번들·웹 미리보기는 네이티브 실기기 QA 증거가 아니다.
@@ -75,10 +75,10 @@
               <tr><td><code>checkLoginPassword(value)</code></td><td>로그인: 8~4096 <strong>UTF-16 단위</strong>. “비밀번호를 8~4096자로 입력해 주세요.”</td></tr>
               <tr><td><code>checkResetLink(value)</code></td><td>Core origin + 경로 정확히 <code>/reset-password</code>, 토큰 정확히 1개, <code>#token=</code> 우선/<code>?token=</code> 폴백, 추가 쿼리·해시 거부. “메일에 있는 올바른 재설정 링크 전체를 입력해 주세요.”</td></tr>
               <tr><td><code>securityPage()</code>, <code>afterLogin</code></td><td>비밀번호 변경은 <code>{core}/dashboard/settings?tab=security</code>; 로그인 후 목적지는 대시보드·업무·설정만 허용, 미상 값은 대시보드.</td></tr>
-              <tr><td>상수</td><td>상태 5종 <code>준비/대기/진행 중/완료/실패</code>; 정렬 6종 <code>최신순/오래된 순/높은 금액순/낮은 금액순/제목 오름차순/제목 내림차순</code> ↔ <code>reg_dt_desc/asc, amt_desc/asc, data_nm_asc/desc</code>; <code>amountFormat</code> ko-KR 최대 21 유효자리.</td></tr>
-              <tr><td><code>checkFilters</code>, <code>listPath</code></td><td><code>q</code> ≤100, <code>size</code> 1~50 clamp, 필터 적용 시 page=1, 기본 최신순·pageSize 20. <code>listPath</code>는 폐기 키/정렬을 거부.</td></tr>
+              <tr><td>상수</td><td>상태 5종 <code>준비/대기/진행 중/완료/실패</code>; 정렬 6종 <code>최신순/오래된 순/높은 금액순/낮은 금액순/제목 오름차순/제목 내림차순</code> ↔ <code>insert_dt_desc/asc, task_amt_desc/asc, task_nm_asc/desc</code>; <code>amountFormat</code> ko-KR 최대 21 유효자리.</td></tr>
+              <tr><td><code>checkFilters</code>, <code>listPath</code></td><td><code>q</code> ≤100, <code>size</code> 1~50 clamp, 필터 적용 시 page=1, 기본 최신순·pageSize 20. <code>listPath</code>는 지원하지 않는 상태·정렬을 거부.</td></tr>
               <tr><td><code>checkTitle</code>, <code>checkAmount</code></td><td>제목 1~200. 초기 초안은 <code>'0'</code>이며, 금액 빈 값은 검증 오류(“금액을 올바른 숫자로 입력해 주세요.”)로 차단한다(빈 값을 0으로 저장하는 Web과 다름). <code>0</code> 입력은 정상 전송.</td></tr>
-              <tr><td><code>Draft</code>, <code>Preferences</code>, <code>Latest</code>, <code>Attempt</code></td><td>초안 기본 status <code>ready</code>·<code>amt</code> <code>'0'</code>·tags []; 알림 3개 불리언; <code>Latest</code>는 최신 요청 우선(늦은 응답 폐기); <code>Attempt</code>는 재시도용 idempotency key 보관.</td></tr>
+              <tr><td><code>Draft</code>, <code>Preferences</code>, <code>Latest</code>, <code>Attempt</code></td><td>초안 기본 status <code>ready</code>·<code>taskAmt</code> <code>'0'</code>·tags []; 알림 3개 불리언; <code>Latest</code>는 최신 요청 우선(늦은 응답 폐기); <code>Attempt</code>는 재시도용 idempotency key 보관.</td></tr>
             </tbody>
           </table>
         </div>
@@ -166,10 +166,10 @@
         </article>
 
         <article class="info-box app-op" id="op-app-overview" data-op="8 Session.overview">
-          <h3><code>8 · Session.overview</code> — <span class="method-badge get">GET</span> <code>dashboard/stats</code></h3>
+          <h3><code>8 · Session.overview</code> — <span class="method-badge get">GET</span> <code>task/stats</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>input: 없음. success: 200, totals + <code>statusSummaryList[{statCd,count,amountSum}]</code> 검증. 보호.</td></tr>
-            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-stats">ep-dashboard-stats</a>. 통계 응답 <code>statusSummaryList[{statCd,count,amountSum}]</code>의 <code>statCd</code>.</td></tr>
+            <tr><th>contract</th><td>input: 없음. success: 200, totals + <code>taskStSummaryList[{taskSt,taskCnt,taskAmtSum}]</code> 검증. 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./task.html#ep-task-stats">ep-task-stats</a>. 통계 응답 <code>taskStSummaryList[{taskSt,taskCnt,taskAmtSum}]</code>의 <code>taskSt</code>.</td></tr>
             <tr><th>request</th><td>GET, 15초.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App Workspace 요약 wiring</a> · <a href="../4-screen/app.html#scr-23">SCR-23 요약</a>.</td></tr>
             <tr><th>edge</th><td>Workspace 요약 탭에서 stats+list를 함께 조회. 401은 refresh 재시도. 응답 키/타입 불일치 시 일반 오류.</td></tr>
@@ -177,21 +177,21 @@
         </article>
 
         <article class="info-box app-op" id="op-app-list" data-op="9 Session.list">
-          <h3><code>9 · Session.list</code> — <span class="method-badge get">GET</span> <code>dashboard?page&amp;size&amp;sort[&amp;q][&amp;statCd]</code></h3>
+          <h3><code>9 · Session.list</code> — <span class="method-badge get">GET</span> <code>task?page&amp;size&amp;sort[&amp;q][&amp;taskSt]</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>input: <code>page,size,sort,q?,statCd?</code>. success: 200, meta가 요청과 일치하고 행 수 ≤ size, 각 행을 <code>task()</code>로 검증(구 키 <code>id,title,description,status,amount,tags,createdAt</code> 거부). 보호.</td></tr>
-            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-list">ep-dashboard-list</a>. 정렬 6종·필터 정책 공유.</td></tr>
-            <tr><th>request</th><td>GET, 15초. <code>checkFilters</code>가 q≤100·size 1~50 clamp·필터 적용 시 page=1 보정, <code>listPath</code>가 폐기 키/정렬 거부.</td></tr>
+            <tr><th>contract</th><td>input: <code>page,size,sort,q?,taskSt?</code>. success: 200, meta가 요청과 일치하고 행 수 ≤ size, 각 행을 <code>task()</code>로 검증(<code>tagJson</code> 문자열 배열, <code>insertDt</code>·<code>updateDt</code> 문자열). 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./task.html#ep-task-list">ep-task-list</a>. 정렬 6종·필터 정책 공유.</td></tr>
+            <tr><th>request</th><td>GET, 15초. <code>checkFilters</code>가 q≤100·size 1~50 clamp·필터 적용 시 page=1 보정, <code>listPath</code>가 지원하지 않는 상태·정렬 거부.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 목록 wiring</a> · <a href="../4-screen/app.html#scr-23">SCR-23</a> · <a href="../4-screen/app.html#scr-24">SCR-24 내 업무 목록</a>.</td></tr>
             <tr><th>edge</th><td>요약은 최근 5건, 목록은 5/20개씩. 페이지가 범위를 넘으면 마지막 유효 페이지로 보정. 오프라인 생성 후 재시도 시 같은 키 사용. 목록/통계는 401 시 refresh.</td></tr>
           </tbody></table>
         </article>
 
         <article class="info-box app-op" id="op-app-detail" data-op="10 Session.detail">
-          <h3><code>10 · Session.detail</code> — <span class="method-badge get">GET</span> <code>dashboard/{dataNo}</code></h3>
+          <h3><code>10 · Session.detail</code> — <span class="method-badge get">GET</span> <code>task/{taskId}</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>input: 양의 안전 정수 <code>dataNo</code>. success: 200 <code>task()</code> + 응답 <code>dataNo</code> 일치. 보호.</td></tr>
-            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-detail">ep-dashboard-detail</a>. 404 <code>DASH_404_NOT_FOUND</code>.</td></tr>
+            <tr><th>contract</th><td>input: 양의 안전 정수 <code>taskId</code>. success: 200 <code>task()</code> + 응답 <code>taskId</code> 일치. 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./task.html#ep-task-detail">ep-task-detail</a>. 404 <code>TASK_404_NOT_FOUND</code>.</td></tr>
             <tr><th>request</th><td>GET, 15초. 경로 id는 <code>listPath</code>/model이 검증.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 편집/상세 wiring</a> · <a href="../4-screen/app.html#scr-25">SCR-25 업무 상세·수정</a>.</td></tr>
             <tr><th>edge</th><td>404/삭제된 업무는 “업무가 삭제되었거나 더 이상 볼 수 없습니다.” + 목록 다시 불러오기. 초안은 서버 응답으로 덮지 않는다.</td></tr>
@@ -199,10 +199,10 @@
         </article>
 
         <article class="info-box app-op" id="op-app-create" data-op="11 Session.save(create)">
-          <h3><code>11 · Session.save (create)</code> — <span class="method-badge post">POST</span> <code>dashboard</code></h3>
+          <h3><code>11 · Session.save (create)</code> — <span class="method-badge post">POST</span> <code>task</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>input: <code>dataNm, dataDesc, statCd, amt, tagJson</code> + <code>Idempotency-Key</code>. success: 201 <code>task()</code>. 보호.</td></tr>
-            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-create">ep-dashboard-create</a>. V2-027/V2-028 키.</td></tr>
+            <tr><th>contract</th><td>input: <code>taskNm, taskDesc, taskSt, taskAmt, tagJson</code> + <code>Idempotency-Key</code>. success: 201 <code>task()</code>. 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./task.html#ep-task-create">ep-task-create</a>. V2-027/V2-028 키.</td></tr>
             <tr><th>request</th><td>JSON, 15초. 생성 초기 태그 <code>[]</code>, 초기 초안 금액 <code>'0'</code>. 빈 금액은 검증 오류(“금액을 올바른 숫자로 입력해 주세요.”)로 차단하며 <code>0</code> 입력은 정상 전송한다(빈 값을 0으로 저장하는 Web과 다름). 같은 body 재시도는 키 재사용, 필드 edit 후 새 키.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 업무 등록 wiring</a> · <a href="../4-screen/app.html#scr-25">SCR-25 업무 등록</a> · 진입점 <a href="../4-screen/app.html#scr-24">SCR-24</a>.</td></tr>
             <tr><th>edge</th><td>성공 “업무를 등록했습니다.” 후 목록·요약 무효화/재조회. 실패 시 초안 유지, 자동 재시도 금지(오프라인 재시도만 같은 키).</td></tr>
@@ -210,10 +210,10 @@
         </article>
 
         <article class="info-box app-op" id="op-app-update" data-op="12 Session.save(update)">
-          <h3><code>12 · Session.save (update)</code> — <span class="method-badge post">POST</span> <code>dashboard/{dataNo}/update</code></h3>
+          <h3><code>12 · Session.save (update)</code> — <span class="method-badge post">POST</span> <code>task/{taskId}/update</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>input: partial <code>dataNm, dataDesc, statCd, amt, tagJson</code>. success: 200 <code>task()</code> + 응답 dataNo 일치. 보호.</td></tr>
-            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-update">ep-dashboard-update</a>. 수정은 <code>tagJson</code>을 보내지 않아 기존 태그를 보존한다.</td></tr>
+            <tr><th>contract</th><td>input: partial <code>taskNm, taskDesc, taskSt, taskAmt, tagJson</code>. success: 200 <code>task()</code> + 응답 taskId 일치. 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./task.html#ep-task-update">ep-task-update</a>. 수정은 <code>tagJson</code>을 보내지 않아 기존 태그를 보존한다.</td></tr>
             <tr><th>request</th><td>JSON, 15초. idempotency 헤더 없음. 편집 초안은 재조회/실패로 덮지 않는다.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 업무 수정 wiring</a> · <a href="../4-screen/app.html#scr-25">SCR-25 업무 수정</a>.</td></tr>
             <tr><th>edge</th><td>성공 “변경 사항을 저장했습니다.” 404면 삭제된 업무 안내. App의 요청에는 tagJson 미포함(태그는 표시 전용).</td></tr>
@@ -221,10 +221,10 @@
         </article>
 
         <article class="info-box app-op" id="op-app-delete" data-op="13 Session.remove">
-          <h3><code>13 · Session.remove</code> — <span class="method-badge post">POST</span> <code>dashboard/{dataNo}/delete</code></h3>
+          <h3><code>13 · Session.remove</code> — <span class="method-badge post">POST</span> <code>task/{taskId}/delete</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>input: <code>dataNo</code>, 본문 없음. success: 200, 응답 <code>dataNo</code>가 path와 같고 <code>id</code>가 없어야 한다. 보호.</td></tr>
-            <tr><th>api block</th><td><a href="./dashboard.html#ep-dashboard-delete">ep-dashboard-delete</a>. 본문 있는 삭제는 415.</td></tr>
+            <tr><th>contract</th><td>input: <code>taskId</code>, 본문 없음. success: 200, 응답 <code>taskId</code>가 path와 같다. 보호.</td></tr>
+            <tr><th>api block</th><td><a href="./task.html#ep-task-delete">ep-task-delete</a>. 본문 있는 삭제는 415.</td></tr>
             <tr><th>request</th><td>빈 body, 15초. 인라인 확인 “이 업무를 삭제할까요? 삭제하면 되돌릴 수 없습니다.” 후 실행.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 업무 삭제 wiring</a> · <a href="../4-screen/app.html#scr-25">SCR-25 상세</a>.</td></tr>
             <tr><th>edge</th><td>성공 “업무를 삭제했습니다.” 후 목록으로 돌아가 재조회. 404 시 삭제됨으로 간주하고 목록 안내. 실패 시 초안/확인 상태 유지 가능.</td></tr>
@@ -269,12 +269,12 @@
               <tr><td><a href="#op-app-refresh">5</a></td><td><code>Session.rotate</code></td><td><a href="./auth.html#ep-auth-app-refresh">ep-auth-app-refresh</a></td><td><a href="../4-screen/app.html#scr-28">SCR-28</a> + 보호 화면</td></tr>
               <tr><td><a href="#op-app-validate">6</a></td><td><code>Session.validate</code></td><td><a href="./auth.html#ep-auth-me">ep-auth-me</a></td><td><a href="../4-screen/app.html#scr-28">SCR-28</a></td></tr>
               <tr><td><a href="#op-app-logout">7</a></td><td><code>Session.close</code></td><td><a href="./auth.html#ep-auth-app-logout">ep-auth-app-logout</a></td><td><a href="../4-screen/app.html#scr-18">SCR-18</a> · <a href="../4-screen/app.html#scr-26">SCR-26</a> · <a href="../4-screen/app.html#scr-28">SCR-28</a></td></tr>
-              <tr><td><a href="#op-app-overview">8</a></td><td><code>Session.overview</code></td><td><a href="./dashboard.html#ep-dashboard-stats">ep-dashboard-stats</a></td><td><a href="../4-screen/app.html#scr-23">SCR-23</a></td></tr>
-              <tr><td><a href="#op-app-list">9</a></td><td><code>Session.list</code></td><td><a href="./dashboard.html#ep-dashboard-list">ep-dashboard-list</a></td><td><a href="../4-screen/app.html#scr-23">SCR-23</a> · <a href="../4-screen/app.html#scr-24">SCR-24</a></td></tr>
-              <tr><td><a href="#op-app-detail">10</a></td><td><code>Session.detail</code></td><td><a href="./dashboard.html#ep-dashboard-detail">ep-dashboard-detail</a></td><td><a href="../4-screen/app.html#scr-25">SCR-25</a></td></tr>
-              <tr><td><a href="#op-app-create">11</a></td><td><code>Session.save</code>(create)</td><td><a href="./dashboard.html#ep-dashboard-create">ep-dashboard-create</a></td><td><a href="../4-screen/app.html#scr-24">SCR-24</a> · <a href="../4-screen/app.html#scr-25">SCR-25</a></td></tr>
-              <tr><td><a href="#op-app-update">12</a></td><td><code>Session.save</code>(update)</td><td><a href="./dashboard.html#ep-dashboard-update">ep-dashboard-update</a></td><td><a href="../4-screen/app.html#scr-25">SCR-25</a></td></tr>
-              <tr><td><a href="#op-app-delete">13</a></td><td><code>Session.remove</code></td><td><a href="./dashboard.html#ep-dashboard-delete">ep-dashboard-delete</a></td><td><a href="../4-screen/app.html#scr-25">SCR-25</a></td></tr>
+              <tr><td><a href="#op-app-overview">8</a></td><td><code>Session.overview</code></td><td><a href="./task.html#ep-task-stats">ep-task-stats</a></td><td><a href="../4-screen/app.html#scr-23">SCR-23</a></td></tr>
+              <tr><td><a href="#op-app-list">9</a></td><td><code>Session.list</code></td><td><a href="./task.html#ep-task-list">ep-task-list</a></td><td><a href="../4-screen/app.html#scr-23">SCR-23</a> · <a href="../4-screen/app.html#scr-24">SCR-24</a></td></tr>
+              <tr><td><a href="#op-app-detail">10</a></td><td><code>Session.detail</code></td><td><a href="./task.html#ep-task-detail">ep-task-detail</a></td><td><a href="../4-screen/app.html#scr-25">SCR-25</a></td></tr>
+              <tr><td><a href="#op-app-create">11</a></td><td><code>Session.save</code>(create)</td><td><a href="./task.html#ep-task-create">ep-task-create</a></td><td><a href="../4-screen/app.html#scr-24">SCR-24</a> · <a href="../4-screen/app.html#scr-25">SCR-25</a></td></tr>
+              <tr><td><a href="#op-app-update">12</a></td><td><code>Session.save</code>(update)</td><td><a href="./task.html#ep-task-update">ep-task-update</a></td><td><a href="../4-screen/app.html#scr-25">SCR-25</a></td></tr>
+              <tr><td><a href="#op-app-delete">13</a></td><td><code>Session.remove</code></td><td><a href="./task.html#ep-task-delete">ep-task-delete</a></td><td><a href="../4-screen/app.html#scr-25">SCR-25</a></td></tr>
               <tr><td><a href="#op-app-profile">14</a></td><td><code>Session.profile</code></td><td><a href="./settings.html#ep-profile-me">ep-profile-me</a></td><td><a href="../4-screen/app.html#scr-26">SCR-26</a></td></tr>
               <tr><td><a href="#op-app-profile-update">15</a></td><td><code>Session.update</code></td><td><a href="./settings.html#ep-profile-update">ep-profile-update</a></td><td><a href="../4-screen/app.html#scr-26">SCR-26</a></td></tr>
             </tbody>

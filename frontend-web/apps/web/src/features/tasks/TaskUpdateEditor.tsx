@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/tasks/TaskUpdateEditor.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: 수정 대상 업무의 재조회와 편집 대화상자 연결
  */
 
@@ -18,13 +18,13 @@ import { TaskEditor } from './TaskEditor';
 /** 업무 수정 대화상자 계약 */
 interface TaskUpdateEditorProps {
   /** 수정할 업무 식별자 */
-  dataNo: number;
+  taskId: number;
   /** 대화상자 닫기 요청 */
   onClose: () => void;
   /** 접근할 수 없는 대상이 삭제된 경우 목록 갱신 */
-  onMissing: (dataNo: number, message: string) => void;
+  onMissing: (taskId: number, message: string) => void;
   /** 저장 성공 뒤 상위 목록 동기화 */
-  onSaved: (dataNo: number, isNew: boolean) => void;
+  onSaved: (taskId: number, isNew: boolean) => void;
 }
 
 /**
@@ -33,11 +33,11 @@ interface TaskUpdateEditorProps {
  * @returns 대상 업무 편집 또는 복구 대화상자
  * @throws 없음
  */
-const TaskUpdateEditor = ({ dataNo, onClose, onMissing, onSaved }: TaskUpdateEditorProps): JSX.Element => {
+const TaskUpdateEditor = ({ taskId, onClose, onMissing, onSaved }: TaskUpdateEditorProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const detailQuery = Api.useGet(GET_TASK, { path: { dataNo } });
+  const detailQuery = Api.useGet(GET_TASK, { path: { taskId } });
   const detailItem = detailQuery.data?.result;
 
   /* 3. UI·폼 ====================================================================================================================== */
@@ -59,8 +59,8 @@ const TaskUpdateEditor = ({ dataNo, onClose, onMissing, onSaved }: TaskUpdateEdi
   useEffect(() => {
     if (!detailQuery.isError) return;
     const issue = extractApiError(detailQuery.error);
-    if (issue.code === 'DASH_404_NOT_FOUND') onMissing(dataNo, issue.message);
-  }, [dataNo, detailQuery.error, detailQuery.isError, onMissing]);
+    if (issue.code === 'TASK_404_NOT_FOUND') onMissing(taskId, issue.message);
+  }, [taskId, detailQuery.error, detailQuery.isError, onMissing]);
 
   /* 7. 렌더링 ===================================================================================================================== */
   if (detailItem) return <TaskEditor initial={detailItem} onClose={onClose} onMissing={onMissing} onSaved={onSaved} />;

@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/tasks/readTaskQuery.ts
  * 작성자: LSH
- * 갱신일: 2026-12-16
+ * 갱신일: 2026-12-25
  * 설명: 업무 목록 URL과 캐시 키에 공통으로 쓰는 검색 조건
  */
 
@@ -13,7 +13,7 @@ interface TaskQuery {
   /** 검색어 */
   q?: string | null;
   /** 진행 상태 */
-  statCd?: string | null;
+  taskSt?: string | null;
   /** 페이지 번호 */
   page?: number | null;
   /** 페이지 크기 */
@@ -29,12 +29,10 @@ interface TaskQuery {
  * @throws 유효하지 않은 검색 조건 거절
  */
 const readTaskQuery = (value: unknown): TaskQuery => {
-  const input = readObject(value);
-  const { q: keyword, statCd, page, size, sort } = input;
+  const { q: keyword, taskSt, page, size, sort } = readObject(value);
   if (
     (keyword != null && typeof keyword !== 'string') ||
-    'status' in input ||
-    (statCd != null && typeof statCd !== 'string') ||
+    (taskSt != null && typeof taskSt !== 'string') ||
     (sort != null && typeof sort !== 'string')
   )
     throw new Error('Invalid search');
@@ -45,11 +43,10 @@ const readTaskQuery = (value: unknown): TaskQuery => {
     throw new Error('Invalid pagination');
   const queryObj: TaskQuery = {};
   if (keyword !== undefined) queryObj.q = keyword;
-  if (statCd !== undefined) queryObj.statCd = statCd;
+  if (taskSt !== undefined) queryObj.taskSt = taskSt;
   if (page !== undefined) queryObj.page = page;
   if (size !== undefined) queryObj.size = size;
   if (sort !== undefined) queryObj.sort = sort === null ? null : trimTaskSearch(sort).toLowerCase();
-  if (queryObj.sort === 'title_asc' || queryObj.sort === 'title_desc') throw new Error('Invalid sort');
   return queryObj;
 };
 

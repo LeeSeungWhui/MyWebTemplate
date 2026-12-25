@@ -3,13 +3,13 @@
   "dialect": "postgresql",
   "owners": [
     {
-      "table": "T_DATA",
+      "table": "T_TASK",
       "sources": {
         "metadata": "backend/db/metadata.py",
-        "migration": "backend/alembic/versions/0001_v2_initial.py",
-        "sql": "backend/query/dashboard.sql",
-        "service": "backend/service/DashboardService.py",
-        "router": "backend/router/DashboardRouter.py",
+        "migration": "backend/alembic/versions/0007_task_axis.py",
+        "sql": "backend/query/task.sql",
+        "service": "backend/service/TaskService.py",
+        "router": "backend/router/TaskRouter.py",
         "web": [
           "frontend-web/apps/web/src/features/tasks",
           "frontend-web/apps/web/src/lib/api/index.ts",
@@ -27,17 +27,17 @@
         ]
       },
       "authority": {
-        "metadata": ["authority/metadata.py.source", "700a0e27dc4c5775fcbdcad83c76c30405f30feaeeca342393f05aa727e1cbff"],
-        "migration": ["authority/initial.py.source", "38853476902e6ad771a7472a99bc54115e2e17f189ef65372c44e95e8d8fc740"],
-        "sql": ["authority/dashboard.sql.source", "0d9cd8e9a7921f1cabe9c021fb03d94cc37a1666e86592365c01cdecef1ef833"]
+        "metadata": ["authority/metadata.py.source", "f32427cf344d324c8f8731e009c0eb2f55fa1f45b2a180c6c00c8cabe1bc0ab4"],
+        "migration": ["authority/task_axis.py.source", "d76cc1d7e529831ffa93dd60fb4adea85c1c8421b943561be83c29d4eee69759"],
+        "sql": ["authority/task.sql.source", "9049e4aa62e43c161ca99993729883df9feced5e9813388eb6acd0cf2ed6a3a8"]
       },
       "operations": [
-        {"route": "listDataTemplates", "service": "listDataTemplates", "method": "GET", "path": "/api/v1/dashboard", "statements": ["dashboard.list", "dashboard.listCount"], "web": "LIST_TASKS", "rn": "list"},
-        {"route": "getDataTemplateDetail", "service": "getDataTemplateDetail", "method": "GET", "path": "/api/v1/dashboard/{}", "statements": ["dashboard.detail"], "web": "GET_TASK", "rn": "detail"},
-        {"route": "createDataTemplate", "service": "createDataTemplate", "method": "POST", "path": "/api/v1/dashboard", "statements": ["dashboard.createReturning"], "web": "CREATE_TASK", "rn": "save"},
-        {"route": "updateDataTemplate", "service": "updateDataTemplate", "method": "POST", "path": "/api/v1/dashboard/{}/update", "statements": ["dashboard.update"], "web": "UPDATE_TASK", "rn": "save"},
-        {"route": "deleteDataTemplate", "service": "deleteDataTemplate", "method": "POST", "path": "/api/v1/dashboard/{}/delete", "statements": ["dashboard.deleteReturning"], "web": "DELETE_TASK", "rn": "remove"},
-        {"route": "dataTemplateStats", "service": "dataTemplateStats", "method": "GET", "path": "/api/v1/dashboard/stats", "statements": ["dashboard.statusSummary"], "web": "GET_STATS", "rn": "overview"}
+        {"route": "listTasks", "service": "listTasks", "method": "GET", "path": "/api/v1/task", "statements": ["task.list", "task.listCount"], "web": "LIST_TASKS", "rn": "list"},
+        {"route": "getTask", "service": "getTask", "method": "GET", "path": "/api/v1/task/{}", "statements": ["task.detail"], "web": "GET_TASK", "rn": "detail"},
+        {"route": "createTask", "service": "createTask", "method": "POST", "path": "/api/v1/task", "statements": ["task.createReturning"], "web": "CREATE_TASK", "rn": "save"},
+        {"route": "updateTask", "service": "updateTask", "method": "POST", "path": "/api/v1/task/{}/update", "statements": ["task.update"], "web": "UPDATE_TASK", "rn": "save"},
+        {"route": "deleteTask", "service": "deleteTask", "method": "POST", "path": "/api/v1/task/{}/delete", "statements": ["task.deleteReturning"], "web": "DELETE_TASK", "rn": "remove"},
+        {"route": "getTaskStats", "service": "getTaskStats", "method": "GET", "path": "/api/v1/task/stats", "statements": ["task.statusSummary"], "web": "GET_STATS", "rn": "overview"}
       ]
     }
   ]

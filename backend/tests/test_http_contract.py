@@ -16,16 +16,17 @@ ORIGIN = {"Origin": "https://web.localhost:4443"}
 PRIVATE = "/internal/bff-session"
 SID = "A" * 43
 TOKEN = {"accessToken": "a", "refreshToken": "r", "tokenType": "bearer", "expiresIn": 60, "refreshExpiresIn": 120}
-TASK = {"dataNo": 1, "dataNm": "업무", "dataDesc": "", "statCd": "ready", "amt": 1.5, "tagJson": "[]", "regDt": None}
+TASK = {"taskId": 1, "taskNm": "업무", "taskDesc": "", "taskSt": "ready", "taskAmt": 1.5, "tagJson": ["qa"],
+        "insertDt": "2026-12-24T14:30:00.000+00:00", "updateDt": "2026-12-24T14:30:00.000+00:00"}
 PROFILE = {"userId": "fixture", "userNm": "이름", "emailTxt": "fixture@example.test", "roleCd": "user",
            "emailNotifyYn": True, "smsNotifyYn": False, "pushNotifyYn": False}
 
-AUTH, DASH = "AUTH_422_INVALID_INPUT", "DASH_422_INVALID_INPUT"
+AUTH, TASK_INPUT = "AUTH_422_INVALID_INPUT", "TASK_422_INVALID_INPUT"
 NOTIFY = {"emailNotifyYn": "flag", "smsNotifyYn": "flag", "pushNotifyYn": "flag"}
-TASK_FIELDS = {"dataNm": "text", "statCd": "text", "dataDesc": "text", "amt": "number", "tagJson": "tags"}
+TASK_FIELDS = {"taskNm": "text", "taskSt": "text", "taskDesc": "text", "taskAmt": "number", "tagJson": "tags"}
 VALID = {"text": "값", "number": 1.5, "flag": False, "tags": ["가"]}
 WRONG = {"text": (1, True, [], {}), "number": ("1", True, []), "flag": (1, 0, "true"),
-         "tags": (1, True, [1], {})}
+         "tags": (1, True, [1], {}, "가, 나", '["가"]')}
 
 
 def operation(path, code, call, result, fields, required=(), *, omitted="keep", status=200, **valid):
@@ -50,9 +51,9 @@ OPERATIONS = [
     operation("/api/v1/auth/app/login", AUTH, "AuthService.login.0", TOKEN,
               {"username": "text", "password": "text", "rememberMe": "flag"}, ("username", "password"),
               omitted="none", username="abc", password="12345678"),
-    operation("/api/v1/dashboard", DASH, "DashboardService.createDataTemplate.0", TASK, TASK_FIELDS, ("dataNm", "statCd"),
+    operation("/api/v1/task", TASK_INPUT, "TaskService.createTask.0", TASK, TASK_FIELDS, ("taskNm", "taskSt"),
               status=201),
-    operation("/api/v1/dashboard/1/update", DASH, "DashboardService.updateDataTemplate.1", TASK, TASK_FIELDS, omitted="drop"),
+    operation("/api/v1/task/1/update", TASK_INPUT, "TaskService.updateTask.1", TASK, TASK_FIELDS, omitted="drop"),
     operation("/api/v1/profile/me/update", AUTH, "ProfileService.updateMyProfile.1", PROFILE, {"userNm": "text", **NOTIFY},
               omitted="drop"),
 ]
@@ -188,28 +189,25 @@ def testAppRefreshReportsUnusableTokenAsRefreshFailure(api, token):
 
 
 READS = [
-    ("/healthz", "CommonService.healthz", {"ok": True, "version": "v", "gitSha": "g", "startedAt": "s", "uptimeSeconds": 1}, None),
-    ("/api/v1/auth/me", "AuthService.me", {"username": "fixture"}, None),
-    ("/api/v1/dashboard/1", "DashboardService.getDataTemplateDetail", TASK, None),
-    ("/api/v1/dashboard/stats", "DashboardService.dataTemplateStats",
-     {"totalCount": 1, "totalAmount": 1.5, "statusSummaryList": [{"statCd": "ready", "count": 1, "amountSum": 1.5}]}, None),
-    ("/api/v1/dashboard", "DashboardService.listDataTemplates",
-     {"dataTemplateList": [TASK], "count": 1, "total": 3, "page": 1, "size": 20, "sort": "reg_dt_desc", "q": "", "statCd": ""},
-     {"dataTemplateList": [TASK], "listMetaObj": {"page": 1, "size": 20, "sort": "reg_dt_desc", "q": "", "statCd": "",
-                                                  "totalCount": 3}}),
-    ("/api/v1/profile/me", "ProfileService.getMyProfile", PROFILE, None),
+    ("/healthz", "CommonService.healthz", {"ok": True, "version": "v", "gitSha": "g", "startedAt": "s", "uptimeSeconds": 1}),
+    ("/api/v1/auth/me", "AuthService.me", {"username": "fixture"}),
+    ("/api/v1/task/1", "TaskService.getTask", TASK),
+    ("/api/v1/task/stats", "TaskService.getTaskStats",
+     {"totalCount": 1, "totalTaskAmt": 1.5, "taskStSummaryList": [{"taskSt": "ready", "taskCnt": 1, "taskAmtSum": 1.5}]}),
+    ("/api/v1/task", "TaskService.listTasks",
+     {"taskList": [TASK], "listMetaObj": {"page": 1, "size": 20, "sort": "insert_dt_desc", "q": "", "taskSt": "",
+                                          "totalCount": 3}}),
+    ("/api/v1/profile/me", "ProfileService.getMyProfile", PROFILE),
 ]
 
 
-@pytest.mark.parametrize(("path", "call", "result", "wire"), READS, ids=[row[0] for row in READS])
-def testReadOperationEnvelope(api, monkeypatch, path, call, result, wire):
+@pytest.mark.parametrize(("path", "call", "result"), READS, ids=[row[0] for row in READS])
+def testReadOperationEnvelope(api, monkeypatch, path, call, result):
     stub(monkeypatch, call, result)
     response = api.get(path)
     assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
     assert response.headers["Content-Type"] == "application/json"
-    expected = {"status": True, "message": "success", "result": wire or result, "requestId": response.headers["X-Request-Id"]}
-    if wire:
-        expected["count"] = 3
+    expected = {"status": True, "message": "success", "result": result, "requestId": response.headers["X-Request-Id"]}
     assert response.json() == expected
 
 
@@ -218,7 +216,7 @@ def testReadOperationEnvelope(api, monkeypatch, path, call, result, wire):
     ("page=x&size=y", ["page", "size"]),
 ])
 def testListQueryErrorsKeepLocationAndType(api, query, names):
-    path = "/api/v1/dashboard"
+    path = "/api/v1/task"
     response = api.get(f"{path}?{query}")
     assert response.status_code == 422 and response.json()["code"] == "VALID_422_REQUEST"
     assert response.json()["result"] == {"path": path, "detail": [
@@ -227,7 +225,7 @@ def testListQueryErrorsKeepLocationAndType(api, query, names):
 
 
 def testPathErrorPrecedesBodyError(api):
-    response = api.post("/api/v1/dashboard/x/update", content=b"{", headers={"Content-Type": "application/json"})
+    response = api.post("/api/v1/task/x/update", content=b"{", headers={"Content-Type": "application/json"})
     assert response.status_code == 422 and response.json()["code"] == "VALID_422_REQUEST"
 
 
@@ -237,13 +235,13 @@ def testOriginPrecedesBodyError(api, path):
     assert response.status_code == 403 and response.json()["code"] == "AUTH_403_ORIGIN_DENIED"
 
 
-def testInvalidBodyPrecedesMissingDashboardItem(api):
-    path = "/api/v1/dashboard/0/update"
-    assertRejected(post(api, path, {"extra": 1}), DASH)
-    assert post(api, path, {"amt": 1}).json()["code"] == "DASH_404_NOT_FOUND"
+def testInvalidBodyPrecedesMissingTask(api):
+    path = "/api/v1/task/0/update"
+    assertRejected(post(api, path, {"extra": 1}), TASK_INPUT)
+    assert post(api, path, {"taskAmt": 1}).json()["code"] == "TASK_404_NOT_FOUND"
 
 
-def testReadyzAndDashboardDelete(api, monkeypatch):
+def testReadyzAndTaskDelete(api, monkeypatch):
     for ready, status in ((True, 200), (False, 503)):
         result = {"ok": ready, "db": "up" if ready else "down", "dbTimeoutMs": 300}
         readyz, _ = stub(monkeypatch, "CommonService.readyz", result)
@@ -252,9 +250,9 @@ def testReadyzAndDashboardDelete(api, monkeypatch):
         assert response.status_code == status and response.json()["result"] == result
         assert response.json().get("code") == (None if ready else "OBS_503_NOT_READY")
         assert response.headers["Cache-Control"] == "no-store"
-    stub(monkeypatch, "DashboardService.deleteDataTemplate", {"dataNo": 1})
-    path = "/api/v1/dashboard/1/delete"
-    assert api.post(path).json()["result"] == {"dataNo": 1}
+    stub(monkeypatch, "TaskService.deleteTask", {"taskId": 1})
+    path = "/api/v1/task/1/delete"
+    assert api.post(path).json()["result"] == {"taskId": 1}
     assert api.post(path, content=b"{}").status_code == 415
 
 
@@ -412,8 +410,8 @@ def testAppTokenRejectsInvalidJsonNumbersAndSurrogates(api, value):
     assertRejected(response, AUTH)
 
 
-def testDashboardSearchRejectsNulBeforeQuery(api):
-    assertRejected(api.get("/api/v1/dashboard", params={"q": "업무\x00"}), DASH)
+def testTaskSearchRejectsNulBeforeQuery(api):
+    assertRejected(api.get("/api/v1/task", params={"q": "업무\x00"}), TASK_INPUT)
 
 
 def testPrivateListenerRejectsLargeAndAmbiguousBodies(privateApi):

@@ -26,15 +26,15 @@ PUBLIC_OPERATIONS = {
     ("POST", "/api/v1/auth/app/login"): ("appLogin_api_v1_auth_app_login_post", {200, 400, 401, 413, 422, 429, 503}),
     ("POST", "/api/v1/auth/app/refresh"): ("appRefresh_api_v1_auth_app_refresh_post", {200, 400, 401, 413, 422, 503}),
     ("POST", "/api/v1/auth/app/logout"): ("appLogout_api_v1_auth_app_logout_post", {204, 400, 413, 422, 503}),
-    ("GET", "/api/v1/dashboard"): ("listDataTemplates_api_v1_dashboard_get", {200, 401, 422, 503}),
-    ("POST", "/api/v1/dashboard"): ("createDataTemplate_api_v1_dashboard_post", {201, 400, 401, 409, 413, 422, 500, 503}),
-    ("GET", "/api/v1/dashboard/stats"): ("dataTemplateStats_api_v1_dashboard_stats_get", {200, 401, 503}),
-    ("GET", "/api/v1/dashboard/{dataNo}"): (
-        "getDataTemplateDetail_api_v1_dashboard__dataNo__get", {200, 401, 404, 422, 503}),
-    ("POST", "/api/v1/dashboard/{dataNo}/update"): (
-        "updateDataTemplate_api_v1_dashboard__dataNo__update_post", {200, 400, 401, 404, 413, 422, 503}),
-    ("POST", "/api/v1/dashboard/{dataNo}/delete"): (
-        "deleteDataTemplate_api_v1_dashboard__dataNo__delete_post", {200, 401, 404, 415, 422, 503}),
+    ("GET", "/api/v1/task"): ("listTasks_api_v1_task_get", {200, 401, 422, 503}),
+    ("POST", "/api/v1/task"): ("createTask_api_v1_task_post", {201, 400, 401, 409, 413, 422, 500, 503}),
+    ("GET", "/api/v1/task/stats"): ("getTaskStats_api_v1_task_stats_get", {200, 401, 503}),
+    ("GET", "/api/v1/task/{taskId}"): (
+        "getTask_api_v1_task__taskId__get", {200, 401, 404, 422, 503}),
+    ("POST", "/api/v1/task/{taskId}/update"): (
+        "updateTask_api_v1_task__taskId__update_post", {200, 400, 401, 404, 413, 422, 503}),
+    ("POST", "/api/v1/task/{taskId}/delete"): (
+        "deleteTask_api_v1_task__taskId__delete_post", {200, 401, 404, 415, 422, 503}),
     ("GET", "/api/v1/profile/me"): ("getMyProfile_api_v1_profile_me_get", {200, 401, 404, 503}),
     ("POST", "/api/v1/profile/me/update"): (
         "updateMyProfile_api_v1_profile_me_update_post", {200, 400, 401, 404, 413, 422, 503}),
@@ -93,14 +93,14 @@ def testOpenapiKeepsParametersSecurityAndHeadersWithoutSchemas():
         for path, methods in paths.items() if "get" in methods
     }
     assert {path: names for path, names in queries.items() if names} == {
-        "/api/v1/dashboard": {"q", "statCd", "size", "page", "sort"},
+        "/api/v1/task": {"q", "taskSt", "size", "page", "sort"},
     }
     for suffix, method in (("", "get"), ("/update", "post"), ("/delete", "post")):
-        operation = paths["/api/v1/dashboard/{dataNo}" + suffix][method]
-        assert [p["name"] for p in operation["parameters"] if p["in"] == "path"] == ["dataNo"]
-    for path in ("/api/v1/auth/me", "/api/v1/profile/me", "/api/v1/dashboard", "/api/v1/dashboard/stats"):
+        operation = paths["/api/v1/task/{taskId}" + suffix][method]
+        assert [p["name"] for p in operation["parameters"] if p["in"] == "path"] == ["taskId"]
+    for path in ("/api/v1/auth/me", "/api/v1/profile/me", "/api/v1/task", "/api/v1/task/stats"):
         assert paths[path]["get"]["security"]
-    for path in ("/api/v1/auth/signup", "/api/v1/dashboard"):
+    for path in ("/api/v1/auth/signup", "/api/v1/task"):
         assert any(p["name"] == "Idempotency-Key" and p["in"] == "header" for p in paths[path]["post"]["parameters"])
     assert {
         (path, code)
@@ -126,7 +126,7 @@ def testInvalidBodiesStayMaskedAndKeepLegacyCodes(monkeypatch):
         ("POST", "/api/v1/auth/app/login", {"username": "fixture", "password": marker, "rememberMe": 1}, "AUTH_422_INVALID_INPUT"),
         ("POST", "/api/v1/auth/password-reset/complete", {"token": marker, "newPassword": []}, "AUTH_422_INVALID_INPUT"),
         ("POST", "/api/v1/profile/me/update", {"emailNotifyYn": 1, marker: True}, "AUTH_422_INVALID_INPUT"),
-        ("POST", "/api/v1/dashboard", {"dataNm": marker, "statCd": "ready", "amt": True}, "DASH_422_INVALID_INPUT"),
+        ("POST", "/api/v1/task", {"taskNm": marker, "taskSt": "ready", "taskAmt": True}, "TASK_422_INVALID_INPUT"),
     )
     try:
         for method, path, payload, code in cases:
@@ -138,7 +138,7 @@ def testInvalidBodiesStayMaskedAndKeepLegacyCodes(monkeypatch):
             assert {"result", "detail", "input", "ctx"}.isdisjoint(response.json())
             assert marker not in response.text and "Traceback" not in response.text
 
-        query = client.get("/api/v1/dashboard", params={"page": marker})
+        query = client.get("/api/v1/task", params={"page": marker})
         assert query.status_code == 422 and query.json()["code"] == "VALID_422_REQUEST"
         assert set(query.json()["result"]["detail"][0]) == {"loc", "msg", "type"}
         assert marker not in query.text
@@ -168,30 +168,31 @@ def assertSuccess(response, status, expected):
     assert body["result"] == expected
 
 
-def testDashboardWireResults(publicApiClient, monkeypatch):
+def testTaskWireResults(publicApiClient, monkeypatch):
     from server import app
-    from service import DashboardService
+    from service import TaskService
 
     monkeypatch.setitem(app.dependency_overrides, getCurrentUser, lambda: SimpleNamespace(username="fixture"))
-    item = {"dataNo": 1, "dataNm": "업무", "dataDesc": "", "statCd": "ready",
-            "amt": 3, "tagJson": ["test"], "regDt": None}
-    query = {"q": "한글 & ?", "statCd": "ready", "page": 2, "size": 1, "sort": "data_nm_asc"}
-    listing = AsyncMock(return_value={**query, "total": 2, "dataTemplateList": [item]})
+    item = {"taskId": 1, "taskNm": "업무", "taskDesc": "", "taskSt": "ready",
+            "taskAmt": 3, "tagJson": ["test"],
+            "insertDt": "2026-12-24T14:30:00.000+00:00", "updateDt": "2026-12-24T14:30:00.000+00:00"}
+    query = {"q": "한글 & ?", "taskSt": "ready", "page": 2, "size": 1, "sort": "task_nm_asc"}
+    listed = {"taskList": [item], "listMetaObj": {**query, "totalCount": 2}}
+    listing = AsyncMock(return_value=listed)
     detail = AsyncMock(return_value=item)
     create = AsyncMock(return_value=item)
-    monkeypatch.setattr(DashboardService, "listDataTemplates", listing)
-    monkeypatch.setattr(DashboardService, "getDataTemplateDetail", detail)
-    monkeypatch.setattr(DashboardService, "createDataTemplate", create)
-    path = "/api/v1/dashboard"
+    monkeypatch.setattr(TaskService, "listTasks", listing)
+    monkeypatch.setattr(TaskService, "getTask", detail)
+    monkeypatch.setattr(TaskService, "createTask", create)
+    path = "/api/v1/task"
     response = publicApiClient.get(path, params=query)
-    assertSuccess(response, 200, {"dataTemplateList": [item], "listMetaObj": {**query, "totalCount": 2}})
-    assert response.json()["count"] == 2
+    assertSuccess(response, 200, listed)
     listing.assert_awaited_once_with(userId="fixture", **query)
     assertSuccess(publicApiClient.get(path + "/1"), 200, item)
     detail.assert_awaited_once_with(1, userId="fixture")
-    payload = {"dataNm": "업무", "statCd": "ready", "amt": 3, "tagJson": ["test"]}
+    payload = {"taskNm": "업무", "taskSt": "ready", "taskAmt": 3, "tagJson": ["test"]}
     assertSuccess(publicApiClient.post(path, json=payload, headers={"Idempotency-Key": "task-001"}), 201, item)
-    create.assert_awaited_once_with({**payload, "dataDesc": None}, userId="fixture", idempotencyKey="task-001")
+    create.assert_awaited_once_with({**payload, "taskDesc": None}, userId="fixture", idempotencyKey="task-001")
 
 
 def testProfileWireResultsPreservePartialUpdates(publicApiClient, monkeypatch):
@@ -281,9 +282,9 @@ def testStarletteErrorsKeepEnvelopeAndProtocolHeaders(publicApiClient, method, p
 
 @pytest.mark.parametrize(("method", "path"), (
     ("POST", "/api/v1/profile/me/update"),
-    ("POST", "/api/v1/dashboard"),
-    ("POST", "/api/v1/dashboard/1/update"),
-    ("POST", "/api/v1/dashboard/1/delete"),
+    ("POST", "/api/v1/task"),
+    ("POST", "/api/v1/task/1/update"),
+    ("POST", "/api/v1/task/1/delete"),
     ("POST", "/api/v1/auth/password-change"),
 ))
 @pytest.mark.parametrize("body", (b"{", b'{"value":"\xff"}'))
@@ -389,12 +390,12 @@ def testPrivateSessionRoutesUseOnlyGetOrPost():
 
 
 @pytest.mark.parametrize(("method", "path", "allow"), (
-    ("PUT", "/api/v1/dashboard/1", "GET"),
-    ("DELETE", "/api/v1/dashboard/1", "GET"),
-    ("PUT", "/api/v1/dashboard/1/update", "POST"),
-    ("DELETE", "/api/v1/dashboard/1/update", "POST"),
-    ("PUT", "/api/v1/dashboard/1/delete", "POST"),
-    ("DELETE", "/api/v1/dashboard/1/delete", "POST"),
+    ("PUT", "/api/v1/task/1", "GET"),
+    ("DELETE", "/api/v1/task/1", "GET"),
+    ("PUT", "/api/v1/task/1/update", "POST"),
+    ("DELETE", "/api/v1/task/1/update", "POST"),
+    ("PUT", "/api/v1/task/1/delete", "POST"),
+    ("DELETE", "/api/v1/task/1/delete", "POST"),
     ("PUT", "/api/v1/profile/me", "GET"),
     ("PUT", "/api/v1/profile/me/update", "POST"),
 ))

@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/artifact/fixtures.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-25
  * 설명: 격리 API를 통한 일회용 테스트 사용자 및 검색 데이터
  */
 
@@ -88,14 +88,14 @@ async function provisionFixtures(accounts) {
     check(login.status === 200 && login.headers.getSetCookie().length === 0, `fixture App JSON login ${login.status}`);
     const { result } = await login.json();
     check(result?.accessToken && result?.refreshToken, 'fixture App JSON credentials present');
-    for (const dataNm of [`한글 검증 ${account.marker}`, account.otherTitle]) {
-      const created = await fetch(`${apiOrigin}/api/v1/dashboard`, {
+    for (const taskNm of [`한글 검증 ${account.marker}`, account.otherTitle]) {
+      const created = await fetch(`${apiOrigin}/api/v1/task`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           authorization: `Bearer ${result.accessToken}`,
         },
-        body: JSON.stringify({ dataNm, statCd: 'ready' }),
+        body: JSON.stringify({ taskNm, taskSt: 'ready' }),
       });
       await created.body?.cancel();
       check(created.status === 201, `fixture task creation HTTP ${created.status}`);

@@ -280,7 +280,7 @@ const acceptPassword = (reply: HttpReply): void => {
  * @returns 신규 업무 번호
  * @throws 올바르지 않은 등록 결과 거절
  */
-const acceptCreated = (reply: HttpReply): number => readTask(readSuccess(reply, 201).result).dataNo;
+const acceptCreated = (reply: HttpReply): number => readTask(readSuccess(reply, 201).result).taskId;
 
 /**
  * @description 조회·수정 대상과 응답 업무 번호 대조
@@ -292,7 +292,7 @@ const acceptCreated = (reply: HttpReply): number => readTask(readSuccess(reply, 
 const acceptTask = (reply: HttpReply, request: RequestParts): Success<Task> => {
   const envelope = readSuccess(reply);
   const task = readTask(envelope.result);
-  if (task.dataNo !== request.path?.dataNo) throw new Error('Unexpected task ID');
+  if (task.taskId !== request.path?.taskId) throw new Error('Unexpected task ID');
   return { ...envelope, result: task };
 };
 
@@ -304,8 +304,7 @@ const acceptTask = (reply: HttpReply, request: RequestParts): Success<Task> => {
  * @throws 삭제 대상 불일치 거절
  */
 const acceptDeleted = (reply: HttpReply, request: RequestParts): void => {
-  const { result: deletedTask } = readSuccess(reply);
-  if ('id' in deletedTask || deletedTask.dataNo !== request.path?.dataNo) throw new Error('Unexpected deleted task ID');
+  if (readSuccess(reply).result.taskId !== request.path?.taskId) throw new Error('Unexpected deleted task ID');
 };
 
 const OPERATION_POLICIES = [

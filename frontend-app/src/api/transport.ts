@@ -33,7 +33,7 @@ function responseError(status: number, value: unknown, retry: string | null) {
     if (
       success === false &&
       typeof code === 'string' &&
-      /^(AUTH|DASH|PROFILE|PROF|IDEMPOTENCY)_[A-Z0-9_]+$/.test(code) &&
+      /^(AUTH|TASK|PROFILE|PROF|IDEMPOTENCY)_[A-Z0-9_]+$/.test(code) &&
       typeof message === 'string' &&
       message.length <= 180 &&
       /[가-힣]/.test(message) &&

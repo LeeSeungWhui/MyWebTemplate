@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/artifact/flows.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: 실제 TLS 문서의 CSP·테마·사용자 격리 Go 스모크
  */
 
@@ -11,7 +11,7 @@ import { ArtifactFailure, authCookiePair, bffPrefix, check, loginRequest, tasksP
 const loginPath = `${bffPrefix}/auth/login`;
 const logoutPath = `${bffPrefix}/auth/logout`;
 const resetPath = `${bffPrefix}/api/v1/auth/password-reset/complete`;
-const dashboardPath = `${bffPrefix}/api/v1/dashboard`;
+const dashboardPath = `${bffPrefix}/api/v1/task`;
 const appSecret = /(?:accessToken|refreshToken|access_token=|refresh_token=|eyJ[A-Za-z0-9_-]+\.)/;
 
 /** @description 문서와 스크립트는 기록하지 않고 응답 및 통계만 검증 */
@@ -338,7 +338,7 @@ async function verifyIsolation(tls, accounts) {
         hydrated.includes(own) &&
         hydrated.includes('routeQueryList') &&
         hydrated.includes('payload') &&
-        hydrated.includes('dataNm') &&
+        hydrated.includes('taskNm') &&
         html.replaceAll(tags, '').includes(accounts[index].otherTitle) &&
         !html.includes(foreign) &&
         !html.includes(accounts[1 - index].otherTitle),

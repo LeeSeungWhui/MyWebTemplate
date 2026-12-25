@@ -156,9 +156,9 @@ def testAppRoleCannotRunDdlAndCanUseEveryMigratedTableAndSequence():
             assert await appConnection.fetchval("SELECT CURRENT_USER") == "myweb_app"
             for ddl in (
                 "CREATE TABLE public.t_ddl_privilege_probe (id integer)",
-                "ALTER TABLE public.t_data ADD COLUMN ddl_probe integer",
-                "DROP TABLE public.t_data",
-                "TRUNCATE TABLE public.t_data",
+                "ALTER TABLE public.t_task ADD COLUMN ddl_probe integer",
+                "DROP TABLE public.t_task",
+                "TRUNCATE TABLE public.t_task",
             ):
                 async with appConnection.transaction():
                     with pytest.raises(asyncpg.InsufficientPrivilegeError):
@@ -234,7 +234,7 @@ def testAppRoleCannotRunDdlAndCanUseEveryMigratedTableAndSequence():
     asyncio.run(verify())
 
 
-def testAppRoleServesReadySignupLoginAndDashboard():
+def testAppRoleServesReadySignupLoginAndTasks():
     backendDir = Path(__file__).resolve().parents[1]
     seed = backendDir.parent / "scripts" / "cli" / "seed_demo_user.py"
     seedRun = subprocess.run(
@@ -267,11 +267,11 @@ def testAppRoleServesReadySignupLoginAndDashboard():
         login = client.post("/api/v1/auth/app/login", json={"username": email, "password": password})
         assert login.status_code == 200
         accessToken = login.json()["result"]["accessToken"]
-        dashboard = client.get(
-            "/api/v1/dashboard", headers={"Authorization": f"Bearer {accessToken}"}
+        tasks = client.get(
+            "/api/v1/task", headers={"Authorization": f"Bearer {accessToken}"}
         )
-        assert dashboard.status_code == 200
-        assert dashboard.json()["result"]["dataTemplateList"] == []
+        assert tasks.status_code == 200
+        assert tasks.json()["result"]["taskList"] == []
 
 
 def testReadyzReportsExhaustionAndDisconnect(monkeypatch):

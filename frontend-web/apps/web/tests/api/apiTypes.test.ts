@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/api/apiTypes.test.ts
  * 작성자: LSH
- * 갱신일: 2026-12-16
+ * 갱신일: 2026-12-25
  * 설명: 파사드 호출자가 클라이언트 주입을 재정의하지 못하는 타입 계약 검증
  */
 
@@ -90,18 +90,18 @@ import { GET_SESSION } from '@/features/auth/authOperations';
 import type { TaskEdit } from '@/features/tasks/parseTaskBody';
 import { GET_TASK, LIST_TASKS, CREATE_TASK, UPDATE_TASK, DELETE_TASK } from '@/features/tasks/taskOperations';
 const useValidCalls = () => {
-  const query = { page: 2, statCd: 'ready', sort: 'data_nm_desc' };
-  const path = { dataNo: 1 };
-  const body = { dataNm: 'draft', statCd: 'ready' };
+  const query = { page: 2, taskSt: 'ready', sort: 'task_nm_desc' };
+  const path = { taskId: 1 };
+  const body = { taskNm: 'draft', taskSt: 'ready' };
   const headers = { 'Idempotency-Key': 'key' };
   Api.useGet(LIST_TASKS, { query });
   Api.useGet(GET_TASK, { path });
   void Api.usePost(CREATE_TASK).mutateAsync({ body, headers });
-  void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { amt: 0 } });
-  const partial: TaskEdit = { amt: null, tagJson: [] };
+  void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: 0 } });
+  const partial: TaskEdit = { taskAmt: null, tagJson: [] };
   void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: partial });
-  void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { tagJson: ['태그'], dataDesc: '' } });
-  void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { tagJson: '태그', dataDesc: null } });
+  void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { tagJson: ['태그'], taskDesc: '' } });
+  void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { tagJson: [], taskDesc: null } });
   void Api.usePost(DELETE_TASK).mutateAsync({ path });
   const membership = Api.useGet(GET_SESSION, undefined, { enabled: false });
   const mutation = Api.usePost(REQUEST_RESET, { showLoading: true });
@@ -122,7 +122,7 @@ import type { ApiRouteContext } from '@/lib/api/client';
 import { LIST_TASKS as list, DELETE_TASK as remove } from '@/features/tasks/taskOperations';
 declare const context: ApiRouteContext;
 const input = { query: { page: 2 }, ${field}: 'foreign' };
-const mutationInput = { path: { dataNo: 1 }, ${field}: 'foreign' };
+const mutationInput = { path: { taskId: 1 }, ${field}: 'foreign' };
 void Api.loadData(context, list, input);
 Api.useGet(list, input);
 void Api.usePost(remove).mutateAsync(mutationInput);
@@ -133,13 +133,13 @@ void Api.usePost(remove).mutateAsync(mutationInput);
       join(tempDir, 'probe-operation.tsx'),
       `import * as Api from '@/lib/api';
 import { LIST_TASKS as list, GET_TASK as detail, CREATE_TASK as add, DELETE_TASK as remove } from '@/features/tasks/taskOperations';
-const extra = { path: { dataNo: 1 }, body: { dataNm: 'draft' } };
+const extra = { path: { taskId: 1 }, body: { taskNm: 'draft' } };
 const headers = { 'Idempotency-Key': 'key', Authorization: 'forbidden' };
 Api.useGet(detail);
-Api.useGet(list, { path: { dataNo: 2 } });
+Api.useGet(list, { path: { taskId: 2 } });
 void Api.usePost(remove).mutateAsync(extra);
-void Api.usePost(remove).mutateAsync({ path: { dataNo: 2 }, headers: { 'Idempotency-Key': 'key' } });
-void Api.usePost(add).mutateAsync({ body: { dataNm: '테스트', amt: 1, statCd: 'ready' }, headers });
+void Api.usePost(remove).mutateAsync({ path: { taskId: 2 }, headers: { 'Idempotency-Key': 'key' } });
+void Api.usePost(add).mutateAsync({ body: { taskNm: '테스트', taskAmt: 1, taskSt: 'ready' }, headers });
 Api.useGet(add);
 Api.usePost(list);
 Api.useGet(list, undefined, { staleTime: 600 });
@@ -153,24 +153,24 @@ import type { ApiRouteContext } from '@/lib/api/client';
 import { GET_TASK, LIST_TASKS, CREATE_TASK, UPDATE_TASK } from '@/features/tasks/taskOperations';
 declare const context: ApiRouteContext;
 const query = { page: 2, other: 0 };
-const path = { dataNo: 1, extra: 9 };
-const body = { dataNm: 'draft', statCd: 'ready', privateValue: true };
+const path = { taskId: 1, extra: 9 };
+const body = { taskNm: 'draft', taskSt: 'ready', privateValue: true };
 void Api.loadData(context, LIST_TASKS, { query });
 Api.useGet(GET_TASK, { path });
 void Api.usePost(CREATE_TASK).mutateAsync({ body });
-void Api.usePost(UPDATE_TASK).mutateAsync({ path: { dataNo: 1 }, body });
-void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { amt: 0 } });
-void Api.usePost(CREATE_TASK).mutateAsync({ path: { dataNo: 1 }, body: { dataNm: 'draft', statCd: 'ready' } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path: { taskId: 1 }, body });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: 0 } });
+void Api.usePost(CREATE_TASK).mutateAsync({ path: { taskId: 1 }, body: { taskNm: 'draft', taskSt: 'ready' } });
 `,
     );
     writeFileSync(
       join(tempDir, 'probe-retired.tsx'),
       `import * as Api from '@/lib/api';
 import { GET_TASK, LIST_TASKS, CREATE_TASK, UPDATE_TASK, DELETE_TASK } from '@/features/tasks/taskOperations';
-const path = { dataNo: 1 };
+const path = { taskId: 1 };
 const legacyPath = { dataId: 2 };
-const query = { statCd: 'ready', status: 'ready' };
-const body = { dataNm: 'draft', statCd: 'ready', title: 'draft' };
+const query = { taskSt: 'ready', status: 'ready' };
+const body = { taskNm: 'draft', taskSt: 'ready', title: 'draft' };
 const headers = { 'Idempotency-Key': 'key' };
 Api.useGet(GET_TASK, { path: legacyPath });
 Api.useGet(GET_TASK, { path: { ...path, ...legacyPath } });
@@ -178,15 +178,15 @@ Api.useGet(LIST_TASKS, { query: { status: 'ready' } });
 Api.useGet(LIST_TASKS, { query });
 void Api.usePost(CREATE_TASK).mutateAsync({ body });
 void Api.usePost(CREATE_TASK).mutateAsync({ body: { title: 'draft', status: 'ready' } });
-void Api.usePost(CREATE_TASK).mutateAsync({ body: { dataNm: 'draft' } });
-void Api.usePost(CREATE_TASK).mutateAsync({ body: { statCd: 'ready' } });
+void Api.usePost(CREATE_TASK).mutateAsync({ body: { taskNm: 'draft' } });
+void Api.usePost(CREATE_TASK).mutateAsync({ body: { taskSt: 'ready' } });
 void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { amount: 0 } });
-void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { amt: 0, tags: [] } });
-void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { amt: '0' } });
-void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { tagJson: [true] } });
-void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { dataNo: 2, amt: 0 } });
-void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { amt: 0 }, headers });
-void Api.usePost(UPDATE_TASK).mutateAsync({ body: { amt: 0 } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: 0, tags: [] } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: '0' } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { tagJson: '태그' } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskId: 2, taskAmt: 0 } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: 0 }, headers });
+void Api.usePost(UPDATE_TASK).mutateAsync({ body: { taskAmt: 0 } });
 void Api.usePost(DELETE_TASK).mutateAsync({ path: legacyPath });
 void Api.usePost(DELETE_TASK).mutateAsync({ path, body: {} });
 `,

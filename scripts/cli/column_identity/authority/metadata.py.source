@@ -5,18 +5,19 @@ SQL files spell identifiers in uppercase; PostgreSQL stores them in lowercase.
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CHAR,
     Column,
     DateTime,
-    ForeignKey,
+    Identity,
     Index,
     Integer,
     MetaData,
     Numeric,
-    REAL,
     String,
     Table,
     Text,
+    false,
     func,
     text,
 )
@@ -24,24 +25,20 @@ from sqlalchemy import (
 metadata = MetaData()
 
 
-def serialType() -> BigInteger:
-    """Use BIGSERIAL on PostgreSQL and SQLite's integer rowid for local tests."""
-    return BigInteger().with_variant(Integer(), "sqlite")
-
-
 user = Table(
     "t_user",
     metadata,
-    Column("user_no", serialType(), primary_key=True),
-    Column("user_id", Text, nullable=False, unique=True),
-    Column("user_pw", Text, nullable=False),
-    Column("user_nm", Text),
-    Column("user_eml", Text),
-    Column("role_cd", Text),
-    Column("notify_email", Integer, nullable=False, server_default=text("0")),
-    Column("notify_sms", Integer, nullable=False, server_default=text("0")),
-    Column("notify_push", Integer, nullable=False, server_default=text("0")),
-    Column("auth_version", BigInteger, nullable=False, server_default=text("0")),
+    Column("user_id", Text, primary_key=True),
+    Column("password_hash_txt", Text, nullable=False),
+    Column("user_nm", Text, nullable=False),
+    Column("email_txt", Text, nullable=False),
+    Column("role_cd", Text, nullable=False, server_default=text("'user'")),
+    Column("email_notify_yn", Boolean, nullable=False, server_default=false()),
+    Column("sms_notify_yn", Boolean, nullable=False, server_default=false()),
+    Column("push_notify_yn", Boolean, nullable=False, server_default=false()),
+    Column("auth_version_cnt", BigInteger, nullable=False, server_default=text("0")),
+    Column("insert_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("update_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
 
 userLog = Table(
@@ -50,137 +47,72 @@ userLog = Table(
     Column("log_id", Text, primary_key=True),
     Column("user_id", Text, nullable=False),
     Column("req_id", Text),
-    Column("req_mthd", Text, nullable=False),
-    Column("req_path", Text, nullable=False),
+    Column("req_method_cd", Text, nullable=False),
+    Column("req_path_txt", Text, nullable=False),
     Column("res_cd", Integer, nullable=False),
-    Column("latency_ms", Integer, nullable=False),
+    Column("latency_ms_cnt", Integer, nullable=False),
     Column("sql_cnt", Integer, nullable=False, server_default=text("0")),
-    Column("client_ip", Text),
+    Column("client_ip_txt", Text),
     Column("ip_loc_txt", Text),
-    Column("ip_loc_src", Text),
-    Column("reg_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
+    Column("ip_loc_src_cd", Text),
+    Column("insert_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
+Index("ix_user_log_user_id_insert_dt", userLog.c.user_id, userLog.c.insert_dt)
 
-dashboardData = Table(
-    "t_data",
+task = Table(
+    "t_task",
     metadata,
-    Column("data_no", serialType(), primary_key=True),
+    Column("task_id", BigInteger, Identity(), primary_key=True),
     Column("user_id", Text, nullable=False),
-    Column("data_nm", Text, nullable=False),
-    Column("data_desc", Text),
-    Column("stat_cd", Text, nullable=False),
-    Column("amt", Numeric),
-    Column("tag_json", Text),
-    Column("reg_dt", DateTime, server_default=func.current_timestamp()),
+    Column("task_nm", Text, nullable=False),
+    Column("task_desc", Text, nullable=False, server_default=text("''")),
+    Column("task_st", Text, nullable=False),
+    Column("task_amt", Numeric, nullable=False, server_default=text("0")),
+    Column("tag_json", Text, nullable=False, server_default=text("'[]'")),
+    Column("insert_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("update_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
+Index("ix_task_user_id_insert_dt", task.c.user_id, task.c.insert_dt)
 
-token = Table(
-    "t_token",
+tokenRevocation = Table(
+    "t_token_revocation",
     metadata,
-    Column("state_tp", String(32), primary_key=True),
-    Column("token_jti", String(191), primary_key=True),
-    Column("expires_at_ms", BigInteger, nullable=False),
-    Column("token_payload_json", Text),
+    Column("token_jti_id", String(191), primary_key=True),
+    Column("expire_dt", DateTime(timezone=True), nullable=False),
+    Column("insert_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
+Index("ix_token_revocation_expire_dt", tokenRevocation.c.expire_dt)
 
 requestIdempotency = Table(
     "t_request_idempotency",
     metadata,
-    Column("scope_tp", Text, primary_key=True),
-    Column("idempotency_key", Text, primary_key=True),
-    Column("status_cd", Text, nullable=False),
-    Column("payload_digest", Text, nullable=False),
+    Column("scope_id", Text, primary_key=True),
+    Column("idempotency_id", Text, primary_key=True),
+    Column("request_st", Text, nullable=False),
+    Column("payload_digest_txt", Text, nullable=False),
     Column("response_json", Text),
-    Column("expires_at_ms", BigInteger, nullable=False),
-    Column("reg_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
-    Column("upd_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
+    Column("expire_dt", DateTime(timezone=True), nullable=False),
+    Column("insert_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("update_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
+Index("ix_request_idempotency_expire_dt", requestIdempotency.c.expire_dt)
 
 passwordResetToken = Table(
     "t_password_reset_token",
     metadata,
-    Column("token_hash", CHAR(64), primary_key=True),
-    Column(
-        "user_id",
-        Text,
-        ForeignKey("t_user.user_id", ondelete="CASCADE"),
-        nullable=False,
-    ),
-    Column("created_at_ms", BigInteger, nullable=False),
-    Column("expires_at_ms", BigInteger, nullable=False),
-    Column("used_at_ms", BigInteger),
+    Column("token_hash_id", CHAR(64), primary_key=True),
+    Column("user_id", Text, nullable=False),
+    Column("insert_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("expire_dt", DateTime(timezone=True), nullable=False),
+    Column("use_dt", DateTime(timezone=True)),
 )
+Index("ix_password_reset_token_expire_dt", passwordResetToken.c.expire_dt)
 Index(
-    "ux_password_reset_active_user",
+    "ux_password_reset_token_user_id",
     passwordResetToken.c.user_id,
     unique=True,
-    postgresql_where=passwordResetToken.c.used_at_ms.is_(None),
-    sqlite_where=passwordResetToken.c.used_at_ms.is_(None),
+    postgresql_where=passwordResetToken.c.use_dt.is_(None),
 )
-Index("ix_password_reset_expires", passwordResetToken.c.expires_at_ms)
-
-transactionProbe = Table(
-    "t_test_transaction",
-    metadata,
-    Column("id", serialType(), primary_key=True),
-    Column("value", Text, unique=True),
-)
-
-sampleConfig = Table(
-    "t_sample_config",
-    metadata,
-    Column("config_key", Text, primary_key=True),
-    Column("config_json", Text, nullable=False),
-    Column("reg_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
-    Column("upd_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
-)
-
-sampleTask = Table(
-    "t_sample_task",
-    metadata,
-    Column("task_no", serialType(), primary_key=True),
-    Column("data_nm", Text, nullable=False),
-    Column("data_desc", Text),
-    Column("owner_nm", Text),
-    Column("stat_cd", Text, nullable=False),
-    Column("amt", REAL),
-    Column("attach_nm", Text),
-    Column("reg_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
-)
-
-sampleFormSubmit = Table(
-    "t_sample_form_submit",
-    metadata,
-    Column("form_no", serialType(), primary_key=True),
-    Column("user_nm", Text, nullable=False),
-    Column("user_eml", Text, nullable=False),
-    Column("phone_txt", Text, nullable=False),
-    Column("category_cd", Text, nullable=False),
-    Column("start_dt", Text, nullable=False),
-    Column("end_dt", Text, nullable=False),
-    Column("budget_range_txt", Text, nullable=False),
-    Column("requirement_txt", Text),
-    Column("feature_json", Text),
-    Column("ref_url", Text),
-    Column("attach_nm", Text),
-    Column("reg_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
-)
-
-sampleAdminUser = Table(
-    "t_sample_admin_user",
-    metadata,
-    Column("user_no", serialType(), primary_key=True),
-    Column("user_nm", Text, nullable=False),
-    Column("user_eml", Text, nullable=False, unique=True),
-    Column("role_cd", Text, nullable=False),
-    Column("stat_cd", Text, nullable=False),
-    Column("notify_email", Integer, nullable=False, server_default=text("0")),
-    Column("notify_sms", Integer, nullable=False, server_default=text("0")),
-    Column("notify_push", Integer, nullable=False, server_default=text("0")),
-    Column("profile_img_url", Text),
-    Column("reg_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
-)
-
 
 hopNonce = Table(
     "t_hop_nonce",

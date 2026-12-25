@@ -19,6 +19,7 @@ import {
   securityPage,
   sorts,
   statuses,
+  taskDate,
   taskDraft,
   themeMode,
 } from '../src/model.ts';
@@ -81,24 +82,22 @@ test('login, normalized search and trimmed titles count UTF-16 code units, not c
   assert.equal(checkLoginPassword(symbol.repeat(2049)).success, false);
 });
 test('filter application, encoded Korean, API whitespace and reset', () => {
-  const draft = { ...defaults, q: '\u001c 업무 & 오늘 \u0085', size: 5, page: 2, statCd: 'ready' as const };
+  const draft = { ...defaults, q: '\u001c 업무 & 오늘 \u0085', size: 5, page: 2, taskSt: 'ready' as const };
   const applied = checkFilters(draft).data;
   assert.ok(applied);
   assert.equal(draft.page, 2);
   assert.equal(applied.page, 1);
   const query = new URLSearchParams(listPath(applied).split('?')[1]);
   assert.equal(query.get('q'), '업무 & 오늘');
-  assert.equal(query.get('statCd'), 'ready');
-  assert.equal(query.has('status'), false);
+  assert.equal(query.get('taskSt'), 'ready');
   assert.equal(checkFilters({ ...defaults, q: '한'.repeat(101) }).success, false);
   assert.equal(checkFilters({ ...defaults, q: '한'.repeat(100), size: 80 }).data?.size, 50);
   assert.equal(checkFilters({ ...defaults, size: 1.5 }).data?.size, 20);
   assert.equal(checkFilters({ ...defaults, size: 0 }).data?.size, 1);
-  assert.equal(checkFilters({ ...defaults, statCd: 'other' }).success, false);
+  assert.equal(checkFilters({ ...defaults, taskSt: 'other' }).success, false);
   assert.equal(checkFilters({ ...draft, status: 'done' }).success, false);
-  for (const sort of ['title_asc', 'title_desc']) assert.equal(checkFilters({ ...draft, sort }).success, false);
-  assert.equal(sorts.data_nm_asc, '제목 오름차순');
-  assert.equal(sorts.data_nm_desc, '제목 내림차순');
+  assert.equal(sorts.task_nm_asc, '제목 오름차순');
+  assert.equal(sorts.task_nm_desc, '제목 내림차순');
   assert.equal(checkFilters({ ...defaults, sort: 'other' }).success, false);
   assert.match(listPath({ ...defaults, page: -1 }), /page=1&size=20/);
   for (const sort of Object.keys(sorts) as (keyof typeof sorts)[])
@@ -111,27 +110,33 @@ test('filter application, encoded Korean, API whitespace and reset', () => {
   requests.cancel();
   assert.ok(second.aborted);
 });
+test('a task date is the local day of its UTC time', () => {
+  assert.equal(taskDate('2026-12-24T15:30:00.123+00:00'), '2026-12-25');
+  assert.equal(taskDate('2026-12-24T14:59:59.999+00:00'), '2026-12-24');
+  assert.equal(taskDate('2027-01-01T00:00:00.000+00:00'), '2027-01-01');
+});
 test('all statuses preserve tags and decimal amount; invalid inputs never become zero or null', () => {
-  for (const statCd of Object.keys(statuses) as (keyof typeof statuses)[]) {
+  for (const taskSt of Object.keys(statuses) as (keyof typeof statuses)[]) {
     const item = {
-      dataNo: 42,
-      dataNm: ' 새 업무 ',
-      statCd,
-      dataDesc: '설명',
+      taskId: 42,
+      taskNm: ' 새 업무 ',
+      taskSt,
+      taskDesc: '설명',
       tagJson: ['a', 'b'],
-      amt: 1234.56,
-      regDt: null,
+      taskAmt: 1234.56,
+      insertDt: '2026-12-24T15:30:00.123+00:00',
+      updateDt: '2026-12-24T15:30:00.123+00:00',
     };
     const draft = taskDraft(item);
     assert.deepEqual(draft, {
-      dataNm: item.dataNm,
-      dataDesc: '설명',
+      taskNm: item.taskNm,
+      taskDesc: '설명',
       tagJson: item.tagJson,
-      statCd,
-      amt: '1234.56',
+      taskSt,
+      taskAmt: '1234.56',
     });
-    assert.equal(checkTitle(draft.dataNm).data, '새 업무');
-    assert.equal(checkAmount(draft.amt).data, item.amt);
+    assert.equal(checkTitle(draft.taskNm).data, '새 업무');
+    assert.equal(checkAmount(draft.taskAmt).data, item.taskAmt);
   }
   assert.equal(checkTitle('한'.repeat(200)).data?.length, 200);
   for (const title of ['   ', '한'.repeat(201)]) assert.equal(checkTitle(title).success, false);

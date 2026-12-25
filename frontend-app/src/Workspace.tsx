@@ -44,16 +44,16 @@ function Dashboard({ session, revision, open }: { open: (target: Selection) => v
                   총 금액
                 </Copy>
                 <Copy kind="title" tone="accent">
-                  {amountFormat.format(data.stats.totalAmount)}원
+                  {amountFormat.format(data.stats.totalTaskAmt)}원
                 </Copy>
               </View>
             </View>
-            {data.stats.statusSummaryList.map((row) => (
-              <View style={styles.split} key={row.statCd}>
+            {data.stats.taskStSummaryList.map((row) => (
+              <View style={styles.split} key={row.taskSt}>
                 <Copy>
-                  {statuses[row.statCd]} · {row.count}건
+                  {statuses[row.taskSt]} · {row.taskCnt}건
                 </Copy>
-                <Copy tone="muted">{amountFormat.format(row.amountSum)}원</Copy>
+                <Copy tone="muted">{amountFormat.format(row.taskAmtSum)}원</Copy>
               </View>
             ))}
           </Panel>
@@ -64,7 +64,7 @@ function Dashboard({ session, revision, open }: { open: (target: Selection) => v
           {data.recent.length ? (
             <Panel>
               {data.recent.map((item) => (
-                <TaskRow key={item.dataNo} item={item} open={() => open(item.dataNo)} />
+                <TaskRow key={item.taskId} item={item} open={() => open(item.taskId)} />
               ))}
             </Panel>
           ) : (

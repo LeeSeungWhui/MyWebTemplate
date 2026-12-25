@@ -1,7 +1,7 @@
 /**
  * 파일명: src/server/bffTransport.server.ts
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: 고정 업스트림, 요청별 세션 및 허용 헤더를 통한 BFF 전송
  */
 
@@ -15,7 +15,7 @@ import { authorizeSession, expireSid, isSafeMessage, loginSession, readSid, revo
 
 const SAFE_ERROR_CODE = /^[A-Z][A-Z0-9_]{2,63}$/;
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const DASHBOARD_WRITE_PATH = '/api/v1/dashboard';
+const TASK_WRITE_PATH = '/api/v1/task';
 const SIGNUP_WRITE_PATH = '/api/v1/auth/signup';
 
 /** 승인된 업스트림 오류 봉투 */
@@ -270,7 +270,7 @@ const forwardBff = async (request: Request, inboundRequest: Request): Promise<Re
   if (requestBody) signedHeaders.set('content-type', 'application/json');
   if (sessionResult?.bearer) signedHeaders.set('authorization', `Bearer ${sessionResult.bearer}`);
   const ownsIdempotencyKey =
-    method === 'POST' && (pathWithQuery === DASHBOARD_WRITE_PATH || pathWithQuery === SIGNUP_WRITE_PATH);
+    method === 'POST' && (pathWithQuery === TASK_WRITE_PATH || pathWithQuery === SIGNUP_WRITE_PATH);
   if (ownsIdempotencyKey) {
     const idempotencyKey = request.headers.get('idempotency-key');
     if (idempotencyKey) signedHeaders.set('idempotency-key', idempotencyKey);

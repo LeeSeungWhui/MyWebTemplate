@@ -57,7 +57,7 @@ def testCommitFailurePropagatesWithoutRetryOrSuccessLog(database, caplog):
 
 
 @pytest.mark.parametrize(("error", "level"), [
-    (ServiceError("DASH_404_NOT_FOUND"), logging.INFO),
+    (ServiceError("TASK_404_NOT_FOUND"), logging.INFO),
     (ServiceError("DB_503_NOT_READY"), logging.ERROR),
     (ServiceError("UNREGISTERED"), logging.ERROR),
     (ValueError("private-value"), logging.ERROR),

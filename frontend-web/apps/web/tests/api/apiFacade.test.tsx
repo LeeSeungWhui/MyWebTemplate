@@ -2,7 +2,7 @@
 /**
  * 파일명: tests/api/apiFacade.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-16
+ * 갱신일: 2026-12-25
  * 설명: 세 가지 API 파사드와 중앙 오류·알림·요청 격리 계약 검증
  */
 
@@ -138,18 +138,26 @@ const createDeferred = (): DeferredPromise => {
 const stats = {
   status: true,
   message: '통계',
-  result: { totalCount: 4, totalAmount: 0, statusSummaryList: [{ statCd: 'ready', count: 4, amountSum: 0 }] },
+  result: { totalCount: 4, totalTaskAmt: 0, taskStSummaryList: [{ taskSt: 'ready', taskCnt: 4, taskAmtSum: 0 }] },
 };
 const listPayload = {
   status: true,
   message: '목록',
-  count: 0,
   result: {
-    dataTemplateList: [],
-    listMetaObj: { page: 1, size: 5, sort: 'reg_dt_desc', q: '', statCd: '', totalCount: 0 },
+    taskList: [],
+    listMetaObj: { page: 1, size: 5, sort: 'insert_dt_desc', q: '', taskSt: '', totalCount: 0 },
   },
 };
-const task = { dataNo: 42, dataNm: '업무', statCd: 'ready', dataDesc: '', amt: 1, tagJson: [], regDt: null };
+const task = {
+  taskId: 42,
+  taskNm: '업무',
+  taskSt: 'ready',
+  taskDesc: '',
+  taskAmt: 1,
+  tagJson: [],
+  insertDt: '2026-12-24T14:30:00.000+00:00',
+  updateDt: '2026-12-24T14:30:00.000+00:00',
+};
 const profile = {
   userId: 'user',
   userNm: '사용자',
@@ -261,9 +269,9 @@ test('concurrent showLoading mutations keep one global loading indicator until a
 test('extractApiError distinguishes canceled, transport and backend envelopes', () => {
   expect(extractApiError(new DOMException('aborted', 'AbortError'))).toMatchObject({ isCanceled: true });
   expect(
-    extractApiError({ status: false, code: 'DASH_500', message: '서버 오류입니다.', httpStatus: 500 }),
+    extractApiError({ status: false, code: 'TASK_500', message: '서버 오류입니다.', httpStatus: 500 }),
   ).toMatchObject({
-    code: 'DASH_500',
+    code: 'TASK_500',
     message: '서버 오류입니다.',
     status: 500,
     isTransportError: false,
@@ -278,7 +286,7 @@ test('QueryCache and MutationCache emit one global alarm while silent business e
     .fetchQuery({
       queryKey: ['facade-query-error'],
       queryFn: async () => {
-        throw { status: false, code: 'DASH_500', message: '조회 오류입니다.' };
+        throw { status: false, code: 'TASK_500', message: '조회 오류입니다.' };
       },
     })
     .catch(() => undefined);
@@ -315,18 +323,17 @@ test('preserves distinct omitted, empty and filtered dashboard query keys throug
   const server = getRouter();
   const browser = getRouter();
   const { queryClient } = server.options.context;
-  const variants = [undefined, {}, { statCd: 'ready', page: 3, q: '한글' }, { q: null }];
+  const variants = [undefined, {}, { taskSt: 'ready', page: 3, q: '한글' }, { q: null }];
   for (const [index, query] of variants.entries()) {
     queryClient.setQueryData(queryKey(LIST_TASKS, { query }), {
       status: true,
       message: `response-${index}`,
-      count: 0,
       result: {
-        dataTemplateList: [],
+        taskList: [],
         listMetaObj: {
           ...listPayload.result.listMetaObj,
           q: query?.q ?? '',
-          statCd: query?.statCd ?? '',
+          taskSt: query?.taskSt ?? '',
           page: query?.page ?? 1,
         },
       },
@@ -416,7 +423,7 @@ const ProjectionHarness = ({
   deleteParams,
 }: {
   readParams: { query: { page: number } };
-  deleteParams: { path: { dataNo: number } };
+  deleteParams: { path: { taskId: number } };
 }) => {
   const list = Api.useGet(LIST_TASKS, readParams);
   const remove = Api.usePost(DELETE_TASK, { showLoading: false });
@@ -470,7 +477,7 @@ test('rejects unregistered operations before cache or transport even when the me
   const context = createRouteContext();
   context.apiClient = vi.fn();
   const custom = vi.fn();
-  await expect(Api.loadData(context, { ...GET_TASK }, { path: { dataNo: 7 } })).rejects.toThrow(
+  await expect(Api.loadData(context, { ...GET_TASK }, { path: { taskId: 7 } })).rejects.toThrow(
     'Unregistered API operation',
   );
   await expect(Api.loadData(context, Object.freeze({ ...GET_SESSION }))).rejects.toThrow('Unregistered API operation');
@@ -510,7 +517,7 @@ test('indirect transport options cannot change the canonical key, client or body
   const transport = vi
     .fn()
     .mockResolvedValueOnce(Response.json(listPayload))
-    .mockResolvedValueOnce(Response.json({ status: true, message: '삭제', result: { dataNo: 42 } }))
+    .mockResolvedValueOnce(Response.json({ status: true, message: '삭제', result: { taskId: 42 } }))
     .mockResolvedValueOnce(Response.json(stats));
   context.apiClient = transport;
   const override = vi.fn();
@@ -521,11 +528,11 @@ test('indirect transport options cannot change the canonical key, client or body
     method: 'PUT',
     queryKey: ['foreign'],
     queryFn: override,
-    body: { dataNm: 'unapproved' },
+    body: { taskNm: 'unapproved' },
     headers: { Authorization: 'foreign', 'Idempotency-Key': 'not-for-delete' },
   };
-  const readParams = { ...extras, path: { dataNo: 777 }, query: { page: 2 } } as { query: { page: number } };
-  const deleteParams = { ...extras, query: { page: 42 }, path: { dataNo: 42 } } as { path: { dataNo: number } };
+  const readParams = { ...extras, path: { taskId: 777 }, query: { page: 2 } } as { query: { page: number } };
+  const deleteParams = { ...extras, query: { page: 42 }, path: { taskId: 42 } } as { path: { taskId: number } };
   await Api.loadData(context, LIST_TASKS, readParams);
   const key = queryKey(LIST_TASKS, { query: readParams.query });
   expect(context.queryClient.getQueryData(key)).toEqual(listPayload);
@@ -534,8 +541,8 @@ test('indirect transport options cannot change the canonical key, client or body
   expect(override).not.toHaveBeenCalled();
   expect(transport).toHaveBeenCalledTimes(2);
   const [get, post] = transport.mock.calls.map(([request]) => request as Request);
-  expect(get.url).toBe('http://bff.invalid/api/bff/api/v1/dashboard?page=2');
-  expect(post.url).toBe('http://bff.invalid/api/bff/api/v1/dashboard/42/delete');
+  expect(get.url).toBe('http://bff.invalid/api/bff/api/v1/task?page=2');
+  expect(post.url).toBe('http://bff.invalid/api/bff/api/v1/task/42/delete');
   expect(post.method).toBe('POST');
   expect(post.body).toBeNull();
   expect(post.headers.has('content-type')).toBe(false);
@@ -543,7 +550,7 @@ test('indirect transport options cannot change the canonical key, client or body
   expect(post.headers.has('idempotency-key')).toBe(false);
   await Api.loadData(context, GET_STATS, readParams as never);
   expect(context.queryClient.getQueryData(queryKey(GET_STATS))).toEqual(stats);
-  expect(transport.mock.calls[2][0].url).toBe('http://bff.invalid/api/bff/api/v1/dashboard/stats');
+  expect(transport.mock.calls[2][0].url).toBe('http://bff.invalid/api/bff/api/v1/task/stats');
 });
 
 test.each([true, false])('older completion never clears newer credentials or loading: %s', async (showLoading) => {
@@ -580,10 +587,10 @@ test.each([true, false])('older completion never clears newer credentials or loa
 /** @description 각 쓰기를 실제 훅으로 연결하고 React 처리 뒤 정산 결과 관찰 */
 const WriteHarness = ({
   expose,
-  dataNo = 42,
+  taskId = 42,
 }: {
   expose: (write: () => Promise<unknown>) => void;
-  dataNo?: number;
+  taskId?: number;
 }) => {
   const login = Api.usePost(LOGIN);
   const logout = Api.usePost(LOGOUT);
@@ -648,14 +655,17 @@ const WriteHarness = ({
       </button>
       <button
         type="button"
-        onClick={() => expose(() => create.mutateAsync({ headers, body: { dataNm: '업무', statCd: 'ready' } }))}
+        onClick={() => expose(() => create.mutateAsync({ headers, body: { taskNm: '업무', taskSt: 'ready' } }))}
       >
         등록
       </button>
-      <button type="button" onClick={() => expose(() => update.mutateAsync({ path: { dataNo }, body: { amt: 0 } }))}>
+      <button
+        type="button"
+        onClick={() => expose(() => update.mutateAsync({ path: { taskId }, body: { taskAmt: 0 } }))}
+      >
         수정
       </button>
-      <button type="button" onClick={() => expose(() => remove.mutateAsync({ path: { dataNo } }))}>
+      <button type="button" onClick={() => expose(() => remove.mutateAsync({ path: { taskId } }))}>
         삭제
       </button>
       <button type="button" onClick={() => expose(() => save.mutateAsync({ body: { emailNotifyYn: false } }))}>
@@ -691,9 +701,9 @@ const writes = [
     { changed: true },
     { currentPassword: 'password1', newPassword: 'password2' },
   ],
-  ['등록', '/api/v1/dashboard', 201, task, { dataNm: '업무', statCd: 'ready' }],
-  ['수정', '/api/v1/dashboard/42/update', 200, task, { amt: 0 }],
-  ['삭제', '/api/v1/dashboard/42/delete', 200, { dataNo: 42 }, undefined],
+  ['등록', '/api/v1/task', 201, task, { taskNm: '업무', taskSt: 'ready' }],
+  ['수정', '/api/v1/task/42/update', 200, task, { taskAmt: 0 }],
+  ['삭제', '/api/v1/task/42/delete', 200, { taskId: 42 }, undefined],
   ['알림', '/api/v1/profile/me/update', 200, profile, { emailNotifyYn: false }],
 ] as const;
 
@@ -707,7 +717,7 @@ test.each(writes)(
       .mockResolvedValueOnce(status === 204 ? new Response(null, { status }) : Response.json(payload, { status }))
       .mockResolvedValueOnce(Response.json(payload, { status: status === 200 ? 201 : 200 }))
       .mockResolvedValueOnce(
-        status === 204 ? Response.json({}) : Response.json({ ...payload, result: { dataNo: 41 } }, { status }),
+        status === 204 ? Response.json({}) : Response.json({ ...payload, result: { taskId: 41 } }, { status }),
       );
     context.apiClient = transport;
     const expose = vi.fn<(write: () => Promise<unknown>) => void>();
@@ -745,21 +755,21 @@ test.each(writes)(
 
 test.each([1, 2])(
   'expands dashboard path %i through the registered detail, update and delete contracts',
-  async (dataNo) => {
+  async (taskId) => {
     const context = createRouteContext();
-    const result = { ...task, dataNo, tagJson: dataNo === 1 ? '한글' : ['태그', '+'], regDt: '2026-12-16' };
+    const result = { ...task, taskId, tagJson: taskId === 1 ? [] : ['태그', '+'] };
     const transport = vi
       .fn<(request: Request) => Promise<Response>>()
       .mockResolvedValueOnce(Response.json({ status: true, message: '', result }))
-      .mockResolvedValueOnce(Response.json({ status: true, message: '', result: { ...result, amt: 0 } }))
-      .mockResolvedValueOnce(Response.json({ status: true, message: '', result: { dataNo } }))
-      .mockResolvedValueOnce(Response.json({ status: true, message: '', result: { ...result, dataNo: 3 - dataNo } }))
-      .mockResolvedValueOnce(Response.json({ status: true, message: '', result: { id: dataNo } }));
+      .mockResolvedValueOnce(Response.json({ status: true, message: '', result: { ...result, taskAmt: 0 } }))
+      .mockResolvedValueOnce(Response.json({ status: true, message: '', result: { taskId } }))
+      .mockResolvedValueOnce(Response.json({ status: true, message: '', result: { ...result, taskId: 3 - taskId } }))
+      .mockResolvedValueOnce(Response.json({ status: true, message: '', result: { id: taskId } }));
     context.apiClient = transport;
-    await Api.loadData(context, GET_TASK, { path: { dataNo } });
-    expect(context.queryClient.getQueryData(queryKey(GET_TASK, { path: { dataNo } }))).toMatchObject({ result });
+    await Api.loadData(context, GET_TASK, { path: { taskId } });
+    expect(context.queryClient.getQueryData(queryKey(GET_TASK, { path: { taskId } }))).toMatchObject({ result });
     const expose = vi.fn<(write: () => Promise<unknown>) => void>();
-    renderHarness(<WriteHarness dataNo={dataNo} expose={expose} />, context);
+    renderHarness(<WriteHarness taskId={taskId} expose={expose} />, context);
     for (const label of ['수정', '삭제'])
       act(() =>
         Array.from(container.querySelectorAll('button'))
@@ -768,10 +778,10 @@ test.each([1, 2])(
       );
     const [[update], [remove]] = expose.mock.calls;
     await act(async () => {
-      expect(await update()).toMatchObject({ result: { ...result, amt: 0 } });
+      expect(await update()).toMatchObject({ result: { ...result, taskAmt: 0 } });
       await remove();
     });
-    const url = `http://bff.invalid/api/bff/api/v1/dashboard/${dataNo}`;
+    const url = `http://bff.invalid/api/bff/api/v1/task/${taskId}`;
     expect(transport.mock.calls.map(([request]) => [request.method, request.url])).toEqual([
       ['GET', url],
       ['POST', `${url}/update`],
@@ -779,7 +789,7 @@ test.each([1, 2])(
     ]);
     const [[detail], [changed], [deleted]] = transport.mock.calls;
     expect(detail.body).toBeNull();
-    expect(await changed.json()).toEqual({ amt: 0 });
+    expect(await changed.json()).toEqual({ taskAmt: 0 });
     expect(deleted.body).toBeNull();
     expect(deleted.headers.has('content-type')).toBe(false);
     for (const request of [detail, changed, deleted]) expect(request.headers.has('idempotency-key')).toBe(false);
@@ -824,14 +834,14 @@ test('projects only submitted task fields and allows a retry key only on create'
   context.apiClient = transport;
   const { create, update } = getTaskWrites(context);
   const headers = { 'Idempotency-Key': 'retry-key', Authorization: 'foreign' };
-  const body = { dataNm: '업무', statCd: 'ready', tagJson: '태그' };
-  const patches = [{ amt: null }, { dataDesc: '' }, { tagJson: [] }];
+  const body = { taskNm: '업무', taskSt: 'ready', tagJson: ['태그'] };
+  const patches = [{ taskAmt: null }, { taskDesc: '' }, { tagJson: [] }];
   await act(async () => {
-    await create.mutateAsync({ headers, body: { ...body, dataNo: 99 } } as never);
+    await create.mutateAsync({ headers, body: { ...body, taskId: 99 } } as never);
     for (const patch of patches)
-      await update.mutateAsync({ path: { dataNo: 42 }, headers, body: { ...patch, dataNo: 99 } } as never);
+      await update.mutateAsync({ path: { taskId: 42 }, headers, body: { ...patch, taskId: 99 } } as never);
   });
-  const url = 'http://bff.invalid/api/bff/api/v1/dashboard';
+  const url = 'http://bff.invalid/api/bff/api/v1/task';
   const expected = [body, ...patches];
   expect(transport).toHaveBeenCalledTimes(expected.length);
   for (const [index, [request]] of transport.mock.calls.entries()) {
@@ -843,31 +853,24 @@ test('projects only submitted task fields and allows a retry key only on create'
   }
 });
 
-test('rejects missing or fractional update targets and retired task fields before transport', async () => {
+test('rejects missing or fractional update targets before transport', async () => {
   const context = createRouteContext();
   context.apiClient = vi.fn();
-  const { create, update } = getTaskWrites(context);
-  const body = { dataNm: '업무', statCd: 'ready' };
+  const { update } = getTaskWrites(context);
+  const body = { taskNm: '업무', taskSt: 'ready' };
   await expect(update.mutateAsync({ body } as never)).rejects.toThrow();
-  await expect(update.mutateAsync({ path: { dataNo: 1.5 }, body })).rejects.toThrow('Invalid task ID');
-  for (const field of ['title', 'description', 'status', 'amount', 'tags']) {
-    const input = { body: { ...body, [field]: 'old' } };
-    await expect(create.mutateAsync(input as never)).rejects.toThrow('Invalid task fields');
-    await expect(update.mutateAsync({ ...input, path: { dataNo: 42 } } as never)).rejects.toThrow(
-      'Invalid task fields',
-    );
-  }
+  await expect(update.mutateAsync({ path: { taskId: 1.5 }, body })).rejects.toThrow('Invalid task ID');
   expect(context.apiClient).not.toHaveBeenCalled();
 });
 
 test('leaves incomplete create bodies to server validation when callers bypass the type contract', async () => {
   const context = createRouteContext();
   const transport = vi.fn<(request: Request) => Promise<Response>>(async () =>
-    Response.json({ status: false, code: 'DASH_422', message: '입력 오류' }, { status: 422 }),
+    Response.json({ status: false, code: 'TASK_422', message: '입력 오류' }, { status: 422 }),
   );
   context.apiClient = transport;
   const { create } = getTaskWrites(context);
-  const bodies = [{ dataNm: '업무' }, { statCd: 'ready' }];
+  const bodies = [{ taskNm: '업무' }, { taskSt: 'ready' }];
   await act(async () => {
     for (const body of bodies)
       await expect(create.mutateAsync({ body } as never)).rejects.toMatchObject({ httpStatus: 422 });
@@ -875,59 +878,47 @@ test('leaves incomplete create bodies to server validation when callers bypass t
   expect(await Promise.all(transport.mock.calls.map(([request]) => request.json()))).toEqual(bodies);
 });
 
-test('rejects invalid dashboard targets, unresolved templates and obsolete filters before transport', async () => {
+test('rejects invalid task targets and unresolved templates before transport', async () => {
   const context = createRouteContext();
   context.apiClient = vi.fn();
   const signal = new AbortController().signal;
-  for (const path of [
-    {},
-    { dataId: 1 },
-    { dataNo: 2, dataId: 1 },
-    ...[0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, true, '1'].map((dataNo) => ({ dataNo })),
-  ]) {
+  for (const path of [{}, ...[0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, true, '1'].map((taskId) => ({ taskId }))]) {
     await expect(Api.loadData(context, GET_TASK, { path } as never)).rejects.toThrow();
     for (const operation of [GET_TASK, UPDATE_TASK, DELETE_TASK])
       await expect(sendRequest(context, operation, { path } as never, signal)).rejects.toThrow();
   }
   for (const operation of [GET_TASK, UPDATE_TASK, DELETE_TASK]) {
     await expect(sendRequest(context, operation, {}, signal)).rejects.toThrow();
-    for (const replacement of ['{dataId}', '{dataNo}/{dataNo}', '2', '2/{dataNo}', '']) {
-      const path = operation.path.replace('{dataNo}', replacement);
-      await expect(sendRequest(context, { ...operation, path }, { path: { dataNo: 1 } }, signal)).rejects.toThrow();
+    for (const replacement of ['{id}', '{taskId}/{taskId}', '2', '2/{taskId}', '']) {
+      const path = operation.path.replace('{taskId}', replacement);
+      await expect(sendRequest(context, { ...operation, path }, { path: { taskId: 1 } }, signal)).rejects.toThrow();
     }
   }
-  for (const query of [
-    { status: 'ready' },
-    { status: 'ready', statCd: 'done' },
-    { sort: 'title_asc' },
-    { sort: 'title_desc' },
-  ])
-    await expect(Api.loadData(context, LIST_TASKS, { query } as never)).rejects.toThrow();
   expect(context.apiClient).not.toHaveBeenCalled();
   expect(context.queryClient.getQueryCache().getAll()).toHaveLength(0);
 });
 
 test.each(['asc', 'desc'])(
-  'rejects retired or mismatched dashboard %s payloads before caching and on both SSR boundaries',
+  'rejects malformed or mismatched task %s payloads before caching and on both SSR boundaries',
   async (direction) => {
     const server = getRouter();
     const context = server.options.context;
     const { queryClient } = context;
-    const sort = `data_nm_${direction}`;
-    const query = { sort, statCd: 'ready' };
+    const sort = `task_nm_${direction}`;
+    const query = { sort, taskSt: 'ready' };
     const meta = { ...listPayload.result.listMetaObj, ...query, totalCount: 1 };
-    const valid = { ...listPayload, count: 1, result: { dataTemplateList: [task], listMetaObj: meta } };
+    const valid = { ...listPayload, result: { taskList: [task], listMetaObj: meta } };
     const invalid = [
-      { ...valid.result, listMetaObj: { ...meta, sort: `title_${direction}` } },
-      { ...valid.result, listMetaObj: { ...meta, sort: 'amt_asc' } },
-      { ...valid.result, listMetaObj: { ...meta, statCd: 'done' } },
-      { ...valid.result, listMetaObj: { ...meta, statCd: undefined, status: 'ready' } },
-      { ...valid.result, listMetaObj: { ...meta, status: 'ready' } },
-      { ...valid.result, dataTemplateList: [{ ...task, id: 42 }] },
-      { ...valid.result, dataTemplateList: [{ ...task, statCd: undefined, status: 'ready' }] },
-      { ...valid.result, dataTemplateList: [{ ...task, amt: '0' }] },
-      { ...valid.result, dataTemplateList: [{ ...task, tagJson: ['태그', 1] }] },
-      { ...valid.result, dataTemplateList: [{ ...task, regDt: undefined }] },
+      { ...valid.result, listMetaObj: { ...meta, sort: 'task_amt_asc' } },
+      { ...valid.result, listMetaObj: { ...meta, taskSt: 'done' } },
+      { ...valid.result, listMetaObj: { ...meta, totalCount: undefined } },
+      { ...valid.result, taskList: [{ ...task, taskId: 0 }] },
+      { ...valid.result, taskList: [{ ...task, taskSt: 'unknown' }] },
+      { ...valid.result, taskList: [{ ...task, taskAmt: '0' }] },
+      { ...valid.result, taskList: [{ ...task, tagJson: ['태그', 1] }] },
+      { ...valid.result, taskList: [{ ...task, tagJson: '["태그"]' }] },
+      { ...valid.result, taskList: [{ ...task, insertDt: null }] },
+      { ...valid.result, taskList: [{ ...task, updateDt: undefined }] },
     ];
     const key = queryKey(LIST_TASKS, { query });
     for (const result of invalid) {
@@ -937,14 +928,11 @@ test.each(['asc', 'desc'])(
     }
     const oldStats = {
       ...stats,
-      result: { ...stats.result, statusSummaryList: [{ status: 'ready', count: 4, amountSum: 0 }] },
+      result: { ...stats.result, taskStSummaryList: [{ taskSt: 'ready', count: 4, taskAmtSum: 0 }] },
     };
     context.apiClient = async () => Response.json(oldStats);
     await expect(Api.loadData(context, GET_STATS)).rejects.toThrow();
     const malformed = [
-      { query: { status: 'ready' }, payload: listPayload },
-      { query: { status: 'done', statCd: 'ready' }, payload: listPayload },
-      { query: { sort: `title_${direction}` }, payload: listPayload },
       { query: { pageSize: 5 }, payload: listPayload },
       ...invalid.map((result, index) => ({ query: { ...query, page: index + 2 }, payload: { ...valid, result } })),
     ];
@@ -971,24 +959,18 @@ test.each(['asc', 'desc'])(
   },
 );
 
-test.each(['data_nm_asc', 'data_nm_desc', 'reg_dt_asc', 'reg_dt_desc', 'amt_asc', 'amt_desc', 'unsupported_asc'])(
+test.each(['task_nm_asc', 'task_nm_desc', 'insert_dt_asc', 'insert_dt_desc', 'task_amt_asc', 'task_amt_desc'])(
   'sends an explicit API sort=%s independently of the task-list screen URL',
   async (sort) => {
     const context = createRouteContext();
-    const query = { statCd: 'ready', sort };
-    const listMetaObj = {
-      ...listPayload.result.listMetaObj,
-      statCd: 'ready',
-      sort: sort === 'unsupported_asc' ? 'reg_dt_desc' : sort,
-    };
+    const query = { taskSt: 'ready', sort };
+    const listMetaObj = { ...listPayload.result.listMetaObj, ...query };
     const payload = { ...listPayload, result: { ...listPayload.result, listMetaObj } };
     const transport = vi.fn<(request: Request) => Promise<Response>>().mockResolvedValueOnce(Response.json(payload));
     context.apiClient = transport;
     await Api.loadData(context, LIST_TASKS, { query });
     expect(transport).toHaveBeenCalledOnce();
-    expect(transport.mock.calls[0][0].url).toBe(
-      `http://bff.invalid/api/bff/api/v1/dashboard?statCd=ready&sort=${sort}`,
-    );
+    expect(transport.mock.calls[0][0].url).toBe(`http://bff.invalid/api/bff/api/v1/task?taskSt=ready&sort=${sort}`);
     expect(context.queryClient.getQueryData(queryKey(LIST_TASKS, { query }))).toEqual(payload);
   },
 );
@@ -1003,9 +985,9 @@ test('GET contracts reject wrong IDs, malformed successes and non-success status
     .mockResolvedValueOnce(Response.json({ status: true, message: '상세', result: task }))
     .mockResolvedValueOnce(Response.json({ status: true, message: '내 정보', result: profile }))
     .mockResolvedValueOnce(Response.json({ authenticated: 'yes' }))
-    .mockResolvedValueOnce(Response.json({ ...stats, result: { ...stats.result, statusSummaryList: [null] } }))
-    .mockResolvedValueOnce(Response.json({ ...listPayload, result: { ...listPayload.result, dataTemplateList: [{}] } }))
-    .mockResolvedValueOnce(Response.json({ status: true, message: '다른 업무', result: { ...task, dataNo: 41 } }))
+    .mockResolvedValueOnce(Response.json({ ...stats, result: { ...stats.result, taskStSummaryList: [null] } }))
+    .mockResolvedValueOnce(Response.json({ ...listPayload, result: { ...listPayload.result, taskList: [{}] } }))
+    .mockResolvedValueOnce(Response.json({ status: true, message: '다른 업무', result: { ...task, taskId: 41 } }))
     .mockResolvedValueOnce(
       Response.json({ status: true, message: '내 정보', result: { ...profile, emailNotifyYn: 'true' } }),
     )
@@ -1017,7 +999,7 @@ test('GET contracts reject wrong IDs, malformed successes and non-success status
     () => Api.loadData(context, GET_SESSION),
     () => Api.loadData(context, GET_STATS),
     () => Api.loadData(context, LIST_TASKS, { query: { q: '한 글', page: 2 } }),
-    () => Api.loadData(context, GET_TASK, { path: { dataNo: 42 } }),
+    () => Api.loadData(context, GET_TASK, { path: { taskId: 42 } }),
     () => Api.loadData(context, GET_PROFILE),
   ];
   for (const read of reads) await read();
@@ -1025,9 +1007,9 @@ test('GET contracts reject wrong IDs, malformed successes and non-success status
     transport.mock.calls.map(([request]) => [request.method, new URL(request.url).pathname, request.body]),
   ).toEqual([
     ['GET', '/api/bff/auth/session', null],
-    ['GET', '/api/bff/api/v1/dashboard/stats', null],
-    ['GET', '/api/bff/api/v1/dashboard', null],
-    ['GET', '/api/bff/api/v1/dashboard/42', null],
+    ['GET', '/api/bff/api/v1/task/stats', null],
+    ['GET', '/api/bff/api/v1/task', null],
+    ['GET', '/api/bff/api/v1/task/42', null],
     ['GET', '/api/bff/api/v1/profile/me', null],
   ]);
   expect(new URL(transport.mock.calls[2][0].url).searchParams.get('q')).toBe('한 글');
@@ -1050,7 +1032,7 @@ test('SSR projects approved fields and skips malformed entries independently on 
     message: 'profile',
     result: { ...profile, private: 'never-send' },
   });
-  cache.setQueryData(queryKey(GET_TASK, { path: { dataNo: 42 } }), { result: task, private: 'never-send' });
+  cache.setQueryData(queryKey(GET_TASK, { path: { taskId: 42 } }), { result: task, private: 'never-send' });
   cache.setQueryData(queryKey(GET_STATS), { ...stats, result: { totalCount: 'never-send' } });
   cache.setQueryData(queryKey(LIST_TASKS, { query: { page: 2 } }), listPayload);
   const serialized = JSON.stringify(await server.options.dehydrate?.());
@@ -1082,7 +1064,7 @@ test('an old account cannot overwrite the next account’s filtered list or publ
   context.apiClient = vi.fn(async (request) => {
     await gate.promise;
     if (request.url.endsWith('/stats'))
-      return Response.json({ status: false, message: '이전 계정', code: 'DASH_429' }, { status: 429 });
+      return Response.json({ status: false, message: '이전 계정', code: 'TASK_429' }, { status: 429 });
     return Response.json({ ...payload, message: 'A' });
   });
   const late = Promise.allSettled([Api.loadData(context, LIST_TASKS, { query }), Api.loadData(context, GET_STATS)]);
@@ -1140,8 +1122,8 @@ test('identity changes cancel late reads and writes without invalidation, notifi
 
 const RestoredHarness = () => {
   const membership = Api.useGet(GET_SESSION);
-  const list = Api.useGet(LIST_TASKS, { query: { q: '한 글 & +', statCd: undefined, page: 2 } });
-  const filtered = Api.useGet(LIST_TASKS, { query: { statCd: 'ready' } });
+  const list = Api.useGet(LIST_TASKS, { query: { q: '한 글 & +', taskSt: undefined, page: 2 } });
+  const filtered = Api.useGet(LIST_TASKS, { query: { taskSt: 'ready' } });
   const summary = Api.useGet(GET_STATS);
   const person = Api.useGet(GET_PROFILE);
   return (
@@ -1158,7 +1140,7 @@ test('snapshots stable argument values, restores fresh approved query keys, and 
   const serverContext = server.options.context;
   const transport = vi.fn<(request: Request) => Promise<Response>>().mockResolvedValueOnce(Response.json(listPayload));
   serverContext.apiClient = transport;
-  const args = { page: 2, q: '한 글 & +', statCd: undefined };
+  const args = { page: 2, q: '한 글 & +', taskSt: undefined };
   Object.assign(args, { secret: 'do-not-serialize', headers: { 'X-Private': 'private-header' } });
   const pending = Api.loadData(serverContext, LIST_TASKS, { query: args });
   args.page = 9;
@@ -1170,9 +1152,9 @@ test('snapshots stable argument values, restores fresh approved query keys, and 
     ['page', '2'],
   ]);
   const initialKey = queryKey(LIST_TASKS, { query: { q: '한 글 & +', page: 2 } });
-  const otherKey = queryKey(LIST_TASKS, { query: { statCd: 'ready' } });
-  const detailKey = queryKey(GET_TASK, { path: { dataNo: 42 } });
-  const secondDetail = queryKey(GET_TASK, { path: { dataNo: 43 } });
+  const otherKey = queryKey(LIST_TASKS, { query: { taskSt: 'ready' } });
+  const detailKey = queryKey(GET_TASK, { path: { taskId: 42 } });
+  const secondDetail = queryKey(GET_TASK, { path: { taskId: 43 } });
   expect(initialKey).toEqual([LIST_TASKS, { query: { q: '한 글 & +', page: 2 } }]);
   const cache = serverContext.queryClient;
   expect(cache.getQueryData(initialKey)).toEqual(listPayload);
@@ -1187,14 +1169,14 @@ test('snapshots stable argument values, restores fresh approved query keys, and 
   cache.setQueryData(otherKey, {
     ...listPayload,
     message: '두 번째',
-    result: { ...listPayload.result, listMetaObj: { ...listPayload.result.listMetaObj, statCd: 'ready' } },
+    result: { ...listPayload.result, listMetaObj: { ...listPayload.result.listMetaObj, taskSt: 'ready' } },
   });
   cache.setQueryData(queryKey(GET_STATS), stats);
   cache.setQueryData(queryKey(GET_SESSION), true);
   cache.setQueryData(queryKey(GET_PROFILE), { status: true, message: '내 정보', result: profile });
   cache.setQueryData(dashboardIssueKeyList, { code: 'BFF_503', message: '오류 안내', detail: 'internal-only' });
   cache.setQueryData(detailKey, task);
-  cache.setQueryData(secondDetail, { ...task, dataNo: 43 });
+  cache.setQueryData(secondDetail, { ...task, taskId: 43 });
   const serialized = JSON.stringify(await server.options.dehydrate?.());
   expect(serialized).not.toContain('internal-only');
   await browser.options.hydrate?.(JSON.parse(serialized));

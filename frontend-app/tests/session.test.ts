@@ -168,7 +168,7 @@ test('native opt-in rotates once across concurrent 401s and revokes the rotated 
     if (path === 'auth/me') return me();
     reads++;
     if (new Headers(init.headers).get('Authorization') === 'Bearer access-1') return denied();
-    return success({ dataNo: 7 });
+    return success({ taskId: 7 });
   });
   await t.session.login(input);
   assert.equal(t.saved(), 'refresh-1');
@@ -265,7 +265,7 @@ test('failed secure write does not misrepresent persistence, stale response afte
   await t.session.close();
   const next = new Session(t.http, () => {});
   await next.login(input);
-  late.resolve(success({ dataNo: 8 }));
+  late.resolve(success({ taskId: 8 }));
   await assert.rejects(old, { message: interrupted });
   assert.equal(t.saved(), null);
 });
@@ -276,13 +276,13 @@ test('bodyless delete; keyed signup and create; no automatic replay on server fa
     if (path === 'auth/app/login') return tokens();
     if (path === 'auth/me') return me();
     if (path === 'auth/signup') return success({ userNm: '회원', userId: 'member' }, 201);
-    if (path === 'dashboard/2/delete') return success({ dataNo: 2 });
-    if (path === 'dashboard/2')
+    if (path === 'task/2/delete') return success({ taskId: 2 });
+    if (path === 'task/2')
       return Response.json(
-        { status: false, code: 'DASH_404_NOT_FOUND', message: '존재하지 않는 업무입니다.' },
+        { status: false, code: 'TASK_404_NOT_FOUND', message: '존재하지 않는 업무입니다.' },
         { status: 404 },
       );
-    if (path === 'dashboard') return new Response('internal-only', { status: 503 });
+    if (path === 'task') return new Response('internal-only', { status: 503 });
     return success({ unexpected: true });
   });
   const signup = new Registration(t.http);
@@ -290,13 +290,13 @@ test('bodyless delete; keyed signup and create; no automatic replay on server fa
   await t.session.login(input);
   await t.session.remove(2);
   await assert.rejects(
-    t.session.save({ dataNm: '생성', statCd: 'ready', amt: 0 }, { key: 'create-key' }),
+    t.session.save({ taskNm: '생성', taskSt: 'ready', taskAmt: 0 }, { key: 'create-key' }),
     /일시적으로/,
   );
   await assert.rejects(t.session.detail(2, signal), { message: '존재하지 않는 업무입니다.', status: 404 });
   await assert.rejects(t.session.list(defaults, signal), { message: badResponse });
-  assert.equal(calls.filter((c) => c.path === 'dashboard').length, 1);
-  const deletion = calls.find((c) => c.path === 'dashboard/2/delete')!.init;
+  assert.equal(calls.filter((c) => c.path === 'task').length, 1);
+  const deletion = calls.find((c) => c.path === 'task/2/delete')!.init;
   assert.equal(deletion.method, 'POST');
   assert.equal(deletion.body, undefined);
   assert.equal(new Headers(deletion.headers).has('Content-Type'), false);
@@ -328,24 +328,23 @@ test('summary and recent list honor size, sorting and empty states', async () =>
   const t = setup((path) => {
     if (path === 'auth/app/login') return tokens();
     if (path === 'auth/me') return me();
-    if (path === 'dashboard/stats') return success({ totalCount: 0, totalAmount: 0, statusSummaryList: [] });
-    assert.equal(path, 'dashboard?page=1&size=5&sort=reg_dt_desc');
+    if (path === 'task/stats') return success({ totalCount: 0, totalTaskAmt: 0, taskStSummaryList: [] });
+    assert.equal(path, 'task?page=1&size=5&sort=insert_dt_desc');
     return Response.json({
       status: true,
       message: 'ok',
-      count: 0,
-      result: { listMetaObj: { ...defaults, size: 5, totalCount: 0 }, dataTemplateList: [] },
+      result: { listMetaObj: { ...defaults, size: 5, totalCount: 0 }, taskList: [] },
     });
   });
   await t.session.login(input);
   assert.deepEqual(await t.session.overview(signal), {
-    stats: { totalCount: 0, totalAmount: 0, statusSummaryList: [] },
+    stats: { totalCount: 0, totalTaskAmt: 0, taskStSummaryList: [] },
     recent: [],
   });
 });
 
-const fields = { dataNm: '업무', dataDesc: '', statCd: 'done', amt: 1.25, tagJson: ['가'] };
-const item = { ...fields, dataNo: 1, regDt: null };
+const fields = { taskNm: '업무', taskDesc: '', taskSt: 'done', taskAmt: 1.25, tagJson: ['가'] };
+const item = { ...fields, taskId: 1, insertDt: '2026-12-24T15:30:00.123+00:00', updateDt: '2026-12-24T15:30:00.123+00:00' };
 const profile = {
   userId: 'member',
   userNm: '회원',
@@ -357,20 +356,19 @@ const profile = {
 };
 const stats = {
   totalCount: 1,
-  totalAmount: 1.25,
-  statusSummaryList: [{ statCd: 'done', count: 1, amountSum: 1.25 }],
+  totalTaskAmt: 1.25,
+  taskStSummaryList: [{ taskSt: 'done', taskCnt: 1, taskAmtSum: 1.25 }],
 };
 const list = (filters: Filters, rows: unknown[], totalCount = rows.length) => ({
   status: true,
   message: 'ok',
   requestId: null,
-  count: rows.length,
-  result: { listMetaObj: { ...filters, totalCount }, dataTemplateList: rows },
+  result: { listMetaObj: { ...filters, totalCount }, taskList: rows },
 });
 
 test('all 15 public operations: exact method, target, payload, keys, authentication and selected result fields', async () => {
   const calls: unknown[] = [];
-  const filters: Filters = { page: 2, size: 5, sort: 'amt_desc', q: '업무 & +', statCd: 'done' };
+  const filters: Filters = { page: 2, size: 5, sort: 'task_amt_desc', q: '업무 & +', taskSt: 'done' };
   const signup = { userNm: '회원', emailTxt: input.username, password: input.password };
   const reset = { token: 'sample-link', newPassword: input.password };
   const notifications = { emailNotifyYn: false, smsNotifyYn: true, pushNotifyYn: false };
@@ -395,21 +393,21 @@ test('all 15 public operations: exact method, target, payload, keys, authenticat
     if (path === 'auth/me') return me();
     if (path === 'auth/app/refresh') return tokens(2);
     if (path === 'auth/app/logout') return new Response(null, { status: 204 });
-    if (path === 'dashboard/stats')
+    if (path === 'task/stats')
       return success({
         ...stats,
         ...extra,
-        statusSummaryList: [{ ...stats.statusSummaryList[0], ...extra }],
+        taskStSummaryList: [{ ...stats.taskStSummaryList[0], ...extra }],
       });
-    if (path.startsWith('dashboard?')) {
+    if (path.startsWith('task?')) {
       const data = list(path.includes('q=') ? filters : { ...defaults, size: 5 }, [{ ...item, ...extra }], 6);
       Object.assign(data.result, extra);
       Object.assign(data.result.listMetaObj, extra);
       return Response.json(data);
     }
-    if (path === 'dashboard/1/delete') return success({ dataNo: 1 });
-    if (path === 'dashboard' || path === 'dashboard/1' || path === 'dashboard/1/update')
-      return success({ ...item, ...extra }, path === 'dashboard' ? 201 : 200);
+    if (path === 'task/1/delete') return success({ taskId: 1 });
+    if (path === 'task' || path === 'task/1' || path === 'task/1/update')
+      return success({ ...item, ...extra }, path === 'task' ? 201 : 200);
     if (path === 'profile/me' && refresh) {
       refresh = false;
       return denied();
@@ -429,13 +427,13 @@ test('all 15 public operations: exact method, target, payload, keys, authenticat
   assert.deepEqual(await t.session.update(notifications), { ...profile, ...notifications });
   assert.deepEqual(await t.session.overview(signal), { stats, recent: [item] });
   assert.deepEqual(await t.session.list(filters, signal), {
-    dataTemplateList: [item],
+    taskList: [item],
     listMetaObj: { ...filters, totalCount: 6 },
     last: 2,
   });
   assert.deepEqual(await t.session.detail(1, signal), item);
   assert.deepEqual(await t.session.save(fields, { key: 'create-key' }), item);
-  assert.deepEqual(await t.session.save(fields, { dataNo: 1 }), item);
+  assert.deepEqual(await t.session.save(fields, { taskId: 1 }), item);
   await t.session.remove(1);
   assert.equal(await t.session.close(), true);
   const auth = 'Bearer access-2';
@@ -450,23 +448,23 @@ test('all 15 public operations: exact method, target, payload, keys, authenticat
     ['GET profile/me', undefined, null, auth],
     ['POST profile/me/update', { userNm: '새 이름' }, null, auth],
     ['POST profile/me/update', notifications, null, auth],
-    ['GET dashboard/stats', undefined, null, auth],
-    ['GET dashboard?page=1&size=5&sort=reg_dt_desc', undefined, null, auth],
+    ['GET task/stats', undefined, null, auth],
+    ['GET task?page=1&size=5&sort=insert_dt_desc', undefined, null, auth],
     [
-      'GET dashboard?page=2&size=5&sort=amt_desc&q=%EC%97%85%EB%AC%B4+%26+%2B&statCd=done',
+      'GET task?page=2&size=5&sort=task_amt_desc&q=%EC%97%85%EB%AC%B4+%26+%2B&taskSt=done',
       undefined,
       null,
       auth,
     ],
-    ['GET dashboard/1', undefined, null, auth],
-    ['POST dashboard', fields, 'create-key', auth],
-    ['POST dashboard/1/update', fields, null, auth],
-    ['POST dashboard/1/delete', undefined, null, auth],
+    ['GET task/1', undefined, null, auth],
+    ['POST task', fields, 'create-key', auth],
+    ['POST task/1/update', fields, null, auth],
+    ['POST task/1/delete', undefined, null, auth],
     ['POST auth/app/logout', { refreshToken: 'refresh-2' }, null, null],
   ]);
 });
 
-test('all six sorts reach the API and match metadata; stale or mixed filters never dispatch', async () => {
+test('all six sorts reach the API and match metadata; unknown filters never dispatch', async () => {
   const calls: string[] = [];
   let filters: Filters = defaults;
   const t = setup((path) => {
@@ -476,23 +474,21 @@ test('all six sorts reach the API and match metadata; stale or mixed filters nev
     return Response.json(list(filters, [item]));
   });
   await t.session.login(input);
-  for (const sort of ['data_nm_asc', 'data_nm_desc', 'amt_asc', 'amt_desc', 'reg_dt_asc', 'reg_dt_desc'] as const) {
-    filters = { ...defaults, sort, statCd: 'done' };
+  for (const sort of ['task_nm_asc', 'task_nm_desc', 'task_amt_asc', 'task_amt_desc', 'insert_dt_asc', 'insert_dt_desc'] as const) {
+    filters = { ...defaults, sort, taskSt: 'done' };
     const rows = await t.session.list(filters, signal);
     assert.deepEqual(rows.listMetaObj, { ...filters, totalCount: 1 });
-    assert.equal(calls.pop(), `dashboard?page=1&size=20&sort=${sort}&statCd=done`);
+    assert.equal(calls.pop(), `task?page=1&size=20&sort=${sort}&taskSt=done`);
   }
-  for (const stale of [
-    { ...defaults, status: 'ready', statCd: undefined },
-    { ...defaults, statCd: 'done', status: 'ready' },
-    { ...defaults, sort: 'title_asc' },
-    { ...defaults, statCd: 'ready', sort: 'title_desc' },
+  for (const unknown of [
+    { ...defaults, taskSt: undefined },
+    { ...defaults, sort: 'other' },
   ])
-    await assert.rejects(t.session.list(stale as Filters, signal), /검색 조건/);
+    await assert.rejects(t.session.list(unknown as Filters, signal), /검색 조건/);
   assert.deepEqual(calls, []);
 });
 
-test('offline creation reuses the attempt key, and obsolete targets or fields cannot turn into writes', async () => {
+test('offline creation reuses the attempt key, and mixed targets or unknown fields cannot turn into writes', async () => {
   const calls: unknown[] = [];
   const t = setup((path, init) => {
     if (path === 'auth/app/login') return tokens();
@@ -504,14 +500,14 @@ test('offline creation reuses the attempt key, and obsolete targets or fields ca
   await t.session.login(input);
   const target = { key: 'retry' };
   const mixed = { ...fields, amount: 2 };
-  const mixedTarget = { dataNo: 1, key: 'retry' };
+  const mixedTarget = { taskId: 1, key: 'retry' };
   await assert.rejects(t.session.save(mixed, target), { message: badResponse });
   await assert.rejects(t.session.save(fields, mixedTarget), { message: badResponse });
   await assert.rejects(t.session.save(fields, JSON.parse('{"id":1}')), { message: badResponse });
   assert.deepEqual(calls, []);
   await assert.rejects(t.session.save(fields, target), /네트워크/);
   assert.deepEqual(await t.session.save(fields, target), item);
-  assert.deepEqual(calls, [['dashboard', 'retry', fields], ['dashboard', 'retry', fields]]);
+  assert.deepEqual(calls, [['task', 'retry', fields], ['task', 'retry', fields]]);
 });
 
 test('malformed login and refresh never publish or persist credentials; retry stops after the second 401', async () => {
@@ -575,7 +571,7 @@ test('unexpected 2xx, malformed JSON, incomplete envelopes and unconfirmed reset
   answer = success(item);
   await assert.rejects(signed.session.save(fields, { key: 'key' }), invalid);
   answer = success(item, 201);
-  await assert.rejects(signed.session.save(fields, { dataNo: 1 }), invalid);
+  await assert.rejects(signed.session.save(fields, { taskId: 1 }), invalid);
   answer = success(profile, 201);
   await assert.rejects(signed.session.profile(signal), invalid);
   answer = success({});
@@ -588,7 +584,7 @@ test('list metadata, row fields, matching IDs, stats and nullable profile keys a
   const t = setup((path) => {
     if (path === 'auth/app/login') return tokens();
     if (path === 'auth/me') return me();
-    if (path === 'dashboard?page=1&size=5&sort=reg_dt_desc')
+    if (path === 'task?page=1&size=5&sort=insert_dt_desc')
       return Response.json(list({ ...defaults, size: 5 }, []));
     return answer;
   });
@@ -600,26 +596,20 @@ test('list metadata, row fields, matching IDs, stats and nullable profile keys a
   }
   const good = list(defaults, [item]);
   for (const data of [
-    { ...good, count: undefined },
-    { ...good, count: '1' },
     { ...good, result: {} },
     list(defaults, Array(21).fill(item)),
     list(defaults, [null]),
-    list(defaults, [{ ...item, dataNo: 0 }]),
-    list(defaults, [{ ...item, id: 1 }]),
+    list(defaults, [{ ...item, taskId: 0 }]),
     list(defaults, [item], -1),
     list(defaults, [item], 1.3),
     ...[
       { page: 2 },
       { size: 5 },
-      { sort: 'data_nm_asc' },
-      { sort: 'data_nm_desc' },
-      { sort: 'title_asc' },
-      { sort: 'title_desc' },
+      { sort: 'task_nm_asc' },
+      { sort: 'task_nm_desc' },
       { q: '다른 조건' },
-      { statCd: 'done' },
-      { statCd: undefined },
-      { status: 'done' },
+      { taskSt: 'done' },
+      { taskSt: undefined },
     ].map((patch) => ({
       ...good,
       result: { ...good.result, listMetaObj: { ...good.result.listMetaObj, ...patch } },
@@ -629,33 +619,27 @@ test('list metadata, row fields, matching IDs, stats and nullable profile keys a
     await assert.rejects(t.session.list(defaults, signal), invalid);
   }
   for (const patch of [
-    { dataNo: 2 },
-    { dataNo: '1' },
-    { dataNm: undefined },
-    { dataDesc: null },
-    { statCd: 'toString' },
-    { amt: '1' },
+    { taskId: 2 },
+    { taskId: '1' },
+    { taskNm: undefined },
+    { taskDesc: null },
+    { taskSt: 'toString' },
+    { taskAmt: '1' },
     { tagJson: ['a', 1] },
-    { regDt: undefined },
-    { title: '구 제목' },
+    { tagJson: '[]' },
+    { insertDt: null },
+    { updateDt: undefined },
   ]) {
     answer = success({ ...item, ...patch });
     await assert.rejects(t.session.detail(1, signal), invalid);
   }
-  const old = { id: 1, title: '업무', description: '', status: 'done', amount: 1, tags: [], createdAt: null };
-  answer = success(old);
-  await assert.rejects(t.session.detail(1, signal), invalid);
-  answer = success(old, 201);
-  await assert.rejects(t.session.save(fields, { key: 'key' }), invalid);
-  answer = success({ ...item, tagJson: '[]', regDt: '2026-12-16' });
-  assert.equal((await t.session.detail(1, signal)).tagJson, '[]');
-  answer = success({ ...item, dataNo: 2 });
-  await assert.rejects(t.session.save(fields, { dataNo: 1 }), invalid);
-  for (const result of [{ dataNo: 2 }, { id: 1 }, { dataNo: 1, id: 1 }, {}]) {
+  answer = success({ ...item, taskId: 2 });
+  await assert.rejects(t.session.save(fields, { taskId: 1 }), invalid);
+  for (const result of [{ taskId: 2 }, { taskId: '1' }, {}]) {
     answer = success(result);
     await assert.rejects(t.session.remove(1), invalid);
   }
-  answer = success({ ...item, dataNo: 0 }, 201);
+  answer = success({ ...item, taskId: 0 }, 201);
   await assert.rejects(t.session.save(fields, { key: 'key' }), invalid);
   for (const patch of [
     { userId: 1 },
@@ -669,11 +653,10 @@ test('list metadata, row fields, matching IDs, stats and nullable profile keys a
   }
   for (const patch of [
     { totalCount: '1' },
-    { totalAmount: null },
-    { statusSummaryList: [null] },
-    { statusSummaryList: [{ statCd: 'unknown', count: 1, amountSum: 1 }] },
-    { statusSummaryList: [{ status: 'ready', count: 1, amountSum: 1 }] },
-    { statusSummaryList: [{ statCd: 'ready', status: 'ready', count: 1, amountSum: 1 }] },
+    { totalTaskAmt: null },
+    { taskStSummaryList: [null] },
+    { taskStSummaryList: [{ taskSt: 'unknown', taskCnt: 1, taskAmtSum: 1 }] },
+    { taskStSummaryList: [{ taskSt: 'ready', count: 1, taskAmtSum: 1 }] },
   ]) {
     answer = success({ ...stats, ...patch });
     await assert.rejects(t.session.overview(signal), invalid);
@@ -689,20 +672,20 @@ test('cancelled reads, invalid targets and failed mutations do not replay or lea
     if (path === 'auth/app/login') return tokens();
     if (path === 'auth/me') return me();
     calls.push(path);
-    if (path === 'dashboard/1') {
+    if (path === 'task/1') {
       started.resolve();
       return pending.promise;
     }
     return Response.json(
-      { status: false, code: 'DASH_FAIL', message: '내부 secret sample' },
+      { status: false, code: 'TASK_FAIL', message: '내부 secret sample' },
       { status: code },
     );
   });
   await t.session.login(input);
-  for (const dataNo of [0, -1, 1.5, 2 ** 53]) {
-    await assert.rejects(t.session.detail(dataNo, signal), { message: badResponse });
-    await assert.rejects(t.session.save(fields, { dataNo }), { message: badResponse });
-    await assert.rejects(t.session.remove(dataNo), { message: badResponse });
+  for (const taskId of [0, -1, 1.5, 2 ** 53]) {
+    await assert.rejects(t.session.detail(taskId, signal), { message: badResponse });
+    await assert.rejects(t.session.save(fields, { taskId }), { message: badResponse });
+    await assert.rejects(t.session.remove(taskId), { message: badResponse });
   }
   assert.deepEqual(calls, []);
   const controller = new AbortController();
@@ -716,5 +699,5 @@ test('cancelled reads, invalid targets and failed mutations do not replay or lea
       t.session.update({ userNm: '회원' }),
       (error) => error instanceof Failure && error.status === code && !error.message.includes('sample'),
     );
-  assert.deepEqual(calls, ['dashboard/1', ...Array(4).fill('profile/me/update')]);
+  assert.deepEqual(calls, ['task/1', ...Array(4).fill('profile/me/update')]);
 });

@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/artifact/dashboard.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-25
  * 설명: 실제 TLS Nitro 아티팩트의 대시보드·업무·설정 Go 스모크
  */
 
@@ -10,7 +10,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { ArtifactFailure, authCookiePair, bffPrefix, check, loginRequest, tasksPath, webOrigin } from './fixtures.mjs';
 import { verifyAutoTheme, verifyComposition } from './flows.mjs';
 
-const taskApi = `${bffPrefix}/api/v1/dashboard`;
+const taskApi = `${bffPrefix}/api/v1/task`;
 const changeApi = `${bffPrefix}/api/v1/auth/password-change`;
 const resetApi = `${bffPrefix}/api/v1/auth/password-reset/complete`;
 const profileApi = `${bffPrefix}/api/v1/profile/me`;
@@ -153,13 +153,13 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   );
   const { result: created } = await add.json();
   check(
-    Number.isSafeInteger(created.dataNo) &&
-      created.dataNo > 0 &&
-      created.dataNm === title &&
-      created.dataDesc === description,
+    Number.isSafeInteger(created.taskId) &&
+      created.taskId > 0 &&
+      created.taskNm === title &&
+      created.taskDesc === description,
     'added live task round-trip',
   );
-  const detailApi = `${taskApi}/${created.dataNo}`;
+  const detailApi = `${taskApi}/${created.taskId}`;
   const createdToast = page.getByRole('status').filter({ hasText: '업무를 등록했습니다.' });
   await createdToast.waitFor();
   const toastClose = createdToast.locator('..').getByRole('button', { name: '닫기', exact: true });
@@ -186,7 +186,7 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   const statuses = [];
   for (const [method, path, body] of [
     ['GET', detailApi, undefined],
-    ['POST', updateApi, { dataNm: '타 사용자 수정 시도' }],
+    ['POST', updateApi, { taskNm: '타 사용자 수정 시도' }],
     ['POST', deleteApi, undefined],
   ]) {
     const denied = await api(tls, path, cookieB, method, body);
@@ -198,7 +198,7 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   check(unchanged.status === 200, 'A can still read same live ID');
   const { result: ownerRead } = await unchanged.json();
   check(
-    ownerRead.dataNm === editedTitle && ownerRead.statCd === 'done' && ownerRead.dataDesc === description,
+    ownerRead.taskNm === editedTitle && ownerRead.taskSt === 'done' && ownerRead.taskDesc === description,
     'A task unchanged after B requests',
   );
   await deleteButton.click();
@@ -230,7 +230,7 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   await verifyComposition(context, page, page.getByLabel('업무 검색'));
   await page.getByLabel('상태 필터').selectOption('ready');
   await page.getByRole('button', { name: '필터 적용' }).click();
-  await page.waitForURL((url) => url.searchParams.get('q') === '한글' && url.searchParams.get('statCd') === 'ready');
+  await page.waitForURL((url) => url.searchParams.get('q') === '한글' && url.searchParams.get('taskSt') === 'ready');
   await restored.goto(page.url());
   await page.reload();
   check(

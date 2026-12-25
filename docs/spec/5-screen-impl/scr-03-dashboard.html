@@ -27,8 +27,8 @@
             <thead><tr><th class="col-s">파일</th><th class="col-l">역할</th></tr></thead>
             <tbody>
               <tr><td><code>frontend-web/apps/web/src/routes/_protected/dashboard/index.tsx</code> :42-46</td><td>pendingComponent <code>ProtectedPending</code>, errorComponent <code>ProtectedError</code>. view identity <code>routes/_protected/dashboard/-view.tsx</code>.</td></tr>
-              <tr><td><code>routes/_protected/dashboard/-loader.ts</code> :43-52</td><td>병렬 <code>Api.loadData(GET_STATS)</code> + <code>Api.loadData(LIST_TASKS, {query:{size:5, sort:'reg_dt_desc'}})</code>. 실패 시 throw하지 않고 <code>['dashboard-load-issue']</code>에 안전한 오류를 저장; 화면은 ProtectedError를 렌더한다.</td></tr>
-              <tr><td><code>routes/_protected/dashboard/-view.tsx</code> :27</td><td><code>useGet(GET_STATS)</code>, <code>useGet(LIST_TASKS, {query:{size:5, sort:'reg_dt_desc'}})</code>. 폼·POST·다이얼로그 없음. 새로고침 버튼은 쿼리 refetch.</td></tr>
+              <tr><td><code>routes/_protected/dashboard/-loader.ts</code> :43-52</td><td>병렬 <code>Api.loadData(GET_STATS)</code> + <code>Api.loadData(LIST_TASKS, {query:{size:5, sort:'insert_dt_desc'}})</code>. 실패 시 throw하지 않고 <code>['dashboard-load-issue']</code>에 안전한 오류를 저장; 화면은 ProtectedError를 렌더한다.</td></tr>
+              <tr><td><code>routes/_protected/dashboard/-view.tsx</code> :27</td><td><code>useGet(GET_STATS)</code>, <code>useGet(LIST_TASKS, {query:{size:5, sort:'insert_dt_desc'}})</code>. 폼·POST·다이얼로그 없음. 새로고침 버튼은 쿼리 refetch.</td></tr>
             </tbody>
           </table>
         </div>
@@ -40,8 +40,8 @@
           <table>
             <thead><tr><th class="col-s">작업</th><th>Web BFF · 백엔드</th><th class="col-l">화면 / App 대응</th></tr></thead>
             <tbody>
-              <tr id="scr-06-get-stats"><td><code>GET_STATS</code><br/><span class="tag shared">shared</span></td><td><a href="../3-api-impl/web-bff.html#op-web-get-stats">op-web-get-stats</a> → <a href="../3-api-impl/dashboard.html#ep-dashboard-stats">ep-dashboard-stats</a></td><td><a href="../4-screen/scr-03-dashboard.html#scr-06">SCR-06</a>. 대응 App: <a href="../3-api-impl/app-client.html#op-app-overview">8 Session.overview</a> → <a href="../4-screen/app.html#scr-23">SCR-23</a>.</td></tr>
-              <tr id="scr-06-list-tasks"><td><code>LIST_TASKS</code><br/><span class="tag shared">shared</span></td><td><a href="../3-api-impl/web-bff.html#op-web-list-tasks">op-web-list-tasks</a> → <a href="../3-api-impl/dashboard.html#ep-dashboard-list">ep-dashboard-list</a></td><td><a href="../4-screen/scr-03-dashboard.html#scr-06">SCR-06</a> 최근 업무. 같은 목록은 <a href="./scr-04-tasks.html">SCR-07</a>에서 페이지네이션으로 사용. App: <a href="../3-api-impl/app-client.html#op-app-list">9 Session.list</a> → SCR-23/24.</td></tr>
+              <tr id="scr-06-get-stats"><td><code>GET_STATS</code><br/><span class="tag shared">shared</span></td><td><a href="../3-api-impl/web-bff.html#op-web-get-stats">op-web-get-stats</a> → <a href="../3-api-impl/task.html#ep-task-stats">ep-task-stats</a></td><td><a href="../4-screen/scr-03-dashboard.html#scr-06">SCR-06</a>. 대응 App: <a href="../3-api-impl/app-client.html#op-app-overview">8 Session.overview</a> → <a href="../4-screen/app.html#scr-23">SCR-23</a>.</td></tr>
+              <tr id="scr-06-list-tasks"><td><code>LIST_TASKS</code><br/><span class="tag shared">shared</span></td><td><a href="../3-api-impl/web-bff.html#op-web-list-tasks">op-web-list-tasks</a> → <a href="../3-api-impl/task.html#ep-task-list">ep-task-list</a></td><td><a href="../4-screen/scr-03-dashboard.html#scr-06">SCR-06</a> 최근 업무. 같은 목록은 <a href="./scr-04-tasks.html">SCR-07</a>에서 페이지네이션으로 사용. App: <a href="../3-api-impl/app-client.html#op-app-list">9 Session.list</a> → SCR-23/24.</td></tr>
             </tbody>
           </table>
         </div>

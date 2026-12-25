@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/tasks/TaskDetails.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: 실재 업무 ID별 보호 상세 조회
  */
 
@@ -17,9 +17,9 @@ import { taskAmountFormat } from './taskAmountFormat';
 /** 업무 상세 표시 계약 */
 interface TaskDetailsProps {
   /** 상세를 조회할 업무 식별자 */
-  dataNo: number;
+  taskId: number;
   /** 상세 조회 중 삭제된 업무와 서버 안내 전달 */
-  onMissing: (dataNo: number, message: string) => void;
+  onMissing: (taskId: number, message: string) => void;
 }
 
 /**
@@ -28,11 +28,11 @@ interface TaskDetailsProps {
  * @returns 상세 값과 실패 복구를 제공하는 조회 영역
  * @throws 없음
  */
-const TaskDetails = ({ dataNo, onMissing }: TaskDetailsProps): JSX.Element => {
+const TaskDetails = ({ taskId, onMissing }: TaskDetailsProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const detailQuery = Api.useGet(GET_TASK, { path: { dataNo } }, { enabled: dataNo > 0 });
+  const detailQuery = Api.useGet(GET_TASK, { path: { taskId } }, { enabled: taskId > 0 });
   const detailItem = detailQuery.data?.result;
 
   /* 3. UI·폼 ====================================================================================================================== */
@@ -54,8 +54,8 @@ const TaskDetails = ({ dataNo, onMissing }: TaskDetailsProps): JSX.Element => {
   useEffect(() => {
     if (!detailQuery.isError) return;
     const issue = extractApiError(detailQuery.error);
-    if (issue.code === 'DASH_404_NOT_FOUND') onMissing(dataNo, issue.message);
-  }, [dataNo, detailQuery.error, detailQuery.isError, onMissing]);
+    if (issue.code === 'TASK_404_NOT_FOUND') onMissing(taskId, issue.message);
+  }, [taskId, detailQuery.error, detailQuery.isError, onMissing]);
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
@@ -72,9 +72,9 @@ const TaskDetails = ({ dataNo, onMissing }: TaskDetailsProps): JSX.Element => {
       {detailItem ? (
         <>
           <p className="whitespace-pre-wrap wrap-anywhere break-keep">
-            {detailItem.dataDesc || '등록된 설명이 없습니다.'}
+            {detailItem.taskDesc || '등록된 설명이 없습니다.'}
           </p>
-          <p>금액: {taskAmountFormat.format(detailItem.amt)}</p>
+          <p>금액: {taskAmountFormat.format(detailItem.taskAmt)}</p>
         </>
       ) : null}
     </div>

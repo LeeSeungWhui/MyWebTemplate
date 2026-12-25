@@ -28,9 +28,9 @@
               <tr><th class="col-s">모드 / 설정</th><th>공개 핸들러</th><th class="col-l">구성</th><th>비고</th></tr>
             </thead>
             <tbody>
-              <tr><td>테스트 설정 <code>config.test.ini</code></td><td><strong>18</strong></td><td>Common 2 + Auth 8 + Dashboard 6 + Profile 2</td><td><code>test_openapi_contract.py</code>가 18개를 고정.</td></tr>
-              <tr><td><code>config.example.ini</code> 그대로</td><td><strong>18</strong></td><td>Common 2 + Auth 8 + Dashboard 6 + Profile 2</td><td>기능 플래그 없이 동일한 18개.</td></tr>
-              <tr><td>PROD 기본</td><td><strong>18</strong></td><td>Common 2 + Auth 8 + Dashboard 6 + Profile 2</td><td>docs/redoc/openapi.json off.</td></tr>
+              <tr><td>테스트 설정 <code>config.test.ini</code></td><td><strong>18</strong></td><td>Common 2 + Auth 8 + Task 6 + Profile 2</td><td><code>test_openapi_contract.py</code>가 18개를 고정.</td></tr>
+              <tr><td><code>config.example.ini</code> 그대로</td><td><strong>18</strong></td><td>Common 2 + Auth 8 + Task 6 + Profile 2</td><td>기능 플래그 없이 동일한 18개.</td></tr>
+              <tr><td>PROD 기본</td><td><strong>18</strong></td><td>Common 2 + Auth 8 + Task 6 + Profile 2</td><td>docs/redoc/openapi.json off.</td></tr>
               <tr><td>내부 BFF 세션 리스너</td><td><strong>+4</strong></td><td><code>/internal/bff-session/{login,authorize,logout,revoke-all}</code></td><td>4002(PROD)/4102(dev), 루프백 + Hop <code>aud=bff-session</code>. OpenAPI 비활성.</td></tr>
               <tr><td>리스너 헬스</td><td><strong>+2</strong></td><td>4002/4102의 <code>GET /healthz</code>, <code>GET /readyz</code></td><td>루프백 peer, unsigned.</td></tr>
               <tr><td><strong>문서 엔드포인트 블록 합계</strong></td><td><strong>24</strong></td><td>공개 18 + 내부 4 + 리스너 헬스 2</td><td>각 블록은 페이지별 <code>ep-*</code> 앵커를 가진 <code>.endpoint-block</code>이다.</td></tr>
@@ -62,7 +62,7 @@
               <tr id="err-v">
                 <td><strong>V</strong><br/>path/query 타입</td>
                 <td><code>422 VALID_422_REQUEST</code> — 경로 변수/쿼리 파라미터 타입 불일치. <code>detail</code>에는 위치·필드 정보만 포함.</td>
-                <td><code>dataNo</code>가 정수가 아니면 직접 API 422, BFF 경유 시 BFF가 404로 거절한다.</td>
+                <td><code>taskId</code>가 정수가 아니면 직접 API 422, BFF 경유 시 BFF가 404로 거절한다.</td>
               </tr>
               <tr id="err-d">
                 <td><strong>D</strong><br/>DB</td>
@@ -71,7 +71,7 @@
               </tr>
               <tr id="err-j">
                 <td><strong>J(code)</strong><br/>JSON 본문</td>
-                <td>도메인 <code>422</code> — <code>JsonPayloadRoute</code>가 <code>readJsonObject</code>·<code>checkKeys</code>·typed readers의 형식/검증 실패를 도메인 코드(예: <code>AUTH_422_INVALID_INPUT</code>, <code>DASH_422_INVALID_INPUT</code>)로 변환. 입력 에코 없음. 1 MiB 초과는 <code>413 HTTP_413</code>.</td>
+                <td>도메인 <code>422</code> — <code>JsonPayloadRoute</code>가 <code>readJsonObject</code>·<code>checkKeys</code>·typed readers의 형식/검증 실패를 도메인 코드(예: <code>AUTH_422_INVALID_INPUT</code>, <code>TASK_422_INVALID_INPUT</code>)로 변환. 입력 에코 없음. 1 MiB 초과는 <code>413 HTTP_413</code>.</td>
                 <td>비JSON 미디어 타입·빈/<code>null</code>·배열·중복 키·NUL·고립 surrogate·비유한 숫자는 도메인 422다. 삭제 요청의 본문은 415다.</td>
               </tr>
               <tr id="err-o">
@@ -97,7 +97,7 @@
 
       <section class="spec-section" id="master-index">
         <h2><span class="sec-num">3</span> 전체 엔드포인트 인덱스 (24 블록)</h2>
-        <p>상세 페이지: <a href="./auth.html">인증·내부 BFF 세션</a> · <a href="./dashboard.html">대시보드·업무</a> · <a href="./settings.html">프로필·알림</a> · <a href="./platform.html">헬스·플랫폼</a> · <a href="./web-bff.html">Web BFF 퍼사드</a> · <a href="./app-client.html">App API 클라이언트</a>. 아래 표의 각 앵커는 해당 엔드포인트 블록으로 이동한다.</p>
+        <p>상세 페이지: <a href="./auth.html">인증·내부 BFF 세션</a> · <a href="./task.html">업무</a> · <a href="./settings.html">프로필·알림</a> · <a href="./platform.html">헬스·플랫폼</a> · <a href="./web-bff.html">Web BFF 퍼사드</a> · <a href="./app-client.html">App API 클라이언트</a>. 아래 표의 각 앵커는 해당 엔드포인트 블록으로 이동한다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -114,12 +114,12 @@
               <tr><td>공개</td><td><span class="method-badge post">POST</span> <code>/api/v1/auth/app/refresh</code></td><td>J; 200 토큰; 401; 413</td><td><code>AuthRouter:156 → AuthService:486</code>; <code>rotateRefreshInTransaction:506</code>; <code>auth.userAuthVersion</code>, <code>auth.deleteExpiredTokenRevocations</code>, <code>auth.claimRefresh</code>, <code>RefreshGraceStore.read/save</code>; Web-family이면 <code>:498</code> <code>rejectBffRefresh</code> 자체 트랜잭션; <code>t_user</code>, <code>t_token_revocation</code>, <code>t_refresh_grace</code></td><td><a href="./auth.html#ep-auth-app-refresh">ep-auth-app-refresh</a></td></tr>
               <tr><td>공개</td><td><span class="method-badge post">POST</span> <code>/api/v1/auth/app/logout</code></td><td>J; 204; 413</td><td><code>AuthRouter:170 → AuthService:538</code>; <code>revokeRefreshInTransaction:550</code>; <code>auth.revokeRefresh</code>, <code>RefreshGraceStore.discard</code>; <code>t_token_revocation</code>, <code>t_refresh_grace</code></td><td><a href="./auth.html#ep-auth-app-logout">ep-auth-app-logout</a></td></tr>
               <tr><td>공개</td><td><span class="method-badge get">GET</span> <code>/api/v1/auth/me</code></td><td>A; 200 username</td><td><code>AuthRouter:183 → AuthService:100</code> dependency only; <code>t_user</code></td><td><a href="./auth.html#ep-auth-me">ep-auth-me</a></td></tr>
-              <tr><td>공개</td><td><span class="method-badge get">GET</span> <code>/api/v1/dashboard</code></td><td>A V D; 422 retired query</td><td><code>DashboardRouter:44 → DashboardService:305</code>; auto 2 reads; <code>dashboard.list</code>, <code>dashboard.listCount</code>; <code>t_data</code></td><td><a href="./dashboard.html#ep-dashboard-list">ep-dashboard-list</a></td></tr>
-              <tr><td>공개</td><td><span class="method-badge get">GET</span> <code>/api/v1/dashboard/stats</code></td><td>A D</td><td><code>DashboardRouter:90 → DashboardService:451</code>, auto; <code>dashboard.statusSummary</code>; <code>t_data</code></td><td><a href="./dashboard.html#ep-dashboard-stats">ep-dashboard-stats</a></td></tr>
-              <tr><td>공개</td><td><span class="method-badge get">GET</span> <code>/api/v1/dashboard/{dataNo}</code></td><td>A V D; 404</td><td><code>DashboardRouter:102 → DashboardService:362</code>, auto; <code>dashboard.detail</code>; <code>t_data</code></td><td><a href="./dashboard.html#ep-dashboard-detail">ep-dashboard-detail</a></td></tr>
-              <tr><td>공개</td><td><span class="method-badge post">POST</span> <code>/api/v1/dashboard</code></td><td>A D I J; 201; 413</td><td><code>DashboardRouter:115 → DashboardService:378 → insertDataTemplate:395</code>; <code>runIdempotentWrite</code>; <code>dashboard.createReturning</code>, <code>idempotency.*</code>; <code>t_data</code>, <code>t_request_idempotency</code></td><td><a href="./dashboard.html#ep-dashboard-create">ep-dashboard-create</a></td></tr>
-              <tr><td>공개</td><td><span class="method-badge post">POST</span> <code>/api/v1/dashboard/{dataNo}/update</code></td><td>A V D J; 200; 413</td><td><code>DashboardRouter:140 → DashboardService:407 → saveDataTemplate:420</code>; <code>@transaction</code>; <code>dashboard.update</code>; <code>t_data</code></td><td><a href="./dashboard.html#ep-dashboard-update">ep-dashboard-update</a></td></tr>
-              <tr><td>공개</td><td><span class="method-badge post">POST</span> <code>/api/v1/dashboard/{dataNo}/delete</code></td><td>A V D; 200; 본문 → 415</td><td><code>DashboardRouter:166 → DashboardService:435</code>; <code>@transaction</code>; <code>dashboard.deleteReturning</code>; <code>t_data</code></td><td><a href="./dashboard.html#ep-dashboard-delete">ep-dashboard-delete</a></td></tr>
+              <tr><td>공개</td><td><span class="method-badge get">GET</span> <code>/api/v1/task</code></td><td>A V D; 422 미지원 sort/taskSt</td><td><code>TaskRouter:39 → TaskService:246</code>; auto 2 reads; <code>task.list</code>, <code>task.listCount</code>; <code>t_task</code></td><td><a href="./task.html#ep-task-list">ep-task-list</a></td></tr>
+              <tr><td>공개</td><td><span class="method-badge get">GET</span> <code>/api/v1/task/stats</code></td><td>A D</td><td><code>TaskRouter:66 → TaskService:378</code>, auto; <code>task.statusSummary</code>; <code>t_task</code></td><td><a href="./task.html#ep-task-stats">ep-task-stats</a></td></tr>
+              <tr><td>공개</td><td><span class="method-badge get">GET</span> <code>/api/v1/task/{taskId}</code></td><td>A V D; 404</td><td><code>TaskRouter:78 → TaskService:292</code>, auto; <code>task.detail</code>; <code>t_task</code></td><td><a href="./task.html#ep-task-detail">ep-task-detail</a></td></tr>
+              <tr><td>공개</td><td><span class="method-badge post">POST</span> <code>/api/v1/task</code></td><td>A D I J; 201; 413</td><td><code>TaskRouter:91 → TaskService:306 → insertTask:322</code>; <code>runIdempotentWrite</code>; <code>task.createReturning</code>, <code>idempotency.*</code>; <code>t_task</code>, <code>t_request_idempotency</code></td><td><a href="./task.html#ep-task-create">ep-task-create</a></td></tr>
+              <tr><td>공개</td><td><span class="method-badge post">POST</span> <code>/api/v1/task/{taskId}/update</code></td><td>A V D J; 200; 413</td><td><code>TaskRouter:116 → TaskService:335 → saveTask:348</code>; <code>@transaction</code>; <code>task.update</code>; <code>t_task</code></td><td><a href="./task.html#ep-task-update">ep-task-update</a></td></tr>
+              <tr><td>공개</td><td><span class="method-badge post">POST</span> <code>/api/v1/task/{taskId}/delete</code></td><td>A V D; 200; 본문 → 415</td><td><code>TaskRouter:141 → TaskService:363</code>; <code>@transaction</code>; <code>task.deleteReturning</code>; <code>t_task</code></td><td><a href="./task.html#ep-task-delete">ep-task-delete</a></td></tr>
               <tr><td>공개</td><td><span class="method-badge get">GET</span> <code>/api/v1/profile/me</code></td><td>A D; 403/404</td><td><code>ProfileRouter:23 → ProfileService:57</code>, auto; <code>profile.me</code>; <code>t_user</code></td><td><a href="./settings.html#ep-profile-me">ep-profile-me</a></td></tr>
               <tr><td>공개</td><td><span class="method-badge post">POST</span> <code>/api/v1/profile/me/update</code></td><td>A D J; 200; 413</td><td><code>ProfileRouter:35 → ProfileService:70</code>; <code>@transaction</code>; <code>profile.updateMe</code>; <code>t_user</code></td><td><a href="./settings.html#ep-profile-update">ep-profile-update</a></td></tr>
               <tr><td>내부 BFF</td><td><span class="method-badge post">POST</span> <code>http://127.0.0.1:4002/internal/bff-session/login</code></td><td>루프백+Hop R; 200; 413</td><td><code>BffSessionServer.py:152 → BffSessionService:189</code>; prune auto 후 한 txn; <code>auth.userByUsername</code>, <code>runtimeState.now</code>, <code>bffSession.pruneSessions</code>, <code>.pruneRevocations</code>, <code>.lockUser</code>, <code>.insertSession</code>; <code>t_user</code>, <code>t_bff_session</code>, <code>t_bff_session_revocation</code>, <code>t_rate_limit</code></td><td><a href="./auth.html#ep-bff-login">ep-bff-login</a></td></tr>
@@ -139,7 +139,7 @@
           <strong>V2-030 적용 현행:</strong> <code>backend/dto/</code>와 <code>response_model=</code>은 0건이다. 라우터는 <code>readJsonObject</code>·<code>checkKeys</code>·typed readers로 입력을 검사하고 서비스의 명시 키 dict를 공통 봉투로 반환한다. 10개 공개 JSON 본문 작업은 <code>apiResponses</code>/<code>apiErrorResponses</code>에 413을 선언하고, 내부 세션 쓰기 4개도 1 MiB 초과 시 413을 반환한다. <code>healthz</code>/<code>readyz</code>는 반환 주석이 없어 암묵 응답 모델이 없다. HTTP 계약은 <a href="../1-plan/v2-030.html#input">의도한 차이 5건</a> 외에는 바뀌지 않았다.
         </div>
         <div class="callout warn">
-          <strong>대시보드 쓰기 순서(전 엔드포인트 공통):</strong> 만료 원장 정리(자체 commit) → 업무 트랜잭션 → 원장 키 claim → 업무 쓰기/읽기 → 응답 검증 및 직렬화 바이트 생성 → <strong>한 번 commit</strong> → 전송. commit 결과 불명이면 원장을 확인하며 절대 다시 저장하지 않는다. 응답 검증·직렬화 실패는 업무·원장 동시 롤백 + 안전한 500이다.
+          <strong>업무 쓰기 순서(전 엔드포인트 공통):</strong> 만료 원장 정리(자체 commit) → 업무 트랜잭션 → 원장 키 claim → 업무 쓰기/읽기 → 응답 검증 및 직렬화 바이트 생성 → <strong>한 번 commit</strong> → 전송. commit 결과 불명이면 원장을 확인하며 절대 다시 저장하지 않는다. 응답 검증·직렬화 실패는 업무·원장 동시 롤백 + 안전한 500이다.
         </div>
         <ul>
           <li><strong>인증 우선:</strong> Bearer 보호 작업은 깨진 JSON이나 삭제 본문이 있어도 인증 401을 먼저 반환한다.</li>

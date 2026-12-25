@@ -16,7 +16,7 @@ window.HWI_SPEC_NAV = {
       "pages": [
         {"file": "index.html", "label": "서비스 개요 & 공통 정책"},
         {"file": "auth.html", "label": "인증 · 세션 · 비밀번호"},
-        {"file": "dashboard.html", "label": "대시보드 · 업무 관리"},
+        {"file": "task.html", "label": "업무 관리"},
         {"file": "settings.html", "label": "설정 (프로필 · 알림 · 보안)"},
         {"file": "showcase.html", "label": "공개 랜딩 · Showcase 앱"},
         {"file": "app.html", "label": "Expo 앱 (V2-016)"},
@@ -52,7 +52,7 @@ window.HWI_SPEC_NAV = {
       "pages": [
         {"file": "index.html", "label": "전체 API 목록"},
         {"file": "auth.html", "label": "인증 · 내부 BFF 세션 API"},
-        {"file": "dashboard.html", "label": "대시보드 · 업무 API"},
+        {"file": "task.html", "label": "업무 API"},
         {"file": "settings.html", "label": "프로필 · 알림 API"},
         {"file": "platform.html", "label": "헬스 · 플랫폼 API"},
         {"file": "web-bff.html", "label": "웹 BFF 퍼사드 ↔ 허용목록"},
