@@ -578,17 +578,19 @@ async function verifyLoginFlow(browser, account, verifyIme = false) {
 /** @description 실제 공개 인증 화면에서 가입 멱등과 reset 토큰·세션 처리 검증 */
 async function verifyAccountRoutes(tls, browser, account, seedReset) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
-  context.setDefaultTimeout(5_000);
+  context.setDefaultTimeout(15_000);
   let step = 'signup';
   try {
     const page = await context.newPage();
     const expectedHttpDiagnostics = [];
     const errors = countErrors(page, { path: resetPath, status: 400 }, expectedHttpDiagnostics);
     const signupPath = `${bffPrefix}/api/v1/auth/signup`;
-    await page.goto(`${webOrigin}/signup`);
+    await page.goto(`${webOrigin}/signup`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: '가입하기' }).click();
     await page.getByRole('alertdialog').getByText('이름을 2자 이상 입력해 주세요.').waitFor();
     await page.getByRole('alertdialog').getByRole('button', { name: '확인' }).click();
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement?.id === 'signup-name');
     await page.getByLabel('이름').fill('QA fixture');
     await page.getByLabel('이메일').fill(account.username);
     await page.getByLabel('비밀번호').fill(account.password);
@@ -617,7 +619,7 @@ async function verifyAccountRoutes(tls, browser, account, seedReset) {
     step = 'forgot-password';
     const notices = [];
     for (const email of [account.username, account.username.replace('-c@', '-unknown@')]) {
-      await page.goto(`${webOrigin}/forgot-password`);
+      await page.goto(`${webOrigin}/forgot-password`, { waitUntil: 'networkidle' });
       await page.getByLabel('이메일').fill(email);
       await page.getByRole('button', { name: '재설정 요청' }).click();
       await page.getByText('등록된 계정이라면 재설정 안내를 받을 수 있습니다.').waitFor();
@@ -630,7 +632,7 @@ async function verifyAccountRoutes(tls, browser, account, seedReset) {
     const expired = randomBytes(32).toString('base64url');
     const password = randomBytes(24).toString('base64url');
     await seedReset(account.username, token, false);
-    await page.goto(`${webOrigin}/reset-password?token=ignored#token=${token}`);
+    await page.goto(`${webOrigin}/reset-password?token=ignored#token=${token}`, { waitUntil: 'networkidle' });
     await page.waitForURL(`${webOrigin}/reset-password`);
     await page.getByLabel('새 비밀번호').fill(password);
     await page.getByRole('button', { name: '비밀번호 변경' }).click();
@@ -641,7 +643,7 @@ async function verifyAccountRoutes(tls, browser, account, seedReset) {
     step = 'reset replay and expiry';
     for (const reset of [token, expired]) {
       if (reset === expired) await seedReset(account.username, reset, true);
-      await page.goto(`${webOrigin}/reset-password?token=${reset}`);
+      await page.goto(`${webOrigin}/reset-password?token=${reset}`, { waitUntil: 'networkidle' });
       await page.waitForURL(`${webOrigin}/reset-password`);
       await page.getByLabel('새 비밀번호').fill(password);
       const [rejected] = await Promise.all([

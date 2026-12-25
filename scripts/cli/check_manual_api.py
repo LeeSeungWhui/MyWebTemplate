@@ -57,6 +57,16 @@ APP = (
     'find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/expo.sha256"',
     'sha256sum "$RUNNER_TEMP/expo.sha256"',
 )
+# The hosted commands below only count while these scripts really run their tools.
+PACKAGE_SCRIPTS = {
+    "frontend-app/package.json": {
+        "lint": "oxlint --deny-warnings .", "typecheck": "tsc --noEmit", "test": "jest --runInBand"},
+    "frontend-web/apps/web/package.json": {
+        "build:prod": "vite build", "compiler:check": "node tools/compiler-check.mjs",
+        "artifact:test": "node tools/artifact-test.mjs"},
+    "frontend-web/apps/showcase/package.json": {
+        "build:prod": "vite build", "compiler:check": "node tools/compiler-check.mjs"},
+}
 CONTRACT_TESTS = (
     "backend/tests/test_openapi_contract.py",
     "backend/tests/test_task_service.py",
@@ -137,7 +147,7 @@ def workflow_issues(root: Path, filename: str, anchor: str, paths: set[str], job
         body = jobs_text.partition(f"  {job}:\n")[2]
         body = re.split(r"^  \S", body, maxsplit=1, flags=re.MULTILINE)[0]
         if "    runs-on: ubuntu-latest\n" not in body or re.search(
-            r"""^ {4,8}(?:- )?['"]?(?:if|continue-on-error|needs|shell)['"]? *:|^ {10,}(?:exit 0|set \+e|if +false)\b""",
+            r"""^ {4,8}(?:- )?['"]?(?:if|continue-on-error|needs|shell)['"]? *:|^ {10,}(?:exit\b(?! *[1-9])|set \+e\b|if +false\b)""",
             body, re.MULTILINE,
         ):
             yield f"{filename}: missing or conditional hosted job {job}"
@@ -157,6 +167,8 @@ def workflow_issues(root: Path, filename: str, anchor: str, paths: set[str], job
             ) not in body:
                 yield f"{filename}: app must publish the Expo SHA-256 manifest"
             continue
+        if job == "artifact" and f"        run: |\n          source ./env.sh >/dev/null\n          {required[-1]}\n" not in body:
+            yield f"{filename}: artifact must run every mode as its own complete script"
         lines = iter(body.splitlines())
         for command in required:
             if f"          {command}" not in lines:
@@ -173,11 +185,11 @@ def check(root: Path):
             yield f"{name}: missing contract tests"
         if re.search(r"\b(?:pytest\.(?:mark\.)?(?:skip|xfail|importorskip)|(?:it|test|describe)\.(?:only|skip|todo))", text):
             yield f"{name}: skipped or focused contract tests"
-    package = root / "frontend-app/package.json"
-    scripts = json.loads(package.read_text(encoding="utf-8")).get("scripts", {}) if package.is_file() else {}
-    if (scripts.get("typecheck") != "tsc --noEmit" or scripts.get("lint") != "oxlint --deny-warnings ."
-            or scripts.get("test") != "jest --runInBand"):
-        yield "frontend-app/package.json: expected blocking lint, typecheck and test scripts"
+    for name, expected in PACKAGE_SCRIPTS.items():
+        package = root / name
+        scripts = json.loads(package.read_text(encoding="utf-8")).get("scripts", {}) if package.is_file() else {}
+        if not expected.items() <= scripts.items():
+            yield f"{name}: expected blocking scripts {', '.join(expected)}"
     paths = {"backend/**", "scripts/cli/**", ".github/workflows/**", "docs/contracts/**",
              "frontend-web/**", "frontend-app/**", "docs/hwi-work-profile.md"}
     yield from workflow_issues(root, "frontend-web.yml", "web_paths", paths, {
@@ -187,8 +199,20 @@ def check(root: Path):
                         "tests/test_task_hardening.py tests/test_operational_hardening.py::testApiDocsExposure "
                         "tests/test_task_cutover.py")),
         "app": APP,
-        "test": ("pnpm -C frontend-web install --frozen-lockfile", '"${core[@]}" exec vitest run',
-                 '"${showcase[@]}" exec vitest run', "node --test frontend-web/tools/*.test.mjs",
+        "artifact": ("uv sync --locked", "pnpm -C frontend-web install --frozen-lockfile",
+                     'python -B scripts/cli/provision_test_db.py docker exec -i "$PG_CONTAINER" psql -U postgres -d mywebtemplate_test',
+                     "uv run --locked python -m db.reset_test_schema", "uv run --locked alembic upgrade head",
+                     "uv run --locked python ../scripts/cli/seed_demo_user.py",
+                     ('VITE_SHOWCASE_URL="$showcase_origin" '
+                      "pnpm -C frontend-web --filter @myweb/web run build:prod"),
+                     ('APP_ENV=prod SHOWCASE_ORIGIN="$showcase_origin" '
+                      "pnpm -C frontend-web --filter @myweb/showcase run build:prod"),
+                     ("pnpm -C frontend-web --filter @myweb/web run artifact:test -- "
+                      "headers isolation trust dashboard ime adapters showcase")),
+        "test": ("pnpm -C frontend-web install --frozen-lockfile",
+                 "core=(pnpm -C frontend-web --filter @myweb/web)", '"${core[@]}" exec vitest run',
+                 "showcase=(pnpm -C frontend-web --filter @myweb/showcase)", '"${showcase[@]}" exec vitest run',
+                 "node --test frontend-web/tools/*.test.mjs",
                  "args=(. --profile docs/hwi-work-profile.md)", 'if [[ -f "$gate" ]]; then',
                  '  python3 "$gate" "${args[@]}" --all --fail-on-warn',
                  ('  python3 "$gate" "${args[@]}" --preset fastapi-backend-rule-preset '

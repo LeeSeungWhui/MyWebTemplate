@@ -215,11 +215,12 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   await page.getByLabel('페이지당 업무').selectOption('1');
   await page.getByRole('button', { name: '필터 적용' }).click();
   await page.waitForURL((url) => url.searchParams.get('pageSize') === '1');
+  await page.getByLabel('업무 검색').fill('한글');
   await page.getByRole('button', { name: '다음' }).click();
   await page.waitForURL((url) => url.searchParams.get('page') === '2');
   check(
     (await page.getByLabel('업무 검색').inputValue()) === '한글',
-    'page-only navigation preserves the submitted filter draft',
+    'page-only navigation keeps the unsubmitted filter draft',
   );
   const secondPage = context.newPage();
   await page.reload();

@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_manual_api import CONTRACT_TESTS, check
+from check_manual_api import CONTRACT_TESTS, PACKAGE_SCRIPTS, check
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ".github/workflows/frontend-web.yml"
@@ -28,9 +28,8 @@ class ManualApiTest(unittest.TestCase):
         self.root = Path(directory.name)
         for name in (WEB, BACKEND):
             self.write(name, (ROOT / name).read_text(encoding="utf-8"))
-        self.write("frontend-app/package.json", json.dumps({"scripts": {
-            "lint": "oxlint --deny-warnings .", "typecheck": "tsc --noEmit", "test": "jest --runInBand",
-        }}))
+        for name, scripts in PACKAGE_SCRIPTS.items():
+            self.write(name, json.dumps({"scripts": scripts}))
         for name in CONTRACT_TESTS:
             self.write(name, "def testRoutes(): assert response.status_code == 200" if name.endswith(".py")
                        else "test('GET', listTest);")
@@ -102,6 +101,9 @@ class ManualApiTest(unittest.TestCase):
             ("frontend-app/tests/session.test.ts", "test.skip('logout', logoutTest);"),
             ("frontend-web/apps/web/tests/api/apiFacade.test.tsx", "test.only('GET', listTest);"),
             ("frontend-app/package.json", '{"scripts":{"typecheck":"echo ok"}}'),
+            ("frontend-web/apps/web/package.json", json.dumps({"scripts": {
+                **PACKAGE_SCRIPTS["frontend-web/apps/web/package.json"], "artifact:test": "true"}})),
+            ("frontend-web/apps/showcase/package.json", '{"scripts":{"build:prod":"vite build"}}'),
         ):
             with self.subTest(name=name):
                 self.write(name, replacement)
@@ -172,6 +174,16 @@ class ManualApiTest(unittest.TestCase):
             (WEB, "pnpm -C frontend-app test", "pnpm -C frontend-app test || true"),
             (WEB, "python3 -B scripts/cli/check_manual_api.py .", "echo skipped"),
             (WEB, "tests/test_openapi_contract.py", ""), (WEB, "exec vitest run", "exec vitest --help"),
+            (WEB, "  artifact:", "  artifact:\n    if: false"), (WEB, "  artifact:", "  artifact:\n    needs: test"),
+            (WEB, "artifact:test -- headers isolation trust", "artifact:test -- headers"),
+            (WEB, "ime adapters showcase", "ime adapters showcase || true"),
+            (WEB, "core=(pnpm -C frontend-web --filter @myweb/web)", "core=(true)"),
+            (WEB, "showcase=(pnpm -C frontend-web --filter @myweb/showcase)", "showcase=(true)"),
+            *((WEB, "          pnpm -C frontend-web --filter @myweb/web run artifact:test",
+               f"          {line}\n          pnpm -C frontend-web --filter @myweb/web run artifact:test")
+              for line in ("exit", "true || \\", "pnpm() { :; }", "cat <<X >/dev/null")),
+            (WEB, "uv run --locked python ../scripts/cli/seed_demo_user.py", ""),
+            (WEB, "python -B scripts/cli/provision_test_db.py", "echo"),
             (BACKEND, '      - "scripts/cli/**"', ""), (BACKEND, "uv run --locked pytest", "echo pytest"),
         ):
             with self.subTest(name=name, original=original, replacement=replacement):

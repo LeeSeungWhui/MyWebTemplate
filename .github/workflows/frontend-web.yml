@@ -103,6 +103,89 @@ jobs:
           path: ${{ runner.temp }}/expo.sha256
           if-no-files-found: error
 
+  artifact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      UV_PYTHON: "3.15"
+      TZ: Asia/Seoul
+      PYTHONDONTWRITEBYTECODE: "1"
+      BACKEND_CONFIG: config.test.ini
+      APP_ENV: test
+      MYWEB_TEST_DB_MUTATION_APPROVED: "1"
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: mywebtemplate_test
+          POSTGRES_USER: postgres
+          # Container bootstrap only; TCP access uses the generated test roles below.
+          POSTGRES_PASSWORD: postgres-ci-bootstrap
+          TZ: Asia/Seoul
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26.15.0"
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend-web/package.json
+      - name: Prepare the browser, trace tool, loopback names and log directory
+        run: |
+          google-chrome --version
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq strace
+          echo "127.0.0.1 web.localhost showcase.localhost" | sudo tee -a /etc/hosts >/dev/null
+          mkdir -p "$RUNNER_TEMP/myweb-backend-logs"
+          echo "LOG_DIR=$RUNNER_TEMP/myweb-backend-logs" >> "$GITHUB_ENV"
+      - name: Install locked backend dependencies
+        working-directory: backend
+        run: |
+          source ../env.sh >/dev/null
+          uv sync --locked
+      - name: Install the frozen frontend workspace
+        run: |
+          source ./env.sh >/dev/null
+          pnpm -C frontend-web install --frozen-lockfile
+      - name: Provision PostgreSQL test roles and ephemeral configuration
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          PG_PORT: ${{ job.services.postgres.ports['5432'] }}
+        run: |
+          source ./env.sh >/dev/null
+          python -B scripts/cli/provision_test_db.py docker exec -i "$PG_CONTAINER" psql -U postgres -d mywebtemplate_test
+      - name: Reset the isolated schema, migrate and seed
+        working-directory: backend
+        run: |
+          source ../env.sh >/dev/null
+          uv run --locked python -m db.reset_test_schema
+          uv run --locked alembic upgrade head
+          uv run --locked python ../scripts/cli/seed_demo_user.py
+      - name: Build both production artifacts
+        run: |
+          source ./env.sh >/dev/null
+          showcase_origin=$(node -p "require('./frontend-web/project.json').local.showcase")
+          VITE_SHOWCASE_URL="$showcase_origin" pnpm -C frontend-web --filter @myweb/web run build:prod
+          APP_ENV=prod SHOWCASE_ORIGIN="$showcase_origin" pnpm -C frontend-web --filter @myweb/showcase run build:prod
+      - name: Exercise the artifacts over TLS with real sessions, PostgreSQL and Chrome
+        run: |
+          source ./env.sh >/dev/null
+          pnpm -C frontend-web --filter @myweb/web run artifact:test -- headers isolation trust dashboard ime adapters showcase
+
   test:
     runs-on: ubuntu-latest
     env:

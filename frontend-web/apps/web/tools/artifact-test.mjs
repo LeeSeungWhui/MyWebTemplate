@@ -36,7 +36,8 @@ const startedAt = new Date().toISOString();
 const backendDir = join(repo, 'backend');
 const python = join(backendDir, '.venv/bin/python');
 const productionEntry = 'dist/prod/nitro/server/index.mjs';
-const guardedPorts = new Set([3000, 4000, 4001, 4002, 4100, 4101, 4102, 4110, 4443]);
+const testPorts = [4100, 4101, 4102, 4110, 4443];
+const livePorts = [4000, 4001, 4002, 4010];
 const knownModes = [
   'headers',
   'isolation',
@@ -47,19 +48,30 @@ const knownModes = [
   'dashboard',
   'showcase',
 ];
-const requested = process.argv.slice(2);
+// pnpm forwards its own `--` separator as an argument.
+const requested = process.argv.slice(2).filter((argument) => argument !== '--');
 const selected = requested.length > 0 ? requested : ['headers', 'isolation', 'trust'];
 const evidenceUnit = selected.includes('dashboard') ? 'fe-web-dashboard-002' : 'fe-web-auth-004';
 const evidence = process.env.MYWEB_ARTIFACT_EVIDENCE_DIR ?? join(repo, 'output/go-check', evidenceUnit);
 const needsBackend = selected.some((mode) => mode !== 'headers');
 const needsBrowser = selected.some((mode) => mode !== 'trust' && mode !== 'adapters');
 const ownedChildren = new Set();
+const fixtureAccounts = [];
 
-/** @description 전용 HTTP·TLS 포트 및 제품 운영 포트의 다른 리스너 감지 */
+/** @description 접속하지 않고 지정한 포트의 수신 주소와 소켓 inode만 조회 */
+function listeners(ports) {
+  const filter = `( ${ports.map((port) => `sport = :${port}`).join(' or ')} )`;
+  return execFileSync('ss', ['-ltnHe', filter], { encoding: 'utf8' })
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => `${line.trim().split(/\s+/)[3]} ${/\bino:\d+/.exec(line)?.[0]}`)
+    .sort();
+}
+
+/** @description 이 실행만 쓰는 포트의 다른 리스너 감지. 운영 포트는 사용 중이어도 됨 */
 function assertPortsFree() {
-  const lines = execFileSync('ss', ['-ltnH'], { encoding: 'utf8' }).trim().split('\n');
-  const occupied = lines.some((line) => guardedPorts.has(Number(line.trim().split(/\s+/)[3]?.split(':').at(-1))));
-  check(!occupied, 'a guarded TCP port is already listening');
+  const occupied = listeners(testPorts).map((entry) => entry.split(' ', 1)[0]);
+  check(occupied.length === 0, `test port already in use: ${occupied.join(', ')}`);
 }
 
 /** @description secret·요청 원문이 섞일 수 있는 자식 stderr를 보존하지 않음 */
@@ -170,6 +182,7 @@ async function measure(checkFn) {
 /** @description 저장소 복구 시 기존 키셋으로 같은 SID를 재검증 */
 async function setSessionMode(mode) {
   await stop(session);
+  sessionMode = mode;
   if (mode === 'stopped') {
     session = undefined;
     return;
@@ -179,6 +192,16 @@ async function setSessionMode(mode) {
   session = start(python, args, backendDir, { ...backendEnv, PYTHONPATH: backendDir });
   await awaitHttp(session, sessionOrigin + (fault ? '/healthz' : '/readyz'), `session listener (${mode})`);
   if (fault) await awaitHttp(session, `${sessionOrigin}/readyz`, 'exhausted PostgreSQL pool', 503);
+}
+
+/** @description 모드마다 세션 저장소·요청 한도·계정을 새로 시작해 앞선 모드의 영향을 없앰 */
+async function prepareAccounts() {
+  if (sessionMode !== 'healthy') await setSessionMode('healthy');
+  dbOperation('reset-limits');
+  const accounts = createFixtures();
+  fixtureAccounts.push(...accounts);
+  await provisionFixtures(accounts.slice(0, 2));
+  return accounts;
 }
 
 /** @description 운영 필수 설정이 없는 별도 artifact 프로세스의 기동 거부 확인 */
@@ -277,8 +300,9 @@ let originalHygiene;
 let browser;
 let tls;
 let session;
+let sessionMode;
 let backend;
-let accounts;
+let liveListeners;
 let preflightPassed = false;
 let failed = false;
 
@@ -288,18 +312,19 @@ try {
     'unknown or repeated artifact mode',
   );
   assertPortsFree();
+  liveListeners = listeners(livePorts);
   preflightPassed = true;
   originalHygiene = await hygieneManifest();
   await mkdir(logDir);
   if (needsBackend) {
     baseline = dbOperation('snapshot');
     check(
-      baseline.postgresVersion === '170012' &&
+      /^17\d{4}$/.test(baseline.postgresVersion) &&
         baseline.users === 1 &&
         baseline.argon2idDemo === 1 &&
         baseline.otherConnections === 0 &&
         Object.entries(baseline).every(([table, count]) => !table.startsWith('t_') || count === 0),
-      'isolated PostgreSQL 17.12 baseline',
+      'isolated PostgreSQL 17 baseline',
     );
     backend = start(
       python,
@@ -309,9 +334,7 @@ try {
     );
     await awaitHttp(backend, `${apiOrigin}/readyz`, 'public test backend');
     await setSessionMode('healthy');
-    report.database = { name: 'mywebtemplate_test', version: '17.12', preflight: baseline };
-    accounts = createFixtures();
-    await provisionFixtures(accounts.slice(0, 2));
+    report.database = { name: 'mywebtemplate_test', preflight: baseline };
   }
   tls = await startTls(sandbox.path);
   if (needsBrowser) {
@@ -322,15 +345,15 @@ try {
   }
   const observedBrowser = browser ? observeBrowserCsp(browser) : undefined;
   const smoke = {
-    showcase: () => verifyShowcasePair(observedBrowser, accounts[0]),
+    showcase: (_artifact, accounts) => verifyShowcasePair(observedBrowser, accounts[0]),
     headers: () => verifyHeaders(tls, observedBrowser),
-    dashboard: (artifact) =>
+    dashboard: (artifact, accounts) =>
       verifyDashboard(tls, observedBrowser, accounts, {
         setSessionMode,
         setDashboardFault: artifact.setDashboardFault,
         dbOperation,
       }),
-    isolation: async () => {
+    isolation: async (_artifact, accounts) => {
       const ssr = await measure(() => verifyIsolation(tls, accounts.slice(0, 2)));
       const browserFlow = await measure(() => verifyLoginFlow(observedBrowser, accounts[0], true));
       const accountRoutes = await measure(() =>
@@ -344,21 +367,25 @@ try {
         accounts: accountRoutes,
       };
     },
-    trust: (artifact) =>
+    trust: (artifact, accounts) =>
       verifyTrust(tls, {
         observations: artifact.observations,
         account: accounts[1],
         setSessionMode,
       }),
-    ime: () => verifyLoginFlow(observedBrowser, accounts[0], true),
-    'login-list-filter-logout': () => verifyLoginFlow(observedBrowser, accounts[0]),
-    adapters: async (artifact) => ({
+    ime: (_artifact, accounts) => verifyLoginFlow(observedBrowser, accounts[0], true),
+    'login-list-filter-logout': (_artifact, accounts) => verifyLoginFlow(observedBrowser, accounts[0]),
+    adapters: async (artifact, accounts) => ({
       assets: await verifyAssets(artifact.publicDir),
       drain: await verifyDrain(artifact.web, artifact.observations, accounts[0]),
     }),
   };
   // Each mode owns one server process: the drain check ends its server without affecting the others.
-  for (const mode of selected) report.modeResults[mode] = await measure(() => withArtifact(smoke[mode]));
+  for (const mode of selected)
+    report.modeResults[mode] = await measure(async () => {
+      const accounts = mode === 'headers' ? [] : await prepareAccounts();
+      return withArtifact((artifact) => smoke[mode](artifact, accounts));
+    });
   if (observedBrowser) {
     const details = observedBrowser.summary(webOrigin);
     const allRoutes = [
@@ -390,9 +417,12 @@ try {
     }
   }
   try {
-    if (accounts)
-      report.fixtureCleanup = dbOperation('restore', [accounts.map((account) => account.username), baseline]);
-    if (preflightPassed) assertPortsFree();
+    if (fixtureAccounts.length > 0)
+      report.fixtureCleanup = dbOperation('restore', [fixtureAccounts.map((account) => account.username), baseline]);
+    if (preflightPassed) {
+      assertPortsFree();
+      check(listeners(livePorts).join() === liveListeners.join(), 'a live service listener changed during the run');
+    }
     check(ownedChildren.size === 0, 'owned child process remains');
     if (originalHygiene)
       check(
@@ -412,7 +442,8 @@ try {
     : {
         status: preflightPassed ? 'PASS' : 'NOT_RUN',
         temporaryLogsRemoved: true,
-        guardedListeners: preflightPassed ? 0 : undefined,
+        testListeners: preflightPassed ? 0 : undefined,
+        liveListenersUnchanged: liveListeners?.length,
         ownedChildren: ownedChildren.size,
         defaultBackendLogFiles: originalHygiene?.[0]?.hashes.length,
         pytestCacheAbsent: originalHygiene?.[1] === null,

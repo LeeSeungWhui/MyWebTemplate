@@ -102,71 +102,14 @@ jobs:
           PG_PORT: ${{ job.services.postgres.ports['5432'] }}
         run: |
           source ./env.sh >/dev/null
-          python - <<'PY'
-          import configparser
-          import json
-          import os
-          import secrets
-          import subprocess
-          from pathlib import Path
-
-          app, migrator = [secrets.token_urlsafe(32) for _ in range(2)]
-          subprocess.run(
-              ["docker", "exec", "-i", os.environ["PG_CONTAINER"], "psql", "-X", "-q",
-               "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "mywebtemplate_test"],
-              input=f"""
-          CREATE ROLE myweb_migrator LOGIN PASSWORD '{migrator}';
-          CREATE ROLE myweb_app LOGIN PASSWORD '{app}';
-          ALTER DATABASE mywebtemplate_test OWNER TO myweb_migrator;
-          ALTER DATABASE mywebtemplate_test SET timezone TO 'Asia/Seoul';
-          REVOKE ALL ON DATABASE mywebtemplate_test FROM PUBLIC;
-          GRANT CONNECT ON DATABASE mywebtemplate_test TO myweb_app;
-          ALTER SCHEMA public OWNER TO myweb_migrator;
-          REVOKE ALL ON SCHEMA public FROM PUBLIC;
-          GRANT USAGE ON SCHEMA public TO myweb_app;
-          ALTER DEFAULT PRIVILEGES FOR ROLE myweb_migrator IN SCHEMA public
-            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO myweb_app;
-          ALTER DEFAULT PRIVILEGES FOR ROLE myweb_migrator IN SCHEMA public
-            GRANT USAGE, SELECT ON SEQUENCES TO myweb_app;
-          """,
-              text=True, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-          )
-
-          config = configparser.ConfigParser(interpolation=None)
-          config.optionxform = str
-          assert config.read("backend/config.example.ini", encoding="utf-8")
-          jwt, state, hop, aead = [secrets.token_urlsafe(32) for _ in range(4)]
-          for secret in (app, migrator, jwt, state, hop, aead):
-              print(f"::add-mask::{secret}")
-          for section, password in (("DATABASE", app), ("DATABASE_MIGRATOR", migrator)):
-              config[section].update(host="127.0.0.1", port=os.environ["PG_PORT"], password=password)
-          config["DATABASE"]["query_watch"] = "false"
-          config["AUTH"]["secret_key"] = jwt
-          config["SERVER"].update(
-              port="4101",
-              runtime="TEST",
-          )
-          path = Path("backend/config.test.ini")
-          path.touch(mode=0o600, exist_ok=False)
-          with path.open("w", encoding="utf-8") as output:
-              config.write(output)
-          with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as output:
-              for name, value in {
-                  "MYWEB_STATE_TAG_SECRET": state,
-                  "MYWEB_INTERNAL_HOP_KID": "ci",
-                  "MYWEB_INTERNAL_HOP_KEYS_JSON": json.dumps({"ci": hop}),
-                  "MYWEB_SESSION_AEAD_KID": "ci",
-                  "MYWEB_SESSION_AEAD_KEY": aead,
-              }.items():
-                  print(f"{name}={value}", file=output)
-          PY
+          python -B scripts/cli/provision_test_db.py docker exec -i "$PG_CONTAINER" psql -U postgres -d mywebtemplate_test
 
       - name: Ruff and ty (no diagnostics)
         working-directory: backend
         run: |
           source ../env.sh >/dev/null
           cli=(../scripts/cli/{seed_demo_user,check_ui_artifact,render_deploy_qa,local_dev,test_local_dev,test_project}.py)
-          cli+=(../scripts/cli/{check_manual_api,test_check_manual_api}.py)
+          cli+=(../scripts/cli/{check_manual_api,test_check_manual_api,provision_test_db}.py)
           uv run --locked ruff check . "${cli[@]}"
           uv run --locked ty check --extra-search-path ../scripts/cli . "${cli[@]}"
 

@@ -61,6 +61,10 @@ async def run(operation):
         if operation == "snapshot":
             print(json.dumps(await snapshot(connection)))
             return
+        if operation == "reset-limits":
+            await connection.execute("DELETE FROM T_RATE_LIMIT")
+            print("{}")
+            return
         if operation == "reset-token":
             account, token, expired = json.load(sys.stdin)
             if not ACCOUNT.fullmatch(account) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
@@ -94,7 +98,7 @@ async def run(operation):
         if operation != "restore":
             raise ValueError("unexpected fixture operation")
         accounts, before = json.load(sys.stdin)
-        if len(accounts) != 3 or len(set(accounts)) != 3 or not all(ACCOUNT.fullmatch(user) for user in accounts):
+        if not accounts or len(accounts) != len(set(accounts)) or not all(ACCOUNT.fullmatch(user) for user in accounts):
             raise ValueError("unexpected fixture accounts")
         if any(before[table] for table in EMPTY_STORES) or before["users"] != 1 or before["argon2idDemo"] != 1 or before["otherConnections"] != 0:
             raise ValueError("unexpected baseline")

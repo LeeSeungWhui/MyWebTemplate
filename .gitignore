@@ -237,6 +237,7 @@ test-tools/
 !/scripts/cli/test_check_ui_artifact.py
 !/scripts/cli/check_manual_api.py
 !/scripts/cli/test_check_manual_api.py
+!/scripts/cli/provision_test_db.py
 !/scripts/cli/check_column_identity.py
 !/scripts/cli/column_identity/
 /scripts/cli/column_identity/node_modules/
