@@ -1,13 +1,13 @@
 /**
  * 파일명: src/routes/_protected/dashboard/settings/-loader.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: 설정 탭 검색 계약과 프로필 Query 사전 조회
  */
 
+import * as Api from '../../../../api/index.ts';
 import { GET_PROFILE } from '../../../../features/settings/profileOperations.ts';
 import type { ApiRouteContext } from '../../../../lib/api/client.ts';
-import * as Api from '../../../../lib/api/index.ts';
 import { zod } from '../../../../lib/schema.ts';
 
 const settingsSearchSchema = zod.object({

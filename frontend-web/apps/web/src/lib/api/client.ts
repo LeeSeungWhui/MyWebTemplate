@@ -2,17 +2,13 @@
  * 파일명: src/lib/api/client.ts
  * 작성자: LSH
  * 갱신일: 2026-12-25
- * 설명: 요청별 고정 BFF 전송과 성공·오류 분리
+ * 설명: 통신 작업의 공용 계약과 BFF 요청의 성공·오류 분리
  */
 
 import type { QueryClient } from '@tanstack/react-query';
-import { createIsomorphicFn } from '@tanstack/react-start';
-import { appendResponseHeader, getRequest, setResponseStatus } from '@tanstack/react-start/server';
 import type { StoreApi } from 'zustand/vanilla';
-import { forwardBff } from '../../server/bffTransport.server.ts';
 import type { IdentityChanges } from '../auth/session.ts';
 import type { NotificationState } from '../ui/notificationStore.ts';
-import type { QueryArguments } from './queryKey.ts';
 
 /** 라우터 공용 API 문맥 */
 interface ApiRouteContext {
@@ -26,8 +22,32 @@ interface ApiRouteContext {
   notificationStore: StoreApi<NotificationState>;
 }
 
+/** 작업 상수 하나가 정하는 통신 사실. 파사드와 BFF 허용 경로가 같은 값을 사용 */
+interface ApiOperation {
+  /** HTTP 방식 */
+  readonly method: 'GET' | 'POST';
+  /** 공개 API 경로 또는 BFF 세션 경로 */
+  readonly path: string;
+  /** BFF 전달 조건: 세션 동작, 인증 없는 공개, 세션 확인 뒤 전달 */
+  readonly access: 'session' | 'public' | 'user';
+  /** 허용할 검색 조건 이름 */
+  readonly query?: readonly string[];
+  /** 멱등 키 전달 여부 */
+  readonly idempotent?: true;
+  /** 본문 금지 여부 */
+  readonly bodyless?: true;
+}
+
+/** 멱등 요청만 허용하는 헤더 */
+interface RetryKey {
+  /** 동일 본문 재시도용 식별자 */
+  'Idempotency-Key'?: string;
+}
+
 /** 파사드가 승인한 전송 값 */
-interface RequestParts extends QueryArguments {
+interface RequestParts {
+  /** 검색 조건 */
+  query?: object;
   /** 명시적으로 선택한 JSON 본문 */
   body?: object;
   /** 가입·신규 업무의 동일 제출 재시도 키 */
@@ -42,49 +62,14 @@ interface HttpReply {
   payload: unknown;
 }
 
-const transport = createIsomorphicFn()
-  .server(async (request: Request): Promise<Response> => {
-    const inboundRequest = getRequest();
-    const bffResponse = await forwardBff(request, inboundRequest);
-    const cookieList = bffResponse.headers.getSetCookie();
-    if (cookieList.length) appendResponseHeader('set-cookie', cookieList);
-    if (bffResponse.status === 503 && new URL(inboundRequest.url).pathname !== '/') {
-      setResponseStatus(503);
-    }
-    return bffResponse;
-  })
-  .client(async (request: Request): Promise<Response> => {
-    if (request.method !== 'GET' && request.method !== 'POST') {
-      return Response.json(
-        {
-          status: false,
-          message: '요청을 처리하지 못했습니다.',
-          code: 'BFF_405',
-          requestId: null,
-        },
-        { status: 405, headers: { 'cache-control': 'private, no-store' } },
-      );
-    }
-    const { pathname, search } = new URL(request.url);
-    const requestBody = request.body ? await request.arrayBuffer() : undefined;
-    return fetch(pathname + search, {
-      method: request.method,
-      headers: request.headers,
-      body: requestBody,
-      signal: request.signal,
-      credentials: 'same-origin',
-      redirect: 'error',
-    });
-  });
-
 /**
- * @description 고정 BFF 경로에 승인된 경로·검색·본문만 결합하고 오류 정보 투영
+ * @description 고정 BFF 경로에 승인된 검색·본문만 결합하고 오류 정보 투영
  * @param context - 요청별 문맥
- * @param operation - 등록한 작업
+ * @param operation - 경로 변수까지 확정한 작업
  * @param request - 업무별 허용값
  * @param signal - 최초 요청 신원과 조회에 귀속된 취소 신호
  * @returns 판정할 HTTP 상태와 JSON
- * @throws 네트워크 실패·비정상 HTTP 응답·신원 교체
+ * @throws 변수가 남은 경로·네트워크 실패·비정상 HTTP 응답·신원 교체
  */
 const sendRequest = async (
   context: ApiRouteContext,
@@ -92,16 +77,8 @@ const sendRequest = async (
   request: RequestParts,
   signal: AbortSignal,
 ): Promise<HttpReply> => {
-  if (
-    request.path &&
-    (!/^\/api\/v1\/task\/\{taskId\}(?:\/(?:update|delete))?$/.test(operation.path) ||
-      !Number.isSafeInteger(request.path.taskId) ||
-      request.path.taskId <= 0)
-  )
-    throw new Error('Invalid task path');
-  const path = request.path ? operation.path.replace('{taskId}', String(request.path.taskId)) : operation.path;
-  if (/[{}]/.test(path)) throw new Error('Unresolved API path');
-  const bffUrl = new URL(`/api/bff${path}`, 'http://bff.invalid');
+  if (/[{}]/.test(operation.path)) throw new Error('Unresolved API path');
+  const bffUrl = new URL(`/api/bff${operation.path}`, 'http://bff.invalid');
   if (request.query) {
     for (const [field, value] of Object.entries(request.query)) {
       if (value != null) bffUrl.searchParams.set(field, String(value));
@@ -146,5 +123,5 @@ const sendRequest = async (
   }
 };
 
-export type { ApiRouteContext, HttpReply, RequestParts };
-export { sendRequest, transport };
+export type { ApiOperation, ApiRouteContext, HttpReply, RequestParts, RetryKey };
+export { sendRequest };

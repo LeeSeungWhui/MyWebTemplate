@@ -9,12 +9,12 @@ import { Button } from '@myweb/ui/Button';
 import { Drawer } from '@myweb/ui/Drawer';
 import { createFileRoute, Link, Outlet, redirect, useRouter } from '@tanstack/react-router';
 import { type JSX, useEffect, useRef, useState } from 'react';
-import { GET_SESSION, LOGOUT } from '../../features/auth/authOperations.ts';
+import * as Api from '../../api/index.ts';
+import { LOGOUT } from '../../features/auth/authOperations.ts';
+import { membershipCache } from '../../features/auth/membershipCache.ts';
 import { ProtectedError } from '../../features/dashboard/ProtectedError.tsx';
 import { describeApiError } from '../../lib/api/describeApiError.ts';
 import { extractApiError } from '../../lib/api/extractApiError.ts';
-import * as Api from '../../lib/api/index.ts';
-import { queryKey } from '../../lib/api/queryKey.ts';
 import { sanitizeInternalPath } from '../../lib/reservedRoutes.ts';
 import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 import { loadMembership } from '../-loader.ts';
@@ -239,12 +239,11 @@ export const Route = createFileRoute('/_protected')({
   /** @description 업무 API와 분리된 요청 단위 세션 검사와 안전한 내부 복귀 */
   beforeLoad: async ({ context, location }) => {
     await loadMembership({ context, requireFresh: true });
-    const membershipValue = context.queryClient.getQueryData(queryKey(GET_SESSION));
+    const membershipValue = membershipCache.read(context);
     if (membershipValue === true) return;
     // 확인 실패의 원인은 랜딩과 같이 조용히 두고, SSR 문서에 실을 수 있는 통신 실패 안내만 던진다.
     if (membershipValue !== false) throw extractApiError(undefined);
-    context.queryClient.clear();
-    context.notificationStore.getState().clearNotifications();
+    membershipCache.clearIdentity(context);
     throw redirect({
       to: '/login',
       search: { returnTo: sanitizeInternalPath(location.href) },

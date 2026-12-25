@@ -1,5 +1,5 @@
 /**
- * 파일명: src/lib/api/index.ts
+ * 파일명: src/api/index.ts
  * 작성자: LSH
  * 갱신일: 2026-12-25
  * 설명: 등록한 업무의 입력과 응답을 연결하는 세 가지 API 파사드
@@ -9,6 +9,10 @@ import type { QueryFunctionContext, QueryKey, UseQueryOptions, UseQueryResult } 
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useRef } from 'react';
+import { acceptPassword } from '../features/auth/acceptPassword.ts';
+import { acceptReset } from '../features/auth/acceptReset.ts';
+import { acceptResetRequest } from '../features/auth/acceptResetRequest.ts';
+import { acceptSignup } from '../features/auth/acceptSignup.ts';
 import {
   CHANGE_PASSWORD,
   COMPLETE_RESET,
@@ -18,20 +22,26 @@ import {
   REQUEST_RESET,
   REVOKE_ALL,
   SIGNUP,
-} from '../../features/auth/authOperations.ts';
-import type { loginValidation } from '../../features/auth/loginValidation.ts';
-import type { requestValidation } from '../../features/auth/requestValidation.ts';
-import type { resetValidation } from '../../features/auth/resetValidation.ts';
-import type { signupValidation } from '../../features/auth/signupValidation.ts';
-import { acceptProfile } from '../../features/settings/acceptProfile.ts';
-import { GET_PROFILE, UPDATE_PROFILE } from '../../features/settings/profileOperations.ts';
-import { acceptStats } from '../../features/tasks/acceptStats.ts';
-import { acceptTasks } from '../../features/tasks/acceptTasks.ts';
-import { parseCreate } from '../../features/tasks/parseCreate.ts';
-import { parseUpdate } from '../../features/tasks/parseUpdate.ts';
-import { readTask, type Task } from '../../features/tasks/readTask.ts';
-import { readTaskPath, type TaskPath } from '../../features/tasks/readTaskPath.ts';
-import type { TaskQuery } from '../../features/tasks/readTaskQuery.ts';
+} from '../features/auth/authOperations.ts';
+import { isAuthenticated } from '../features/auth/isAuthenticated.ts';
+import { parseLogin } from '../features/auth/parseLogin.ts';
+import { parsePassword } from '../features/auth/parsePassword.ts';
+import { parseReset } from '../features/auth/parseReset.ts';
+import { parseResetRequest } from '../features/auth/parseResetRequest.ts';
+import { parseSignup } from '../features/auth/parseSignup.ts';
+import { acceptProfile } from '../features/settings/acceptProfile.ts';
+import { parseProfile } from '../features/settings/parseProfile.ts';
+import { GET_PROFILE, UPDATE_PROFILE } from '../features/settings/profileOperations.ts';
+import { acceptCreated } from '../features/tasks/acceptCreated.ts';
+import { acceptDeleted } from '../features/tasks/acceptDeleted.ts';
+import { acceptStats } from '../features/tasks/acceptStats.ts';
+import { acceptTask } from '../features/tasks/acceptTask.ts';
+import { acceptTasks } from '../features/tasks/acceptTasks.ts';
+import { parseCreate } from '../features/tasks/parseCreate.ts';
+import { parseTaskList } from '../features/tasks/parseTaskList.ts';
+import { parseTaskPath } from '../features/tasks/parseTaskPath.ts';
+import { parseUpdate } from '../features/tasks/parseUpdate.ts';
+import type { TaskPath } from '../features/tasks/readTaskPath.ts';
 import {
   CREATE_TASK,
   DELETE_TASK,
@@ -39,31 +49,13 @@ import {
   GET_TASK,
   LIST_TASKS,
   UPDATE_TASK,
-} from '../../features/tasks/taskOperations.ts';
-import type { zod } from '../schema.ts';
-import { type ApiRouteContext, type HttpReply, type RequestParts, sendRequest } from './client.ts';
-import { extractApiError } from './extractApiError.ts';
-import { queryKey, type ReadOperation } from './queryKey.ts';
-import { readObject } from './readObject.ts';
-import { readSuccess, type Success } from './readSuccess.ts';
-
-/** 전송 설정과 쿼리 실행 권한은 파사드에서만 소유 */
-interface ReservedOptions {
-  /** 요청별 클라이언트 */
-  client?: never;
-  /** 요청 대상 */
-  url?: never;
-  /** 네트워크 전송 구현 */
-  fetch?: never;
-  /** 고정 BFF 주소 */
-  baseUrl?: never;
-  /** 고정 HTTP 방식 */
-  method?: never;
-  /** 고정 조회 함수 */
-  queryFn?: never;
-  /** 고정 캐시 키 */
-  queryKey?: never;
-}
+} from '../features/tasks/taskOperations.ts';
+import { acceptEmpty } from '../lib/api/acceptEmpty.ts';
+import { type ApiRouteContext, type HttpReply, type RequestParts, sendRequest } from '../lib/api/client.ts';
+import { extractApiError } from '../lib/api/extractApiError.ts';
+import { parseEmpty, type ReservedOptions } from '../lib/api/parseEmpty.ts';
+import { queryKey } from '../lib/api/queryKey.ts';
+import { buildTarget } from './buildTarget.ts';
 
 /** 요청 객체의 간접 전달에서도 업무 필드 밖의 키를 차단 */
 interface StrictRequest<TBase, TInput> {
@@ -107,209 +99,6 @@ interface MutationMetaValue {
   inlineError: boolean;
 }
 
-/** 값이 바뀐 프로필·알림 항목만 저장 */
-interface ProfileEdit {
-  /** 사용자 표시 이름 */
-  userNm?: string | null;
-  /** 메일 알림 */
-  emailNotifyYn?: boolean | null;
-  /** 문자 알림 */
-  smsNotifyYn?: boolean | null;
-  /** 푸시 알림 */
-  pushNotifyYn?: boolean | null;
-}
-
-/** 멱등 요청만 허용하는 헤더 */
-interface RetryKey {
-  /** 동일 본문 재시도용 식별자 */
-  'Idempotency-Key'?: string;
-}
-
-/**
- * @description 입력을 받지 않는 작업에서 전송 제어와 본문 제외
- * @param _request - 사용하지 않는 빈 인자
- * @returns 빈 요청 값
- * @throws 없음
- */
-const parseEmpty = (_request: ReservedOptions = {}): RequestParts => ({});
-
-/**
- * @description 로그인 본문에서 계정·암호·로그인 유지 선택
- * @param request - 로그인 입력
- * @returns 로그인 본문
- * @throws 없음
- */
-const parseLogin = (request: { body: zod.output<typeof loginValidation> }): RequestParts => {
-  const { username, password, rememberMe } = request.body;
-  return { body: { username, password, rememberMe } };
-};
-
-/**
- * @description 가입 본문과 재시도 키 선택
- * @param request - 가입 입력
- * @returns 가입 요청
- * @throws 없음
- */
-const parseSignup = (request: { body: zod.output<typeof signupValidation>; headers?: RetryKey }): RequestParts => {
-  const { userNm, emailTxt, password } = request.body;
-  return { body: { userNm, emailTxt, password }, idempotencyKey: request.headers?.['Idempotency-Key'] };
-};
-
-/**
- * @description 비밀번호 재설정 링크 요청 주소 선택
- * @param request - 이메일 입력
- * @returns 재설정 요청 본문
- * @throws 없음
- */
-const parseResetRequest = (request: { body: zod.output<typeof requestValidation> }): RequestParts => ({
-  body: { email: request.body.email },
-});
-
-/**
- * @description 재설정 토큰과 새 비밀번호 선택
- * @param request - 비밀번호 재설정 입력
- * @returns 비밀번호 재설정 본문
- * @throws 없음
- */
-const parseReset = (request: { body: zod.output<typeof resetValidation> }): RequestParts => {
-  const { token, newPassword } = request.body;
-  return { body: { token, newPassword } };
-};
-
-/**
- * @description 확인용 값 없이 비밀번호 변경 정보 선택
- * @param request - 현재·새 비밀번호
- * @returns 비밀번호 변경 본문
- * @throws 없음
- */
-const parsePassword = (request: { body: { currentPassword: string; newPassword: string } }): RequestParts => {
-  const { currentPassword, newPassword } = request.body;
-  return { body: { currentPassword, newPassword } };
-};
-
-/**
- * @description 키와 전송이 함께 사용할 업무 검색 조건 선택
- * @param request - 목록 검색 조건
- * @returns 검색 조건
- * @throws 없음
- */
-const parseList = (request: { query?: TaskQuery } = {}): RequestParts => ({ query: request.query });
-
-/**
- * @description 상세 조회·삭제의 경로 변수 선택
- * @param request - 대상 업무
- * @returns 검증된 경로 변수
- * @throws 잘못된 업무 번호 거절
- */
-const parseTaskPath = (request: { path: TaskPath }): RequestParts => ({ path: readTaskPath(request.path) });
-
-/**
- * @description 프로필과 알림 선택의 부분 저장
- * @param request - 변경한 값
- * @returns 프로필 저장 본문
- * @throws 없음
- */
-const parseProfile = (request: { body: ProfileEdit }): RequestParts => {
-  const { userNm, emailNotifyYn, smsNotifyYn, pushNotifyYn } = request.body;
-  return { body: { userNm, emailNotifyYn, smsNotifyYn, pushNotifyYn } };
-};
-
-/**
- * @description 회원 표시 값만 승인
- * @param reply - 세션 확인 응답
- * @returns 회원 여부
- * @throws 비정상 상태·회원 표시 거절
- */
-const isAuthenticated = (reply: HttpReply): boolean => {
-  const { authenticated } = readObject(reply.payload);
-  if (reply.status !== 200 || typeof authenticated !== 'boolean') throw new Error('Invalid session');
-  return authenticated;
-};
-
-/**
- * @description 쿠키 처리로 종료되는 작업의 빈 응답 판정
- * @param reply - 세션 작업 응답
- * @returns 없음
- * @throws 204 외의 상태 거절
- */
-const acceptEmpty = (reply: HttpReply): void => {
-  if (reply.status !== 204) throw new Error('Invalid session response');
-};
-
-/**
- * @description 가입 성공과 사용자 표시 정보 확인
- * @param reply - 가입 응답
- * @returns 없음
- * @throws 잘못된 가입 결과 거절
- */
-const acceptSignup = (reply: HttpReply): void => {
-  const { userId, userNm } = readSuccess(reply, 201).result;
-  if (typeof userId !== 'string' || typeof userNm !== 'string') throw new Error('Invalid signup');
-};
-
-/**
- * @description 재설정 요청 접수 확인
- * @param reply - 재설정 링크 요청 응답
- * @returns 없음
- * @throws 접수되지 않은 응답 거절
- */
-const acceptResetRequest = (reply: HttpReply): void => {
-  if (readSuccess(reply).result.accepted !== true) throw new Error('Invalid reset request');
-};
-
-/**
- * @description 재설정 완료 확인
- * @param reply - 재설정 응답
- * @returns 없음
- * @throws 완료되지 않은 응답 거절
- */
-const acceptReset = (reply: HttpReply): void => {
-  if (readSuccess(reply).result.completed !== true) throw new Error('Invalid password reset');
-};
-
-/**
- * @description 비밀번호 변경 완료 확인
- * @param reply - 비밀번호 변경 응답
- * @returns 없음
- * @throws 변경되지 않은 응답 거절
- */
-const acceptPassword = (reply: HttpReply): void => {
-  if (readSuccess(reply).result.changed !== true) throw new Error('Invalid password change');
-};
-
-/**
- * @description 신규 업무와 서버가 부여한 번호 확인
- * @param reply - 등록 응답
- * @returns 신규 업무 번호
- * @throws 올바르지 않은 등록 결과 거절
- */
-const acceptCreated = (reply: HttpReply): number => readTask(readSuccess(reply, 201).result).taskId;
-
-/**
- * @description 조회·수정 대상과 응답 업무 번호 대조
- * @param reply - 업무 응답
- * @param request - 대상 업무 요청
- * @returns 검증된 업무
- * @throws 잘못된 항목 또는 대상 불일치 거절
- */
-const acceptTask = (reply: HttpReply, request: RequestParts): Success<Task> => {
-  const envelope = readSuccess(reply);
-  const task = readTask(envelope.result);
-  if (task.taskId !== request.path?.taskId) throw new Error('Unexpected task ID');
-  return { ...envelope, result: task };
-};
-
-/**
- * @description 삭제 대상과 완료된 업무 번호 대조
- * @param reply - 삭제 응답
- * @param request - 대상 업무 요청
- * @returns 없음
- * @throws 삭제 대상 불일치 거절
- */
-const acceptDeleted = (reply: HttpReply, request: RequestParts): void => {
-  if (readSuccess(reply).result.taskId !== request.path?.taskId) throw new Error('Unexpected deleted task ID');
-};
-
 const OPERATION_POLICIES = [
   { operation: GET_SESSION, input: parseEmpty, accept: isAuthenticated },
   { operation: LOGIN, input: parseLogin, accept: acceptEmpty },
@@ -319,7 +108,7 @@ const OPERATION_POLICIES = [
   { operation: REQUEST_RESET, input: parseResetRequest, accept: acceptResetRequest },
   { operation: COMPLETE_RESET, input: parseReset, accept: acceptReset },
   { operation: CHANGE_PASSWORD, input: parsePassword, accept: acceptPassword },
-  { operation: LIST_TASKS, input: parseList, accept: acceptTasks },
+  { operation: LIST_TASKS, input: parseTaskList, accept: acceptTasks },
   { operation: GET_STATS, input: parseEmpty, accept: acceptStats },
   { operation: GET_TASK, input: parseTaskPath, accept: acceptTask },
   { operation: CREATE_TASK, input: parseCreate, accept: acceptCreated },
@@ -329,10 +118,22 @@ const OPERATION_POLICIES = [
   { operation: UPDATE_PROFILE, input: parseProfile, accept: acceptProfile },
 ] as const;
 
+/** 등록한 조회 작업 */
+interface ReadOperation {
+  /** 조회 방식으로 등록한 작업 상수 */
+  operation: (typeof OPERATION_POLICIES)[number]['operation'] & { method: 'GET' };
+}
+
+/** 입력 선택을 통과한 요청 값. 등록한 작업의 경로 변수는 업무 번호뿐 */
+interface SelectedRequest extends RequestParts {
+  /** 대상 업무 */
+  path?: TaskPath;
+}
+
 /** 등록 행에서 작업별로 고정되는 입력과 반환값 */
 interface Contract<TOperation, TRow = (typeof OPERATION_POLICIES)[number]> {
   /** 해당 작업이 직접 받는 입력 */
-  input: TRow extends { operation: TOperation; input: (request: infer TInput) => RequestParts }
+  input: TRow extends { operation: TOperation; input: (request: infer TInput) => SelectedRequest }
     ? TInput & ReservedOptions
     : never;
   /** 해당 응답 판정을 통과한 값 */
@@ -342,9 +143,9 @@ interface Contract<TOperation, TRow = (typeof OPERATION_POLICIES)[number]> {
 /** 등록 행의 실행 권한 */
 interface Policy<TOperation> {
   /** 승인된 입력만 선택 */
-  input: (request: Contract<TOperation>['input']) => RequestParts;
+  input: (request: Contract<TOperation>['input']) => SelectedRequest;
   /** 화면에 전달할 값만 선택 */
-  accept: (reply: HttpReply, request: RequestParts) => Contract<TOperation>['data'];
+  accept: (reply: HttpReply, request: SelectedRequest) => Contract<TOperation>['data'];
 }
 
 /** 요청 본문 대신 캐시에 보관할 호출 식별과 신원 취소 신호 */
@@ -413,7 +214,7 @@ const getQueryOptions = <TOperation extends ReadOperation['operation']>(
   inlineError: boolean,
 ): UseQueryOptions<Contract<TOperation>['data'], unknown> => {
   const policy = getPolicy(operation, 'GET');
-  const cacheKey = queryKey(operation, policy.input(request));
+  const requestParts = policy.input(request);
 
   /**
    * @description 캐시와 동일한 정규화 입력으로 현재 신원의 조회 실행
@@ -423,11 +224,11 @@ const getQueryOptions = <TOperation extends ReadOperation['operation']>(
    */
   const fetchOperation = async (queryContext: QueryFunctionContext): Promise<Contract<TOperation>['data']> => {
     const requestSignal = AbortSignal.any([queryContext.signal, context.identityChanges.getSignal()]);
-    const requestParts = cacheKey[1] ?? {};
-    const reply = await sendRequest(context, operation, requestParts, requestSignal);
+    const targetPath = buildTarget(operation, requestParts);
+    const reply = await sendRequest(context, { method: 'GET', path: targetPath }, requestParts, requestSignal);
     return policy.accept(reply, requestParts);
   };
-  return { queryKey: cacheKey, meta: { inlineError }, queryFn: fetchOperation };
+  return { queryKey: queryKey(operation, requestParts), meta: { inlineError }, queryFn: fetchOperation };
 };
 
 /**
@@ -517,7 +318,7 @@ const usePost = <TOperation extends (typeof OPERATION_POLICIES)[number]['operati
   const { invalidateKeys, successMessage, showLoading = true, inlineError = false } = postOptions ?? {};
   const mutationMetaObj: MutationMetaValue = { showLoading, inlineError };
   // 뮤테이션 캐시에는 자격·본문 대신 호출별 식별자와 해당 신원의 취소 신호만 둔다.
-  const pendingRequestsRef = useRef<Map<symbol, RequestParts> | null>(null);
+  const pendingRequestsRef = useRef<Map<symbol, SelectedRequest> | null>(null);
   const mutation = useMutation<Contract<TOperation>['data'], unknown, WriteInvocation>({
     retry: false,
     networkMode: 'always',
@@ -525,7 +326,8 @@ const usePost = <TOperation extends (typeof OPERATION_POLICIES)[number]['operati
       const request = pendingRequestsRef.current?.get(invocation);
       if (!request) throw new Error('Missing mutation request');
       pendingRequestsRef.current?.delete(invocation);
-      const reply = await sendRequest(context, operation, request, signal);
+      const targetPath = buildTarget(operation, request);
+      const reply = await sendRequest(context, { method: 'POST', path: targetPath }, request, signal);
       signal.throwIfAborted();
       return policy.accept(reply, request);
     },
@@ -561,5 +363,5 @@ const usePost = <TOperation extends (typeof OPERATION_POLICIES)[number]['operati
   };
 };
 
-export type { PostOptions, PostResult, ProfileEdit, QueryOverrides, RetryKey };
+export type { PostOptions, PostResult, QueryOverrides };
 export { loadData, useGet, usePost };

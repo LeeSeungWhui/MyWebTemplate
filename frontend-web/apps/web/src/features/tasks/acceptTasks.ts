@@ -5,10 +5,11 @@
  * 설명: 업무 목록과 페이지 메타데이터의 필수값 판정
  */
 
-import type { HttpReply, RequestParts } from '../../lib/api/client.ts';
+import type { HttpReply } from '../../lib/api/client.ts';
 import { readObject } from '../../lib/api/readObject.ts';
 import { readSuccess, type Success } from '../../lib/api/readSuccess.ts';
 import { readTask, type Task } from './readTask.ts';
+import type { TaskQuery } from './readTaskQuery.ts';
 
 /** 목록 화면과 SSR이 공유하는 값 */
 interface TaskList
@@ -24,7 +25,7 @@ interface TaskList
  * @returns 검증한 목록과 페이지 정보
  * @throws 필수 속성·페이지·건수·정렬 오류
  */
-const acceptTasks = (reply: HttpReply, request: RequestParts): TaskList => {
+const acceptTasks = (reply: HttpReply, request: { query?: TaskQuery }): TaskList => {
   const envelope = readSuccess(reply);
   const { taskList, listMetaObj } = envelope.result;
   const { page, size, sort, q: keyword, taskSt, totalCount } = readObject(listMetaObj);

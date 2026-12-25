@@ -455,7 +455,7 @@ test('creates once while pending and reuses the idempotency key for the same ret
       { status: 201 },
     );
   });
-  renderView(<TaskEditor onClose={onClose} onSaved={onSaved} />, context);
+  renderView(<TaskEditor context={context} onClose={onClose} onSaved={onSaved} />, context);
   changeValue(container.querySelector<HTMLInputElement>('#task-title') ?? new HTMLInputElement(), '새 업무');
   const submitButton = findButton((button) => button.textContent === '업무 저장');
   act(() => submitButton.click());
@@ -504,7 +504,7 @@ test.each([429, 503])('keeps the draft and retry key and shows only one failure 
       );
     return Response.json(detailPayload, { status: 201 });
   });
-  renderView(<TaskEditor onClose={vi.fn()} onSaved={onSaved} />, context);
+  renderView(<TaskEditor context={context} onClose={vi.fn()} onSaved={onSaved} />, context);
   const title = container.querySelector<HTMLInputElement>('#task-title');
   if (!title) throw new Error('Missing task title');
   changeValue(title, taskTitle);
@@ -535,7 +535,10 @@ test('updates the selected task through the split editor contract', async () => 
     await captureRequest(input);
     return Response.json({ ...detailPayload, result: { ...detailPayload.result, taskNm: '수정된 업무' } });
   });
-  renderView(<TaskUpdateEditor taskId={1} onClose={onClose} onMissing={vi.fn()} onSaved={onSaved} />, context);
+  renderView(
+    <TaskUpdateEditor context={context} taskId={1} onClose={onClose} onMissing={vi.fn()} onSaved={onSaved} />,
+    context,
+  );
   changeValue(container.querySelector<HTMLInputElement>('#task-title') ?? new HTMLInputElement(), '수정된 업무');
   act(() => findButton((button) => button.textContent === '업무 저장').click());
   await act(async () => {
@@ -564,7 +567,7 @@ const openUpdate = (savedItem: Partial<typeof detailPayload.result>) => {
   });
   renderView(
     <ValidationHost>
-      <TaskUpdateEditor taskId={1} onClose={onClose} onMissing={vi.fn()} onSaved={onSaved} />
+      <TaskUpdateEditor context={context} taskId={1} onClose={onClose} onMissing={vi.fn()} onSaved={onSaved} />
     </ValidationHost>,
     context,
   );
@@ -738,12 +741,13 @@ test.each([
   act(() => root.unmount());
   root = createRoot(container);
 
+  const context = createTaskContext();
   const onSaved = vi.fn<(taskId: number, isNew: boolean) => void>();
   renderView(
     <ValidationHost>
-      <TaskEditor onClose={vi.fn()} onSaved={onSaved} />
+      <TaskEditor context={context} onClose={vi.fn()} onSaved={onSaved} />
     </ValidationHost>,
-    createTaskContext(),
+    context,
   );
   const title = container.querySelector<HTMLInputElement>('#task-title');
   const amount = container.querySelector<HTMLInputElement>('#task-amount');
@@ -915,7 +919,10 @@ test('keeps a removed detail cache empty when an update finishes', async () => {
     await captureRequest(input);
     return updateResponse.promise;
   });
-  renderView(<TaskEditor initial={detailPayload.result} onClose={vi.fn()} onSaved={onSaved} />, context);
+  renderView(
+    <TaskEditor context={context} initial={detailPayload.result} onClose={vi.fn()} onSaved={onSaved} />,
+    context,
+  );
   changeValue(container.querySelector<HTMLInputElement>('#task-amount') ?? new HTMLInputElement(), '5');
   act(() => findButton((button) => button.textContent === '업무 저장').click());
   await act(async () => {
@@ -1215,7 +1222,10 @@ test('keeps an edited draft on ordinary failure and cancels without another writ
   fetchMock.mockResolvedValueOnce(
     Response.json({ status: false, code: 'VALIDATION_ERROR', message: '제목을 확인하세요.' }, { status: 400 }),
   );
-  renderView(<TaskUpdateEditor taskId={1} onClose={onClose} onMissing={onMissing} onSaved={vi.fn()} />, context);
+  renderView(
+    <TaskUpdateEditor context={context} taskId={1} onClose={onClose} onMissing={onMissing} onSaved={vi.fn()} />,
+    context,
+  );
   const title = container.querySelector<HTMLInputElement>('#task-title');
   if (!title) throw new Error('Missing task title');
   changeValue(title, '저장하지 못한 초안');
@@ -1278,14 +1288,14 @@ test.each(['create', 'update'] as const)(
       context.queryClient.setQueryData(queryKey(GET_TASK, { path: { taskId: 1 } }), detailPayload);
       renderView(
         <ValidationHost>
-          <TaskUpdateEditor taskId={1} onClose={onClose} onMissing={vi.fn()} onSaved={onSaved} />
+          <TaskUpdateEditor context={context} taskId={1} onClose={onClose} onMissing={vi.fn()} onSaved={onSaved} />
         </ValidationHost>,
         context,
       );
     } else {
       renderView(
         <ValidationHost>
-          <TaskEditor onClose={onClose} onSaved={onSaved} />
+          <TaskEditor context={context} onClose={onClose} onSaved={onSaved} />
         </ValidationHost>,
         context,
       );
@@ -1380,7 +1390,7 @@ test.each([
         { status: 201 },
       );
     });
-    renderView(<TaskEditor onClose={vi.fn()} onSaved={onSaved} />, context);
+    renderView(<TaskEditor context={context} onClose={vi.fn()} onSaved={onSaved} />, context);
     const title = container.querySelector<HTMLInputElement>('#task-title');
     const description = container.querySelector<HTMLTextAreaElement>('#task-description');
     const amount = container.querySelector<HTMLInputElement>('#task-amount');

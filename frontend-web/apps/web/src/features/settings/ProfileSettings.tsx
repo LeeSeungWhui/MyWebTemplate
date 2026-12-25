@@ -8,12 +8,13 @@
 import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
 import type { JSX } from 'react';
+import * as Api from '../../api/index.ts';
 import { GET_PROFILE, UPDATE_PROFILE } from '../../features/settings/profileOperations.ts';
-import * as Api from '../../lib/api/index.ts';
 import { queryKey } from '../../lib/api/queryKey.ts';
 
 import { NotificationsForm } from './NotificationsForm.tsx';
 import { ProfileForm } from './ProfileForm.tsx';
+import type { ProfileEdit } from './parseProfile.ts';
 
 /** 프로필 설정 화면 계약 */
 interface ProfileSettingsProps {
@@ -50,7 +51,7 @@ const ProfileSettings = ({ isNotifications }: ProfileSettingsProps): JSX.Element
    * @returns 없음
    * @throws 없음
    */
-  const handleSaveProfile = async (body: Api.ProfileEdit): Promise<void> => {
+  const handleSaveProfile = async (body: ProfileEdit): Promise<void> => {
     await updateProfile.mutateAsync({ body }).catch(() => undefined);
   };
 

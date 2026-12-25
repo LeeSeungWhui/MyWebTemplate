@@ -8,10 +8,10 @@
 import { Button } from '@myweb/ui/Button';
 import { Skeleton } from '@myweb/ui/Skeleton';
 import { type JSX, useEffect } from 'react';
+import * as Api from '../../api/index.ts';
 import { GET_TASK } from '../../features/tasks/taskOperations.ts';
 import { describeApiError } from '../../lib/api/describeApiError.ts';
 import { extractApiError } from '../../lib/api/extractApiError.ts';
-import * as Api from '../../lib/api/index.ts';
 import { formatDecimal } from '../../lib/formatDecimal.ts';
 import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 

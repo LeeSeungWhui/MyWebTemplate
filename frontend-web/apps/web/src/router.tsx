@@ -8,19 +8,20 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { createRouter, type Router, type RouterHistory } from '@tanstack/react-router';
 import { getGlobalStartContext } from '@tanstack/react-start';
+import { transport } from './api/transport.ts';
 import { GET_SESSION } from './features/auth/authOperations.ts';
+import { membershipCache } from './features/auth/membershipCache.ts';
 import { acceptProfile, type Profile } from './features/settings/acceptProfile.ts';
 import { GET_PROFILE } from './features/settings/profileOperations.ts';
 import { acceptStats, type TaskStats } from './features/tasks/acceptStats.ts';
 import { acceptTasks, type TaskList } from './features/tasks/acceptTasks.ts';
 import { readTaskQuery, type TaskQuery } from './features/tasks/readTaskQuery.ts';
 import { GET_STATS, LIST_TASKS } from './features/tasks/taskOperations.ts';
-import { type HttpReply, transport } from './lib/api/client.ts';
+import type { HttpReply } from './lib/api/client.ts';
 import { extractApiError } from './lib/api/extractApiError.ts';
 import { queryKey } from './lib/api/queryKey.ts';
 import { readObject } from './lib/api/readObject.ts';
 import { createIdentityChanges } from './lib/auth/session.ts';
-import { readLandingMembership } from './lib/landingMembership.ts';
 import { createNotificationStore } from './lib/ui/notificationStore.ts';
 import { routeTree } from './routeTree.gen.ts';
 
@@ -141,7 +142,7 @@ const getRouter = (): MyWebRouter => {
       }
       return {
         routeQueryList,
-        landingMembership: readLandingMembership(queryClient, membershipQueryKey),
+        landingMembership: membershipCache.read({ queryClient }),
         dashboardStats:
           queryClient.getQueryState(statsQueryKey)?.status === 'success'
             ? readSnapshot(queryClient.getQueryData(statsQueryKey), acceptStats)

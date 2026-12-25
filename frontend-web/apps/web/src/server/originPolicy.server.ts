@@ -2,76 +2,21 @@
  * 파일명: src/server/originPolicy.server.ts
  * 작성자: LSH
  * 갱신일: 2026-12-25
- * 설명: BFF 공개 Origin·업스트림·세션 동작 허용 정책
+ * 설명: BFF 공개 Origin·업스트림과 원본 요청 대상 판정
  */
 
 import '@tanstack/react-start/server-only';
 
+import type { ApiOperation } from '../lib/api/client.ts';
 import { readRawTarget } from '../lib/api/requestTarget.ts';
 import { resolvePublicOrigin } from '../lib/api/resolvePublicOrigin.ts';
+import { findOperations, type SessionActionValue, sessionActionMap } from './bffRoutes.server.ts';
 
 const isProduction = process.env.APP_ENV === 'prod';
 const PUBLIC_ORIGIN = resolvePublicOrigin(process.env.PUBLIC_ORIGIN, isProduction);
 const BFF_PREFIX = '/api/bff';
-const TASKS_PATH = '/api/v1/task';
-const PROFILE_PATH = '/api/v1/profile/me';
-const PASSWORD_CHANGE_PATH = '/api/v1/auth/password-change';
-
-/** 업무 목록 허용 쿼리 키 */
-interface TaskQueryKeyMap {
-  /** 허용 쿼리 키 */
-  [taskQueryKey: string]: true | undefined;
-}
-
-/** 공개 경로 표시 */
-interface PublicPathMap {
-  /** 공개 API 경로 */
-  [publicPath: string]: true | undefined;
-}
-
-/** 세션 동작 표시 */
-interface SessionActionMap {
-  /** BFF 세션 경로의 동작 */
-  [sessionPath: string]: SessionActionValue['action'] | undefined;
-}
-
-/** 보호 경로 허용 메서드 표시 */
-interface ProtectedMethodMap {
-  /** 보호 API 경로의 허용 메서드 문자열 */
-  [protectedPath: string]: string | undefined;
-}
-
-const TASK_QUERY_KEY_MAP: TaskQueryKeyMap = {
-  page: true,
-  size: true,
-  q: true,
-  taskSt: true,
-  sort: true,
-};
-const PUBLIC_PATH_MAP: PublicPathMap = {
-  '/api/v1/auth/signup': true,
-  '/api/v1/auth/password-reset/request': true,
-  '/api/v1/auth/password-reset/complete': true,
-};
-
-/** 세션 동작 값 */
-interface SessionActionValue {
-  /** 승인된 세션 동작 */
-  action: 'login' | 'session' | 'logout' | 'revoke-all';
-}
-
-const SESSION_ACTION_MAP: SessionActionMap = {
-  '/auth/login': 'login',
-  '/auth/session': 'session',
-  '/auth/logout': 'logout',
-  '/auth/revoke-all': 'revoke-all',
-};
-const PROTECTED_METHOD_MAP: ProtectedMethodMap = {
-  [PASSWORD_CHANGE_PATH]: 'POST',
-  [PROFILE_PATH]: 'GET',
-  [`${PROFILE_PATH}/update`]: 'POST',
-  [`${TASKS_PATH}/stats`]: 'GET',
-};
+/** Allow 헤더에 적는 순서. 허용 여부는 작업 상수가 정함 */
+const HTTP_METHOD_LIST = ['GET', 'POST'];
 
 /** Hop 서명 키 */
 interface HopKey {
@@ -89,14 +34,12 @@ interface BffTarget {
   allow?: string;
   /** 승인된 세션 동작 */
   action?: SessionActionValue['action'];
+  /** 업스트림으로 전달할 작업 */
+  operation?: ApiOperation;
   /** 고정 업스트림 URL */
   backendUrl?: URL;
   /** 원본 업스트림 경로와 쿼리 */
   pathWithQuery?: string;
-  /** 보호 API 여부 */
-  isProtected?: boolean;
-  /** 본문 없는 요청 여부 */
-  bodyless?: boolean;
 }
 
 /**
@@ -166,8 +109,6 @@ const assertProductionConfiguration = (): void => {
   if (isProduction) readHopKey(process.env);
 };
 
-const objectPattern = /^(\/api\/v1\/[a-z]+)\/([1-9]\d*)(?:\/(update|delete))?$/;
-
 /**
  * @description 변경 요청의 정확한 Origin 필수 및 외부 Origin 조회 거부
  * @param request - 수신 요청
@@ -194,30 +135,24 @@ const resolveBffTarget = (url: string, method: string): BffTarget => {
   const queryOffset = pathWithQuery.indexOf('?');
   const path = queryOffset < 0 ? pathWithQuery : pathWithQuery.slice(0, queryOffset);
   if (/@|%40/i.test(path)) return { status: 400 };
-  const sessionAction = SESSION_ACTION_MAP[path];
-  const isPublic = PUBLIC_PATH_MAP[path] === true;
-  const isCollection = path === TASKS_PATH;
-  const protectedMethod = isCollection ? 'GET, POST' : PROTECTED_METHOD_MAP[path];
-  const objectMatchList = objectPattern.exec(path);
-  let objectMethod: string | undefined;
-  if (objectMatchList && objectMatchList[1] === TASKS_PATH && Number.isSafeInteger(Number(objectMatchList[2]))) {
-    objectMethod = objectMatchList[3] ? 'POST' : 'GET';
+  const operationList = findOperations(path);
+  if (operationList.length === 0) return { status: 404 };
+  const operation = operationList.find((allowedOperation) => allowedOperation.method === method);
+  if (!operation) {
+    const allowedMethodList = HTTP_METHOD_LIST.filter((httpMethod) =>
+      operationList.some((allowedOperation) => allowedOperation.method === httpMethod),
+    );
+    return { status: 405, allow: allowedMethodList.join(', ') };
   }
-  let allowedMethodText: string | undefined;
-  if (sessionAction) allowedMethodText = sessionAction === 'session' ? 'GET' : 'POST';
-  else if (isPublic) allowedMethodText = 'POST';
-  else allowedMethodText = protectedMethod ?? objectMethod;
-  if (!allowedMethodText) return { status: 404 };
-  if (!allowedMethodText.split(', ').includes(method)) return { status: 405, allow: allowedMethodText };
   if (queryOffset >= 0) {
-    if (method !== 'GET' || !isCollection) return { status: 400 };
+    if (!operation.query) return { status: 400 };
     const visitedQueryKeyList: string[] = [];
     for (const pair of pathWithQuery.slice(queryOffset + 1).split('&')) {
       const delimiter = pair.indexOf('=');
       const queryKeyName = pair.slice(0, delimiter);
       if (
         delimiter < 0 ||
-        TASK_QUERY_KEY_MAP[queryKeyName] !== true ||
+        !operation.query.includes(queryKeyName) ||
         visitedQueryKeyList.includes(queryKeyName) ||
         /[?\\]|%(?![\da-f]{2})/i.test(pair.slice(delimiter + 1))
       ) {
@@ -226,27 +161,20 @@ const resolveBffTarget = (url: string, method: string): BffTarget => {
       visitedQueryKeyList.push(queryKeyName);
     }
   }
-  if (sessionAction) return { status: 200, action: sessionAction };
+  if (operation.access === 'session') return { status: 200, action: sessionActionMap.get(operation) };
 
   const backendUrl = new URL(pathWithQuery, BACKEND_ORIGIN);
   if (backendUrl.origin === BACKEND_ORIGIN && backendUrl.href === BACKEND_ORIGIN + pathWithQuery) {
-    return {
-      status: 200,
-      backendUrl,
-      pathWithQuery,
-      isProtected: !isPublic,
-      bodyless: objectMatchList?.[3] === 'delete',
-    };
+    return { status: 200, operation, backendUrl, pathWithQuery };
   }
   return { status: 400 };
 };
 
-export type { BffTarget, HopKey, SessionActionValue };
+export type { BffTarget, HopKey };
 export {
   assertProductionConfiguration,
   BFF_SESSION_STORE_ORIGIN,
   isBffOriginAllowed,
-  PASSWORD_CHANGE_PATH,
   PUBLIC_ORIGIN,
   readHopKey,
   resolveBffTarget,

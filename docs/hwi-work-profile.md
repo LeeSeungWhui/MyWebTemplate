@@ -12,7 +12,7 @@ vcs_adapter: git
 db_naming_sql_dialect: postgresql
 column_identity_mode: diagnostic
 column_identity_scope: scripts/cli/column_identity/scope.json
-column_identity_sha256: b7711752c5980e41da4fe022e376f7e2f1b0fc50ec02aa82ec601bdc60404294
+column_identity_sha256: bdef437d3047b1d040aa27763681049aa8934541b49f86343c8e2267e1f6c864
 source_roots:
   - frontend-web
   - backend
@@ -36,7 +36,8 @@ react_common_control_roots:
   - frontend-web/packages/ui/src/components
   - frontend-web/apps/showcase/src/components/controls
 react_common_api_boundary_files:
-  - frontend-web/apps/web/src/lib/api/index.ts
+  - frontend-web/apps/web/src/api/index.ts
+  - frontend-web/apps/web/src/api/transport.ts
   - frontend-web/apps/web/src/lib/api/client.ts
   - frontend-web/apps/web/src/server/originPolicy.server.ts
   - frontend-web/apps/web/src/server/bffTransport.server.ts
@@ -65,16 +66,16 @@ tanstack_start_apps:
 tanstack_start_api_mode: manual
 tanstack_start_generated_api_roots: []
 tanstack_start_api_modules:
-  - 'frontend-web/apps/web/src -> @/lib/api -> frontend-web/apps/web/src/lib/api/index.ts'
+  - 'frontend-web/apps/web/src -> @/api -> frontend-web/apps/web/src/api/index.ts'
 tanstack_start_transport_files:
-  - frontend-web/apps/web/src/lib/api/client.ts
+  - frontend-web/apps/web/src/api/transport.ts
 tanstack_start_server_boundary_files:
-  - frontend-web/apps/web/src/lib/api/client.ts
+  - frontend-web/apps/web/src/api/transport.ts
   - frontend-web/apps/web/src/lib/theme.ts
   - frontend-web/apps/showcase/src/lib/theme.ts
 tanstack_start_server_import_edges:
-  - 'frontend-web/apps/web/src/lib/api/client.ts -> frontend-web/apps/web/src/server/bffTransport.server.ts'
-  - 'frontend-web/apps/web/src/lib/api/client.ts -> @tanstack/react-start/server'
+  - 'frontend-web/apps/web/src/api/transport.ts -> frontend-web/apps/web/src/server/bffTransport.server.ts'
+  - 'frontend-web/apps/web/src/api/transport.ts -> @tanstack/react-start/server'
   - 'frontend-web/apps/web/src/lib/theme.ts -> frontend-web/apps/web/src/server/theme.server.ts'
   - 'frontend-web/apps/web/src/lib/theme.ts -> @tanstack/react-start/server'
   - 'frontend-web/apps/showcase/src/lib/theme.ts -> frontend-web/apps/showcase/src/server/theme.server.ts'
@@ -99,6 +100,7 @@ tanstack_start_client_only_route_entries: []
 tanstack_start_server_fn_mode: deny
 tanstack_start_server_fn_auth: []
 tanstack_start_bff_policy_files:
+  - frontend-web/apps/web/src/server/bffRoutes.server.ts
   - frontend-web/apps/web/src/server/originPolicy.server.ts
   - frontend-web/apps/web/src/server/bffTransport.server.ts
   - frontend-web/apps/web/src/server/sessionAuth.server.ts
@@ -138,15 +140,14 @@ approval_required_for:
 [V2-032 계약](spec/1-plan/v2-032.html)은 2026-12-24 감사에 따른 전환 계약이며 U0–U10 구현·수용 검증(`ffa1593`)과 U11 라이브 컷오버(`1826584`)를 2026-12-25에 마쳤다. 활성 프리셋은 그대로 유지한다. U1은 컬럼 검사기 2.1.0과 그 `column_identity_sha256`, 호스트 FastAPI 경로 깊이 검출 제거를 반영했고, U2는 소비자 없는 Sample·Transaction 공개 API·데모 테이블 5개 제거와 `0004_drop_demo_tables`를 반영했다. U3은 단일 `ServiceError` 레지스트리·ko/en 카탈로그·단일 응답 빌더(D5), `lib/OriginPolicy.py`(D6), 레이트리밋 reserve/refund, 인증 버전 조회 실패 503, Hop `verifyRequestHop`/`consumeHopNonce` 분리를 반영했다. U4는 서비스 `@transaction()` 단일화(D3)와 커밋 전 출력 검사·멱등 재생 `accept()`(D4)를 반영했다. U5는 SQLite 지원·다중 DB 등록부·타입 기준선 파일을 제거하고(D7), 생성·수정 `RETURNING` 전체 행과 `column_identity` authority를 다시 고정했으며(D4), `lib`를 역할별로 나누고 세션 모듈을 `service/BffSessionService.py`·`internal/BffSessionServer.py`로 옮겼다. U6은 `0005_runtime_ledgers`로 `T_TOKEN_REVOCATION`·`T_PASSWORD_RESET_TOKEN`·`T_REQUEST_IDEMPOTENCY`·`T_USER_LOG`의 이름과 시각 타입을 정리하고 `T_PASSWORD_RESET_TOKEN` FK를 삭제했으며, 본문과 검색어의 NUL 문자를 422로 거절한다. U7은 `0006_user_axis`로 `T_USER`의 기본키를 `USER_ID`로 바꾸고 이름·BOOLEAN·시각 컬럼을 정리했으며, 가입(`userNm`, `emailTxt`)과 프로필(7키) 공개 이름을 Web·App과 함께 전환했다. U8은 `0007_task_axis`로 업무 테이블을 `T_TASK`로 옮기고 `/api/v1/task`와 업무 8키 공개 이름을 Web·App·컬럼 검사기와 함께 전환했다. U9는 런타임 Python의 헤더·docstring을 한국어 계약 설명으로, SQL 배치와 테스트 이름을 한 가지 형식으로 통일하고 이전 이름을 모두 없앴다. U10은 전체 시스템 수용 검증을 통과했다(G-LINT 0 diagnostics, G-BE0 `877 passed·100 skipped`, G-DB 격리 PG17 `977 passed·0 skipped`·`alembic check` 0·오류 코드 29개, G-RULE·G-COL·G-HOST 9/9·298·82·389, G-MAN·G-CLI·G-WEB Core 337·Core OFF artifact·SBOM·Showcase 105·G-APP 36+`expo install --check`+3플랫폼 export·G-SPEC, 네이티브 `:0` Chrome 19장; `output/prove/20261225-v2-032/prove-report.md`). G-ART는 U10에서 `NOT_RUN`(포트 4000–4002 라이브 점유), U11 중지 창에서 실행했으나 기존 ESM 오류로 실패(후속 수정), 호스팅 CI는 `1826584`에서 통과(backend `51754494365`, frontend-web `51754494361`), App Android/iOS 실기기 QA는 `BLOCKED`다. U11은 라이브 DB를 `0003_bff_session_store`에서 `0007_task_axis`로 올려 4개 서비스를 다시 열고, 마이그레이션 7개를 `0007_task_axis.py` 하나(`down_revision=None`)로 합치며 `column_identity_sha256`과 migration authority를 다시 고정했다(G-BE0 `878 passed·94 skipped`, 격리 PG17 `972 passed·0 skipped`). 상세는 [V2-032 단계 로드맵](spec/1-plan/v2-032.html#roadmap)에 있다. `TASK` 소유 축(D1), 40→18 공개 작업(D2), 서비스 `@transaction()` 커밋-전 검증(D3–D4), 단일 `ServiceError`(D5), `lib/OriginPolicy.py`(D6), SQLite 제거(D7), 전방 마이그레이션 `0004`–`0007`(D8), `INSERT_DT`/`UPDATE_DT` 정책(D9), `JsonPayloadRoute.py` 이름 유지(D10), 인증 프로토콜 경계(D11), 경로 깊이 검사기 제거(D12), `test`+camelCase(D13)가 구현된 목표 결정이다.
 
 <a id="v2-033-target"></a>
-### V2-033 프론트엔드 전면 정상화 목표 계약 (U3 완료, U4–U10 목표)
+### V2-033 프론트엔드 전면 정상화 목표 계약 (U4 완료, U5–U10 목표)
 
 [V2-033 계약](spec/1-plan/v2-033.html)과 [결정 F1–F12](spec/2-tech/decisions.html#v2-033)는 2026-12-25 감사(기준 HEAD `3be92f2`)에 따른 **목표**다. 각 유닛의 구현·게이트·독립 리뷰가 끝나기 전에는 이 프로필의 활성 규칙·경로 목록·프리셋·`column_identity_sha256`을 바꾸지 않는다. 아래 항목은 표시한 유닛의 같은 커밋에서만 활성 규칙으로 옮기고 이 표에서 지운다.
 
-U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-commands--gates)에 추가하고 `srvx`를 제거했다. 호스트 프리셋은 `RC-08`의 유니온·함수 타입 `type` 별칭, 작업 상수의 리터럴 사실(`access`·`query`·`idempotent`·`bodyless`), 선택 키 `tanstack_start_form_context_files`를 허용한다. 제품 코드는 U4·U7·U8에서 이 허용을 쓴다. U2에서 금액을 BE·Web·App 모두 10진수 문자열로 바꾸고, 업무 수정은 바뀐 항목만 보내며, 비밀번호를 유니코드 문자 8–256자로 통일했다. U3에서 오류 표시를 중앙 알람 기본으로 되돌리고 선택 항목을 `inlineError` 하나로 통일했다. 호스트 `RC-20`은 이 이름을 허용한다(기존 프로젝트의 `silentError`도 유지).
+U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-commands--gates)에 추가하고 `srvx`를 제거했다. 호스트 프리셋은 `RC-08`의 유니온·함수 타입 `type` 별칭, 작업 상수의 리터럴 사실(`access`·`query`·`idempotent`·`bodyless`), 선택 키 `tanstack_start_form_context_files`를 허용한다. 작업 상수의 사실은 U4에서 쓰기 시작했고, 나머지 허용은 U7·U8에서 쓴다. U2에서 금액을 BE·Web·App 모두 10진수 문자열로 바꾸고, 업무 수정은 바뀐 항목만 보내며, 비밀번호를 유니코드 문자 8–256자로 통일했다. U3에서 오류 표시를 중앙 알람 기본으로 되돌리고 선택 항목을 `inlineError` 하나로 통일했다. 호스트 `RC-20`은 이 이름을 허용한다(기존 프로젝트의 `silentError`도 유지). U4에서 파사드를 `src/api/`로 옮겨 `lib`가 업무 모듈을 가져오지 않게 하고, 작업 상수 하나에서 파사드 등록과 BFF 허용 경로(`server/bffRoutes.server.ts`)를 함께 얻는다. 화면(`.tsx`)은 `queryClient`를 직접 쓰지 않는다. frontmatter의 경로 6종과 `column_identity_sha256`은 이 구조를 가리킨다.
 
 | 유닛 | 같은 커밋에서 활성으로 바꿀 항목 |
 |---|---|
-| U4 | frontmatter의 `react_common_api_boundary_files`, `tanstack_start_api_modules`, `tanstack_start_transport_files`, `tanstack_start_server_boundary_files`, `tanstack_start_server_import_edges`, `tanstack_start_bff_policy_files`, `column_identity_sha256`과 §2·§3·§5의 경로를 `src/api/**`와 `server/bffRoutes.server.ts` 기준으로 함께 바꾼다. |
 | U5 | `react_common_api_boundary_files`와 `tanstack_start_bff_policy_files`에 `server/bffError.server.ts`를 추가한다. |
 | U7 | `tanstack_start_form_context_files`(`packages/ui/src/form/formContexts.ts`)와 `react_common_test_roots`의 `frontend-web/packages/ui/tests`를 추가한다. |
 | U9 | 새 검출기의 선택 키 `react_common_layers`, `tanstack_start_inline_error_operations`를 추가한다. |
@@ -159,9 +160,9 @@ U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-comm
 - **현행:** Web은 수기 작업 모드다. TypeScript 6은 ESLint 실행기와 별도 App 도구에만 남는다. 공통 CI 검사는 `python3 -B scripts/cli/check_manual_api.py .`이며, 제품의 HTTP 계약은 서버와 실제 소비자 시험으로 대조한다.
 - **작업 상수:** `RC-01`은 수기 모드의 작업 전용 모듈에서만 이름 있는 불변 작업 상수 export를 허용한다. 일반 모듈·혼합 export·기본 export·가변 객체는 허용하지 않는다. 잘못된 모드·혼합 설정은 거절한다.
 - **설정:** frontmatter는 `tanstack_start_api_mode: manual`, `tanstack_start_generated_api_roots: []`, `tanstack_start_codegen_manifests: []`를 유지한다. 세 preset과 스캔 범위를 줄이지 않는다. 우회·예외 등록은 금지한다.
-- 작업 파일은 `const LIST_TASKS = Object.freeze({ method: 'GET', path: '/api/v1/task' });` 선언과 파일 끝 `export { LIST_TASKS };`를 분리한다. 파사드와 호출부가 직접 명명 import한다. `TS-03`은 비공개 `const OPERATION_POLICIES = [{ operation: LIST_TASKS, input: parseInput, accept: acceptTasks }] as const;`에 등록한 객체와 호출 메서드의 일치를 요구한다. loader와 `useGet`은 GET, `usePost`는 POST만 받는다. 조회 옵션 `enabled/select/inlineError`와 RC-20 쓰기 옵션 `inlineError/showLoading/invalidateKeys/successMessage`를 유지한다. `TS-04` 폼 규칙은 그대로다.
+- 작업 파일은 `const GET_STATS = Object.freeze({ method: 'GET', path: '/api/v1/task/stats', access: 'user' });` 선언과 파일 끝 `export { GET_STATS };`를 분리한다. `access`(`'session'`·`'public'`·`'user'`)와 선택 사실 `query`·`idempotent`·`bodyless`는 BFF 허용 경로와 전달 규칙을 정한다. 파사드와 호출부가 직접 명명 import한다. `TS-03`은 비공개 `const OPERATION_POLICIES = [{ operation: GET_STATS, input: parseEmpty, accept: acceptStats }] as const;`에 등록한 객체와 호출 메서드의 일치를 요구한다. loader와 `useGet`은 GET, `usePost`는 POST만 받는다. 조회 옵션 `enabled/select/inlineError`와 RC-20 쓰기 옵션 `inlineError/showLoading/invalidateKeys/successMessage`를 유지한다. `TS-04` 폼 규칙은 그대로다.
 - `TS-10`은 생성 비교 대신 등록 작업·실제 서버 HTTP 계약·소비자 시험·CI 연결과 폐기물 차단을 확인한다. 네이티브 개발 문서와 운영 차단, 상태·키·주소를 유지한다. Web 16쌍·App 15쌍과 Showcase 업무 통신 0을 구분한다. GitHub 호스팅 러너에서도 **저장소 자체의 공통 차단 검사**와 실제 계약 시험을 필수 실행한다. 호스트 HWI 도구의 유무에 의존하지 않는다. `frontend-app/**` 단독 변경도 App 필수 작업(동결 설치·lint·tsc·시험)을 기동한다.
-- [키·복원 계약](spec/5-screen-impl/web-runtime.html#web-query-keys): `src/lib/api/queryKey.ts` 한 곳에서 GET 작업과 선택적 query 또는 path로 키를 만든다. 실행 권한은 객체 참조로, 캐시는 직렬화 가능한 값의 구조로 대조한다. `Api` 메서드를 추가하지 않는다.
+- [키·복원 계약](spec/5-screen-impl/web-runtime.html#web-query-keys): `src/lib/api/queryKey.ts` 한 곳에서 GET 작업과 선택적 query 또는 path로 키를 만든다. 이 함수는 업무 이름을 모르며, 목록 조건은 등록한 입력 선택(`parseTaskList`)이 먼저 정리한다. 실행 권한은 객체 참조로, 캐시는 직렬화 가능한 값의 구조로 대조한다. `Api` 메서드를 추가하지 않는다.
 - Zod는 필요한 사용자 입력(기존 폼·URL 검색 조건·BFF `loginCredentials`)에만 쓴다. `TS-04`는 유지한다. Web·App 응답, 캐시 스냅샷, BFF 로그인·인가 결과는 Zod나 스키마 복제 없이 필요한 값만 직접 확인한다. 기존 거절·투영과 비정상 세션 응답 503을 유지한다.
 - 업무 코드의 Zod 식별자는 `z` 대신 `zod`다. Core와 Showcase의 중앙 schema 모듈은 각각 `import { z as zod } from 'zod'`, `import { z as zod } from 'zod/mini'`로 가져와 `export { zod };`로 내보낸다. App의 사용자 입력 코드는 `import { z as zod } from 'zod'`를 직접 사용한다. CSP용 `jitless` 설정·Showcase 경량판·검증 동작은 바꾸지 않는다.
 - **검증 오류 표시 변경:** Web 폼은 화면 밖의 입력 모듈을 `validators.onSubmit`에 연결하고 저장할 때 같은 규칙으로 `parse(value)`한다. `useValidation`에 이미 판정한 오류와 안내 문구, 선택한 필드 ref를 화면 순서대로 전달한다. 첫 실패만 공용 `ValidationHost`의 단일 확인창으로 안내하고 확인·Escape 후 해당 입력으로 돌아간다. 같은 오류를 인라인이나 토스트로 다시 알리지 않는다. 서버 오류·네트워크 알림은 기존 경로를 유지한다.
@@ -193,7 +194,7 @@ U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-comm
 - Frontend web route root: `frontend-web/apps/web/src/routes/`
 - Frontend web component roots: `frontend-web/packages/ui/src/components/` (공통 UI), `frontend-web/apps/showcase/src/components/` 및 `frontend-web/apps/showcase/src/components/controls/` (Showcase 전용·raw control)
 - Frontend web shared form roots: `frontend-web/packages/ui/src/form/` (`useAppForm` factory·어댑터·`focusInvalidField`), `frontend-web/apps/showcase/src/lib/form/` (`extendForm` 확장 어댑터)
-- Frontend web API: `frontend-web/apps/web/src/lib/api/` (manual)
+- Frontend web API: `frontend-web/apps/web/src/api/` (manual: 세 메서드·등록 표·경로 변수·전송), `frontend-web/apps/web/src/lib/api/` (업무를 모르는 요청·조회 키·오류)
 - Frontend web showcase app (separate host, required for this release): `frontend-web/apps/showcase/`
 - Backend root: `backend/`
 - Backend entrypoint: `backend/server.py`
@@ -253,7 +254,7 @@ U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-comm
 - `-loader.ts`는 클라이언트 안전하다. 원격 데이터가 있으면 `await Api.loadData(...)`로만 preload하고 데이터 대신 `void`를 반환한다(비동기 `Promise<void>`; fire-and-forget 금지). `(context, LIST_TASKS, { query })`처럼 작업을 직접 넘긴다. loader와 뷰가 같은 조회 대상과 정규화된 키를 공유한다. 정적 랜딩·픽스처도 파일은 있지만 불필요한 조회는 만들지 않는다. `server/**`, `*.server.*`, `./-view` import 금지.
 - 병렬 preload는 `Promise.all`에 facade 호출을 인라인하지 않는다. loader-local async 함수 두 개가 각각 직접 `await Api.loadData(...)`하고 `Promise<void>`를 반환한 뒤 둘을 await한다(`TS-03`).
 - `-view.tsx`는 `./index`를 import하지 않는다. 모든 컴포넌트 본문은 `1. 상수 → 2. 서버 데이터 → 3. UI·폼 → 4. 커스텀 훅 → 5. 함수 → 6. useEffect → 7. 렌더링` 7개 마커를 **항상** 두고, 빈 섹션도 남긴다. 마커는 번호·철자·순서가 정확해야 하며 8~10은 없다(`RC-04`).
-- SSR/브라우저 API transport 분기는 `src/lib/api/client.ts`의 `createIsomorphicFn` 한 곳뿐이다. 각 앱 `vite.config.ts`의 Start `importProtection: { behavior: 'error', client: { files: ['**/*.server.*', '**/server/**'] } }`, 서버 파일의 `import '@tanstack/react-start/server-only'`를 강제한다. 정적 Showcase에 Core transport나 세션/BFF를 새로 연결하지 않는다.
+- SSR/브라우저 API transport 분기는 `src/api/transport.ts`의 `createIsomorphicFn` 한 곳뿐이다. 각 앱 `vite.config.ts`의 Start `importProtection: { behavior: 'error', client: { files: ['**/*.server.*', '**/server/**'] } }`, 서버 파일의 `import '@tanstack/react-start/server-only'`를 강제한다. 정적 Showcase에 Core transport나 세션/BFF를 새로 연결하지 않는다.
 - Core·Showcase의 SSR 요청마다 `src/start.ts` request middleware와 `src/server/**`가 새 CSP nonce를 만들고 그 응답 헤더와 요청 context에 같은 값을 넣는다. `src/router.tsx`의 `getRouter()`는 SSR에서만 `getGlobalStartContext()`로 이 요청의 nonce를 읽어 `createRouter` 생성 옵션 `ssr.nonce`에 한 번 주입한다. router 생성 후 옵션 변경, 전역 보관·재사용, 브라우저에서 새 nonce 생성 및 router/loader/view의 서버 모듈 직접 import는 금지한다.
 - 단일 프로필: 양 앱의 앱·라우트 루트, `packages/ui`의 공통 컴포넌트·스타일·form, Showcase 전용 컴포넌트·form을 모두 스캔한다. 별도 프로필이나 Core-only 결과는 인정하지 않는다. `ui-quality`, 두 앱 각각의 quality·test·compiler-check 및 단일 프로필 `rule_gate --all --fail-on-warn`을 통과해야 한다. 두 앱과 공유 루트의 스캔 파일/건수 및 39개 RC/TS 자동·수동 원장을 기록한다. 경고·오류·blocked 0; 루트 누락이나 `--changed`의 `not_run`은 PASS가 아니다.
 - SSR 기본 true(생략); `_protected` 및 인증 페이지는 `ssr: false` 금지. 브라우저 전용 rich widget에만 명시적으로 허용하고 `pendingComponent`를 둔다. 페이지 3파일 예외가 아니다.
@@ -271,13 +272,13 @@ U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-comm
 
 ### 5. API / BFF / Auth Contracts
 - 수동 등록 순서: [수동 확장 순서](spec/2-tech/dev-guide.html#add-page)
-- Approved public facade: `frontend-web/apps/web/src/lib/api/index.ts`의 `Api.loadData`(loader 전용) / `Api.useGet` / `Api.usePost` **3개 메서드만**. 동결한 업무 상수를 직접 가져와 비공개 `OPERATION_POLICIES`에서 객체 동일성과 HTTP 방식을 확인한다. router client는 facade가 실제 실행 시점에 주입하며 호출자가 client·queryFn·queryKey를 바꾸지 못한다.
+- Approved public facade: `frontend-web/apps/web/src/api/index.ts`의 `Api.loadData`(loader 전용) / `Api.useGet` / `Api.usePost` **3개 메서드만**. 동결한 업무 상수를 직접 가져와 비공개 `OPERATION_POLICIES`에서 객체 동일성과 HTTP 방식을 확인한다. router client는 facade가 실제 실행 시점에 주입하며 호출자가 client·queryFn·queryKey를 바꾸지 못한다.
 - 수기 계약은 작업마다 메서드·경로를 상수로 직접 쓰고 인자에 `path`·`query`·`body`를 드러낸다. `Api`는 등록된 조합만 허용하며 고정 BFF, 요청별 캐시·인증, 오류, 생성 재시도의 동일 키를 맡는다. 임의 URL·메서드·헤더·client·queryFn·queryKey 재정의, 직접 `fetch`와 별도 전송 계층을 금지한다. 응답은 검증 전 `unknown`이다. 읽기 전용 키를 포함해 소비할 값을 검사한 결과에서 타입을 추론한다. 입력과 응답의 의미가 같은 검사만 공유하며 단언·`any`로 대신하지 않는다.
 - Public HTTP contract: 업무 operation은 `GET`/`POST`만. 갱신은 `/{id}/update`, 삭제는 bodyless `/{id}/delete` POST다. `PUT`/`PATCH`/`DELETE` 업무 operation은 0개이며, BFF는 허용 목록 밖 메서드를 upstream 호출 없이 405로 거절한다.
 - Error contract: backend `{status:false, code, message, requestId}`를 정본으로 두고 BFF는 승인된 code·message·requestId만 새 응답으로 투영한다(private, no-store). 비JSON·비정상·리디렉션·사설 진단은 원문을 버리고 공통 `BFF_<status>`로 대체한다. raw 500 본문(`PRIVATE_FIXTURE_BODY`)은 절대 노출하지 않는다.
 
-- Approved API/BFF paths: frontend-web/apps/web/src/routes/api/bff.$.ts, frontend-web/apps/web/src/lib/api/index.ts, frontend-web/apps/web/src/lib/api/client.ts, frontend-web/apps/web/src/lib/api/requestTarget.ts, frontend-web/apps/web/src/server/bffTransport.server.ts, frontend-web/apps/web/src/server/sessionAuth.server.ts, frontend-web/apps/web/src/server/originPolicy.server.ts
-- Approved server-boundary paths: frontend-web/apps/web/src/lib/api/client.ts, frontend-web/apps/web/src/lib/theme.ts, frontend-web/apps/showcase/src/lib/theme.ts
+- Approved API/BFF paths: frontend-web/apps/web/src/routes/api/bff.$.ts, frontend-web/apps/web/src/api/index.ts, frontend-web/apps/web/src/api/transport.ts, frontend-web/apps/web/src/lib/api/client.ts, frontend-web/apps/web/src/lib/api/requestTarget.ts, frontend-web/apps/web/src/server/bffRoutes.server.ts, frontend-web/apps/web/src/server/bffTransport.server.ts, frontend-web/apps/web/src/server/sessionAuth.server.ts, frontend-web/apps/web/src/server/originPolicy.server.ts
+- Approved server-boundary paths: frontend-web/apps/web/src/api/transport.ts, frontend-web/apps/web/src/lib/theme.ts, frontend-web/apps/showcase/src/lib/theme.ts
 - Auth mode: bff-session (`__Host-sid` references the private BFF session store)
 - Public origin for CSRF middleware (`PUBLIC_ORIGIN`): local `http://127.0.0.1:4100`, local TLS QA `https://web.localhost:4443`, production `https://hwiserver.duckdns.org`
 - Fixed backend origin (`BACKEND_ORIGIN`): local `http://127.0.0.1:4101`, production `http://127.0.0.1:4001`
@@ -292,7 +293,7 @@ U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-comm
 - Session AEAD encryption env (separated from JWT signing key): `MYWEB_SESSION_AEAD_KID`, `MYWEB_SESSION_AEAD_KEY`
 - Runtime state store key/tag env (PostgreSQL 17 single store): `MYWEB_STATE_TAG_SECRET` (HMAC key for hashing raw IP/user identifiers into `T_RATE_LIMIT.BUCKET_ID` and `T_BFF_SESSION` tags; Redis/Valkey removed 2026-12-08).
 - Approved logger paths: `frontend-web/apps/web/src/server/logger.server.ts`
-- Public routes & redirect allowlist module: `frontend-web/apps/web/src/server/originPolicy.server.ts`
+- Public routes & redirect allowlist modules: `frontend-web/apps/web/src/server/bffRoutes.server.ts` (작업 상수에서 도출), `frontend-web/apps/web/src/server/originPolicy.server.ts` (Origin·원본 요청 대상)
 
 ### 6. Styling / Design System / Comments
 - Styling baseline: Tailwind v4 utilities only, **`rem` 단위만** 사용하고 숫자 `px`는 1–2px hairline border/outline/ring, 허용된 shadow 위치 오프셋, DPR canvas geometry로 한정한다. `@theme` breakpoints는 768px / 1280px / 1468px이며, 인라인 스타일·런타임 SVG·data URI는 0개다. 공통 셸 헤더는 최소 `4rem`이며 좁은 폭에서 내용에 맞춰 줄바꿈된다. 320 / 768 / 1280 / 1468 CSS px 너비에서 검수한다.

@@ -8,14 +8,12 @@
 import { Button } from '@myweb/ui/Button';
 import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Modal } from '@myweb/ui/Modal';
-import { useQueryClient } from '@tanstack/react-query';
 import type { JSX } from 'react';
 import { useRef, useState } from 'react';
-import { CREATE_TASK, GET_TASK, UPDATE_TASK } from '../../features/tasks/taskOperations.ts';
+import * as Api from '../../api/index.ts';
+import type { ApiRouteContext } from '../../lib/api/client.ts';
 import { describeApiError } from '../../lib/api/describeApiError.ts';
 import { extractApiError } from '../../lib/api/extractApiError.ts';
-import * as Api from '../../lib/api/index.ts';
-import { queryKey } from '../../lib/api/queryKey.ts';
 import { parseDecimal } from '../../lib/parseDecimal.ts';
 import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 import type { EditedFields } from './buildTaskChanges.ts';
@@ -23,6 +21,8 @@ import { buildTaskChanges } from './buildTaskChanges.ts';
 import { invalidAmountMessage } from './invalidAmountMessage.ts';
 import type { TaskEdit } from './parseTaskBody.ts';
 import type { Task } from './readTask.ts';
+import { CREATE_TASK, UPDATE_TASK } from './taskOperations.ts';
+import { taskQueries } from './taskQueries.ts';
 import { taskStatusOptionList } from './taskStatusOptionList.ts';
 import type { TaskInput } from './taskValidation.ts';
 import { taskValidation } from './taskValidation.ts';
@@ -31,6 +31,8 @@ const TASK_EDITOR_FORM_ID = 'task-editor-form';
 
 /** 업무 편집 대화상자 계약 */
 interface TaskEditorProps {
+  /** 저장값을 상세 캐시에 반영할 요청 문맥 */
+  context: ApiRouteContext;
   /** 수정 대상이며 없으면 신규 생성 */
   initial?: Task;
   /** 이미 받은 값으로 연 뒤 재조회가 실패했을 때의 안내 */
@@ -53,15 +55,21 @@ interface IdempotencyAttempt {
 
 /**
  * @description 폼 검증, 바뀐 항목만 수정, 요청 중복 방지 및 같은 입력 재시도의 멱등성 키 유지
- * @param props - 수정 대상, 닫기 요청, 저장 완료 통지
+ * @param props - 요청 문맥, 수정 대상, 닫기 요청, 저장 완료 통지
  * @returns 입력·오류·처리 중 상태를 포함한 업무 편집 대화상자
  * @throws 없음
  */
-const TaskEditor = ({ initial, loadErrorMessage = '', onClose, onMissing, onSaved }: TaskEditorProps): JSX.Element => {
+const TaskEditor = ({
+  context,
+  initial,
+  loadErrorMessage = '',
+  onClose,
+  onMissing,
+  onSaved,
+}: TaskEditorProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const queryClient = useQueryClient();
   const createTaskMutation = Api.usePost(CREATE_TASK, {
     inlineError: true,
     showLoading: false,
@@ -168,10 +176,7 @@ const TaskEditor = ({ initial, loadErrorMessage = '', onClose, onMissing, onSave
       if (Object.keys(changes).length === 0) return undefined;
       sentChangesRef.current = changes;
       const savedTask = await updateTaskMutation.mutateAsync({ body: changes, path: { taskId } });
-      const detailKey = queryKey(GET_TASK, { path: { taskId } });
-      // 저장 전에 시작한 상세 조회가 늦게 도착해 저장값을 덮지 않도록 먼저 취소한다.
-      await queryClient.cancelQueries({ queryKey: detailKey, exact: true });
-      queryClient.setQueryData<typeof savedTask>(detailKey, (cached) => cached && savedTask);
+      await taskQueries.storeSaved(context, savedTask);
       return taskId;
     }
     const serializedBody = JSON.stringify(body);

@@ -65,7 +65,7 @@ test('rejects caller-supplied client overrides on useGet and usePost while keepi
     const configPath = writeApiProbeConfig(tempDir);
     writeFileSync(
       join(tempDir, 'probe-use-get-client.tsx'),
-      `import * as Api from '@/lib/api';
+      `import * as Api from '@/api';
 import { GET_SESSION } from '@/features/auth/authOperations';
 const BadUseGet = () => Api.useGet(GET_SESSION, undefined, { client: null });
 export { BadUseGet };
@@ -73,7 +73,7 @@ export { BadUseGet };
     );
     writeFileSync(
       join(tempDir, 'probe-use-post-client.tsx'),
-      `import * as Api from '@/lib/api';
+      `import * as Api from '@/api';
 import { REQUEST_RESET } from '@/features/auth/authOperations';
 const useDemoPost = () => {
   const mutation = Api.usePost(REQUEST_RESET);
@@ -84,7 +84,7 @@ export { useDemoPost };
     );
     writeFileSync(
       join(tempDir, 'probe-valid.tsx'),
-      `import * as Api from '@/lib/api';
+      `import * as Api from '@/api';
 import { REQUEST_RESET } from '@/features/auth/authOperations';
 import { GET_SESSION } from '@/features/auth/authOperations';
 import type { TaskEdit } from '@/features/tasks/parseTaskBody';
@@ -117,7 +117,7 @@ export { useValidCalls };
     for (const field of blockedOptions) {
       writeFileSync(
         join(tempDir, `probe-${field}.tsx`),
-        `import * as Api from '@/lib/api';
+        `import * as Api from '@/api';
 import type { ApiRouteContext } from '@/lib/api/client';
 import { LIST_TASKS as list, DELETE_TASK as remove } from '@/features/tasks/taskOperations';
 declare const context: ApiRouteContext;
@@ -131,7 +131,7 @@ void Api.usePost(remove).mutateAsync(mutationInput);
     }
     writeFileSync(
       join(tempDir, 'probe-operation.tsx'),
-      `import * as Api from '@/lib/api';
+      `import * as Api from '@/api';
 import { LIST_TASKS as list, GET_TASK as detail, CREATE_TASK as add, DELETE_TASK as remove } from '@/features/tasks/taskOperations';
 const extra = { path: { taskId: 1 }, body: { taskNm: 'draft' } };
 const headers = { 'Idempotency-Key': 'key', Authorization: 'forbidden' };
@@ -148,7 +148,7 @@ Api.usePost(add, { retry: 1 });
     );
     writeFileSync(
       join(tempDir, 'probe-nested.tsx'),
-      `import * as Api from '@/lib/api';
+      `import * as Api from '@/api';
 import type { ApiRouteContext } from '@/lib/api/client';
 import { GET_TASK, LIST_TASKS, CREATE_TASK, UPDATE_TASK } from '@/features/tasks/taskOperations';
 declare const context: ApiRouteContext;
@@ -165,7 +165,7 @@ void Api.usePost(CREATE_TASK).mutateAsync({ path: { taskId: 1 }, body: { taskNm:
     );
     writeFileSync(
       join(tempDir, 'probe-retired.tsx'),
-      `import * as Api from '@/lib/api';
+      `import * as Api from '@/api';
 import { GET_TASK, LIST_TASKS, CREATE_TASK, UPDATE_TASK, DELETE_TASK } from '@/features/tasks/taskOperations';
 const path = { taskId: 1 };
 const legacyPath = { dataId: 2 };

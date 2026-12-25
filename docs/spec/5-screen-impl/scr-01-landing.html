@@ -27,7 +27,7 @@
             <thead><tr><th class="col-s">파일</th><th class="col-l">역할 · 와이어링</th></tr></thead>
             <tbody>
               <tr><td><code>frontend-web/apps/web/src/routes/__root.tsx</code></td><td>로더 <code>readInitialTheme()</code>(API 호출 없음), <code>&lt;html lang="ko" data-theme&gt;</code>, head title <code>VITE_PROJECT_NAME</code>, <code>/favicon.png</code>. 순서: QueryClientProvider → NotificationHost → SkipToContent → header(brand → <code>/</code>, ThemeToggle compact) → ValidationHost(children). <code>identityChanges.subscribe(() =&gt; location.reload())</code>로 다른 탭 신원 변경 수신. notFound/error/pending 컴포넌트 없음.</td></tr>
-              <tr><td><code>routes/index.tsx</code><br/><code>routes/-loader.ts</code><br/><code>routes/-view.tsx</code></td><td>view identity <code>routes/-view.tsx</code>. 로더 <code>loadMembership</code>이 fresh boolean 캐시가 없으면 <code>Api.loadData(GET_SESSION)</code> 실행, 실패(취소 제외) 시 null 저장. 뷰는 <code>useGet(GET_SESSION, undefined, {inlineError})</code>와 <code>usePost(LOGOUT)</code> 사용. 세션 조회 오류는 “다시 확인” 상태로만 표시한다.</td></tr>
+              <tr><td><code>routes/index.tsx</code><br/><code>routes/-loader.ts</code><br/><code>routes/-view.tsx</code></td><td>view identity <code>routes/-view.tsx</code>. 로더 <code>loadMembership</code>이 <code>features/auth/membershipCache.ts</code>에 fresh boolean 값이 없으면 <code>Api.loadData(GET_SESSION)</code> 실행, 실패(취소 제외) 시 null 저장. 뷰는 <code>useGet(GET_SESSION, undefined, {inlineError})</code>와 <code>usePost(LOGOUT)</code> 사용. 세션 조회 오류는 “다시 확인” 상태로만 표시한다.</td></tr>
             </tbody>
           </table>
         </div>

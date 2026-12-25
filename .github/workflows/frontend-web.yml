@@ -325,7 +325,7 @@ jobs:
                       raise SystemExit(f"{path}: Showcase must not fetch upstream data")
               if name == "showcase" and (
                   any(route.startswith("api/") for route in registered)
-                  or any((src / directory).exists() for directory in ("lib/api", "routes/api"))
+                  or any((src / directory).exists() for directory in ("api", "lib/api", "routes/api"))
               ):
                   raise SystemExit("Showcase must not expose API routes or include a backend client")
           PY

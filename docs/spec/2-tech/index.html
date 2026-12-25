@@ -28,7 +28,7 @@
             <ul>
               <li>TanStack Start / Nitro: 운영 <code>127.0.0.1:4000</code>, dev <code>127.0.0.1:4100</code>. 공개 TLS 종단은 nginx, 로컬 검증은 <code>https://web.localhost:4443</code>.</li>
               <li>BFF 경로 <code>/api/bff/**</code>는 단일 catch-all 라우트 <code>frontend-web/apps/web/src/routes/api/bff.$.ts</code> → <code>forwardBff</code>. 브라우저에는 Bearer를 넘기지 않고 <code>__Host-sid</code> 쿠키만 사용한다.</li>
-              <li>SSR 로더는 <code>Api.loadData</code> → <code>client.ts</code> in-process 전송 → 같은 <code>forwardBff</code> 경로만 사용한다.</li>
+              <li>SSR 로더는 <code>Api.loadData</code> → <code>src/api/transport.ts</code> in-process 전송 → 같은 <code>forwardBff</code> 경로만 사용한다.</li>
             </ul>
           </div>
           <div class="info-box">
@@ -57,7 +57,7 @@
         <ol class="flow-steps">
           <li><strong>nginx</strong> → <code>127.0.0.1:4000</code> Nitro <code>server/index.mjs</code>. Core TLS/HTTP 경로, 본문 상한 20m, <code>X-MyWeb-*</code> 제거.</li>
           <li><strong>Nitro SSR loader</strong> → <code>await Api.loadData(context, operation, params)</code>. 라우터는 요청별 <code>QueryClient</code>를 만들고 SSR 완료 뒤 승인된 성공 데이터만 dehydrate한다.</li>
-          <li><strong>client.ts in-process</strong> → <code>forwardBff</code>. SSR에서는 GET만 허용(비-GET 405), 브라우저 쿠키는 전달하지 않고 서버가 든 SID로 내부 호출한다.</li>
+          <li><strong>transport.ts in-process</strong> → <code>forwardBff</code>. SSR에서는 GET만 허용(비-GET 405), 브라우저 쿠키는 전달하지 않고 서버가 든 SID로 내부 호출한다.</li>
           <li><strong>내부 authorize</strong> → <code>127.0.0.1:4002</code> <code>POST /internal/bff-session/authorize</code> (Hop Signature v1, <code>aud=bff-session</code>). 응답의 단기 access token을 메모리에서만 사용한다.</li>
           <li><strong>공개 API</strong> → <code>127.0.0.1:4001</code> 대상 GET (Hop Signature v1, <code>aud=public-api</code>) + <code>Authorization: Bearer ...</code>. 업무 데이터는 <code>t_task</code>를 소유자 조건(<code>USER_ID</code>)으로 조회한다.</li>
           <li><strong>safe projection</strong> → BFF 검증(JSON, <code>status:false</code>, 안전 코드/메시지/requestId)을 통과한 응답만 사용. 화면 캐시 키는 <a href="../5-screen-impl/web-runtime.html#web-query-keys">queryKey</a> 규칙을 따른다.</li>
@@ -67,7 +67,7 @@
         <h3>2.2 브라우저 쓰기 (Core Web)</h3>
         <ol class="flow-steps">
           <li>브라우저 <code>Api.usePost</code> → <code>/api/bff/**</code> (POST). 상태 변경 요청은 <code>Origin</code>이 <code>PUBLIC_ORIGIN</code>과 정확히 일치해야 한다. GET은 Origin 생략 허용, 경로·메서드·허용 쿼리 키 위반은 업스트림 호출 전 400/404/405.</li>
-          <li>BFF가 허용목록(<code>originPolicy.server.ts</code>)을 통과한 요청만 <code>authorize</code>(4002)로 SID를 검증하고 단기 Bearer를 얻는다.</li>
+          <li>BFF가 허용 경로(<code>bffRoutes.server.ts</code>, 작업 상수에서 도출)와 요청 대상 검사(<code>originPolicy.server.ts</code>)를 통과한 요청만 <code>authorize</code>(4002)로 SID를 검증하고 단기 Bearer를 얻는다.</li>
           <li>공개 API(4001)로 전달. <code>Idempotency-Key</code>는 <code>POST /api/v1/auth/signup</code>과 <code>POST /api/v1/task</code>에만 전달한다. 삭제 경로는 본문 없는 POST만 허용한다.</li>
           <li>응답은 안전 봉투만 브라우저로 반환하고, 안전하지 않은 업스트림 오류는 <code>BFF_&lt;status&gt;</code>·<code>BFF_AUTH_REQUIRED</code> 등으로 투영한다. <code>sessionAuth.server.ts</code>가 성공/만료 조건에 따라 <code>__Host-sid</code>를 설정/삭제한다.</li>
         </ol>

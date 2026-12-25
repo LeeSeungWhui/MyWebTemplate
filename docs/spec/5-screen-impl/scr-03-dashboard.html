@@ -66,7 +66,7 @@
           <li><strong>요약 표시:</strong> 카드형 Stat 4개가 아니라 <code>&lt;dl aria-label="업무 요약"&gt;</code> 하나에 <code>전체 업무</code>, <code>진행 중</code>, <code>완료</code>, <code>합계 금액</code>을 표시한다. 상태는 label/tone map을, 합계와 금액은 10진수 문자열을 자리 손실 없이 쉼표만 넣는 <code>formatDecimal</code>을 사용.</li>
           <li><strong>최근 업무:</strong> 최대 5건, 빈 상태 “등록된 업무가 없습니다.” + “업무 목록에서 첫 업무를 등록해 보세요.”, 링크 “업무 전체 보기”/“업무 목록으로 이동”은 <code>/dashboard/tasks</code>. 금액에는 sr-only “금액: ” 라벨. 새로고침 버튼 라벨 “새로고침 중…/새로고침”.</li>
           <li><strong>포커스:</strong> 로드 완료/오류 후 오류 패널의 버튼과 링크는 키보드 순서를 유지하고, 폼/모달이 없어 자동 포커스 이동은 없다. 다시 시도는 문서를 유지한 채 로더를 다시 실행하며, 진행 중에는 버튼을 비활성화한다.</li>
-          <li><strong>캐시·하이드레이션:</strong> 요청별 QueryClient가 승인된 성공 데이터만 hydrate한다. 업무 목록·요약은 상세와 달리 SSR hydrate 대상이다. <a href="./scr-04-tasks.html">SCR-07</a>의 쓰기 성공 후 <code>refreshTaskQueries</code>가 모든 <code>LIST_TASKS</code>와 exact <code>GET_STATS</code>를 무효화해 이 화면의 최근 목록·요약이 갱신된다. 쓰기 후 <code>GET_TASK</code>는 선택 무효화.</li>
+          <li><strong>캐시·하이드레이션:</strong> 요청별 QueryClient가 승인된 성공 데이터만 hydrate한다. 업무 목록·요약은 상세와 달리 SSR hydrate 대상이다. <a href="./scr-04-tasks.html">SCR-07</a>의 쓰기 성공 후 <code>taskQueries.refresh</code>가 모든 <code>LIST_TASKS</code>와 exact <code>GET_STATS</code>를 무효화해 이 화면의 최근 목록·요약이 갱신된다. 쓰기 후 <code>GET_TASK</code>는 선택 무효화.</li>
         </ul>
       </section>
     </main>

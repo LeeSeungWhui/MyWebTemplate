@@ -13,10 +13,10 @@ import { Skeleton } from '@myweb/ui/Skeleton';
 import { surfaceClassName } from '@myweb/ui/surfaceClassName';
 import { Link } from '@tanstack/react-router';
 import type { JSX } from 'react';
+import * as Api from '../../../api/index.ts';
 import { GET_STATS, LIST_TASKS } from '../../../features/tasks/taskOperations.ts';
 import { taskStatusLabelMap } from '../../../features/tasks/taskStatusLabelMap.ts';
 import { taskStatusToneMap } from '../../../features/tasks/taskStatusToneMap.ts';
-import * as Api from '../../../lib/api/index.ts';
 import { formatDecimal } from '../../../lib/formatDecimal.ts';
 
 /**

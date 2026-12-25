@@ -7,8 +7,8 @@
 
 import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
-import type * as Api from '../../lib/api/index.ts';
 import { notificationSchema } from './notificationSchema.ts';
+import type { ProfileEdit } from './parseProfile.ts';
 
 const NOTIFICATION_FORM_ID = 'notification-settings-form';
 
@@ -35,7 +35,7 @@ interface NotificationsFormProps {
   /** 저장된 푸시 알림 여부 */
   pushNotifyYn: boolean;
   /** 검증된 선호 저장 */
-  onSave: (body: Api.ProfileEdit) => Promise<void>;
+  onSave: (body: ProfileEdit) => Promise<void>;
 }
 
 /**

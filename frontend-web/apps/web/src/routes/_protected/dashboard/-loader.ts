@@ -5,9 +5,9 @@
  * 설명: 대시보드 요약과 최근 업무의 병렬 사전 적재 계약
  */
 
+import * as Api from '../../../api/index.ts';
 import { GET_STATS, LIST_TASKS } from '../../../features/tasks/taskOperations.ts';
 import type { ApiRouteContext } from '../../../lib/api/client.ts';
-import * as Api from '../../../lib/api/index.ts';
 
 /**
  * @description 요약 수치를 라우터 요청 캐시에 적재

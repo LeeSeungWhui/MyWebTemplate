@@ -19,19 +19,18 @@ import { Toast } from '@myweb/ui/Toast';
 import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useImmer } from 'use-immer';
+import * as Api from '../../../../api/index.ts';
 import { TaskDetails } from '../../../../features/tasks/TaskDetails.tsx';
 import { TaskEditor } from '../../../../features/tasks/TaskEditor.tsx';
 import { TaskUpdateEditor } from '../../../../features/tasks/TaskUpdateEditor.tsx';
 import { taskFilterValidation } from '../../../../features/tasks/taskFilterValidation.ts';
-import { DELETE_TASK, GET_TASK, LIST_TASKS } from '../../../../features/tasks/taskOperations.ts';
-import { refreshTaskQueries } from '../../../../features/tasks/taskQueries.ts';
+import { DELETE_TASK, LIST_TASKS } from '../../../../features/tasks/taskOperations.ts';
+import { taskQueries } from '../../../../features/tasks/taskQueries.ts';
 import { taskStatusLabelMap } from '../../../../features/tasks/taskStatusLabelMap.ts';
 import { taskStatusOptionList } from '../../../../features/tasks/taskStatusOptionList.ts';
 import { taskStatusToneMap } from '../../../../features/tasks/taskStatusToneMap.ts';
 import type { ApiRouteContext } from '../../../../lib/api/client.ts';
 import { extractApiError } from '../../../../lib/api/extractApiError.ts';
-import * as Api from '../../../../lib/api/index.ts';
-import { queryKey } from '../../../../lib/api/queryKey.ts';
 import { formatDecimal } from '../../../../lib/formatDecimal.ts';
 import type { TaskSearch } from './-loader.ts';
 
@@ -230,7 +229,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
   const handleSavedTask = (taskId: number, isNew: boolean): void => {
     handleCloseDialog();
     setTaskNotice({ message: isNew ? '업무를 등록했습니다.' : '업무를 수정했습니다.', tone: 'info' });
-    void refreshTaskQueries(context, taskId);
+    void taskQueries.refresh(context, taskId);
   };
 
   /**
@@ -246,20 +245,11 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
       if (dialogDraft.taskId === taskId) return {};
     });
     setTaskNotice(notice);
-    context.queryClient.setQueriesData<typeof taskListQuery.data>({ queryKey: queryKey(LIST_TASKS) }, (previous) => {
-      if (!previous?.result.taskList.some((task) => task.taskId === taskId)) return undefined;
-      const taskList = previous.result.taskList.filter((task) => task.taskId !== taskId);
-      return { ...previous, result: { ...previous.result, taskList } };
-    });
     updateExpandedTaskList((expandedDraft) => {
       const expandedIndex = expandedDraft.findIndex((entry) => entry.taskId === taskId);
       if (expandedIndex >= 0) expandedDraft.splice(expandedIndex, 1);
     });
-    void refreshTaskQueries(context);
-    context.queryClient.removeQueries({
-      queryKey: queryKey(GET_TASK, { path: { taskId } }),
-      exact: true,
-    });
+    taskQueries.removeTask(context, taskId);
   };
 
   /**
@@ -361,12 +351,11 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
     if (!hasOverrun) recoveryRef.current = undefined;
     if (!canRecover || recoveryRef.current === taskMetaObj) return;
     recoveryRef.current = taskMetaObj;
-    void context.queryClient.invalidateQueries({
-      queryKey: queryKey(LIST_TASKS, {
-        query: { q: search.q, taskSt: search.taskSt, page: totalPages, size: search.pageSize },
-      }),
-      exact: true,
-      refetchType: 'none',
+    taskQueries.expirePage(context, {
+      q: search.q,
+      taskSt: search.taskSt,
+      page: totalPages,
+      size: search.pageSize,
     });
     void onSearch({ q: search.q, taskSt: search.taskSt, page: totalPages, pageSize: search.pageSize }, true);
   }, [canRecover, context, hasOverrun, onSearch, search, taskMetaObj, totalPages]);
@@ -565,9 +554,12 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
           <Pagination page={appliedPage} totalPages={totalPages} onPageChange={handlePageChange} />
         ) : null}
       </section>
-      {taskDialogState.kind === 'create' ? <TaskEditor onClose={handleCloseDialog} onSaved={handleSavedTask} /> : null}
+      {taskDialogState.kind === 'create' ? (
+        <TaskEditor context={context} onClose={handleCloseDialog} onSaved={handleSavedTask} />
+      ) : null}
       {taskDialogState.kind === 'update' && taskDialogState.taskId !== undefined ? (
         <TaskUpdateEditor
+          context={context}
           taskId={taskDialogState.taskId}
           onClose={handleCloseDialog}
           onMissing={handleMissingTask}

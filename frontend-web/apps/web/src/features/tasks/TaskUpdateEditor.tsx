@@ -9,15 +9,18 @@ import { Button } from '@myweb/ui/Button';
 import { Modal } from '@myweb/ui/Modal';
 import { Skeleton } from '@myweb/ui/Skeleton';
 import { type JSX, useEffect } from 'react';
-import { GET_TASK } from '../../features/tasks/taskOperations.ts';
+import * as Api from '../../api/index.ts';
+import type { ApiRouteContext } from '../../lib/api/client.ts';
 import { describeApiError } from '../../lib/api/describeApiError.ts';
 import { extractApiError } from '../../lib/api/extractApiError.ts';
-import * as Api from '../../lib/api/index.ts';
 import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 import { TaskEditor } from './TaskEditor.tsx';
+import { GET_TASK } from './taskOperations.ts';
 
 /** 업무 수정 대화상자 계약 */
 interface TaskUpdateEditorProps {
+  /** 저장값을 상세 캐시에 반영할 요청 문맥 */
+  context: ApiRouteContext;
   /** 수정할 업무 식별자 */
   taskId: number;
   /** 대화상자 닫기 요청 */
@@ -30,11 +33,11 @@ interface TaskUpdateEditorProps {
 
 /**
  * @description 편집 대상 재조회 후 초기화하거나 로딩·실패 복구 모달 제공
- * @param props - 수정 대상, 닫기 요청, 저장 완료 통지
+ * @param props - 요청 문맥, 수정 대상, 닫기 요청, 저장 완료 통지
  * @returns 대상 업무 편집 또는 복구 대화상자
  * @throws 없음
  */
-const TaskUpdateEditor = ({ taskId, onClose, onMissing, onSaved }: TaskUpdateEditorProps): JSX.Element => {
+const TaskUpdateEditor = ({ context, taskId, onClose, onMissing, onSaved }: TaskUpdateEditorProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
@@ -67,6 +70,7 @@ const TaskUpdateEditor = ({ taskId, onClose, onMissing, onSaved }: TaskUpdateEdi
   if (detailItem)
     return (
       <TaskEditor
+        context={context}
         initial={detailItem}
         loadErrorMessage={detailQuery.isError ? describeApiError(detailQuery.error) : ''}
         onClose={onClose}

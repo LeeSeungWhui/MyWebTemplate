@@ -1,14 +1,14 @@
 /**
  * 파일명: src/features/settings/ProfileForm.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-25
  * 설명: 프로필 이름 변경 폼
  */
 
 import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
 import { useRef } from 'react';
-import type * as Api from '../../lib/api/index.ts';
+import type { ProfileEdit } from './parseProfile.ts';
 import { profileSchema } from './profileSchema.ts';
 
 const PROFILE_FORM_ID = 'profile-settings-form';
@@ -20,7 +20,7 @@ interface ProfileFormProps {
   /** 저장된 현재 이름 */
   profileName: string;
   /** 검증된 이름 저장 */
-  onSave: (body: Api.ProfileEdit) => Promise<void>;
+  onSave: (body: ProfileEdit) => Promise<void>;
 }
 
 /**

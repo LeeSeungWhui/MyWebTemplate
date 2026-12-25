@@ -119,6 +119,20 @@ test('a protected entry never relies on fresh landing state if the session check
   expect(html).not.toContain('aria-label="작업 공간"');
 });
 
+test('a protected entry found to be a guest drops the previous account data and draws no workspace', async () => {
+  let entered: ApiRouteContext | undefined;
+  const html = await renderPage('/dashboard', (context) => {
+    entered = context;
+    context.queryClient.setQueryData(queryKey(GET_SESSION), true);
+    context.queryClient.setQueryData(queryKey(GET_STATS), { result: { totalCount: 4 } });
+    context.notificationStore.getState().notifyError({ code: 'TASK_500', message: '이전 계정의 알림' });
+  });
+  expect(html).not.toContain('작업 공간');
+  expect(entered?.queryClient.getQueryData(queryKey(GET_STATS))).toBeUndefined();
+  expect(entered?.queryClient.getQueryData(queryKey(GET_SESSION))).toBeUndefined();
+  expect(entered?.notificationStore.getState().notificationList).toEqual([]);
+});
+
 test.each([
   ['', '프로필'],
   ['?tab=profile', '프로필'],

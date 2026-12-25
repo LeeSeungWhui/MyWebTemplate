@@ -6,8 +6,11 @@
  */
 
 import { beforeEach, expect, test, vi } from 'vitest';
+import * as authOperations from '../../src/features/auth/authOperations.ts';
+import type { ApiOperation } from '../../src/lib/api/client.ts';
 import { rawTargetRejection } from '../../src/lib/api/rawTargetRejection.ts';
 
+import { findOperations } from '../../src/server/bffRoutes.server.ts';
 import { forwardBff } from '../../src/server/bffTransport.server.ts';
 import { canonicalClientIp, resolveClientIp } from '../../src/server/hopSignature.server.ts';
 import { isBffOriginAllowed, readHopKey, resolveBffTarget } from '../../src/server/originPolicy.server.ts';
@@ -28,6 +31,124 @@ beforeEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   };
+});
+
+/** 도출 결과와 별도로 적어 둔 BFF 공개 계약. 상수를 바꾸면 이 표도 검토해 함께 고침 */
+interface LockedOperation extends ApiOperation {
+  /** 허용하지 않은 방식에 돌려줄 Allow 값 */
+  allow: string;
+}
+const TASK_QUERY_LIST = ['page', 'size', 'q', 'taskSt', 'sort'];
+const LOCKED_OPERATION_LIST: LockedOperation[] = [
+  { method: 'GET', path: '/auth/session', access: 'session', allow: 'GET' },
+  { method: 'POST', path: '/auth/login', access: 'session', allow: 'POST' },
+  { method: 'POST', path: '/auth/logout', access: 'session', allow: 'POST' },
+  { method: 'POST', path: '/auth/revoke-all', access: 'session', allow: 'POST' },
+  { method: 'POST', path: '/api/v1/auth/signup', access: 'public', idempotent: true, allow: 'POST' },
+  { method: 'POST', path: '/api/v1/auth/password-reset/request', access: 'public', allow: 'POST' },
+  { method: 'POST', path: '/api/v1/auth/password-reset/complete', access: 'public', allow: 'POST' },
+  { method: 'POST', path: '/api/v1/auth/password-change', access: 'user', allow: 'POST' },
+  { method: 'GET', path: '/api/v1/profile/me', access: 'user', allow: 'GET' },
+  { method: 'POST', path: '/api/v1/profile/me/update', access: 'user', allow: 'POST' },
+  { method: 'GET', path: '/api/v1/task', access: 'user', query: TASK_QUERY_LIST, allow: 'GET, POST' },
+  { method: 'POST', path: '/api/v1/task', access: 'user', idempotent: true, allow: 'GET, POST' },
+  { method: 'GET', path: '/api/v1/task/stats', access: 'user', allow: 'GET' },
+  { method: 'GET', path: '/api/v1/task/{taskId}', access: 'user', allow: 'GET' },
+  { method: 'POST', path: '/api/v1/task/{taskId}/update', access: 'user', allow: 'POST' },
+  { method: 'POST', path: '/api/v1/task/{taskId}/delete', access: 'user', bodyless: true, allow: 'POST' },
+];
+
+// 새 작업 파일을 BFF 도출에 연결하지 않은 경우도 찾도록 폴더에서 직접 모은다.
+const operationModules = import.meta.glob<Record<string, ApiOperation>>('../../src/features/*/*Operations.ts', {
+  eager: true,
+});
+const operations = Object.values(operationModules).flatMap((operationModule) => Object.values(operationModule));
+
+test('derives exactly the locked Web operations, each reachable once', () => {
+  const byTarget = (left: ApiOperation, right: ApiOperation): number =>
+    `${left.path} ${left.method}`.localeCompare(`${right.path} ${right.method}`);
+  const locked = LOCKED_OPERATION_LIST.map(({ allow: _allow, ...operation }) => operation);
+  expect(operations.toSorted(byTarget)).toEqual(locked.toSorted(byTarget));
+  for (const operation of operations) {
+    const matches = findOperations(operation.path.replace('{taskId}', '42'));
+    expect(matches.filter((candidate) => candidate === operation)).toHaveLength(1);
+  }
+});
+
+test.each(LOCKED_OPERATION_LIST)(
+  'enforces the locked BFF facts of $method $path',
+  async ({ method, path, access, query, idempotent, bodyless, allow }) => {
+    const target = `${origin}/api/bff${path.replace('{taskId}', '42')}`;
+    const upstream = vi.fn(async (url: URL, _init: RequestInit) =>
+      url.pathname.startsWith('/internal/bff-session/')
+        ? Response.json({ result: { accessToken: bearer, sid, expiresIn: 900 } })
+        : Response.json({ status: true }),
+    );
+    vi.stubGlobal('fetch', upstream);
+    const send = (patch: { method?: string; suffix?: string; cookie?: string; body?: string } = {}) => {
+      const sentMethod = patch.method ?? method;
+      const body =
+        'body' in patch ? patch.body : method === 'POST' && !bodyless ? '{"username":"a","password":"b"}' : undefined;
+      const headers = new Headers({ origin, 'idempotency-key': 'retry-key' });
+      if (body !== undefined) headers.set('content-type', 'application/json');
+      if (patch.cookie) headers.set('cookie', patch.cookie);
+      const request = new Request(target + (patch.suffix ?? ''), {
+        method: sentMethod,
+        headers,
+        body: sentMethod === 'GET' ? undefined : body,
+      });
+      return forwardBff(request, request);
+    };
+    const cookie = `__Host-sid=${sid}`;
+
+    for (const other of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'].filter((name) => !allow.includes(name))) {
+      const rejected = await send({ method: other, cookie, body: undefined });
+      expect([other, rejected.status, rejected.headers.get('allow')]).toEqual([other, 405, allow]);
+    }
+    expect((await send({ suffix: '?unknown=1', cookie })).status).toBe(400);
+    for (const name of TASK_QUERY_LIST)
+      expect(resolveBffTarget(`${target}?${name}=1`, method).status).toBe(query?.includes(name) ? 200 : 400);
+    if (bodyless) expect((await send({ cookie, body: '{}' })).status).toBe(415);
+    expect(upstream).not.toHaveBeenCalled();
+
+    const guest = await send();
+    const guestPaths = upstream.mock.calls.map(([url]) => url.pathname);
+    if (access === 'public') {
+      expect([guest.status, guestPaths]).toEqual([200, [path]]);
+      expect(new Headers(upstream.mock.calls[0][1].headers).has('authorization')).toBe(false);
+    } else {
+      expect(guestPaths.filter((name) => !name.startsWith('/internal/bff-session/'))).toEqual([]);
+      if (access === 'user') expect([guest.status, guestPaths]).toEqual([401, []]);
+    }
+
+    upstream.mockClear();
+    await send({ cookie });
+    const calls = upstream.mock.calls.map(([url, init]) => [url.pathname, new Headers(init.headers)] as const);
+    if (access === 'session') {
+      expect(calls.every(([name]) => name.startsWith('/internal/bff-session/'))).toBe(true);
+      return;
+    }
+    const forwarded = calls.at(-1);
+    expect(calls).toHaveLength(access === 'user' ? 2 : 1);
+    if (access === 'user') expect(calls[0][0]).toBe('/internal/bff-session/authorize');
+    expect(forwarded?.[0]).toBe(path.replace('{taskId}', '42'));
+    expect(forwarded?.[1].get('authorization')).toBe(access === 'user' ? `Bearer ${bearer}` : null);
+    expect(forwarded?.[1].get('idempotency-key')).toBe(idempotent ? 'retry-key' : null);
+  },
+);
+
+test('maps every session operation to one private store action', () => {
+  const actions = new Map<ApiOperation, string>([
+    [authOperations.GET_SESSION, 'session'],
+    [authOperations.LOGIN, 'login'],
+    [authOperations.LOGOUT, 'logout'],
+    [authOperations.REVOKE_ALL, 'revoke-all'],
+  ]);
+  for (const operation of operations.filter(({ access }) => access === 'session')) {
+    const action = actions.get(operation);
+    expect(action, operation.path).toBeDefined();
+    expect(resolveBffTarget(`${origin}/api/bff${operation.path}`, operation.method)).toEqual({ status: 200, action });
+  }
 });
 
 test('keeps the raw allowed query and rejects unauthorized or ambiguous paths', () => {
@@ -63,7 +184,7 @@ test('keeps the raw allowed query and rejects unauthorized or ambiguous paths', 
   const passwordChange = `${origin}/api/bff/api/v1/auth/password-change`;
   expect(resolveBffTarget(passwordChange, 'POST')).toMatchObject({
     status: 200,
-    isProtected: true,
+    operation: { access: 'user' },
   });
   expect(resolveBffTarget(passwordChange, 'GET')).toEqual({ status: 405, allow: 'POST' });
   expect(resolveBffTarget(`${origin}/api/bff/api/v1/profile/me`, 'PUT')).toEqual({
@@ -72,8 +193,7 @@ test('keeps the raw allowed query and rejects unauthorized or ambiguous paths', 
   });
   expect(resolveBffTarget(`${origin}/api/bff/api/v1/profile/me/update`, 'POST')).toMatchObject({
     status: 200,
-    isProtected: true,
-    bodyless: false,
+    operation: { access: 'user' },
   });
 });
 
@@ -83,6 +203,13 @@ test.each([
   ['?taskSt=ready&taskSt=done', 'GET', 400],
   ['?page=1&page=2', 'GET', 400],
   ['/dataId', 'GET', 404],
+  ['/{taskId}', 'GET', 404],
+  ['/%7BtaskId%7D/delete', 'POST', 404],
+  ['/42/', 'GET', 404],
+  ['/042', 'GET', 404],
+  ['/%34%32', 'GET', 404],
+  ['/42/update/1', 'POST', 404],
+  ['/stats/update', 'POST', 404],
   ['/0', 'GET', 404],
   ['/-1/update', 'POST', 404],
   ['/1.5/delete', 'POST', 404],

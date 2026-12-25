@@ -1,8 +1,8 @@
 /**
  * 파일명: tests/artifact/apiBoundary.test.ts
  * 작성자: LSH
- * 갱신일: 2026-12-16
- * 설명: 파사드 전용 업무 호출과 전송·캐시 접근 경계 검증
+ * 갱신일: 2026-12-25
+ * 설명: 파사드 전용 업무 호출, 전송·캐시 접근 경계, 레이어 방향 검증
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -13,9 +13,31 @@ import { expect, test } from 'vitest';
 
 const sourceRoot = fileURLToPath(new URL('../../src/', import.meta.url));
 
-const apiFacadePath = join(sourceRoot, 'lib/api/index.ts');
+const apiFacadePath = join(sourceRoot, 'api/index.ts');
+const apiClientPath = join(sourceRoot, 'lib/api/client.ts');
+const bffRoutesPath = join(sourceRoot, 'server/bffRoutes.server.ts');
 
-const QUERY_HOOK_LIST = ['useQuery', 'useSuspenseQuery', 'useMutation', 'useInfiniteQuery'];
+const sourceFileList = readdirSync(sourceRoot, { recursive: true, withFileTypes: true })
+  .filter(
+    (file) =>
+      file.isFile() &&
+      /\.[cm]?[jt]sx?$/.test(file.name) &&
+      !/\.d\.[cm]?ts$/.test(file.name) &&
+      file.name !== 'routeTree.gen.ts',
+  )
+  .map((file) => join(file.parentPath, file.name))
+  .sort();
+
+/** 실행 중에 react-query를 쓰는 파일과 이름. 나머지 파일은 타입만 가져옴 */
+const RUNTIME_QUERY_IMPORT_MAP: Record<string, string[]> = {
+  'api/index.ts': ['useMutation', 'useQuery'],
+  'lib/api/extractApiError.ts': ['CancelledError'],
+  'lib/ui/NotificationHost.tsx': ['useIsMutating'],
+  'router.tsx': ['MutationCache', 'QueryCache', 'QueryClient'],
+  'routes/__root.tsx': ['QueryClientProvider'],
+};
+/** 요청별 Query 저장소를 만들고 공급하는 두 파일만 화면 확장자에서 직접 접근 */
+const QUERY_CLIENT_OWNER_LIST = ['router.tsx', 'routes/__root.tsx'];
 const RAW_QUERY_LIST = [
   'ensureQueryData',
   'ensureInfiniteQueryData',
@@ -45,8 +67,8 @@ function propertyValue(object: ESTree.ObjectExpression, name: string) {
   }
 }
 
-/** @description 복사본이나 별칭이 아닌 명명된 Object.freeze({ method, path }) 선언 확인 */
-function operationMethod(init: ESTree.Expression | null) {
+/** @description 복사본이나 별칭이 아닌 직접 Object.freeze 호출의 인자만 조회 */
+function frozenArgument(init: ESTree.Expression | null | undefined) {
   if (init?.type !== 'CallExpression' || init.arguments.length !== 1 || init.optional) return;
   const { callee } = init;
   if (
@@ -59,12 +81,34 @@ function operationMethod(init: ESTree.Expression | null) {
     callee.property.name !== 'freeze'
   )
     return;
-  const descriptor = init.arguments[0];
-  if (descriptor.type !== 'ObjectExpression' || descriptor.properties.length !== 2) return;
+  return init.arguments[0];
+}
+
+/** @description 이름 붙인 고정 상수에 방식·경로·공개 범위와 방식별 선택 사실만 있는지 확인 */
+function operationMethod(init: ESTree.Expression | null) {
+  const descriptor = frozenArgument(init);
+  if (descriptor?.type !== 'ObjectExpression') return;
   const method = propertyValue(descriptor, 'method');
   const path = propertyValue(descriptor, 'path');
+  const access = propertyValue(descriptor, 'access');
+  if (method?.type !== 'Literal' || (method.value !== 'GET' && method.value !== 'POST')) return;
   if (path?.type !== 'Literal' || typeof path.value !== 'string' || !path.value.startsWith('/')) return;
-  if (method?.type === 'Literal' && (method.value === 'GET' || method.value === 'POST')) return method.value;
+  if (access?.type !== 'Literal' || !['session', 'public', 'user'].includes(String(access.value))) return;
+  let factCount = 3;
+  const query = propertyValue(descriptor, 'query');
+  if (query) {
+    const list = query.type === 'CallExpression' ? frozenArgument(query) : undefined;
+    if (method.value !== 'GET' || list?.type !== 'ArrayExpression') return;
+    if (!list.elements.every((item) => item?.type === 'Literal' && typeof item.value === 'string')) return;
+    factCount += 1;
+  }
+  for (const name of ['idempotent', 'bodyless']) {
+    const flag = propertyValue(descriptor, name);
+    if (!flag) continue;
+    if (method.value !== 'POST' || flag.type !== 'Literal' || flag.value !== true) return;
+    factCount += 1;
+  }
+  if (descriptor.properties.length === factCount) return method.value;
 }
 
 /** @description 모듈 경로와 원래 이름으로 선언 신원을 구분하고 하단 export와 일대일 대조 */
@@ -164,8 +208,11 @@ function checkAccess(source: string, name: string, errors: string[]): void {
   if (name === 'apiClient' && !source.startsWith('lib/api/') && source !== 'router.tsx') {
     errors.push(`${source}: access apiClient only inside lib/api or the router`);
   }
-  if (RAW_QUERY_LIST.includes(name) && source !== 'lib/api/index.ts') {
+  if (RAW_QUERY_LIST.includes(name) && source !== 'api/index.ts') {
     errors.push(`${source}: keep ${name} inside the approved API facade`);
+  }
+  if (name === 'queryClient' && source.endsWith('.tsx') && !QUERY_CLIENT_OWNER_LIST.includes(source)) {
+    errors.push(`${source}: change cached values through the feature cache module`);
   }
 }
 
@@ -174,21 +221,11 @@ test('Core operations require direct named references and all business calls sta
   const errors: string[] = [];
 
   let facadeArgumentCount = 0;
-  const files = readdirSync(sourceRoot, { recursive: true, withFileTypes: true })
-    .filter(
-      (file) =>
-        file.isFile() &&
-        /\.[cm]?[jt]sx?$/.test(file.name) &&
-        !/\.d\.[cm]?ts$/.test(file.name) &&
-        file.name !== 'routeTree.gen.ts',
-    )
-    .map((file) => join(file.parentPath, file.name))
-    .sort();
   const declarations = new Map<string, string>();
   const registered: string[] = [];
   const isOperationModule = (path: string) => /^features\/.+Operations\.ts$/.test(relative(sourceRoot, path));
-  for (const path of files) if (isOperationModule(path)) readOperations(path, declarations);
-  for (const path of files) {
+  for (const path of sourceFileList) if (isOperationModule(path)) readOperations(path, declarations);
+  for (const path of sourceFileList) {
     if (isOperationModule(path)) continue;
     const source = relative(sourceRoot, path);
     const program = readProgram(path);
@@ -214,16 +251,19 @@ test('Core operations require direct named references and all business calls sta
 
       if (statement.source.value === '@tanstack/react-query') {
         for (const specifier of statement.specifiers) {
-          if (specifier.type !== 'ImportSpecifier' || specifier.importKind === 'type') continue;
+          if (specifier.type === 'ImportSpecifier' && specifier.importKind === 'type') continue;
           const imported =
-            specifier.imported.type === 'Identifier' ? specifier.imported.name : specifier.imported.value;
-          if (QUERY_HOOK_LIST.includes(imported) && path !== apiFacadePath) {
-            errors.push(`${source}: use Api.useGet/Api.usePost instead of raw ${imported}`);
+            specifier.type === 'ImportSpecifier' && specifier.imported.type === 'Identifier'
+              ? specifier.imported.name
+              : '*';
+          if (!RUNTIME_QUERY_IMPORT_MAP[source]?.includes(imported)) {
+            errors.push(`${source}: use Api.useGet/Api.usePost or the feature cache module instead of raw ${imported}`);
           }
         }
       }
       const operationPath = target.endsWith('.ts') ? target : `${target}.ts`;
-      if (isOperationModule(operationPath)) {
+      // 허용 경로 도출은 작업 모듈 전체를 읽으므로 이름을 고르지 않는다.
+      if (isOperationModule(operationPath) && path !== bffRoutesPath) {
         for (const binding of statement.specifiers) {
           if (
             binding.type !== 'ImportSpecifier' ||
@@ -239,7 +279,7 @@ test('Core operations require direct named references and all business calls sta
           operations.set(binding.local.name, identity);
         }
       }
-      if (path !== apiFacadePath && statement.source.value.endsWith('api/client')) {
+      if (path !== apiFacadePath && target === apiClientPath) {
         for (const binding of statement.specifiers) {
           if (
             binding.type === 'ImportSpecifier' &&
@@ -347,4 +387,62 @@ test('Core operations require direct named references and all business calls sta
     [...declarations.keys()].sort(),
   );
   expect(facadeArgumentCount).toBeGreaterThan(0);
+});
+
+/** 각 레이어가 타입까지 포함해 가져올 수 있는 src 레이어. 라우트와 앱 진입 파일은 어느 레이어도 가져오지 않음 */
+const LAYER_IMPORT_MAP: Record<string, string[]> = {
+  lib: ['lib'],
+  feature: ['lib', 'feature'],
+  api: ['lib', 'feature', 'api'],
+  view: ['lib', 'feature', 'api', 'view'],
+  server: ['lib', 'server'],
+};
+/** 서버 본문을 브라우저 번들에서 빼는 createIsomorphicFn 파일의 두 간선 */
+const ISOMORPHIC_EDGE_LIST = [
+  'api/transport.ts -> server/bffTransport.server.ts',
+  'lib/theme.ts -> server/theme.server.ts',
+];
+
+/** @description 업무 폴더를 파사드 아래의 모듈과 파사드 위의 화면으로 나눈 소속 레이어 */
+function readLayer(source: string): string {
+  const root = source.split('/')[0];
+  if (root === 'features') return source.endsWith('.tsx') ? 'view' : 'feature';
+  return ['lib', 'api', 'server', 'routes'].includes(root) ? root : 'app';
+}
+
+test('source layers import in one direction, including type-only imports', () => {
+  const errors: string[] = [];
+  const isomorphicEdges = new Set<string>();
+  for (const path of sourceFileList) {
+    const source = relative(sourceRoot, path);
+    const layer = readLayer(source);
+    const checkImport = (moduleName: string): void => {
+      if (!/^(?:@\/|\.)/.test(moduleName)) return;
+      const target = relative(
+        sourceRoot,
+        moduleName.startsWith('@/') ? resolve(sourceRoot, moduleName.slice(2)) : resolve(path, '..', moduleName),
+      );
+      if (target.startsWith('..')) return;
+      const edge = `${source} -> ${target}`;
+      const targetLayer = readLayer(target);
+      if (ISOMORPHIC_EDGE_LIST.includes(edge)) isomorphicEdges.add(edge);
+      else if (layer === 'server' && /^features\/[^/]+\/[^/]+Operations\.ts$/.test(target)) return;
+      else if (layer in LAYER_IMPORT_MAP && !LAYER_IMPORT_MAP[layer].includes(targetLayer)) errors.push(edge);
+      else if (targetLayer === 'api' && layer !== 'api' && source !== 'router.tsx' && target !== 'api/index.ts')
+        errors.push(edge);
+    };
+    const visitor = new Visitor({
+      ImportDeclaration: (node) => checkImport(node.source.value),
+      ExportAllDeclaration: (node) => checkImport(node.source.value),
+      ExportNamedDeclaration: (node) => node.source && checkImport(node.source.value),
+      ImportExpression: (node) => {
+        if (node.source.type === 'Literal' && typeof node.source.value === 'string') checkImport(node.source.value);
+        else errors.push(`${source}: computed import`);
+      },
+      TSImportType: (node) => checkImport(node.source.value),
+    });
+    visitor.visit(readProgram(path));
+  }
+  expect(errors).toEqual([]);
+  expect([...isomorphicEdges].sort()).toEqual(ISOMORPHIC_EDGE_LIST);
 });

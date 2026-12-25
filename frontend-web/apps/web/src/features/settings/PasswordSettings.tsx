@@ -8,11 +8,11 @@
 import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
 import { useRef, useState } from 'react';
+import * as Api from '../../api/index.ts';
 import { CHANGE_PASSWORD } from '../../features/auth/authOperations.ts';
 import type { ApiRouteContext } from '../../lib/api/client.ts';
 import { describeApiError } from '../../lib/api/describeApiError.ts';
 import { extractApiError } from '../../lib/api/extractApiError.ts';
-import * as Api from '../../lib/api/index.ts';
 import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 import { passwordValidation } from './passwordValidation.ts';
 

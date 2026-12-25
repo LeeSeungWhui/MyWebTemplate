@@ -9,6 +9,7 @@ import { Alert } from '@myweb/ui/Alert';
 import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Link } from '@tanstack/react-router';
 import { type JSX, useEffect, useRef, useState } from 'react';
+import * as Api from '../../api/index.ts';
 import { AuthScreen } from '../../features/auth/AuthScreen.tsx';
 import { COMPLETE_RESET } from '../../features/auth/authOperations.ts';
 import { consumeResetLink } from '../../features/auth/resetLink.ts';
@@ -16,7 +17,6 @@ import { resetValidation } from '../../features/auth/resetValidation.ts';
 import type { ApiRouteContext } from '../../lib/api/client.ts';
 import { describeApiError } from '../../lib/api/describeApiError.ts';
 import { extractApiError } from '../../lib/api/extractApiError.ts';
-import * as Api from '../../lib/api/index.ts';
 import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 
 const RESET_FORM_ID = 'reset-password-form';

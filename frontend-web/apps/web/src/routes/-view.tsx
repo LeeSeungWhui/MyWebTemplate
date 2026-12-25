@@ -11,9 +11,9 @@ import { Button } from '@myweb/ui/Button';
 import { buttonClassName } from '@myweb/ui/buttonClassName';
 import { Link } from '@tanstack/react-router';
 import type { JSX } from 'react';
+import * as Api from '../api/index.ts';
 import { GET_SESSION, LOGOUT } from '../features/auth/authOperations.ts';
 import type { ApiRouteContext } from '../lib/api/client.ts';
-import * as Api from '../lib/api/index.ts';
 
 /** 공개 홈 화면 계약 */
 interface HomeViewProps {

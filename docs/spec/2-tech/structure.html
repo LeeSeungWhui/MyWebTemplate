@@ -166,9 +166,10 @@
 │  ├─ routes/              화면 = index.tsx + -loader.ts + -view.tsx
 │  │  ├─ _protected/       로그인 필요한 화면과 공통 셸
 │  │  └─ api/bff.$.ts      BFF 단일 HTTP 진입점
-│  ├─ features/            업무별 작업 상수 · 검증 · 조각 화면
-│  ├─ lib/                 api 퍼사드 · 세션 신호 · 알림 · 테마
-│  ├─ server/              BFF 전송 · 허용목록 · 세션 · 보안 헤더
+│  ├─ api/                 Api 3메서드 · 등록 표 · 경로 변수 · 전송
+│  ├─ features/            업무별 작업 상수 · 입력/응답 판정 · 캐시 · 조각 화면
+│  ├─ lib/                 업무를 모르는 요청 · 조회 키 · 오류 · 알림 · 테마
+│  ├─ server/              BFF 전송 · 허용 경로 도출 · 세션 · 보안 헤더
 │  └─ router.tsx · start.ts
 ├─ apps/showcase/src/      별도 호스트 데모 (백엔드 없음)
 │  ├─ routes/ · features/{catalog,sample}/
@@ -182,12 +183,27 @@
 └─ additional-pages.json   추가한 화면 등록</code></pre>
         <ol class="flow-steps">
           <li><strong><code>routes</code></strong> 로더와 화면이 작업 상수를 고른다.</li>
-          <li><strong><code>lib/api</code></strong> <code>Api.loadData</code>·<code>useGet</code>·<code>usePost</code>가 정책과 키를 적용한다.</li>
-          <li><strong><code>client.ts</code></strong> 브라우저는 <code>/api/bff</code>, SSR은 같은 프로세스로 보낸다.</li>
-          <li><strong><code>server</code></strong> 허용목록·세션 확인 후 API를 호출한다.</li>
+          <li><strong><code>api/index.ts</code></strong> <code>Api.loadData</code>·<code>useGet</code>·<code>usePost</code>가 등록 표의 입력 선택과 응답 판정, 조회 키를 적용한다.</li>
+          <li><strong><code>api/transport.ts</code></strong> 브라우저는 <code>/api/bff</code>, SSR은 같은 프로세스로 보낸다.</li>
+          <li><strong><code>server</code></strong> 같은 작업 상수에서 도출한 허용 경로와 세션을 확인한 뒤 API를 호출한다.</li>
         </ol>
         <div class="callout info">
-          <strong>작업 상수와 정책:</strong> <code>features/</code>는 작업 상수와 검증을 소유하고, <code>lib/api/index.ts</code>가 그것을 가져와 비공개 <code>OPERATION_POLICIES</code>에 등록한다. 그래서 이 두 폴더는 서로를 참조한다.
+          <strong>의존 방향:</strong> <code>lib → features(.ts) → api → features(.tsx) → routes</code> 순서로만 쌓이며, 뒤의 폴더가 앞의 폴더를 가져온다. 타입만 가져오는 import도 같다. <code>features/</code>의 작업 상수 하나가 파사드의 비공개 <code>OPERATION_POLICIES</code>와 <code>server/bffRoutes.server.ts</code>의 허용 경로를 함께 정한다. 추가 절차는 <a href="./dev-guide.html#add-page">개발 가이드</a>를 따른다.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">폴더</th><th class="col-l">가져올 수 있는 곳</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>lib</code></td><td><code>lib</code>. <code>lib/theme.ts</code>만 <code>server/theme.server.ts</code>를 가져온다.</td></tr>
+              <tr><td><code>features/**/*.ts</code></td><td><code>lib</code>, <code>features/**/*.ts</code></td></tr>
+              <tr><td><code>api</code></td><td><code>lib</code>, <code>features/**/*.ts</code>, <code>api</code>. <code>api/transport.ts</code>만 <code>server/bffTransport.server.ts</code>를 가져온다.</td></tr>
+              <tr><td><code>features/**/*.tsx</code></td><td><code>lib</code>, <code>features/**</code>, <code>api/index.ts</code>, <code>@myweb/ui</code></td></tr>
+              <tr><td><code>server</code></td><td><code>lib</code>, <code>server</code>, <code>features/*/*Operations.ts</code></td></tr>
+              <tr><td><code>routes</code> · <code>router.tsx</code> · <code>start.ts</code></td><td>모두. 다른 폴더는 이 파일들을 가져오지 않는다. <code>api/transport.ts</code>는 <code>router.tsx</code>만 가져온다.</td></tr>
+            </tbody>
+          </table>
         </div>
         <div class="table-wrap">
           <table>
@@ -195,9 +211,12 @@
               <tr><th class="col-s">규칙</th><th class="col-l">강제 수단</th></tr>
             </thead>
             <tbody>
-              <tr><td>화면·로더는 <code>Api</code> 3메서드만 호출한다. <code>client.ts</code>에서는 타입만 가져온다</td><td>타입 <code>never</code> 가드 (<code>lib/api/index.ts:51-65</code>), apiBoundary 테스트, 규칙 게이트(RC-20·TS-03), 리뷰</td></tr>
-              <tr><td><code>fetch</code>는 <code>lib/api/client.ts</code>, <code>server/bffTransport.server.ts</code>, <code>server/sessionAuth.server.ts</code>에만 둔다</td><td>규칙 게이트(RC-20), 리뷰</td></tr>
-              <tr><td>브라우저 번들은 <code>server/**</code>, <code>*.server.*</code>를 포함할 수 없다. <code>lib</code>에서 넘어가는 곳은 <code>client.ts</code>와 <code>theme.ts</code>뿐이다</td><td>Vite <code>importProtection: error</code>, 규칙 게이트(TS-06)</td></tr>
+              <tr><td>위 표의 의존 방향</td><td>apiBoundary 테스트(타입 import 포함)</td></tr>
+              <tr><td>화면·로더는 <code>Api</code> 3메서드만 호출한다. <code>lib/api/client.ts</code>에서는 타입만 가져온다</td><td>타입 <code>never</code> 가드 (<code>lib/api/parseEmpty.ts:11-26</code>), apiBoundary 테스트, 규칙 게이트(RC-20·TS-03), 리뷰</td></tr>
+              <tr><td>화면(<code>.tsx</code>)은 <code>queryClient</code>를 만지지 않는다. 만들고 공급하는 <code>router.tsx</code>와 <code>__root.tsx</code>만 예외다. 저장값 반영과 무효화는 <code>features/**/*.ts</code>의 캐시 모듈이 맡는다. <code>react-query</code>의 실행 코드는 정해진 5개 파일만 가져온다</td><td>apiBoundary 테스트</td></tr>
+              <tr><td>BFF 허용 경로는 작업 상수에서만 나온다. 방식·경로·공개 범위·검색 조건·멱등 키·본문 금지를 따로 적은 표와 대조한다</td><td>bffBoundary 테스트(작업 16개)</td></tr>
+              <tr><td><code>fetch</code>는 <code>api/transport.ts</code>, <code>server/bffTransport.server.ts</code>, <code>server/sessionAuth.server.ts</code>에만 둔다</td><td>규칙 게이트(RC-20), 리뷰</td></tr>
+              <tr><td>브라우저 번들은 <code>server/**</code>, <code>*.server.*</code>를 포함할 수 없다. 서버 본문으로 넘어가는 공용 파일은 <code>api/transport.ts</code>와 <code>lib/theme.ts</code>뿐이다</td><td>Vite <code>importProtection: error</code>, 규칙 게이트(TS-06)</td></tr>
               <tr><td><code>createServerFn</code>을 쓰지 않는다</td><td>CI, <code>/_serverFn</code> 404</td></tr>
               <tr><td>zod는 <code>lib/schema.ts</code>로만 가져오고, <code>.tsx</code>에서는 이름 붙은 검증 함수를 쓴다</td><td>ESLint</td></tr>
               <tr><td><code>routeTree.gen.ts</code>는 손으로 고치지 않는다. 새 화면은 <code>additional-pages.json</code>에 등록한다</td><td><code>compiler:check</code> (등록·누락 화면 대조)</td></tr>
@@ -207,7 +226,7 @@
         <div class="grid-2">
           <div class="info-box">
             <h3>Showcase 격리</h3>
-            <p><code>fetch</code>, <code>lib/api</code>, <code>routes/api</code>가 없다(CI 차단). 데이터는 <code>fixtures/</code>와 메모리뿐이다. Core와 코드를 공유하는 통로는 <code>@myweb/ui</code>다.</p>
+            <p><code>fetch</code>, <code>api</code>, <code>lib/api</code>, <code>routes/api</code>가 없다(CI 차단). 데이터는 <code>fixtures/</code>와 메모리뿐이다. Core와 코드를 공유하는 통로는 <code>@myweb/ui</code>다.</p>
           </div>
           <div class="info-box">
             <h3><code>@myweb/ui</code> 소유권</h3>
@@ -215,9 +234,6 @@
           </div>
         </div>
         <p class="muted">관련: <a href="../5-screen-impl/index.html#asset-catalogs">공통 자산 카탈로그</a> · <a href="../5-screen-impl/shared-ui.html#ui-components">@myweb/ui 컴포넌트</a> · <a href="../5-screen-impl/web-runtime.html#web-api-facade">Web API 퍼사드</a> · <a href="../5-screen-impl/web-runtime.html#web-server-modules">Web server 모듈</a> · <a href="../5-screen-impl/showcase-assets.html#showcase-isolation">Showcase 격리</a> · <a href="../3-api-impl/web-bff.html#bff-boundary">BFF 경계</a> · <a href="./dev-guide.html#add-page">페이지 추가 가이드</a>.</p>
-        <div class="callout warn">
-          <strong>V2-033 목표 (U4 · 미구현):</strong> 등록 표와 세 메서드를 <code>src/api/</code>로 옮겨 <code>lib</code>가 <code>features</code>를 참조하지 않게 한다. 의존 방향은 <code>lib → features(.ts) → api → features(.tsx) → routes</code> 순서로만 쌓인다. <a href="../1-plan/v2-033.html#layers">레이어 계약</a>
-        </div>
       </section>
 
       <section class="spec-section" id="app">

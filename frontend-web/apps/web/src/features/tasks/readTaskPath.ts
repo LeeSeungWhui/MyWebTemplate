@@ -5,10 +5,18 @@
  * 설명: 상세·수정·삭제 작업의 대상 번호 확인
  */
 
+import type { RequestParts } from '../../lib/api/client.ts';
+
 /** 업무 경로 변수 */
 interface TaskPath {
   /** 대상 업무 번호 */
   taskId: number;
+}
+
+/** 대상 업무를 고른 요청 값 */
+interface TaskRequest extends RequestParts {
+  /** 승인한 경로 변수 */
+  path: TaskPath;
 }
 
 /**
@@ -23,5 +31,5 @@ const readTaskPath = (path: TaskPath): TaskPath => {
   return { taskId };
 };
 
-export type { TaskPath };
+export type { TaskPath, TaskRequest };
 export { readTaskPath };

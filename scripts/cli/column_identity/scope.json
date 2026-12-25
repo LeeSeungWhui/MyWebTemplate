@@ -12,7 +12,9 @@
         "router": "backend/router/TaskRouter.py",
         "web": [
           "frontend-web/apps/web/src/features/tasks",
-          "frontend-web/apps/web/src/lib/api/index.ts",
+          "frontend-web/apps/web/src/api/index.ts",
+          "frontend-web/apps/web/src/api/buildTarget.ts",
+          "frontend-web/apps/web/src/lib/api/parseEmpty.ts",
           "frontend-web/apps/web/src/lib/api/queryKey.ts",
           "frontend-web/apps/web/src/lib/api/client.ts",
           "frontend-web/apps/web/src/routes/_protected/dashboard/-view.tsx",

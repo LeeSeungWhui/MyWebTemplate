@@ -10,6 +10,9 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { buildTarget } from '../../src/api/buildTarget.ts';
+import type { PostOptions } from '../../src/api/index.ts';
+import * as Api from '../../src/api/index.ts';
 import {
   CHANGE_PASSWORD,
   COMPLETE_RESET,
@@ -31,8 +34,6 @@ import {
 } from '../../src/features/tasks/taskOperations.ts';
 import { type ApiRouteContext, sendRequest } from '../../src/lib/api/client.ts';
 import { extractApiError } from '../../src/lib/api/extractApiError.ts';
-import type { PostOptions } from '../../src/lib/api/index.ts';
-import * as Api from '../../src/lib/api/index.ts';
 import { queryKey } from '../../src/lib/api/queryKey.ts';
 
 import { NotificationHost } from '../../src/lib/ui/NotificationHost.tsx';
@@ -369,6 +370,10 @@ test('two routers keep notification stores and landing membership isolated', asy
   const hydrationB = await routerB.options.dehydrate?.();
   expect(hydrationA?.landingMembership).toBe(true);
   expect(hydrationB?.landingMembership).toBeUndefined();
+  routerA.options.context.apiClient = async () => new Response(null, { status: 503 });
+  await expect(Api.loadData(routerA.options.context, GET_SESSION)).rejects.toMatchObject({ httpStatus: 503 });
+  expect(routerA.options.context.queryClient.getQueryData(membershipKey)).toBe(true);
+  expect((await routerA.options.dehydrate?.())?.landingMembership).toBeUndefined();
 });
 
 test('identity notifications clear sender and receiver, revalidate once and unsubscribe', () => {
@@ -818,14 +823,16 @@ test.each([1, 2])(
 interface TaskWrites {
   create: Api.PostResult<typeof CREATE_TASK>;
   update: Api.PostResult<typeof UPDATE_TASK>;
+  remove: Api.PostResult<typeof DELETE_TASK>;
 }
 
 /** @description 타입 경계를 우회한 입력도 실제 업무 뮤테이션과 전송을 거쳐 관찰 */
 const TaskInputHarness = ({ expose }: { expose: (writes: TaskWrites) => void }) => {
   const create = Api.usePost(CREATE_TASK);
   const update = Api.usePost(UPDATE_TASK);
+  const remove = Api.usePost(DELETE_TASK);
   return (
-    <button type="button" onClick={() => expose({ create, update })}>
+    <button type="button" onClick={() => expose({ create, update, remove })}>
       저장
     </button>
   );
@@ -866,13 +873,27 @@ test('projects only submitted task fields and allows a retry key only on create'
   }
 });
 
-test('rejects missing or fractional update targets before transport', async () => {
+test('rejects a malformed list query before transport, including an explicit null', async () => {
   const context = createRouteContext();
   context.apiClient = vi.fn();
-  const { update } = getTaskWrites(context);
+  for (const query of [null, '', 0, false, 'page=1', { page: 1.5 }, { sort: 1 }])
+    await expect(Api.loadData(context, LIST_TASKS, { query } as never)).rejects.toThrow();
+  expect(context.apiClient).not.toHaveBeenCalled();
+  expect(context.queryClient.getQueryCache().getAll()).toHaveLength(0);
+});
+
+test('rejects missing, fractional or out-of-range write targets before transport', async () => {
+  const context = createRouteContext();
+  context.apiClient = vi.fn();
+  const { update, remove } = getTaskWrites(context);
   const body = { taskNm: '업무', taskSt: 'ready' };
   await expect(update.mutateAsync({ body } as never)).rejects.toThrow();
-  await expect(update.mutateAsync({ path: { taskId: 1.5 }, body })).rejects.toThrow('Invalid task ID');
+  await expect(remove.mutateAsync({} as never)).rejects.toThrow();
+  for (const taskId of [undefined, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, true, '1']) {
+    const path = { taskId } as never;
+    await expect(update.mutateAsync({ path, body })).rejects.toThrow('Invalid task ID');
+    await expect(remove.mutateAsync({ path })).rejects.toThrow('Invalid task ID');
+  }
   expect(context.apiClient).not.toHaveBeenCalled();
 });
 
@@ -895,18 +916,20 @@ test('rejects invalid task targets and unresolved templates before transport', a
   const context = createRouteContext();
   context.apiClient = vi.fn();
   const signal = new AbortController().signal;
-  for (const path of [{}, ...[0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, true, '1'].map((taskId) => ({ taskId }))]) {
+  for (const path of [{}, ...[0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, true, '1'].map((taskId) => ({ taskId }))])
     await expect(Api.loadData(context, GET_TASK, { path } as never)).rejects.toThrow();
-    for (const operation of [GET_TASK, UPDATE_TASK, DELETE_TASK])
-      await expect(sendRequest(context, operation, { path } as never, signal)).rejects.toThrow();
-  }
+  const request = { path: { taskId: 1 } };
   for (const operation of [GET_TASK, UPDATE_TASK, DELETE_TASK]) {
-    await expect(sendRequest(context, operation, {}, signal)).rejects.toThrow();
-    for (const replacement of ['{id}', '{taskId}/{taskId}', '2', '2/{taskId}', '']) {
+    expect(buildTarget(operation, request)).toBe(operation.path.replace('{taskId}', '1'));
+    expect(() => buildTarget(operation, {})).toThrow('Unresolved API path');
+    for (const replacement of ['{id}', '{taskId}/{taskId}', '2', '']) {
       const path = operation.path.replace('{taskId}', replacement);
-      await expect(sendRequest(context, { ...operation, path }, { path: { taskId: 1 } }, signal)).rejects.toThrow();
+      expect(() => buildTarget({ path }, request)).toThrow('Unresolved API path');
     }
+    await expect(sendRequest(context, operation, {}, signal)).rejects.toThrow('Unresolved API path');
   }
+  expect(buildTarget(LIST_TASKS, {})).toBe('/api/v1/task');
+  expect(() => buildTarget(LIST_TASKS, request)).toThrow('Unresolved API path');
   expect(context.apiClient).not.toHaveBeenCalled();
   expect(context.queryClient.getQueryCache().getAll()).toHaveLength(0);
 });

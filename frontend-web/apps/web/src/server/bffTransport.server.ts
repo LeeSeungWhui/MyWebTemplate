@@ -8,9 +8,10 @@
 import '@tanstack/react-start/server-only';
 
 import { getRequestIP } from '@tanstack/react-start/server';
+import { CHANGE_PASSWORD } from '../features/auth/authOperations.ts';
 import { createHopHeaders, resolveClientIp } from './hopSignature.server.ts';
 import { logBffFailure } from './logger.server.ts';
-import { PASSWORD_CHANGE_PATH, PUBLIC_ORIGIN, resolveBffTarget } from './originPolicy.server.ts';
+import { PUBLIC_ORIGIN, resolveBffTarget } from './originPolicy.server.ts';
 import {
   authorizeSession,
   expireSid,
@@ -22,8 +23,6 @@ import {
 
 const SAFE_ERROR_CODE = /^[A-Z][A-Z0-9_]{2,63}$/;
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const TASK_WRITE_PATH = '/api/v1/task';
-const SIGNUP_WRITE_PATH = '/api/v1/auth/signup';
 
 /** 승인된 업스트림 오류 봉투 */
 interface SafeError {
@@ -232,12 +231,11 @@ const forwardBff = async (request: Request, inboundRequest: Request): Promise<Re
     return bffError(sessionResult.status, responseHeaders, sessionResult.error);
   }
 
-  const backendUrl = bffTarget.backendUrl;
-  const pathWithQuery = bffTarget.pathWithQuery;
-  if (!backendUrl || pathWithQuery === undefined) return bffError(404);
-  const requestBody = bffTarget.bodyless ? null : request.body;
+  const { operation, backendUrl, pathWithQuery } = bffTarget;
+  if (!operation || !backendUrl || pathWithQuery === undefined) return bffError(404);
+  const requestBody = operation.bodyless ? null : request.body;
   const contentType = request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
-  if (bffTarget.bodyless) {
+  if (operation.bodyless) {
     const contentLength = request.headers.get('content-length');
     if (request.headers.has('transfer-encoding') || (contentLength !== null && contentLength !== '0')) {
       return bffError(415, responseHeaders);
@@ -258,7 +256,7 @@ const forwardBff = async (request: Request, inboundRequest: Request): Promise<Re
     return bffError(415, responseHeaders);
   }
   const sessionResult =
-    bffTarget.isProtected === true ? await authorizeSession(sid, hopContextObj, responseHeaders) : undefined;
+    operation.access === 'public' ? undefined : await authorizeSession(sid, hopContextObj, responseHeaders);
   if (sessionResult && sessionResult.status !== 200) {
     copyRetryAfter(sessionResult.retryAfter, responseHeaders);
     return bffError(sessionResult.status, responseHeaders);
@@ -271,14 +269,12 @@ const forwardBff = async (request: Request, inboundRequest: Request): Promise<Re
     logBffFailure('hop-unavailable');
     return bffError(503, responseHeaders);
   }
-  const isPasswordChange = pathWithQuery === PASSWORD_CHANGE_PATH && method === 'POST';
+  const isPasswordChange = operation === CHANGE_PASSWORD;
   if (isPasswordChange) signedHeaders.set('origin', PUBLIC_ORIGIN);
   signedHeaders.set('accept', 'application/json');
   if (requestBody) signedHeaders.set('content-type', 'application/json');
   if (sessionResult?.bearer) signedHeaders.set('authorization', `Bearer ${sessionResult.bearer}`);
-  const ownsIdempotencyKey =
-    method === 'POST' && (pathWithQuery === TASK_WRITE_PATH || pathWithQuery === SIGNUP_WRITE_PATH);
-  if (ownsIdempotencyKey) {
+  if (operation.idempotent) {
     const idempotencyKey = request.headers.get('idempotency-key');
     if (idempotencyKey) signedHeaders.set('idempotency-key', idempotencyKey);
   }
