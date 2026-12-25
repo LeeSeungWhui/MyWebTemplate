@@ -1,5 +1,5 @@
 import { badResponse, Failure, interrupted, isObject, Transport } from './transport.ts';
-import { defaults, listPath, statuses, type Filters } from '../model.ts';
+import { defaults, isAmount, listPath, statuses, type Filters } from '../model.ts';
 
 export type Credentials = { username: string; password: string; rememberMe?: boolean };
 
@@ -38,8 +38,7 @@ function task(value: unknown) {
     typeof taskNm !== 'string' ||
     typeof taskDesc !== 'string' ||
     !knownStatus(taskSt) ||
-    typeof taskAmt !== 'number' ||
-    !Number.isFinite(taskAmt) ||
+    !isAmount(taskAmt) ||
     !Array.isArray(tagJson) ||
     typeof insertDt !== 'string' ||
     typeof updateDt !== 'string'
@@ -247,8 +246,7 @@ export class Session {
     if (
       typeof totalCount !== 'number' ||
       !Number.isSafeInteger(totalCount) ||
-      typeof totalTaskAmt !== 'number' ||
-      !Number.isFinite(totalTaskAmt) ||
+      !isAmount(totalTaskAmt) ||
       !Array.isArray(taskStSummaryList)
     )
       throw new Failure(badResponse);
@@ -259,8 +257,7 @@ export class Session {
         !knownStatus(taskSt) ||
         typeof taskCnt !== 'number' ||
         !Number.isSafeInteger(taskCnt) ||
-        typeof taskAmtSum !== 'number' ||
-        !Number.isFinite(taskAmtSum)
+        !isAmount(taskAmtSum)
       )
         throw new Failure(badResponse);
       return { taskSt, taskCnt, taskAmtSum };
@@ -307,10 +304,10 @@ export class Session {
   }
   async save(
     fields: {
-      taskNm: string;
+      taskNm?: string;
       taskDesc?: string | null;
-      taskSt: string;
-      taskAmt?: number | null;
+      taskSt?: string;
+      taskAmt?: string | null;
       tagJson?: string[] | null;
     },
     target: { taskId: number } | { key: string },

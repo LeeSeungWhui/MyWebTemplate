@@ -5,7 +5,7 @@
 설명: 인증 도메인 서비스. 비즈니스 로직만 포함(HTTP/세션은 라우터 책임)
 """
 
-from typing import Any, Callable
+from typing import Any, Callable, TypeGuard
 import asyncio
 
 import hashlib
@@ -38,6 +38,7 @@ from lib.Transaction import transaction
 from service.BffSessionService import BFF_FAMILY_CLAIM, rejectBffRefresh, revokeUserSessions
 
 PASSWORD_MIN_LENGTH = 8
+PASSWORD_MAX_LENGTH = 256
 PASSWORD_RESET_TOKEN_TTL = timedelta(minutes=30)
 PASSWORD_RESET_TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 
@@ -93,6 +94,11 @@ def normalizeLoginUsername(rawValue: Any) -> str | None:
     if "@" in loginUsername:
         return loginUsername.lower()
     return loginUsername
+
+
+def isValidPassword(value: object) -> TypeGuard[str]:
+    """설명: 새로 저장할 비밀번호의 유니코드 문자 수와 UTF-8 변환 가능 여부를 판정. 공백은 다듬지 않는다. 갱신일: 2026-12-25"""
+    return isinstance(value, str) and PASSWORD_MIN_LENGTH <= len(value) <= PASSWORD_MAX_LENGTH and isUtf8Password(value)
 
 
 async def me(user):
@@ -282,12 +288,10 @@ async def changePassword(userId: str | None, payload: dict) -> dict:
     newPassword = payload.get("newPassword")
     if (
         not isinstance(currentPassword, str)
-        or not currentPassword
-        or not isinstance(newPassword, str)
-        or len(newPassword) < PASSWORD_MIN_LENGTH
-        or newPassword == currentPassword
+        or not 1 <= len(currentPassword) <= PASSWORD_MAX_LENGTH
         or not isUtf8Password(currentPassword)
-        or not isUtf8Password(newPassword)
+        or not isValidPassword(newPassword)
+        or newPassword == currentPassword
     ):
         raise ServiceError("AUTH_422_INVALID_INPUT")
 
@@ -351,9 +355,7 @@ async def completePasswordReset(payload: dict) -> dict:
     if (
         not isinstance(rawToken, str)
         or not PASSWORD_RESET_TOKEN_PATTERN.fullmatch(rawToken)
-        or not isinstance(newPassword, str)
-        or len(newPassword) < PASSWORD_MIN_LENGTH
-        or not isUtf8Password(newPassword)
+        or not isValidPassword(newPassword)
     ):
         raise ServiceError("AUTH_422_INVALID_INPUT")
 
@@ -385,14 +387,13 @@ async def signup(payload: dict, idempotencyKey: str | None = None) -> dict:
     """
     rawName = payload.get("userNm")
     rawEmail = payload.get("emailTxt")
-    rawPassword = payload.get("password")
-    if not isinstance(rawName, str) or not isinstance(rawEmail, str) or not isinstance(rawPassword, str):
+    password = payload.get("password")
+    if not isinstance(rawName, str) or not isinstance(rawEmail, str) or not isValidPassword(password):
         raise ServiceError("AUTH_422_INVALID_INPUT")
 
     userNm = rawName.strip()
     emailTxt = rawEmail.strip().lower()
-    password = rawPassword
-    if len(userNm) < 2 or len(password) < PASSWORD_MIN_LENGTH or not isUtf8Password(password) or not isValidEmail(emailTxt):
+    if len(userNm) < 2 or not isValidEmail(emailTxt):
         raise ServiceError("AUTH_422_INVALID_INPUT")
 
     try:
@@ -458,18 +459,17 @@ async def ensureSeedUser(payload: dict) -> dict:
     """
     rawName = payload.get("userNm")
     rawEmail = payload.get("emailTxt")
-    rawPassword = payload.get("password")
+    password = payload.get("password")
     rawRole = payload.get("roleCd")
 
-    if not isinstance(rawName, str) or not isinstance(rawEmail, str) or not isinstance(rawPassword, str):
+    if not isinstance(rawName, str) or not isinstance(rawEmail, str) or not isValidPassword(password):
         raise ServiceError("AUTH_422_INVALID_INPUT")
 
     userNm = rawName.strip()
     emailTxt = rawEmail.strip().lower()
-    password = rawPassword
     roleCd = rawRole.strip() if isinstance(rawRole, str) and rawRole.strip() else "user"
 
-    if len(userNm) < 2 or len(password) < PASSWORD_MIN_LENGTH or not isUtf8Password(password) or not isValidEmail(emailTxt):
+    if len(userNm) < 2 or not isValidEmail(emailTxt):
         raise ServiceError("AUTH_422_INVALID_INPUT")
 
     db = DB.requireManager()

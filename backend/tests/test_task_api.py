@@ -73,14 +73,14 @@ def testTaskListRestPath():
         assert "count" not in body
         assert body["result"]["listMetaObj"]["totalCount"] == 1
         assert result[0]["taskNm"] == "테스트 업무"
-        assert isinstance(result[0]["taskAmt"], (int, float))
+        assert result[0]["taskAmt"] == "1000"
 
         statsResponse = client.get("/api/v1/task/stats", headers=headers)
         assert statsResponse.status_code == 200
         taskStSummaryList = statsResponse.json()["result"]["taskStSummaryList"]
         assert taskStSummaryList
         assert set(taskStSummaryList[0]) == {"taskSt", "taskCnt", "taskAmtSum"}
-        assert isinstance(taskStSummaryList[0]["taskAmtSum"], (int, float))
+        assert sorted(row["taskAmtSum"] for row in taskStSummaryList) == ["1000", "2000"]
 
 
 def testTaskNameSortBreaksTiesByDescendingTaskId():
@@ -115,7 +115,7 @@ def testTaskCrudFlow():
                 "taskNm": "신규 업무",
                 "taskDesc": "CRUD 생성 테스트",
                 "taskSt": "running",
-                "taskAmt": 32100,
+                "taskAmt": "32100",
                 "tagJson": ["web", "portfolio"],
             },
             headers=headers,
@@ -134,13 +134,13 @@ def testTaskCrudFlow():
         executePg(pgTestSettings, "UPDATE T_TASK SET UPDATE_DT = UPDATE_DT - INTERVAL '1 second' WHERE TASK_ID = $1", taskId)
         updateResponse = client.post(
             f"/api/v1/task/{taskId}/update",
-            json={"taskSt": "done", "taskAmt": 55500, "tagJson": ["release", "done"]},
+            json={"taskSt": "done", "taskAmt": "55500", "tagJson": ["release", "done"]},
             headers=headers,
         )
         assert updateResponse.status_code == 200
         updateResult = updateResponse.json()["result"]
         assert updateResult["taskSt"] == "done"
-        assert updateResult["taskAmt"] == 55500
+        assert updateResult["taskAmt"] == "55500"
         assert updateResult["tagJson"] == ["release", "done"]
         created = createBody["result"]
         assert updateResult["insertDt"] == created["insertDt"] == created["updateDt"] <= updateResult["updateDt"]
@@ -168,7 +168,7 @@ def testTaskAmountAndTagsRoundTripExactly():
     tags = ["[" * 100_000, "쉼표, 포함", '따옴표 "']
     with TestClient(app) as client:
         headers = loginAsDemo(client)
-        for amount in (0.1, 0.2):
+        for amount in ("0.1", "0.2"):
             response = client.post(
                 "/api/v1/task",
                 json={"taskNm": "정확한 금액", "taskSt": "ready", "taskAmt": amount, "tagJson": tags},
@@ -179,8 +179,33 @@ def testTaskAmountAndTagsRoundTripExactly():
             assert response.json()["result"]["tagJson"] == tags
         stats = client.get("/api/v1/task/stats", headers=headers).json()["result"]
     assert stats == {
-        "totalCount": 2, "totalTaskAmt": 0.3, "taskStSummaryList": [{"taskSt": "ready", "taskCnt": 2, "taskAmtSum": 0.3}],
+        "totalCount": 2, "totalTaskAmt": "0.3", "taskStSummaryList": [{"taskSt": "ready", "taskCnt": 2, "taskAmtSum": "0.3"}],
     }
+
+
+def testLongStoredAmountStaysReadableAndUntouchedByOtherEdits():
+    from server import app
+
+    # The former numeric API could store int(1e40), which is longer than the 30 digits an input may have now.
+    legacy = "10000000000000000303786028427003666890752"
+    insert = "INSERT INTO T_TASK (USER_ID, TASK_NM, TASK_ST, TASK_AMT) VALUES ($1, $2, $3, CAST($4::text AS NUMERIC))"
+    executePg(pgTestSettings, insert, "demo@demo.demo", "긴 금액", "ready", legacy)
+    executePg(pgTestSettings, insert, "demo@demo.demo", "소수 금액", "done", "0.10")
+    with TestClient(app) as client:
+        headers = loginAsDemo(client)
+        listed = client.get("/api/v1/task", headers=headers).json()["result"]["taskList"]
+        assert {row["taskNm"]: row["taskAmt"] for row in listed} == {"긴 금액": legacy, "소수 금액": "0.1"}
+        assert client.get("/api/v1/task/stats", headers=headers).json()["result"]["totalTaskAmt"] == legacy + ".1"
+        [long] = [row for row in listed if row["taskAmt"] == legacy]
+        path = f"/api/v1/task/{long['taskId']}"
+        assert client.get(path, headers=headers).json()["result"] == long
+        renamed = client.post(path + "/update", json={"taskNm": "새 제목"}, headers=headers)
+        assert renamed.status_code == 200
+        assert renamed.json()["result"] == {**long, "taskNm": "새 제목", "updateDt": renamed.json()["result"]["updateDt"]}
+        for target in ("/api/v1/task", path + "/update"):
+            rejected = client.post(target, json={"taskNm": "긴 입력", "taskSt": "ready", "taskAmt": "1" * 50}, headers=headers)
+            assert rejected.status_code == 422 and rejected.json()["code"] == "TASK_422_INVALID_INPUT"
+        assert client.get(path, headers=headers).json()["result"]["taskNm"] == "새 제목"
 
 
 def testTaskCreateReplaysSameIdempotencyKey():
@@ -197,7 +222,7 @@ def testTaskCreateReplaysSameIdempotencyKey():
             "taskNm": "멱등 생성 업무",
             "taskDesc": "같은 키 재시도",
             "taskSt": "ready",
-            "taskAmt": 700,
+            "taskAmt": "700",
             "tagJson": ["idempotency"],
         }
 
@@ -224,7 +249,7 @@ def testTaskOmittedFieldsUseDatabaseDefaults():
         response = client.get("/api/v1/task", headers=loginAsDemo(client))
     assert response.status_code == 200
     [item] = response.json()["result"]["taskList"]
-    assert (item["taskDesc"], item["taskAmt"], item["tagJson"]) == ("", 0, [])
+    assert (item["taskDesc"], item["taskAmt"], item["tagJson"]) == ("", "0", [])
     assert item["insertDt"] == item["updateDt"]
 
 

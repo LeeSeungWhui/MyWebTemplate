@@ -50,7 +50,7 @@ test('native validation stops at the first invalid input and only focuses after 
   expect(amount.current.focus).toHaveBeenCalledTimes(1);
   await act(() => result.current.save(' 업무 ', ' 0 '));
   expect(submit).toHaveBeenCalledTimes(1);
-  expect(submit).toHaveBeenCalledWith('업무', 0);
+  expect(submit).toHaveBeenCalledWith('업무', '0');
   expect(alert).toHaveBeenCalledTimes(2);
 });
 
@@ -89,7 +89,7 @@ test('Expo Web uses the blocking browser confirmation before focus and never the
       value: (text: string) => events.push(text),
     });
     expect(result.current(checkAmount(''), '잘못된 금액', ref)).toBeUndefined();
-    expect(result.current(checkAmount(' 2.5 '), '잘못된 금액', ref)).toBe(2.5);
+    expect(result.current(checkAmount(' 2.5 '), '잘못된 금액', ref)).toBe('2.5');
     expect(events).toEqual(['잘못된 금액', 'focus']);
     expect(nativeAlert).not.toHaveBeenCalled();
   } finally {

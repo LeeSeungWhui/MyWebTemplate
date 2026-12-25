@@ -167,7 +167,7 @@ async def login(request: Request):
     rememberMe = readFlag(payload.get("rememberMe", False))
     credentials = {
         "username": readText(payload["username"], minLength=3, maxLength=254),
-        "password": readText(payload["password"], minLength=8, maxLength=4096),
+        "password": readText(payload["password"], minLength=8, maxLength=256),
     }
     username = AuthService.normalizeLoginUsername(credentials["username"])
     async with reserveRateLimit(request, username, "auth.login", keepCodeList=("AUTH_401_INVALID",)):

@@ -22,7 +22,7 @@ const REQUEST_ID = '2e4a7d7e-0f0b-4a5e-9b7c-8d9e0f1a2b3c';
 const statsPayload: TaskStats = {
   status: true,
   message: '',
-  result: { totalCount: 3, totalTaskAmt: 1200, taskStSummaryList: [] },
+  result: { totalCount: 3, totalTaskAmt: '1200', taskStSummaryList: [] },
 };
 const listPayload: TaskList = {
   status: true,

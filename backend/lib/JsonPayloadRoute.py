@@ -106,13 +106,6 @@ def readText(value: object, *, minLength: int = 0, maxLength: int | None = None)
     return value
 
 
-def readNumber(value: object) -> int | float:
-    """설명: 정수·실수만 허용. 비유한 실수는 디코딩에서 이미 거절된다. 갱신일: 2026-12-22"""
-    if type(value) is int or type(value) is float:
-        return value
-    raise InvalidJsonBody
-
-
 def readFlag(value: object) -> bool:
     """설명: true·false만 허용. 갱신일: 2026-12-22"""
     if not isinstance(value, bool):

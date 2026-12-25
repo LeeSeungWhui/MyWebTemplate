@@ -290,7 +290,7 @@ test('bodyless delete; keyed signup and create; no automatic replay on server fa
   await t.session.login(input);
   await t.session.remove(2);
   await assert.rejects(
-    t.session.save({ taskNm: '생성', taskSt: 'ready', taskAmt: 0 }, { key: 'create-key' }),
+    t.session.save({ taskNm: '생성', taskSt: 'ready', taskAmt: '0' }, { key: 'create-key' }),
     /일시적으로/,
   );
   await assert.rejects(t.session.detail(2, signal), { message: '존재하지 않는 업무입니다.', status: 404 });
@@ -328,7 +328,7 @@ test('summary and recent list honor size, sorting and empty states', async () =>
   const t = setup((path) => {
     if (path === 'auth/app/login') return tokens();
     if (path === 'auth/me') return me();
-    if (path === 'task/stats') return success({ totalCount: 0, totalTaskAmt: 0, taskStSummaryList: [] });
+    if (path === 'task/stats') return success({ totalCount: 0, totalTaskAmt: '0', taskStSummaryList: [] });
     assert.equal(path, 'task?page=1&size=5&sort=insert_dt_desc');
     return Response.json({
       status: true,
@@ -338,12 +338,12 @@ test('summary and recent list honor size, sorting and empty states', async () =>
   });
   await t.session.login(input);
   assert.deepEqual(await t.session.overview(signal), {
-    stats: { totalCount: 0, totalTaskAmt: 0, taskStSummaryList: [] },
+    stats: { totalCount: 0, totalTaskAmt: '0', taskStSummaryList: [] },
     recent: [],
   });
 });
 
-const fields = { taskNm: '업무', taskDesc: '', taskSt: 'done', taskAmt: 1.25, tagJson: ['가'] };
+const fields = { taskNm: '업무', taskDesc: '', taskSt: 'done', taskAmt: '1.25', tagJson: ['가'] };
 const item = { ...fields, taskId: 1, insertDt: '2026-12-24T15:30:00.123+00:00', updateDt: '2026-12-24T15:30:00.123+00:00' };
 const profile = {
   userId: 'member',
@@ -356,8 +356,8 @@ const profile = {
 };
 const stats = {
   totalCount: 1,
-  totalTaskAmt: 1.25,
-  taskStSummaryList: [{ taskSt: 'done', taskCnt: 1, taskAmtSum: 1.25 }],
+  totalTaskAmt: '1.25',
+  taskStSummaryList: [{ taskSt: 'done', taskCnt: 1, taskAmtSum: '1.25' }],
 };
 const list = (filters: Filters, rows: unknown[], totalCount = rows.length) => ({
   status: true,
@@ -433,7 +433,7 @@ test('all 15 public operations: exact method, target, payload, keys, authenticat
   });
   assert.deepEqual(await t.session.detail(1, signal), item);
   assert.deepEqual(await t.session.save(fields, { key: 'create-key' }), item);
-  assert.deepEqual(await t.session.save(fields, { taskId: 1 }), item);
+  assert.deepEqual(await t.session.save({ taskNm: '제목만' }, { taskId: 1 }), item);
   await t.session.remove(1);
   assert.equal(await t.session.close(), true);
   const auth = 'Bearer access-2';
@@ -458,7 +458,7 @@ test('all 15 public operations: exact method, target, payload, keys, authenticat
     ],
     ['GET task/1', undefined, null, auth],
     ['POST task', fields, 'create-key', auth],
-    ['POST task/1/update', fields, null, auth],
+    ['POST task/1/update', { taskNm: '제목만' }, null, auth],
     ['POST task/1/delete', undefined, null, auth],
     ['POST auth/app/logout', { refreshToken: 'refresh-2' }, null, null],
   ]);
@@ -624,7 +624,8 @@ test('list metadata, row fields, matching IDs, stats and nullable profile keys a
     { taskNm: undefined },
     { taskDesc: null },
     { taskSt: 'toString' },
-    { taskAmt: '1' },
+    { taskAmt: 1 },
+    { taskAmt: '1.50' },
     { tagJson: ['a', 1] },
     { tagJson: '[]' },
     { insertDt: null },
@@ -654,9 +655,11 @@ test('list metadata, row fields, matching IDs, stats and nullable profile keys a
   for (const patch of [
     { totalCount: '1' },
     { totalTaskAmt: null },
+    { totalTaskAmt: 1.25 },
     { taskStSummaryList: [null] },
-    { taskStSummaryList: [{ taskSt: 'unknown', taskCnt: 1, taskAmtSum: 1 }] },
-    { taskStSummaryList: [{ taskSt: 'ready', count: 1, taskAmtSum: 1 }] },
+    { taskStSummaryList: [{ taskSt: 'unknown', taskCnt: 1, taskAmtSum: '1' }] },
+    { taskStSummaryList: [{ taskSt: 'ready', count: 1, taskAmtSum: '1' }] },
+    { taskStSummaryList: [{ taskSt: 'ready', taskCnt: 1, taskAmtSum: 1 }] },
   ]) {
     answer = success({ ...stats, ...patch });
     await assert.rejects(t.session.overview(signal), invalid);

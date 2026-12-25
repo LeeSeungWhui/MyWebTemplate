@@ -156,7 +156,8 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
     Number.isSafeInteger(created.taskId) &&
       created.taskId > 0 &&
       created.taskNm === title &&
-      created.taskDesc === description,
+      created.taskDesc === description &&
+      created.taskAmt === '12.5',
     'added live task round-trip',
   );
   const detailApi = `${taskApi}/${created.taskId}`;
@@ -177,9 +178,11 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   const editedTitle = `${title} 수정됨`;
   await titleField.fill(editedTitle);
   await page.getByLabel('업무 상태').selectOption('done');
+  const updated = await submit(page, page.getByRole('button', { name: '업무 저장' }), updateApi, 'POST');
+  check(updated.status() === 200, 'A browser updates live task');
   check(
-    (await submit(page, page.getByRole('button', { name: '업무 저장' }), updateApi, 'POST')).status() === 200,
-    'A browser updates live task',
+    JSON.stringify(updated.request().postDataJSON()) === JSON.stringify({ taskNm: editedTitle, taskSt: 'done' }),
+    'the update sends only the edited fields',
   );
   const deleteButton = page.getByRole('button', { name: `${editedTitle} 삭제`, exact: true });
   await deleteButton.waitFor();
@@ -198,7 +201,10 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   check(unchanged.status === 200, 'A can still read same live ID');
   const { result: ownerRead } = await unchanged.json();
   check(
-    ownerRead.taskNm === editedTitle && ownerRead.taskSt === 'done' && ownerRead.taskDesc === description,
+    ownerRead.taskNm === editedTitle &&
+      ownerRead.taskSt === 'done' &&
+      ownerRead.taskDesc === description &&
+      ownerRead.taskAmt === '12.5',
     'A task unchanged after B requests',
   );
   await deleteButton.click();

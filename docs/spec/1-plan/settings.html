@@ -61,7 +61,7 @@
               </tr>
               <tr>
                 <td>비밀번호 변경 검증 순서</td>
-                <td><code>currentPassword</code>(#current-password) → <code>newPassword</code>(#new-password, 8자 이상, <strong>상한 없음</strong>) → <code>confirmation</code>(#confirm-password, 새 비밀번호 일치) 순서로 첫 오류를 안내한다. 새 비밀번호가 현재 비밀번호와 같으면 “현재 비밀번호와 다른 비밀번호를 입력해 주세요.”다. 비밀번호 공백은 <code>trim</code>하지 않는다. 문구: “현재 비밀번호를 입력해 주세요.”, “새 비밀번호를 8자 이상 입력해 주세요.”, “새 비밀번호가 일치하지 않습니다.”</td>
+                <td><code>currentPassword</code>(#current-password, 1~256자) → <code>newPassword</code>(#new-password, 8~256자) → <code>confirmation</code>(#confirm-password, 새 비밀번호 일치) 순서로 첫 오류를 안내한다. 새 비밀번호가 현재 비밀번호와 같으면 “현재 비밀번호와 다른 비밀번호를 입력해 주세요.”다. 비밀번호 공백은 <code>trim</code>하지 않는다. 문구: “현재 비밀번호를 입력해 주세요.”, “현재 비밀번호는 256자 이하로 입력해 주세요.”, “새 비밀번호를 8자 이상 입력해 주세요.”, “새 비밀번호는 256자 이하로 입력해 주세요.”, “새 비밀번호가 일치하지 않습니다.”</td>
                 <td>검증 실패 시 <code>ValidationHost</code>가 <code>AlertDialog</code> 하나로 첫 오류 안내 후 확인/Escape 시 해당 입력으로 포커스 복원. 상단 안내 “비밀번호를 변경하면 모든 기기에서 로그아웃됩니다.”를 유지한다.</td>
               </tr>
               <tr>

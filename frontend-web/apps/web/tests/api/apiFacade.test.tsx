@@ -138,7 +138,7 @@ const createDeferred = (): DeferredPromise => {
 const stats = {
   status: true,
   message: '통계',
-  result: { totalCount: 4, totalTaskAmt: 0, taskStSummaryList: [{ taskSt: 'ready', taskCnt: 4, taskAmtSum: 0 }] },
+  result: { totalCount: 4, totalTaskAmt: '0', taskStSummaryList: [{ taskSt: 'ready', taskCnt: 4, taskAmtSum: '0' }] },
 };
 const listPayload = {
   status: true,
@@ -153,7 +153,7 @@ const task = {
   taskNm: '업무',
   taskSt: 'ready',
   taskDesc: '',
-  taskAmt: 1,
+  taskAmt: '1',
   tagJson: [],
   insertDt: '2026-12-24T14:30:00.000+00:00',
   updateDt: '2026-12-24T14:30:00.000+00:00',
@@ -661,7 +661,7 @@ const WriteHarness = ({
       </button>
       <button
         type="button"
-        onClick={() => expose(() => update.mutateAsync({ path: { taskId }, body: { taskAmt: 0 } }))}
+        onClick={() => expose(() => update.mutateAsync({ path: { taskId }, body: { taskAmt: '0' } }))}
       >
         수정
       </button>
@@ -702,7 +702,7 @@ const writes = [
     { currentPassword: 'password1', newPassword: 'password2' },
   ],
   ['등록', '/api/v1/task', 201, task, { taskNm: '업무', taskSt: 'ready' }],
-  ['수정', '/api/v1/task/42/update', 200, task, { taskAmt: 0 }],
+  ['수정', '/api/v1/task/42/update', 200, task, { taskAmt: '0' }],
   ['삭제', '/api/v1/task/42/delete', 200, { taskId: 42 }, undefined],
   ['알림', '/api/v1/profile/me/update', 200, profile, { emailNotifyYn: false }],
 ] as const;
@@ -761,7 +761,7 @@ test.each([1, 2])(
     const transport = vi
       .fn<(request: Request) => Promise<Response>>()
       .mockResolvedValueOnce(Response.json({ status: true, message: '', result }))
-      .mockResolvedValueOnce(Response.json({ status: true, message: '', result: { ...result, taskAmt: 0 } }))
+      .mockResolvedValueOnce(Response.json({ status: true, message: '', result: { ...result, taskAmt: '0' } }))
       .mockResolvedValueOnce(Response.json({ status: true, message: '', result: { taskId } }))
       .mockResolvedValueOnce(Response.json({ status: true, message: '', result: { ...result, taskId: 3 - taskId } }))
       .mockResolvedValueOnce(Response.json({ status: true, message: '', result: { id: taskId } }));
@@ -778,7 +778,7 @@ test.each([1, 2])(
       );
     const [[update], [remove]] = expose.mock.calls;
     await act(async () => {
-      expect(await update()).toMatchObject({ result: { ...result, taskAmt: 0 } });
+      expect(await update()).toMatchObject({ result: { ...result, taskAmt: '0' } });
       await remove();
     });
     const url = `http://bff.invalid/api/bff/api/v1/task/${taskId}`;
@@ -789,7 +789,7 @@ test.each([1, 2])(
     ]);
     const [[detail], [changed], [deleted]] = transport.mock.calls;
     expect(detail.body).toBeNull();
-    expect(await changed.json()).toEqual({ taskAmt: 0 });
+    expect(await changed.json()).toEqual({ taskAmt: '0' });
     expect(deleted.body).toBeNull();
     expect(deleted.headers.has('content-type')).toBe(false);
     for (const request of [detail, changed, deleted]) expect(request.headers.has('idempotency-key')).toBe(false);
@@ -914,7 +914,10 @@ test.each(['asc', 'desc'])(
       { ...valid.result, listMetaObj: { ...meta, totalCount: undefined } },
       { ...valid.result, taskList: [{ ...task, taskId: 0 }] },
       { ...valid.result, taskList: [{ ...task, taskSt: 'unknown' }] },
-      { ...valid.result, taskList: [{ ...task, taskAmt: '0' }] },
+      ...[0, 1.5, null, '', '-0', '01', '1.50', '1e3', '1,000'].map((taskAmt) => ({
+        ...valid.result,
+        taskList: [{ ...task, taskAmt }],
+      })),
       { ...valid.result, taskList: [{ ...task, tagJson: ['태그', 1] }] },
       { ...valid.result, taskList: [{ ...task, tagJson: '["태그"]' }] },
       { ...valid.result, taskList: [{ ...task, insertDt: null }] },
@@ -928,10 +931,16 @@ test.each(['asc', 'desc'])(
     }
     const oldStats = {
       ...stats,
-      result: { ...stats.result, taskStSummaryList: [{ taskSt: 'ready', count: 4, taskAmtSum: 0 }] },
+      result: { ...stats.result, taskStSummaryList: [{ taskSt: 'ready', count: 4, taskAmtSum: '0' }] },
     };
-    context.apiClient = async () => Response.json(oldStats);
-    await expect(Api.loadData(context, GET_STATS)).rejects.toThrow();
+    for (const result of [
+      oldStats.result,
+      { ...stats.result, totalTaskAmt: 0 },
+      { ...stats.result, taskStSummaryList: [{ taskSt: 'ready', taskCnt: 4, taskAmtSum: 0 }] },
+    ]) {
+      context.apiClient = async () => Response.json({ ...stats, result });
+      await expect(Api.loadData(context, GET_STATS)).rejects.toThrow();
+    }
     const malformed = [
       { query: { pageSize: 5 }, payload: listPayload },
       ...invalid.map((result, index) => ({ query: { ...query, page: index + 2 }, payload: { ...valid, result } })),

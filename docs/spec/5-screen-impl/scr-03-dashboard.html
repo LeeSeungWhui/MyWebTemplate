@@ -46,7 +46,7 @@
           </table>
         </div>
         <div class="callout warn">
-          <strong>V2-033 목표 (U2·U3 · 미구현):</strong> 합계와 금액은 10진수 문자열을 자리 손실 없이 표시한다. 로더는 오류를 던지고 <code>ProtectedError</code>가 서버 문구·코드·요청 ID를 표시하며 “다시 시도”는 라우터를 재조회한다. <code>['dashboard-load-issue']</code>는 없앤다. <a href="../1-plan/v2-033.html#alarm">오류 표시 계약</a>
+          <strong>V2-033 목표 (U3 · 미구현):</strong> 로더는 오류를 던지고 <code>ProtectedError</code>가 서버 문구·코드·요청 ID를 표시하며 “다시 시도”는 라우터를 재조회한다. <code>['dashboard-load-issue']</code>는 없앤다. <a href="../1-plan/v2-033.html#alarm">오류 표시 계약</a>
         </div>
       </section>
 
@@ -54,7 +54,7 @@
         <h2><span class="sec-num">3</span> 공유 UI · 런타임 자산 <span class="tag shared">shared</span></h2>
         <ul>
           <li>UI: <a href="./shared-ui.html#ui-empty">Empty</a>, <a href="./shared-ui.html#ui-skeleton">Skeleton</a>, <a href="./shared-ui.html#ui-alert">Alert</a>, <a href="./shared-ui.html#ui-badge">Badge</a>, <a href="./shared-ui.html#ui-button">Button</a>, <a href="./shared-ui.html#ui-helper-surface-class-name">surfaceClassName</a> (전역 알람 없음).</li>
-          <li>런타임: <a href="./web-runtime.html#feature-dashboard">ProtectedError</a>, <a href="./web-runtime.html#feature-dashboard">ProtectedPending</a>, <a href="./web-runtime.html#web-query-keys"><code>['dashboard-load-issue']</code>·<code>queryKey</code></a>, <a href="./web-runtime.html#web-api-errors"><code>extractApiError</code></a>, <a href="./web-runtime.html#feature-tasks">taskStatusLabelMap/toneMap/amountFormat</a>, <a href="./web-runtime.html#web-use-get"><code>useGet</code></a>.</li>
+          <li>런타임: <a href="./web-runtime.html#feature-dashboard">ProtectedError</a>, <a href="./web-runtime.html#feature-dashboard">ProtectedPending</a>, <a href="./web-runtime.html#web-query-keys"><code>['dashboard-load-issue']</code>·<code>queryKey</code></a>, <a href="./web-runtime.html#web-api-errors"><code>extractApiError</code></a>, <a href="./web-runtime.html#feature-tasks">taskStatusLabelMap/toneMap</a>, <a href="./web-runtime.html#web-other-libs"><code>formatDecimal</code></a>, <a href="./web-runtime.html#web-use-get"><code>useGet</code></a>.</li>
         </ul>
       </section>
 
@@ -63,7 +63,7 @@
         <ul>
           <li><strong>로딩:</strong> <code>ProtectedPending</code>이 “작업 공간을 불러오는 중입니다.”와 4개 요약·3개 행 스켈레톤을 표시. 라우트 pending이므로 화면 전체가 대기 상태가 된다.</li>
           <li><strong>오류:</strong> 로더 실패는 <code>['dashboard-load-issue']</code>에 안전한 오류를 저장하고 <code>ProtectedError</code>를 렌더한다(제목 “작업 공간을 열 수 없습니다.”, 안전 문구/오류 코드/요청 ID, <code>다시 시도</code>(전체 reload), <code>홈으로 이동</code> 버튼). 뷰의 요약/최근 업무 쿼리 실패는 인라인 <code>Alert tone="error"</code> “업무 현황을 불러오지 못했습니다.”와 <code>다시 시도</code>(refetch) 버튼을 표시한다.</li>
-          <li><strong>요약 표시:</strong> 카드형 Stat 4개가 아니라 <code>&lt;dl aria-label="업무 요약"&gt;</code> 하나에 <code>전체 업무</code>, <code>진행 중</code>, <code>완료</code>, <code>합계 금액</code>을 표시한다. 상태는 label/tone map을 사용.</li>
+          <li><strong>요약 표시:</strong> 카드형 Stat 4개가 아니라 <code>&lt;dl aria-label="업무 요약"&gt;</code> 하나에 <code>전체 업무</code>, <code>진행 중</code>, <code>완료</code>, <code>합계 금액</code>을 표시한다. 상태는 label/tone map을, 합계와 금액은 10진수 문자열을 자리 손실 없이 쉼표만 넣는 <code>formatDecimal</code>을 사용.</li>
           <li><strong>최근 업무:</strong> 최대 5건, 빈 상태 “등록된 업무가 없습니다.” + “업무 목록에서 첫 업무를 등록해 보세요.”, 링크 “업무 전체 보기”/“업무 목록으로 이동”은 <code>/dashboard/tasks</code>. 금액에는 sr-only “금액: ” 라벨. 새로고침 버튼 라벨 “새로고침 중…/새로고침”.</li>
           <li><strong>포커스:</strong> 로드 완료/오류 후 오류 패널의 버튼과 링크는 키보드 순서를 유지하고, 폼/모달이 없어 자동 포커스 이동은 없다. 다시 시도 시 브라우저 전체 reload이므로 초점은 문서 시작점으로 돌아간다.</li>
           <li><strong>캐시·하이드레이션:</strong> 요청별 QueryClient가 승인된 성공 데이터만 hydrate한다. 업무 목록·요약은 상세와 달리 SSR hydrate 대상이다. <a href="./scr-04-tasks.html">SCR-07</a>의 쓰기 성공 후 <code>refreshTaskQueries</code>가 모든 <code>LIST_TASKS</code>와 exact <code>GET_STATS</code>를 무효화해 이 화면의 최근 목록·요약이 갱신된다. 쓰기 후 <code>GET_TASK</code>는 선택 무효화.</li>

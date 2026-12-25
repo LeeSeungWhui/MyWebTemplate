@@ -73,7 +73,7 @@
               </tr>
               <tr>
                 <td>비밀번호 해시 &amp; 길이 규칙</td>
-                <td>비밀번호 해시는 <code>pwdlib</code> Argon2id(기본 m=65536, t=3, p=4, 이벤트 루프 밖 실행, 없는 계정도 더미 검증). 길이 계층: Backend <code>AuthService.py</code>는 회원가입·재설정 완료에서 <strong>최소 8자만</strong> 강제하고 상한은 두지 않는다. 256자 상한은 Web·App 클라이언트 검증기(회원가입·비밀번호 재설정)의 제한이다. 로그인 4096자 상한은 BFF 로그인 입력 검증의 제한이며 Backend App 로그인 API에는 상한이 없다. 비밀번호 변경은 현재 ≥1자·새 비밀번호 ≥8자(<strong>상한 없음</strong>)이고 현재와 달라야 한다(422). 비밀번호 공백은 <code>trim</code>하지 않는다.</td>
+                <td>비밀번호 해시는 <code>pwdlib</code> Argon2id(기본 m=65536, t=3, p=4, 이벤트 루프 밖 실행, 없는 계정도 더미 검증). 길이: Web·App·API·BFF 세션 로그인 모두 <strong>유니코드 문자 8~256자</strong>다. Backend는 <code>AuthService.isValidPassword</code> 하나로 가입·재설정·변경·시드를 판정하고, App 로그인과 BFF 세션 로그인은 입력 경계에서 같은 범위를 검사한다. 비밀번호 변경의 현재 비밀번호는 1~256자이고 새 비밀번호는 현재와 달라야 한다(422). 256자를 넘는 기존 비밀번호는 재설정 링크로만 복구한다. 비밀번호 공백은 <code>trim</code>하지 않는다.</td>
                 <td>형식 오류는 첫 실패 항목 안내·포커스 복원. 로그인 실패는 계정 열거를 막기 위해 모호한 문구를 사용. 현재 비밀번호 불일치는 <code>400 AUTH_400_CURRENT_PASSWORD_INVALID</code>.</td>
               </tr>
               <tr>

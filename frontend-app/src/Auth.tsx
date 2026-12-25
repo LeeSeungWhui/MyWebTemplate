@@ -6,7 +6,6 @@ import type { Credentials } from './api/session.ts';
 import {
   Attempt,
   checkEmail,
-  checkLoginPassword,
   checkName,
   checkPassword,
   checkResetLink,
@@ -55,6 +54,8 @@ export function Auth({
     action.clear(accountChanged);
     update(text);
   };
+  const readPassword = () =>
+    validate(checkPassword(secret), '비밀번호를 8~256자로 입력해 주세요.', passwordRef);
   function submit() {
     void action.submit(async () => {
       if (route === 'reset') {
@@ -64,11 +65,7 @@ export function Auth({
           linkRef,
         );
         if (token === undefined) return;
-        const newPassword = validate(
-          checkPassword(secret),
-          '비밀번호를 8~256자로 입력해 주세요.',
-          passwordRef,
-        );
+        const newPassword = readPassword();
         if (newPassword === undefined) return;
         await registration.reset({ token, newPassword });
       } else {
@@ -78,20 +75,12 @@ export function Auth({
         const email = validate(checkEmail(address), '올바른 이메일 주소를 입력해 주세요.', addressRef);
         if (email === undefined) return;
         if (route === 'login') {
-          const password = validate(
-            checkLoginPassword(secret),
-            '비밀번호를 8~4096자로 입력해 주세요.',
-            passwordRef,
-          );
+          const password = readPassword();
           if (password === undefined) return;
           return login({ username: email, password, rememberMe: remember });
         }
         if (route === 'signup') {
-          const password = validate(
-            checkPassword(secret),
-            '비밀번호를 8~256자로 입력해 주세요.',
-            passwordRef,
-          );
+          const password = readPassword();
           if (password === undefined) return;
           await registration.signup(
             { userNm: signupName, emailTxt: email, password },

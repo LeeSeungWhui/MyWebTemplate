@@ -2,11 +2,11 @@ import { z as zod } from 'zod';
 
 export const checkEmail = zod.string().trim().max(254).pipe(zod.email()).safeParse;
 export const checkName = zod.string().trim().min(2).max(80).safeParse;
-export const checkPassword = zod.string().min(8).max(256).safeParse;
-// Login, search and task titles retain the original UTF-16 code-unit limits.
-export const checkLoginPassword = zod
-  .string()
-  .refine((value) => value.length >= 8 && value.length <= 4096).safeParse;
+// Count characters like the API does: one emoji is one character, not two UTF-16 units.
+export const checkPassword = zod.string().refine((value) => {
+  const { length } = Array.from(value);
+  return length >= 8 && length <= 256;
+}).safeParse;
 
 const resetLink = zod
   .object({
@@ -63,8 +63,22 @@ export const sorts = {
   task_nm_asc: '제목 오름차순',
   task_nm_desc: '제목 내림차순',
 };
-export const amountFormat = new Intl.NumberFormat('ko-KR', { maximumSignificantDigits: 21 });
+// Amounts stay decimal strings end to end. A stored one may be longer than an input may be.
+export function isAmount(value: unknown): value is string {
+  return typeof value === 'string' && /^(?!-0$)-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?$/.test(value);
+}
+export function formatAmount(amount: string) {
+  const [integral = ''] = amount.split('.');
+  const sign = amount.startsWith('-') ? 1 : 0;
+  const head = sign + ((integral.length - sign) % 3 || 3);
+  return (
+    integral.slice(0, head) +
+    integral.slice(head).replace(/\d{3}/g, ',$&') +
+    amount.slice(integral.length)
+  );
+}
 
+// Search and task titles retain the original UTF-16 code-unit limits.
 const searchTerm = zod
   .string()
   .transform((value) => {
@@ -118,7 +132,15 @@ export const checkTitle = zod
   .string()
   .trim()
   .refine((value) => value.length >= 1 && value.length <= 200).safeParse;
-export const checkAmount = zod.string().trim().min(1).pipe(zod.coerce.number()).safeParse;
+export const checkAmount = zod
+  .string()
+  .trim()
+  .regex(/^-?\d{1,30}(?:\.\d{1,20})?$/)
+  .transform((value) => {
+    const integral = value.replace(/^(-?)0+(?=\d)/, '$1');
+    const amount = integral.includes('.') ? integral.replace(/\.?0+$/, '') : integral;
+    return amount === '-0' ? '0' : amount;
+  }).safeParse;
 export type Draft = {
   taskNm: string;
   taskDesc: string;
@@ -126,10 +148,28 @@ export type Draft = {
   tagJson: string[];
   taskAmt: string;
 };
-export function taskDraft(item?: Omit<Draft, 'taskAmt'> & { taskAmt: number }): Draft {
+export function taskDraft(item?: Draft): Draft {
   if (!item) return { taskNm: '', taskDesc: '', taskSt: 'ready', taskAmt: '0', tagJson: [] };
   const { taskNm, taskDesc, taskSt, tagJson, taskAmt } = item;
-  return { taskNm, taskDesc, taskSt, tagJson, taskAmt: String(taskAmt) };
+  return { taskNm, taskDesc, taskSt, tagJson, taskAmt };
+}
+// Send only what this edit changed, so another device's newer values survive.
+// Tags are display-only here and are never part of an update. The API trims a description.
+// A failed save may still have been stored, so whatever it sent is sent again even when put back.
+export function taskChanges(
+  saved: Draft,
+  draft: Draft,
+  sent: Partial<Draft> = {},
+): Partial<Omit<Draft, 'tagJson'>> {
+  return {
+    ...('taskNm' in sent || draft.taskNm !== saved.taskNm ? { taskNm: draft.taskNm } : {}),
+    ...('taskDesc' in sent ||
+    (draft.taskDesc !== saved.taskDesc && draft.taskDesc.trim() !== saved.taskDesc)
+      ? { taskDesc: draft.taskDesc }
+      : {}),
+    ...('taskSt' in sent || draft.taskSt !== saved.taskSt ? { taskSt: draft.taskSt } : {}),
+    ...('taskAmt' in sent || draft.taskAmt !== saved.taskAmt ? { taskAmt: draft.taskAmt } : {}),
+  };
 }
 // The API returns UTC; a task registered after midnight belongs to the device's day.
 export function taskDate(insertDt: string) {

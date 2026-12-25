@@ -8,14 +8,15 @@
 import type { HttpReply } from '../../lib/api/client.ts';
 import { readObject } from '../../lib/api/readObject.ts';
 import { readSuccess, type Success } from '../../lib/api/readSuccess.ts';
+import { isDecimal } from '../../lib/isDecimal.ts';
 import type { Task } from './readTask.ts';
 
 /** 대시보드의 업무 통계 */
 interface TaskStats
   extends Success<{
     totalCount: number;
-    totalTaskAmt: number;
-    taskStSummaryList: { taskSt: Task['taskSt']; taskCnt: number; taskAmtSum: number }[];
+    totalTaskAmt: string;
+    taskStSummaryList: { taskSt: Task['taskSt']; taskCnt: number; taskAmtSum: string }[];
   }> {}
 
 /**
@@ -31,8 +32,7 @@ const acceptStats = (reply: HttpReply): TaskStats => {
     typeof totalCount !== 'number' ||
     !Number.isSafeInteger(totalCount) ||
     totalCount < 0 ||
-    typeof totalTaskAmt !== 'number' ||
-    !Number.isFinite(totalTaskAmt) ||
+    !isDecimal(totalTaskAmt) ||
     !Array.isArray(taskStSummaryList)
   )
     throw new Error('Invalid task stats');
@@ -51,13 +51,7 @@ const acceptStats = (reply: HttpReply): TaskStats => {
           taskSt !== 'failed'
         )
           throw new Error('Invalid task status');
-        if (
-          typeof taskCnt !== 'number' ||
-          !Number.isSafeInteger(taskCnt) ||
-          taskCnt < 0 ||
-          typeof taskAmtSum !== 'number' ||
-          !Number.isFinite(taskAmtSum)
-        )
+        if (typeof taskCnt !== 'number' || !Number.isSafeInteger(taskCnt) || taskCnt < 0 || !isDecimal(taskAmtSum))
           throw new Error('Invalid summary');
         return { taskSt, taskCnt, taskAmtSum };
       }),

@@ -12,7 +12,6 @@ from lib.JsonPayloadRoute import (
     JsonPayloadRoute,
     checkKeys,
     readJsonObject,
-    readNumber,
     readOptional,
     readText,
     readTextList,
@@ -103,7 +102,7 @@ async def createTask(
         "taskNm": readText(payload["taskNm"]),
         "taskSt": readText(payload["taskSt"]),
         "taskDesc": readOptional(payload, "taskDesc", readText),
-        "taskAmt": readOptional(payload, "taskAmt", readNumber),
+        "taskAmt": readOptional(payload, "taskAmt", readText),
         "tagJson": readOptional(payload, "tagJson", readTextList),
     }
     result = await TaskService.createTask(fields, userId=user.username, idempotencyKey=idempotencyKey)
@@ -124,7 +123,7 @@ async def updateTask(taskId: int, request: Request, response: Response, user=Dep
         "taskNm": readOptional(payload, "taskNm", readText),
         "taskSt": readOptional(payload, "taskSt", readText),
         "taskDesc": readOptional(payload, "taskDesc", readText),
-        "taskAmt": readOptional(payload, "taskAmt", readNumber),
+        "taskAmt": readOptional(payload, "taskAmt", readText),
         "tagJson": readOptional(payload, "tagJson", readTextList),
     }
     requireTaskId(taskId)

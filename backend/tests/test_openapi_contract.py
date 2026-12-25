@@ -174,7 +174,7 @@ def testTaskWireResults(publicApiClient, monkeypatch):
 
     monkeypatch.setitem(app.dependency_overrides, getCurrentUser, lambda: SimpleNamespace(username="fixture"))
     item = {"taskId": 1, "taskNm": "업무", "taskDesc": "", "taskSt": "ready",
-            "taskAmt": 3, "tagJson": ["test"],
+            "taskAmt": "3", "tagJson": ["test"],
             "insertDt": "2026-12-24T14:30:00.000+00:00", "updateDt": "2026-12-24T14:30:00.000+00:00"}
     query = {"q": "한글 & ?", "taskSt": "ready", "page": 2, "size": 1, "sort": "task_nm_asc"}
     listed = {"taskList": [item], "listMetaObj": {**query, "totalCount": 2}}
@@ -190,7 +190,7 @@ def testTaskWireResults(publicApiClient, monkeypatch):
     listing.assert_awaited_once_with(userId="fixture", **query)
     assertSuccess(publicApiClient.get(path + "/1"), 200, item)
     detail.assert_awaited_once_with(1, userId="fixture")
-    payload = {"taskNm": "업무", "taskSt": "ready", "taskAmt": 3, "tagJson": ["test"]}
+    payload = {"taskNm": "업무", "taskSt": "ready", "taskAmt": "3", "tagJson": ["test"]}
     assertSuccess(publicApiClient.post(path, json=payload, headers={"Idempotency-Key": "task-001"}), 201, item)
     create.assert_awaited_once_with({**payload, "taskDesc": None}, userId="fixture", idempotencyKey="task-001")
 

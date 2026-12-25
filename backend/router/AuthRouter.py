@@ -115,8 +115,8 @@ async def changePassword(request: Request, response: Response, user=Depends(getC
     payload = await readJsonObject(request)
     checkKeys(payload, required=("currentPassword", "newPassword"))
     fields = {
-        "currentPassword": readText(payload["currentPassword"], minLength=1),
-        "newPassword": readText(payload["newPassword"], minLength=8),
+        "currentPassword": readText(payload["currentPassword"], minLength=1, maxLength=256),
+        "newPassword": readText(payload["newPassword"], minLength=8, maxLength=256),
     }
     async with reserveRateLimit(
         request, AuthService.normalizeLoginUsername(user.username), "auth.password_change",
@@ -138,7 +138,7 @@ async def appLogin(request: Request, response: Response):
     checkKeys(payload, required=("username", "password"), optional=("rememberMe",))
     credentials = {
         "username": readText(payload["username"], minLength=3),
-        "password": readText(payload["password"], minLength=8),
+        "password": readText(payload["password"], minLength=8, maxLength=256),
         "rememberMe": readFlag(payload.get("rememberMe", False)),
     }
     async with reserveRateLimit(

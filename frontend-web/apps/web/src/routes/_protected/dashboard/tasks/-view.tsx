@@ -22,7 +22,6 @@ import { useImmer } from 'use-immer';
 import { TaskDetails } from '../../../../features/tasks/TaskDetails.tsx';
 import { TaskEditor } from '../../../../features/tasks/TaskEditor.tsx';
 import { TaskUpdateEditor } from '../../../../features/tasks/TaskUpdateEditor.tsx';
-import { taskAmountFormat } from '../../../../features/tasks/taskAmountFormat.ts';
 import { taskFilterValidation } from '../../../../features/tasks/taskFilterValidation.ts';
 import { DELETE_TASK, GET_TASK, LIST_TASKS } from '../../../../features/tasks/taskOperations.ts';
 import { refreshTaskQueries } from '../../../../features/tasks/taskQueries.ts';
@@ -33,6 +32,7 @@ import type { ApiRouteContext } from '../../../../lib/api/client.ts';
 import { extractApiError } from '../../../../lib/api/extractApiError.ts';
 import * as Api from '../../../../lib/api/index.ts';
 import { queryKey } from '../../../../lib/api/queryKey.ts';
+import { formatDecimal } from '../../../../lib/formatDecimal.ts';
 import type { TaskSearch } from './-loader.ts';
 
 const TASK_FILTER_FORM_ID = 'task-filter-form';
@@ -500,7 +500,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
                     </span>
                     <span className="min-w-0 text-sm tabular-nums wrap-anywhere tablet:text-right">
                       <span className="sr-only">금액: </span>
-                      {taskAmountFormat.format(taskRow.taskAmt)}
+                      {formatDecimal(taskRow.taskAmt)}
                     </span>
                     <div className="flex flex-wrap justify-end gap-1.5">
                       <Button

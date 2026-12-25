@@ -392,9 +392,10 @@ test('Button preserves caller wrapping utilities without a default nowrap overri
 });
 
 test.each([
-  [12_345.678901, '12,345.678901'],
-  [-1_234.56789, '-1,234.56789'],
-  [0, '0'],
+  ['12345.678901', '12,345.678901'],
+  ['-1234.56789', '-1,234.56789'],
+  ['0', '0'],
+  ['10000000000000000303786028427003666890752', '10,000,000,000,000,000,303,786,028,427,003,666,890,752'],
 ])('task detail formats %s without rounding away decimals or appending currency', (amount, expected) => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   const notificationStore = createNotificationStore();

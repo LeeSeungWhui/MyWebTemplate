@@ -159,7 +159,7 @@
           <li><strong>BFF 허용목록:</strong> 경로·메서드·쿼리 키를 정확히 제한하고 <code>%2F</code>/<code>@</code> 같은 원시 경로 우회를 400으로 거절한다. <code>Set-Cookie</code>는 BFF가 직접 관리하며 브라우저 쿠키를 업스트림으로 전달하지 않는다.</li>
         </ul>
         <div class="callout warn">
-          <strong>V2-033 목표 (U2·U5 · 미구현):</strong> 비밀번호는 Web·App·API에서 8–256자다. 재설정 링크는 <code>#token=</code>만 읽는다. 설정 보안 탭의 ‘모든 기기 로그아웃’이 Web 세션 전체와 App 토큰을 함께 끝낸다. <a href="../1-plan/v2-033.html#password">비밀번호 계약</a> · <a href="../1-plan/v2-033.html#revoke-all">전체 로그아웃</a>
+          <strong>비밀번호 길이 (V2-033 U2):</strong> Web·App·API·BFF 세션 로그인 모두 유니코드 문자 8–256자이며 다듬지 않는다. <strong>V2-033 목표 (U5 · 미구현):</strong> 재설정 링크는 <code>#token=</code>만 읽는다. 설정 보안 탭의 ‘모든 기기 로그아웃’이 Web 세션 전체와 App 토큰을 함께 끝낸다. <a href="../1-plan/v2-033.html#password">비밀번호 계약</a> · <a href="../1-plan/v2-033.html#revoke-all">전체 로그아웃</a>
         </div>
       </section>
 

@@ -35,7 +35,7 @@
         <ol class="flow-steps">
           <li><strong>STEP 1 · 대시보드 요약 (<code>/dashboard</code>)</strong>로그인 사용자의 전체 업무 수·진행 중·완료·합계 금액을 하나의 요약 목록(<code>&lt;dl aria-label="업무 요약"&gt;</code>)으로 보고, 최근 업무 미리보기(<code>size: 5, sort: 'insert_dt_desc'</code>)와 ‘업무 전체 보기’ 링크를 확인한다.</li>
           <li><strong>STEP 2 · 검색 · 필터 · 페이징 (<code>/dashboard/tasks</code>)</strong>검색어(<code>q</code>), 업무 상태(<code>taskSt</code>), 페이지(<code>page</code>), 페이지 크기(<code>pageSize</code>, 1/5/10/20/50, 기본 20)만 URL 쿼리로 사용해 본인 소유 업무를 조회한다.</li>
-          <li><strong>STEP 3 · 등록 · 상세 · 수정 · 삭제</strong>‘업무 추가’로 멱등 키와 함께 새 업무를 등록하고(빈 금액은 의도적으로 0), 행을 선택해 상세를 인라인 확장하며, 수정은 <code>tagJson</code>을 생략해 기존 태그를 보존하고, 삭제는 본문 없는 <code>POST /{taskId}/delete</code>로 수행한다.</li>
+          <li><strong>STEP 3 · 등록 · 상세 · 수정 · 삭제</strong>‘업무 추가’로 멱등 키와 함께 새 업무를 등록하고(금액 초기값 <code>0</code>, 빈 값·오타는 오류로 안내), 행을 선택해 상세를 인라인 확장하며, 수정은 바뀐 항목만 보내 다른 기기의 변경과 태그를 보존하고, 삭제는 본문 없는 <code>POST /{taskId}/delete</code>로 수행한다.</li>
           <li><strong>STEP 4 · 오류 복구</strong>입력 검증 실패 시 첫 오류만 안내 후 해당 필드로 포커스가 돌아가고, 서버/네트워크 실패 시 작성 중인 초안과 멱등 키를 유지한다. 페이지 초과는 마지막 유효 페이지로 자동 복구한다.</li>
         </ol>
       </section>
@@ -70,18 +70,18 @@
               </tr>
               <tr>
                 <td>부분 수정 &amp; 입력 소유권 (V2-028 완료)</td>
-                <td>Web 수정 폼은 <code>taskNm</code>, <code>taskDesc</code>, <code>taskSt</code>, <code>taskAmt</code>만 전송하고 <code>tagJson</code>은 생략해 타 채널(App 등)의 태그 값을 덮어쓰지 않는다. <code>TaskEdit</code>·<code>parseTaskBody</code>·<code>parseCreate</code>·<code>parseUpdate</code>는 <code>features/tasks/</code>가 소유한다. 수정 요청은 최소 1개 유효 키가 필요하며 명시적 <code>null</code>/생략은 보존, 빈 설명 <code>""</code>은 설명을 비운다.</td>
+                <td>Web·App 수정 폼은 <code>taskNm</code>, <code>taskDesc</code>, <code>taskSt</code>, <code>taskAmt</code> 중 <strong>사용자가 고쳤고 저장된 값과 다른 항목만</strong> 전송한다. 단, 실패한 저장이 이미 보낸 항목은 원래 값으로 되돌려도 다시 보낸다. 바뀐 항목이 없으면 요청·성공 안내 없이 닫는다. <code>tagJson</code>은 항상 생략해 타 채널의 태그 값을 덮어쓰지 않는다. <code>TaskEdit</code>·<code>buildTaskChanges</code>·<code>parseTaskBody</code>·<code>parseCreate</code>·<code>parseUpdate</code>는 <code>features/tasks/</code>가 소유한다. 수정 요청은 최소 1개 유효 키가 필요하며 명시적 <code>null</code>/생략은 보존, 빈 설명 <code>""</code>은 설명을 비운다.</td>
                 <td>공용 API(<code>lib/api/index.ts</code>)에 업무별 입력 타입·직렬화 로직을 다시 추가하지 않는다. 유효 키가 없거나 구 키만 있으면 <code>422</code>. 같은 요청 본문은 멱등 키를 재사용하고 본문이 바뀌면 새 키를 만든다. 수정 응답의 <code>taskId</code>가 경로와 다르면 거부.</td>
               </tr>
               <tr>
                 <td>값 변환 규칙</td>
-                <td>금액 필드는 문자열을 숫자로 변환하며 <strong>빈 입력은 의도적으로 <code>0</code>으로 저장</strong>한다. 유한하지 않은 값·불리언은 거부한다. 서버는 받은 숫자를 십진수 그대로 저장한다(<code>0.1</code>은 <code>0.1</code>). 태그는 문자열 배열만 받고 앞뒤 공백과 빈 태그를 뺀다. 설명은 <code>trim</code>만 수행하고 필수 제약을 두지 않는다. 제목은 trim 1~200자다.</td>
+                <td>금액은 입력부터 저장까지 <strong>10진수 문자열</strong>이며 숫자로 변환하지 않는다. 정수부 30자리·소수부 20자리까지 받고 <code>05000 → 5000</code>, <code>1.50 → 1.5</code>처럼 정리한다. <strong>빈 값과 <code>5000-</code>·<code>1e</code> 같은 오타는 0으로 바꾸지 않고 오류로 막는다.</strong> 서버는 JSON 숫자를 거절하고 받은 값을 <code>NUMERIC</code>에 그대로 저장한다. 상한보다 긴 기존 금액은 손대지 않는 한 자릿수를 제한하지 않고 전송하지도 않는다. 태그는 문자열 배열만 받고 앞뒤 공백과 빈 태그를 뺀다. 설명은 <code>trim</code>만 수행하고 필수 제약을 두지 않는다. 제목은 trim 1~200자다.</td>
                 <td>금액 형식 오류는 “유효한 금액을 입력해 주세요.”, 제목 누락/초과는 “제목을 입력해 주세요.” / “제목은 200자까지 입력할 수 있습니다.”, 상태 오류는 기존 상태 검증 문구를 노출한다. 검증 실패 시 저장 요청 0건.</td>
               </tr>
               <tr>
                 <td>입력 검증 &amp; V2-029</td>
                 <td>업무 추가/수정 폼의 검증 순서는 <code>taskNm</code>(#task-title) → <code>taskSt</code>(#task-status) → <code>taskAmt</code>(#task-amount)다. <code>ValidationHost</code>가 첫 오류를 <code>AlertDialog</code> 하나로 안내하고 확인/Escape 후 해당 ref로 포커스를 복원한다. V2-029는 <strong>“이번 제출의 한 필드 메타 읽기” 반복만</strong> <code>getFieldError(formApi, ...)</code> 공유 코드로 줄였고 <code>getFieldError</code> 반영 완료, 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED(도구 한계, 2026-12-23)다. 화면은 필드명, 순서, 메시지 출처, 실제 ref, 첫 실패 중단을 그대로 유지한다.</td>
-                <td>V2-029 반영 후에도 동작·문구·순서·포커스 복원은 100% 동일하며 구현 검증·리뷰 PASS, 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED(도구 한계, 2026-12-23)다. 공백 금액을 오류나 <code>null</code>로 바꾸지 않는다. <a href="./v2-029.html">V2-029 계약 전체</a> 참조.</td>
+                <td>V2-029 반영 후에도 동작·문구·순서·포커스 복원은 100% 동일하며 구현 검증·리뷰 PASS, 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED(도구 한계, 2026-12-23)다. 공백 금액은 V2-033 U2부터 <code>0</code>으로 저장하지 않고 “유효한 금액을 입력해 주세요.”로 막는다. <a href="./v2-029.html">V2-029 계약 전체</a> 참조.</td>
               </tr>
               <tr>
                 <td>V2-030 DTO 제거 (완료)</td>

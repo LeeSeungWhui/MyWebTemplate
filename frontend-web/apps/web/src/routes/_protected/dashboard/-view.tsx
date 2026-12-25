@@ -13,11 +13,11 @@ import { Skeleton } from '@myweb/ui/Skeleton';
 import { surfaceClassName } from '@myweb/ui/surfaceClassName';
 import { Link } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { taskAmountFormat } from '../../../features/tasks/taskAmountFormat.ts';
 import { GET_STATS, LIST_TASKS } from '../../../features/tasks/taskOperations.ts';
 import { taskStatusLabelMap } from '../../../features/tasks/taskStatusLabelMap.ts';
 import { taskStatusToneMap } from '../../../features/tasks/taskStatusToneMap.ts';
 import * as Api from '../../../lib/api/index.ts';
+import { formatDecimal } from '../../../lib/formatDecimal.ts';
 
 /**
  * @description 사용자 소유 업무의 지표와 최신 항목 표시
@@ -116,7 +116,7 @@ const DashboardView = (): JSX.Element => {
           </div>
           <div>
             <dt>합계 금액</dt>
-            <dd>{taskAmountFormat.format(statsResult.totalTaskAmt)}</dd>
+            <dd>{formatDecimal(statsResult.totalTaskAmt)}</dd>
           </div>
         </dl>
       ) : null}
@@ -150,7 +150,7 @@ const DashboardView = (): JSX.Element => {
                   </span>
                   <span className="col-span-2 min-w-0 text-sm text-muted tabular-nums wrap-anywhere tablet:col-span-1 tablet:text-right tablet:text-content">
                     <span className="sr-only">금액: </span>
-                    {taskAmountFormat.format(recentTaskItem.taskAmt)}
+                    {formatDecimal(recentTaskItem.taskAmt)}
                   </span>
                 </li>
               ))}

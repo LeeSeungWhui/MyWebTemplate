@@ -16,8 +16,8 @@ interface TaskEdit {
   taskDesc?: string | null;
   /** 진행 상태 */
   taskSt?: string | null;
-  /** 금액 */
-  taskAmt?: number | null;
+  /** 10진수 문자열 금액 */
+  taskAmt?: string | null;
   /** 태그 */
   tagJson?: Task['tagJson'] | null;
 }

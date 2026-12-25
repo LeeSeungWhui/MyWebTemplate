@@ -1,7 +1,7 @@
 /**
  * 파일명: src/form/FormInput.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: 문자열 필드 컨텍스트를 공용 입력에 연결하는 폼 어댑터
  */
 
@@ -22,6 +22,8 @@ interface FormInputProps {
   label: string;
   /** 입력 타입 */
   type?: 'text' | 'email' | 'password' | 'search' | 'tel';
+  /** 화면 키보드 종류 */
+  inputMode?: 'numeric' | 'decimal';
   /** 자동 완성 힌트 */
   autoComplete?: string;
   /** 최대 입력 길이 */
@@ -63,6 +65,7 @@ const FormInput = ({ ref, ...props }: FormInputProps): JSX.Element => {
       <Input
         id={props.id}
         type={props.type}
+        inputMode={props.inputMode}
         name={field.name}
         aria-describedby={props['aria-describedby']}
         ref={ref}

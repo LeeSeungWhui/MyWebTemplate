@@ -34,7 +34,7 @@
           <span class="fidelity-badge">현행 기준 · as-is</span>
         </div>
         <div class="fidelity-notice">
-          <strong>보존 기준 및 V2-033 변경 계획:</strong> 로그인 화면에는 <strong>회원 가드가 없다</strong>. 이미 로그인한 사용자도 자동으로 <code>/dashboard</code>로 리다이렉트되지 않는다. 현행은 <code>returnTo</code>와 <code>next</code> 별칭을 허용하나, <strong>V2-033(승인 · 미구현)</strong>에서 <code>next</code> 별칭을 제거하고 <code>returnTo</code> 단독으로 정리하며 비밀번호 길이를 8–256자 단일 정책으로 통일한다.
+          <strong>보존 기준 및 V2-033 변경 계획:</strong> 로그인 화면에는 <strong>회원 가드가 없다</strong>. 이미 로그인한 사용자도 자동으로 <code>/dashboard</code>로 리다이렉트되지 않는다. 현행은 <code>returnTo</code>와 <code>next</code> 별칭을 허용하나, <strong>V2-033(승인 · 미구현)</strong>에서 <code>next</code> 별칭을 제거하고 <code>returnTo</code> 단독으로 정리한다. 비밀번호 길이는 V2-033 U2에서 가입·재설정과 같은 8–256자로 통일했다.
         </div>
         <div class="screen-meta-bar">
           <span><strong>접근 권한:</strong> 게스트 (회원 가드 없음)</span>
@@ -50,7 +50,7 @@
             <h3>영역별 동작 설명</h3>
             <ol class="behavior-list">
               <li><strong>안내 헤더</strong> — 제목 “로그인”, 부제 “로그인하여 업무 목록을 확인하세요.” (공용 <code>AuthScreen</code> 레이아웃, 최대 27.5rem 중앙 카드).</li>
-              <li><strong>입력 폼 (<code>login-form</code>)</strong> — 라벨 “이메일”, “비밀번호”, 체크박스 “로그인 유지”, 제출 버튼 “로그인”(제출 중 “로그인 중…”). 검증기 <code>loginValidation</code>: 이메일 trim·≤254·형식(“이메일은 254자 이하로 입력해 주세요.” / “올바른 이메일 주소를 입력해 주세요.”), 비밀번호 8~4096자(“비밀번호를 8자 이상 입력해 주세요.”, 상한 초과는 4096 상한 검사).</li>
+              <li><strong>입력 폼 (<code>login-form</code>)</strong> — 라벨 “이메일”, “비밀번호”, 체크박스 “로그인 유지”, 제출 버튼 “로그인”(제출 중 “로그인 중…”). 검증기 <code>loginValidation</code>: 이메일 trim·≤254·형식(“이메일은 254자 이하로 입력해 주세요.” / “올바른 이메일 주소를 입력해 주세요.”), 비밀번호 8~256자(“비밀번호를 8자 이상 입력해 주세요.” / “비밀번호는 256자 이하로 입력해 주세요.”, 코드 포인트 기준이며 조합형 이모지는 여러 자로 센다).</li>
               <li><strong>성공 복귀</strong> — BFF 로그인 성공 후 <code>sanitizeInternalPath(returnTo ?? next)</code> 결과로 이동한다. 허용 목록은 <code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code>(+쿼리)뿐이며 기본값은 <code>/dashboard</code>다. 외부 URL·프로토콜 상대 URL(<code>//</code>)·예약 경로·허용 목록 밖 경로는 무시하고 기본값으로 이동한다.</li>
               <li><strong>보조 링크</strong> — “회원가입”(<code>/signup</code>), “비밀번호 찾기”(<code>/forgot-password</code>) 링크.</li>
               <li><strong>오류</strong> — 잘못된 자격 증명은 계정 열거를 피하는 모호한 메시지로 인라인 표시하며 입력값을 유지한다. 서버·네트워크 오류는 검증 다이얼로그와 분리해 표시한다.</li>

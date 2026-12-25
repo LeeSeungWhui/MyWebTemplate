@@ -88,7 +88,7 @@
           <h3>SCR-19 · 로그인 (<code>login</code>) — <a href="../4-screen/app.html#scr-19">4-screen</a></h3>
           <ul>
             <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-login">4 Session.login</a> → <a href="../3-api-impl/auth.html#ep-auth-app-login">ep-auth-app-login</a>; 성공 직후 <a href="../3-api-impl/app-client.html#op-app-validate">6 Session.validate</a> → <a href="../3-api-impl/auth.html#ep-auth-me">ep-auth-me</a>. 대응 Web SCR-02.</li>
-            <li><strong>필드/검증:</strong> <code>이메일</code>(placeholder <code>name@example.com</code>) / <code>checkEmail</code>; <code>비밀번호</code>(placeholder <code>8자 이상</code>) / <code>checkLoginPassword</code> 8~4096 UTF-16; <code>로그인 유지</code> 토글은 네이티브에서만 표시. 오류 문구 “올바른 이메일 주소를 입력해 주세요.”, “비밀번호를 8~4096자로 입력해 주세요.”. 제출 중 뒤로가기 차단·입력 비활성.</li>
+            <li><strong>필드/검증:</strong> <code>이메일</code>(placeholder <code>name@example.com</code>) / <code>checkEmail</code>; <code>비밀번호</code>(placeholder <code>8자 이상</code>) / <code>checkPassword</code> 8~256(유니코드 문자 수, 가입·재설정과 공용); <code>로그인 유지</code> 토글은 네이티브에서만 표시. 오류 문구 “올바른 이메일 주소를 입력해 주세요.”, “비밀번호를 8~256자로 입력해 주세요.”. 제출 중 뒤로가기 차단·입력 비활성.</li>
             <li><strong>상태/성공:</strong> <code>remember</code> 이고 네이티브이면 refresh를 SecureStore에 저장; 웹은 안내 “웹 미리보기에서는 새로고침하면 로그아웃됩니다.”만 표시하고 저장하지 않는다. 성공 시 identity 확인 후 <code>afterLogin(target)</code> 목적지로 이동. 401/429 문구는 오류 표 규칙.</li>
             <li><strong>포커스/오류:</strong> 첫 실패 검증은 Alert 하나 후 해당 필드 포커스. 서버/네트워크 오류는 폼 하단 Feedback, 중복 제출 잠금(<code>useAction</code>).</li>
           </ul>
@@ -147,8 +147,8 @@
           <h3>SCR-25 · 업무 등록·상세·수정 (Workspace 에디터) — <a href="../4-screen/app.html#scr-25">4-screen</a></h3>
           <ul>
             <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-detail">10 Session.detail</a> → <a href="../3-api-impl/task.html#ep-task-detail">ep-task-detail</a>; <a href="../3-api-impl/app-client.html#op-app-create">11 Session.save(create)</a> → <a href="../3-api-impl/task.html#ep-task-create">ep-task-create</a>; <a href="../3-api-impl/app-client.html#op-app-update">12 Session.save(update)</a> → <a href="../3-api-impl/task.html#ep-task-update">ep-task-update</a>; <a href="../3-api-impl/app-client.html#op-app-delete">13 Session.remove</a> → <a href="../3-api-impl/task.html#ep-task-delete">ep-task-delete</a>. 대응 Web SCR-07.</li>
-            <li><strong>필드/검증:</strong> 제목(“업무 제목 · 최대 200자”, <code>checkTitle</code> 1~200), 설명, 금액(원)(<code>checkAmount</code>: 초기 초안 <code>'0'</code>, 빈 값은 검증 오류 “금액을 올바른 숫자로 입력해 주세요.”로 차단, <code>0</code> 입력은 정상 전송 — 빈 값을 0으로 저장하는 Web과 다름), 상태(5값). 문구 “제목은 1~200자로 입력해 주세요.”, “금액을 올바른 숫자로 입력해 주세요.”. 첫 실패 Alert 후 해당 필드 포커스. <code>목록으로 돌아가면 이 업무의 초안이 유지됩니다.</code></li>
-            <li><strong>상태/동작:</strong> <code>Draft</code> 기본 status ready·<code>taskAmt</code> <code>'0'</code>·tags []; 초안 map은 메모리. 등록/수정 중복 잠금(<code>useAction</code>), 등록 실패 재시도 키 유지·필드 변경 시 새 키, 수정 요청은 <code>tagJson</code> 미전송(기존 태그 보존). 상세: 설명 없음 “설명이 없습니다.”, “태그 · …/없음”, 등록일은 <code>taskDate</code>가 UTC 시각을 기기 시간대 날짜로 바꾼 값, <code>수정</code>/<code>삭제</code>. 삭제는 인라인 확인 “이 업무를 삭제할까요? 삭제하면 되돌릴 수 없습니다.”, <code>삭제 확인</code>/<code>삭제 취소</code>.</li>
+            <li><strong>필드/검증:</strong> 제목(“업무 제목 · 최대 200자”, <code>checkTitle</code> 1~200), 설명, 금액(원)(<code>checkAmount</code>: 초기 초안 <code>'0'</code>, 정수부 30자리·소수부 20자리까지의 10진수 문자열, 빈 값·오타 차단 — Web과 같은 규칙과 문구), 상태(5값). 문구 “제목은 1~200자로 입력해 주세요.”, “유효한 금액을 입력해 주세요.”. 수정에서 손대지 않은 제목·금액은 검증하지 않는다. 첫 실패 Alert 후 해당 필드 포커스. <code>목록으로 돌아가면 이 업무의 초안이 유지됩니다.</code></li>
+            <li><strong>상태/동작:</strong> <code>Draft</code> 기본 status ready·<code>taskAmt</code> <code>'0'</code>·tags []; 초안 map은 메모리. 등록/수정 중복 잠금(<code>useAction</code>), 등록 실패 재시도 키 유지·필드 변경 시 새 키, 수정 요청은 <code>taskChanges</code>가 고른 바뀐 항목만 전송하고 <code>tagJson</code>은 미전송(기존 태그 보존). 초안은 첫 편집 시점의 값(<code>saved</code>)을 함께 보관하며, 바뀐 항목이 없으면 요청 없이 초안을 닫는다. 금액 표시는 <code>formatAmount</code>+“원”. 상세: 설명 없음 “설명이 없습니다.”, “태그 · …/없음”, 등록일은 <code>taskDate</code>가 UTC 시각을 기기 시간대 날짜로 바꾼 값, <code>수정</code>/<code>삭제</code>. 삭제는 인라인 확인 “이 업무를 삭제할까요? 삭제하면 되돌릴 수 없습니다.”, <code>삭제 확인</code>/<code>삭제 취소</code>.</li>
             <li><strong>성공/오류:</strong> 성공 “업무를 등록했습니다.”/“변경 사항을 저장했습니다.”/“업무를 삭제했습니다.” 후 목록·요약 재조회, 상세 404 “업무가 삭제되었거나 더 이상 볼 수 없습니다.” + <code>목록 다시 불러오기</code>. 저장/재조회 실패는 초안 유지. 브라우저/백그라운드 복귀 시 <code>Session</code> 재검증 및 최신 요청만 반영.</li>
           </ul>
         </article>
@@ -181,7 +181,7 @@
           </ul>
         </article>
         <div class="callout warn">
-          <strong>V2-033 목표 (U2·U5 · 미구현):</strong> SCR-25는 금액을 10진수 문자열로 보내고 바뀐 항목만 저장한다. 로그인 비밀번호는 8–256자, 재설정 링크는 <code>#token=</code>만 받는다. 실기기 QA는 계속 <code>BLOCKED</code>다. <a href="../1-plan/v2-033.html#contracts">데이터·입력 계약</a>
+          <strong>V2-033 목표 (U5 · 미구현):</strong> 재설정 링크는 <code>#token=</code>만 받는다. 실기기 QA는 계속 <code>BLOCKED</code>다. <a href="../1-plan/v2-033.html#contracts">데이터·입력 계약</a>
         </div>
       </section>
 

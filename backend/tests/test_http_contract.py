@@ -16,16 +16,16 @@ ORIGIN = {"Origin": "https://web.localhost:4443"}
 PRIVATE = "/internal/bff-session"
 SID = "A" * 43
 TOKEN = {"accessToken": "a", "refreshToken": "r", "tokenType": "bearer", "expiresIn": 60, "refreshExpiresIn": 120}
-TASK = {"taskId": 1, "taskNm": "업무", "taskDesc": "", "taskSt": "ready", "taskAmt": 1.5, "tagJson": ["qa"],
+TASK = {"taskId": 1, "taskNm": "업무", "taskDesc": "", "taskSt": "ready", "taskAmt": "1.5", "tagJson": ["qa"],
         "insertDt": "2026-12-24T14:30:00.000+00:00", "updateDt": "2026-12-24T14:30:00.000+00:00"}
 PROFILE = {"userId": "fixture", "userNm": "이름", "emailTxt": "fixture@example.test", "roleCd": "user",
            "emailNotifyYn": True, "smsNotifyYn": False, "pushNotifyYn": False}
 
 AUTH, TASK_INPUT = "AUTH_422_INVALID_INPUT", "TASK_422_INVALID_INPUT"
 NOTIFY = {"emailNotifyYn": "flag", "smsNotifyYn": "flag", "pushNotifyYn": "flag"}
-TASK_FIELDS = {"taskNm": "text", "taskSt": "text", "taskDesc": "text", "taskAmt": "number", "tagJson": "tags"}
-VALID = {"text": "값", "number": 1.5, "flag": False, "tags": ["가"]}
-WRONG = {"text": (1, True, [], {}), "number": ("1", True, []), "flag": (1, 0, "true"),
+TASK_FIELDS = {"taskNm": "text", "taskSt": "text", "taskDesc": "text", "taskAmt": "text", "tagJson": "tags"}
+VALID = {"text": "값", "flag": False, "tags": ["가"]}
+WRONG = {"text": (1, 1.5, True, [], {}), "flag": (1, 0, "true"),
          "tags": (1, True, [1], {}, "가, 나", '["가"]')}
 
 
@@ -133,10 +133,9 @@ def testBodyOperationRejectsBeforeService(api, monkeypatch, op):
     bodies += [{**op.body, key: wrong} for key, kind in op.fields.items() for wrong in WRONG[kind]]
     for sent in bodies:
         assertRejected(post(api, op.path, sent), op.code)
-    number = next((key for key, kind in op.fields.items() if kind == "number"), None)
+    first = next(iter(op.fields))
     raw = [b"", b"{", b"\xff", b"[" * 100_000, b'{"a":' + b"1" * 5000 + b"}"]
-    raw += [json.dumps({**op.body, number: "N"}).replace('"N"', text).encode() for text in ("NaN", "-Infinity", "1e999")
-            ] if number else []
+    raw += [json.dumps({**op.body, first: "N"}).replace('"N"', text).encode() for text in ("NaN", "-Infinity", "1e999")]
     for content in raw:
         assertRejected(api.post(op.path, content=content, headers={"Content-Type": "application/json"}), op.code)
     for media in (None, "text/plain", "application/x-www-form-urlencoded", "application/jsonx"):
@@ -150,9 +149,16 @@ def testBodyOperationRejectsBeforeService(api, monkeypatch, op):
     ("/api/v1/auth/password-change", {"currentPassword": "1", "newPassword": "12345678"}),
     ("/api/v1/auth/app/login", {"username": "abc", "password": "12345678"}),
 ])
-def testCredentialLengthBounds(api, path, body):
+def testCredentialLengthBounds(api, monkeypatch, path, body):
     for key, shortest in body.items():
         assertRejected(post(api, path, {**body, key: shortest[1:]}), AUTH)
+    call, result = ("changePassword", {"changed": True}) if "newPassword" in body else ("login", TOKEN)
+    stub(monkeypatch, f"AuthService.{call}", result)
+    for key in body.keys() - {"username"}:
+        # The limit counts characters: each emoji is one, not two UTF-16 units or four bytes.
+        for character in ("a", "😀"):
+            assert post(api, path, {**body, key: character * 256}).status_code == 200
+            assertRejected(post(api, path, {**body, key: character * 257}), AUTH)
 
 
 @pytest.mark.parametrize("operation", ["refresh", "logout"])
@@ -193,7 +199,7 @@ READS = [
     ("/api/v1/auth/me", "AuthService.me", {"username": "fixture"}),
     ("/api/v1/task/1", "TaskService.getTask", TASK),
     ("/api/v1/task/stats", "TaskService.getTaskStats",
-     {"totalCount": 1, "totalTaskAmt": 1.5, "taskStSummaryList": [{"taskSt": "ready", "taskCnt": 1, "taskAmtSum": 1.5}]}),
+     {"totalCount": 1, "totalTaskAmt": "1.5", "taskStSummaryList": [{"taskSt": "ready", "taskCnt": 1, "taskAmtSum": "1.5"}]}),
     ("/api/v1/task", "TaskService.listTasks",
      {"taskList": [TASK], "listMetaObj": {"page": 1, "size": 20, "sort": "insert_dt_desc", "q": "", "taskSt": "",
                                           "totalCount": 3}}),
@@ -238,7 +244,7 @@ def testOriginPrecedesBodyError(api, path):
 def testInvalidBodyPrecedesMissingTask(api):
     path = "/api/v1/task/0/update"
     assertRejected(post(api, path, {"extra": 1}), TASK_INPUT)
-    assert post(api, path, {"taskAmt": 1}).json()["code"] == "TASK_404_NOT_FOUND"
+    assert post(api, path, {"taskAmt": "1"}).json()["code"] == "TASK_404_NOT_FOUND"
 
 
 def testReadyzAndTaskDelete(api, monkeypatch):
@@ -283,10 +289,14 @@ def testPrivateSessionOperations(privateApi):
         response = post(client, f"{PRIVATE}/login", {**credentials, **remember})
         assert response.status_code == 200 and response.json()["result"] == {"sid": SID, "expiresIn": 60}
         assert store.create.await_args.args == ("user", 1, remember.get("rememberMe", False))
-    for change in ({"username": "ab"}, {"username": "a" * 255}, {"password": "1234567"}, {"password": "1" * 4097},
+    for password in ("😀" * 8, "a" * 256, "😀" * 256):
+        assert post(client, f"{PRIVATE}/login", {**credentials, "password": password}).status_code == 200
+    store.create.reset_mock()
+    for change in ({"username": "ab"}, {"username": "a" * 255}, {"password": "1234567"}, {"password": "😀" * 7},
+                   {"password": "a" * 257}, {"password": "😀" * 257},
                    {"rememberMe": None}, {"rememberMe": 1}, {"sid": SID}, {"username": 1}):
         assertRejected(post(client, f"{PRIVATE}/login", {**credentials, **change}), AUTH)
-    assert store.create.await_count == 2
+    assert not store.create.await_count
     for operation in ("authorize", "logout", "revoke-all"):
         for sent in ({}, {"sid": SID[1:]}, {"sid": SID + "A"}, {"sid": SID + "\n"}, {"sid": "=" * 43}, {"sid": 1}, {"sid": None},
                      {"sid": SID, "extra": 1}, None, []):

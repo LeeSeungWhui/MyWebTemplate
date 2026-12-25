@@ -4,7 +4,6 @@ import { randomUUID } from 'expo-crypto';
 import { usePreventRemove } from '@react-navigation/native';
 import { useAction, useLoad, useValidation } from './hooks.ts';
 import {
-  amountFormat,
   Attempt,
   checkAmount,
   checkFilters,
@@ -12,8 +11,10 @@ import {
   defaults,
   type Draft,
   type Filters,
+  formatAmount,
   sorts,
   statuses,
+  taskChanges,
   taskDate,
   taskDraft,
 } from './model.ts';
@@ -40,13 +41,14 @@ type TaskProps = ScreenProps & {
   changed: () => void;
   setWriting: (pending: boolean) => void;
 };
-type LocalDraft = { fields: Draft; attempt: Attempt };
+// `saved` is the task as it was when this draft began; later reloads must not look like edits.
+type LocalDraft = { saved: Draft; fields: Draft; sent?: Partial<Draft>; attempt: Attempt };
 
 export function TaskRow({
   item,
   open,
 }: {
-  item: { taskNm: string; taskSt: keyof typeof statuses; taskAmt: number; insertDt: string };
+  item: { taskNm: string; taskSt: keyof typeof statuses; taskAmt: string; insertDt: string };
   open: () => void;
 }) {
   const c = useContext(Palette);
@@ -57,7 +59,7 @@ export function TaskRow({
       </Copy>
       <Copy kind="heading">{item.taskNm}</Copy>
       <View style={styles.split}>
-        <Copy>{amountFormat.format(item.taskAmt)}원</Copy>
+        <Copy>{formatAmount(item.taskAmt)}원</Copy>
         <Button compact label="상세 보기" accessibilityLabel={`${item.taskNm} 상세 보기`} onPress={open} />
       </View>
     </View>
@@ -244,10 +246,11 @@ function Editor({
   const validate = useValidation();
   usePreventRemove(action.busy, () => {});
   const fields = draft?.fields ?? taskDraft(item ?? undefined);
+  const saved = draft?.saved ?? fields;
   const missing = detail.error?.status === 404 || action.error?.status === 404;
   const blocked = action.disabled || detail.pending || !!detail.error || missing;
   function change(patch: Partial<Draft>) {
-    const next = { fields: { ...fields, ...patch }, attempt: new Attempt() };
+    const next = { saved, fields: { ...fields, ...patch }, sent: draft?.sent, attempt: new Attempt() };
     drafts.set(selection, next);
     setDraft(next);
     action.clear();
@@ -273,29 +276,37 @@ function Editor({
         select(null);
         return;
       }
-      const taskNm = validate(checkTitle(fields.taskNm), '제목은 1~200자로 입력해 주세요.', titleRef);
+      // A field left as stored is neither checked nor sent: a stored amount may exceed the input limit.
+      const taskNm =
+        taskId && fields.taskNm === saved.taskNm
+          ? saved.taskNm
+          : validate(checkTitle(fields.taskNm), '제목은 1~200자로 입력해 주세요.', titleRef);
       if (taskNm === undefined) return;
-      const taskAmt = validate(checkAmount(fields.taskAmt), '금액을 올바른 숫자로 입력해 주세요.', amountRef);
+      const taskAmt =
+        taskId && fields.taskAmt.trim() === saved.taskAmt
+          ? saved.taskAmt
+          : validate(checkAmount(fields.taskAmt), '유효한 금액을 입력해 주세요.', amountRef);
       if (taskAmt === undefined) return;
-      // Tags are display-only here. Do not overwrite edits made on the Web.
       const body = taskId
-        ? { taskNm, taskDesc: fields.taskDesc, taskSt: fields.taskSt, taskAmt }
+        ? taskChanges(saved, { ...fields, taskNm, taskAmt }, draft?.sent)
         : { ...fields, taskNm, taskAmt };
-      const attempt = draft?.attempt ?? new Attempt();
-      if (!draft) {
-        const next = { fields, attempt };
-        setDraft(next);
-        drafts.set(selection, next);
+      if (Object.keys(body).length === 0) {
+        cancel();
+        return;
       }
+      const attempt = draft?.attempt ?? new Attempt();
+      const next = { saved, fields, sent: body, attempt };
+      setDraft(next);
+      drafts.set(selection, next);
       setWriting(true);
       try {
-        const saved = await session.save(body, taskId ? { taskId } : { key: attempt.id(randomUUID) });
+        const stored = await session.save(body, taskId ? { taskId } : { key: attempt.id(randomUUID) });
         drafts.delete(selection);
         setDraft(undefined);
         setEditing(false);
         committed(taskId ? '변경 사항을 저장했습니다.' : '업무를 등록했습니다.');
         if (taskId) refresh();
-        else select(saved.taskId);
+        else select(stored.taskId);
         return '저장했습니다.';
       } finally {
         setWriting(false);
@@ -375,7 +386,7 @@ function Editor({
                 </Copy>
                 <Copy kind="title">{item.taskNm}</Copy>
                 <Copy>{item.taskDesc || '설명이 없습니다.'}</Copy>
-                <Copy kind="heading">{amountFormat.format(item.taskAmt)}원</Copy>
+                <Copy kind="heading">{formatAmount(item.taskAmt)}원</Copy>
                 <Copy tone="muted">
                   태그 · {item.tagJson.join(', ') || '없음'}
                 </Copy>

@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useState, type ReactNode } from 're
 import { BackHandler, StyleSheet, View } from 'react-native';
 import type { Session } from './api/session.ts';
 import { useLoad } from './hooks.ts';
-import { amountFormat, statuses, type Destination } from './model.ts';
+import { formatAmount, statuses, type Destination } from './model.ts';
 import { Settings } from './Settings.tsx';
 import { TaskRow, Tasks, type Selection } from './Tasks.tsx';
 import { Button, Choices, Copy, LoadState, Notice, Page, Palette, Panel, styles } from './ui.tsx';
@@ -44,7 +44,7 @@ function Dashboard({ session, revision, open }: { open: (target: Selection) => v
                   총 금액
                 </Copy>
                 <Copy kind="title" tone="accent">
-                  {amountFormat.format(data.stats.totalTaskAmt)}원
+                  {formatAmount(data.stats.totalTaskAmt)}원
                 </Copy>
               </View>
             </View>
@@ -53,7 +53,7 @@ function Dashboard({ session, revision, open }: { open: (target: Selection) => v
                 <Copy>
                   {statuses[row.taskSt]} · {row.taskCnt}건
                 </Copy>
-                <Copy tone="muted">{amountFormat.format(row.taskAmtSum)}원</Copy>
+                <Copy tone="muted">{formatAmount(row.taskAmtSum)}원</Copy>
               </View>
             ))}
           </Panel>

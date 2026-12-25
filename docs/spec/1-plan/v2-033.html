@@ -16,7 +16,7 @@
         <div>
           <h1>V2-033 · 프론트엔드 전면 정상화</h1>
           <p class="page-sub">
-            Stage 1 기획·화면설계 승인 · U0 계약 동결 · <strong>U1 증명 도구 완료</strong> · 기준 HEAD <code>3be92f2</code> (2026-12-25)<br/>
+            Stage 1 기획·화면설계 승인 · U0 계약 동결 · <strong>U1 증명 도구 · U2 금액·부분 수정·비밀번호 완료</strong> · 기준 HEAD <code>3be92f2</code> (2026-12-25)<br/>
             연결: <a href="../2-tech/decisions.html#v2-033">결정 F1–F12</a> ·
             <a href="../4-screen/scr-02-auth.html">SCR-02~05 인증</a> ·
             <a href="../4-screen/scr-03-dashboard.html">SCR-06 대시보드</a> ·
@@ -28,7 +28,7 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="review">U1 완료 · U2–U10 대기</span>
+        <span class="status-badge" data-status="review">U2 완료 · U3–U10 대기</span>
       </div>
 
       <section class="spec-section" id="goal">
@@ -37,7 +37,7 @@
           <strong>목표:</strong> 2026-12-25 프론트엔드 감사에서 확인한 <code>P0 2건 · P1 20건 · P2 19그룹</code>을 U0–U10으로 해소한다. 금액이 조용히 0으로 저장되는 문제, 고치지 않은 항목까지 덮어쓰는 수정, 화면마다 갈라진 오류 표시, <code>lib</code>와 <code>features</code>의 상호 참조, 실행되지 않던 산출물 검사(<code>G-ART</code>)가 핵심이다.
         </div>
         <div class="callout warn">
-          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. 현재 U1까지 반영했다. 결과는 <a href="#u1-evidence">13절</a>에 있다.
+          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. 현재 U2까지 반영했다. 결과는 <a href="#u1-evidence">13절(U1)</a>과 <a href="#u2-evidence">14절(U2)</a>에 있다.
         </div>
         <div class="table-wrap">
           <table>
@@ -79,7 +79,7 @@
       </section>
 
       <section class="spec-section" id="contracts">
-        <h2><span class="sec-num">3</span> 데이터 · 입력 계약 (U2)</h2>
+        <h2><span class="sec-num">3</span> 데이터 · 입력 계약 (U2 · 완료)</h2>
 
         <h3 id="amount">F1 · F2 금액 10진수 문자열</h3>
         <div class="table-wrap">
@@ -89,7 +89,7 @@
             </thead>
             <tbody>
               <tr><td>서버 → Web·App</td><td><code>^-?(?:0|[1-9][0-9]*)(?:\.[0-9]*[1-9])?$</code>, <code>"-0"</code> 금지</td><td>지수·<code>+</code>·쉼표·끝자리 0이 없다. <strong>자릿수는 제한하지 않는다.</strong> 이미 저장된 행 하나 때문에 목록 전체가 실패하면 안 된다. JSON 숫자는 응답 판정에서 거절한다.</td></tr>
-              <tr><td>Web·App → 서버</td><td><code>^-?[0-9]{1,30}(?:\.[0-9]{1,20})?$</code></td><td>정수부 30자리·소수부 20자리까지. 음수는 현행대로 허용한다. 서버는 공백을 다듬지 않고 JSON 숫자, 빈 문자열, 지수, <code>+</code>, 쉼표, 전각 숫자, <code>.5</code>, <code>5.</code>를 422 <code>TASK_422_INVALID_INPUT</code>으로 거절한다. 수정 시 사용자가 건드리지 않은 기존 금액은 검증·전송하지 않으므로, 기존 DB에 30자리 초과로 저장된 행의 제목 등 다른 필드만 수정할 때도 차단되지 않는다.</td></tr>
+              <tr><td>Web·App → 서버</td><td><code>^-?[0-9]{1,30}(?:\.[0-9]{1,20})?$</code></td><td>정수부 30자리·소수부 20자리까지. 음수는 현행대로 허용한다. 서버는 공백을 다듬지 않고 JSON 숫자, 빈 문자열, 지수, <code>+</code>, 쉼표, 전각 숫자, <code>.5</code>, <code>5.</code>를 422 <code>TASK_422_INVALID_INPUT</code>으로 거절한다. 수정 시 사용자가 건드리지 않은 기존 금액은 자릿수를 제한하지 않고 전송하지도 않으므로, 기존 DB에 30자리 초과로 저장된 행의 제목 등 다른 필드만 수정할 때도 차단되지 않는다.</td></tr>
               <tr><td>화면 입력 정리</td><td><code>05000 → 5000</code>, <code>1.50 → 1.5</code>, <code>-0 → 0</code></td><td>앞뒤 공백을 뺀 뒤 위 입력식으로 검사하고 정리한 값을 보낸다. <code>5000-</code>, <code>1e</code>, <code>1-2</code>, <code>.</code>, 빈 값은 오류이며 0으로 바꾸지 않는다.</td></tr>
               <tr><td>생략 · <code>null</code></td><td>등록은 <code>0</code>, 수정은 기존 값 유지</td><td>현행 의미를 유지한다. Web·App은 <code>null</code>을 보내지 않는다.</td></tr>
               <tr><td>통계</td><td><code>totalTaskAmt</code>, <code>taskStSummaryList[].taskAmtSum</code></td><td>같은 출력 형식의 문자열이다. 건수(<code>totalCount</code>, <code>taskCnt</code>)는 숫자로 둔다.</td></tr>
@@ -100,13 +100,13 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th class="col-s">계층</th><th class="col-l">바꿀 곳</th></tr>
+              <tr><th class="col-s">계층</th><th class="col-l">바꾼 곳</th></tr>
             </thead>
             <tbody>
               <tr><td>DB</td><td>변경 없음. <code>TASK_AMT NUMERIC</code>, <code>task.sql</code>, 메타데이터·마이그레이션 authority, 컬럼 검사기 엔진·<code>scope.json</code>·프로필 sha를 바꾸지 않는다(사본 시제품에서 확인).</td></tr>
-              <tr><td>Router</td><td><code>TaskRouter.createTask</code>·<code>updateTask</code>가 <code>readOptional(payload, "taskAmt", readText)</code>로 읽는다. 소비자가 없어지는 <code>JsonPayloadRoute.readNumber</code>와 그 시험을 지운다.</td></tr>
+              <tr><td>Router</td><td><code>TaskRouter.createTask</code>·<code>updateTask</code>가 <code>readOptional(payload, "taskAmt", readText)</code>로 읽는다. 소비자가 없어진 <code>JsonPayloadRoute.readNumber</code>와 그 시험은 지웠다.</td></tr>
               <tr><td>Service</td><td><code>normalizeAmount(str | None) -&gt; Decimal</code>, <code>convertAmount(Decimal) -&gt; str</code>(<code>format(value, "f")</code> 후 끝자리 0 제거), <code>checkTaskItem</code>의 문자열 판정, 멱등 digest의 <code>convertAmount(...)</code>, <code>getTaskStats</code> 합계의 <code>localcontext(prec=MAX_PREC, Emax=MAX_EMAX, Emin=MIN_EMIN)</code>.</td></tr>
-              <tr><td>Web</td><td>새 파일 <code>lib/isDecimal.ts</code>(타입 가드), <code>lib/parseDecimal.ts</code>, <code>lib/formatDecimal.ts</code>. <code>readTask</code>·<code>acceptStats</code>·<code>parseTaskBody</code>·<code>taskValidation</code>·<code>TaskEditor</code>·<code>TaskDetails</code>·두 화면의 금액 표시. <code>taskAmountFormat.ts</code> 삭제. <code>@myweb/ui/form</code>의 <code>Input</code> 어댑터에 <code>inputMode</code> 추가.</td></tr>
+              <tr><td>Web</td><td>새 파일 <code>lib/isDecimal.ts</code>(타입 가드), <code>lib/parseDecimal.ts</code>, <code>lib/formatDecimal.ts</code>, <code>features/tasks/buildTaskChanges.ts</code>, <code>features/tasks/invalidAmountMessage.ts</code>(공용 오류 문구). <code>readTask</code>·<code>acceptStats</code>·<code>parseTaskBody</code>·<code>taskValidation</code>·<code>TaskEditor</code>·<code>TaskDetails</code>·두 화면의 금액 표시. <code>taskAmountFormat.ts</code> 삭제. <code>@myweb/ui/form</code>의 <code>Input</code> 어댑터에 <code>inputMode</code> 추가. 새 금액의 자릿수 상한은 저장된 금액을 알아야 하므로 <code>taskValidation</code>이 아니라 <code>TaskEditor</code>의 <code>onSubmitAsync</code>가 검사한다.</td></tr>
               <tr><td>App</td><td><code>model.ts</code>의 <code>isAmount</code>·<code>checkAmount</code>·<code>formatAmount</code>, <code>api/session.ts</code>의 응답 판정과 <code>save</code> 타입, <code>Tasks.tsx</code>·<code>Workspace.tsx</code> 표시.</td></tr>
             </tbody>
           </table>
@@ -124,28 +124,29 @@
               <tr><td>고쳤다가 되돌림, 공백만 덧붙임</td><td>정리한 값이 저장된 값과 같으면 보내지 않는다.</td></tr>
               <tr><td>설명을 모두 지움</td><td><code>{"taskDesc": ""}</code>를 보낸다. 서버는 설명을 비운다. 생략·<code>null</code>은 유지다.</td></tr>
               <tr><td>건드리지 않은 항목을 다른 기기가 바꿈</td><td>보내지 않으므로 덮어쓰지 않는다. 편집 중 상세가 다시 조회돼도 같다.</td></tr>
+              <tr><td>저장 실패 뒤 되돌림</td><td>응답을 받지 못한 저장은 서버에 반영됐을 수 있다. 같은 편집에서 이미 보낸 항목은 원래 값으로 되돌려도 다시 보낸다. 30자리를 넘는 기존 금액으로 되돌린 경우는 422가 표시된다. 저장된 값은 Web은 화면을 새로고침해서(상세 조회값을 30초 동안 재사용한다), App은 편집을 취소하고 목록에서 업무를 다시 열어서 확인한다.</td></tr>
               <tr><td>바뀐 항목 없음</td><td>요청하지 않고 편집창만 닫는다. “업무를 수정했습니다.”를 표시하지 않는다. 서버는 빈 변경을 계속 422로 거절한다.</td></tr>
               <tr><td>태그</td><td>Web·App 모두 표시 전용이므로 <code>tagJson</code>을 보내지 않는다.</td></tr>
               <tr><td>등록</td><td>모든 항목을 보내고 같은 본문의 재시도에 같은 <code>Idempotency-Key</code>를 쓴다(현행 유지).</td></tr>
             </tbody>
           </table>
         </div>
-        <p>판정 함수는 Web <code>features/tasks/buildTaskChanges.ts</code>의 <code>buildTaskChanges(saved, draft, edited)</code>, App <code>model.ts</code>의 <code>taskChanges(saved, draft)</code>다. Web의 <code>edited</code>는 폼 필드의 <code>isDirty</code>이고, App은 첫 편집 시점의 값 <code>saved</code>를 초안과 함께 보관한다. 응답으로 받은 행 전체를 상세 캐시에 반영한다.</p>
+        <p>판정 함수는 Web <code>features/tasks/buildTaskChanges.ts</code>의 <code>buildTaskChanges(saved, draft, edited, sent)</code>, App <code>model.ts</code>의 <code>taskChanges(saved, draft, sent)</code>다. <code>sent</code>는 같은 편집에서 실패한 직전 저장의 본문이다. Web의 <code>edited</code>는 폼 필드의 <code>isDirty</code>다. 비교 기준 <code>saved</code>는 Web·App 모두 처음 조작한 시점의 값으로 고정하므로, 편집 중에 재조회된 값은 바뀐 항목으로 보지 않는다. Web은 응답으로 받은 행 전체를 남아 있는 상세 캐시에 반영하고, App은 상세를 다시 조회한다.</p>
 
         <h3 id="password">F7 비밀번호 8–256자</h3>
         <p>길이는 <strong>유니코드 문자(코드 포인트) 수</strong>로 센다. 공백을 포함해 입력 그대로 쓰고 다듬지 않는다. 입력창에 <code>maxLength</code>를 두지 않는다(붙여넣은 값이 조용히 잘린다).</p>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th class="col-s">위치</th><th>현행</th><th class="col-l">목표</th></tr>
+              <tr><th class="col-s">위치</th><th>U2 이전</th><th class="col-l">현재</th></tr>
             </thead>
             <tbody>
               <tr><td>Web 가입 · 재설정</td><td>8–256 UTF-16 단위</td><td><code>features/auth/passwordField.ts</code> 하나에서 문자 수로 검사. “비밀번호를 8자 이상 입력해 주세요.” / “비밀번호는 256자 이하로 입력해 주세요.”</td></tr>
               <tr><td>Web 로그인</td><td>8–4096, 상한 문구 없음</td><td>같은 <code>passwordField</code>를 쓴다.</td></tr>
-              <tr><td>Web 비밀번호 변경</td><td>새 값 ≥ 8, 상한 없음</td><td>현재 값 1–256, 새 값 8–256. “새 비밀번호를 8자 이상 입력해 주세요.” / “새 비밀번호는 256자 이하로 입력해 주세요.”</td></tr>
-              <tr><td>App 가입 · 재설정 · 로그인</td><td>로그인만 8–4096</td><td><code>checkPassword</code> 하나를 쓰고 <code>checkLoginPassword</code>를 지운다. “비밀번호를 8~256자로 입력해 주세요.”</td></tr>
+              <tr><td>Web 비밀번호 변경</td><td>새 값 ≥ 8, 상한 없음</td><td>현재 값 1–256, 새 값 8–256. “현재 비밀번호는 256자 이하로 입력해 주세요.” / “새 비밀번호를 8자 이상 입력해 주세요.” / “새 비밀번호는 256자 이하로 입력해 주세요.”</td></tr>
+              <tr><td>App 가입 · 재설정 · 로그인</td><td>로그인만 8–4096</td><td><code>checkPassword</code> 하나를 쓴다. <code>checkLoginPassword</code>는 지웠다. “비밀번호를 8~256자로 입력해 주세요.”</td></tr>
               <tr><td>API 가입 · 재설정 · 변경 · 시드</td><td>하한만 있음</td><td><code>AuthService</code>의 판정 함수 하나(<code>PASSWORD_MIN_LENGTH = 8</code>, <code>PASSWORD_MAX_LENGTH = 256</code>, UTF-8 가능 여부)를 네 곳이 함께 쓴다. 위반은 422 <code>AUTH_422_INVALID_INPUT</code>이다.</td></tr>
-              <tr><td>App 로그인 API · BFF 세션 로그인</td><td><code>AuthRouter:141</code> 하한만, <code>BffSessionServer:170</code> 8–4096</td><td>두 곳 모두 <code>readText(…, minLength=8, maxLength=256)</code>. 변경 API의 현재 비밀번호는 1–256이다.</td></tr>
+              <tr><td>App 로그인 API · BFF 세션 로그인</td><td><code>AuthRouter</code> 하한만, <code>BffSessionServer</code> 8–4096</td><td>두 곳 모두 <code>readText(…, minLength=8, maxLength=256)</code>. 변경 API의 현재 비밀번호는 1–256이다.</td></tr>
             </tbody>
           </table>
         </div>
@@ -392,16 +393,16 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th class="col-s">화면</th><th class="col-l">현행</th><th>목표</th></tr>
+              <tr><th class="col-s">화면</th><th class="col-l">기준 HEAD <code>3be92f2</code></th><th>목표 · 반영 상태</th></tr>
             </thead>
             <tbody>
-              <tr><td><a href="../4-screen/scr-02-auth.html#scr-02">SCR-02 로그인</a></td><td><code>?next=</code> 별칭 허용, 비밀번호 8–4096자(상한 한국어 문구 없음)</td><td><code>?returnTo=</code> 단독, 비밀번호 8–256자와 한국어 안내</td></tr>
+              <tr><td><a href="../4-screen/scr-02-auth.html#scr-02">SCR-02 로그인</a></td><td><code>?next=</code> 별칭 허용, 비밀번호 8–4096자(상한 한국어 문구 없음)</td><td><code>?returnTo=</code> 단독, 비밀번호 8–256자와 한국어 안내(<strong>비밀번호는 U2 완료</strong>)</td></tr>
               <tr><td><a href="../4-screen/scr-02-auth.html#scr-04">SCR-04 비밀번호 찾기</a></td><td>“샘플 환경에서는 실제 메일을 발송하지 않습니다.” 고정 노출</td><td>고정 문구 제거. 공통 성공 안내만 유지</td></tr>
               <tr><td><a href="../4-screen/scr-02-auth.html#scr-05">SCR-05 비밀번호 재설정</a></td><td><code>#token=</code>과 <code>?token=</code></td><td><code>#token=</code> 단독</td></tr>
               <tr><td><a href="../4-screen/scr-03-dashboard.html#scr-06">SCR-06 대시보드</a></td><td>로더 오류를 가짜 조회 키에 저장, 다시 시도는 전체 새로고침</td><td>라우트 오류 화면으로 통일, 다시 시도는 라우터 재조회, 서버 문구·코드·요청 ID 표시</td></tr>
-              <tr><td><a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07 업무</a></td><td>오타 금액이 0으로 저장, 수정 시 4개 항목 덮어쓰기, 뒤로가기 후 옛 필터, 삭제 실패 <code>info</code> 톤</td><td>금액 오류 안내, 바뀐 항목만 저장, 뒤로가기와 필터 일치, 삭제 실패 <code>error</code> 톤</td></tr>
-              <tr><td><a href="../4-screen/scr-05-settings.html#scr-08">SCR-08 설정</a></td><td>비밀번호 상한 없음, 전체 로그아웃 화면 없음</td><td>8–256자, “모든 기기 로그아웃” 추가</td></tr>
-              <tr><td><a href="../4-screen/app.html#scr-25">SCR-25 App 편집기</a></td><td>금액을 숫자로 변환, 수정 시 전체 전송</td><td>10진수 문자열, 바뀐 항목만 전송</td></tr>
+              <tr><td><a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07 업무</a></td><td>오타 금액이 0으로 저장, 수정 시 4개 항목 덮어쓰기, 뒤로가기 후 옛 필터, 삭제 실패 <code>info</code> 톤</td><td>금액 오류 안내와 바뀐 항목만 저장(<strong>U2 완료</strong>), 뒤로가기와 필터 일치, 삭제 실패 <code>error</code> 톤</td></tr>
+              <tr><td><a href="../4-screen/scr-05-settings.html#scr-08">SCR-08 설정</a></td><td>비밀번호 상한 없음, 전체 로그아웃 화면 없음</td><td>비밀번호 8–256자(<strong>U2 완료</strong>), “모든 기기 로그아웃” 추가</td></tr>
+              <tr><td><a href="../4-screen/app.html#scr-25">SCR-25 App 편집기</a></td><td>금액을 숫자로 변환, 수정 시 전체 전송</td><td>10진수 문자열, 바뀐 항목만 전송(<strong>U2 완료</strong>)</td></tr>
             </tbody>
           </table>
         </div>
@@ -445,7 +446,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
             <tbody>
               <tr id="u0"><td><strong>U0</strong> (완료)</td><td>계약 동결. 이 페이지, 결정·QA·로드맵·색인, 관련 페이지의 목표 표시와 현행 오기 정정, 프로필의 끝난 계획 정리. 문서와 프로필만 바꾼다.</td><td>G-SPEC, G-RULE, G-COL</td></tr>
               <tr id="u1"><td><strong>U1</strong> (완료)</td><td>증명 도구. ① 호스트 허용 3종(<code>RC-08</code> 완화 포함) ② import 확장자 일괄 적용 ③ <code>srvx</code> 제거(<code>AGENTS.md:98</code> 동기화 포함) ④ <code>artifact-test</code> 수정과 CI 작업 ⑤ 커버리지·axe·라우트 예산. 다섯 가지를 이 순서의 커밋으로 나눈다.</td><td>G-HOST, G-RULE, G-WEB, G-UI, G-SHOW, G-ART, G-CLI(CLI 9파일 ruff·ty 포함), G-MAN, G-COL, G-SPEC. 확장자 하나를 지우면 lint가 실패한다. <a href="#u1-evidence">결과</a></td></tr>
-              <tr id="u2"><td><strong>U2</strong></td><td>금액·부분 수정·비밀번호(F1·F2·F3·F7). Backend·Web·App·시험·API 문서를 <strong>한 커밋</strong>으로 바꾼다.</td><td>G-RULE, G-WEB, G-UI, G-APP, G-BE0, G-DB, G-ART, G-COL, G-MAN, G-SPEC. 회귀: <code>5000-</code>, 제목만 수정, 50자리 금액 입력(422 거부) + 기존 DB 41자리 행 조회·제목만 수정 성공, 8·256·257자 비밀번호(이모지 포함)</td></tr>
+              <tr id="u2"><td><strong>U2</strong> (완료)</td><td>금액·부분 수정·비밀번호(F1·F2·F3·F7). Backend·Web·App·시험·API 문서를 <strong>한 커밋</strong>으로 바꾼다.</td><td>G-RULE, G-WEB, G-UI, G-APP, G-BE0, G-DB, G-ART, G-COL, G-MAN, G-SPEC. 회귀: <code>5000-</code>, 제목만 수정, 50자리 금액 입력(422 거부) + 기존 DB 41자리 행 조회·제목만 수정 성공, 8·256·257자 비밀번호(이모지 포함). <a href="#u2-evidence">결과</a></td></tr>
               <tr id="u3"><td><strong>U3</strong></td><td>오류 표시 통일(F8)과 <code>ProtectedError</code> 재시도.</td><td>G-RULE, G-WEB, G-ART, G-SPEC. 알람 0번·1번 표, 편집창 안 통신 실패, SSR 503 문서</td></tr>
               <tr id="u4"><td><strong>U4</strong></td><td>레이어와 작업 등록(F9). 파일 이동과 <code>scope.json</code>·프로필 경로·sha를 한 커밋으로 바꾼다. 동작 변경은 없다.</td><td>G-RULE, G-WEB, G-COL, G-MAN, G-ART, G-SPEC. <code>lib → features</code> 0, 모든 작업이 BFF 표와 등록 표에 한 번씩</td></tr>
               <tr id="u5"><td><strong>U5</strong></td><td>BFF 안전 오류 통합·504, <code>?token=</code>·<code>next</code>·허위 문구 제거, 모든 기기 로그아웃(F4). App 재설정 링크 포함.</td><td>G-RULE, G-WEB, G-APP, G-ART, G-SPEC. 응답 지연·본문 중단·깨진 JSON·3xx, 두 브라우저의 전체 로그아웃</td></tr>
@@ -473,7 +474,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>P1 · U2</td><td>Python <code>\d</code>·<code>Decimal()</code>은 전각 숫자, <code>1_000</code>, 공백, <code>NaN</code>을 받는다.</td><td><code>[0-9]</code> 식의 <code>fullmatch</code>를 먼저 통과시킨다.</td></tr>
               <tr><td>P1 · U2</td><td>Web Zod 4.4.3의 길이는 UTF-16 단위, App Zod 4.6.7은 문자 수다. 같은 <code>.min(8).max(256)</code>이 다르게 판정한다.</td><td>Web은 <code>[...value].length</code>로 센다. 이모지 경계 시험을 세 곳에 둔다.</td></tr>
               <tr><td>P1 · U2</td><td><code>return { …, taskAmt: readDecimal(taskAmt) }</code>처럼 변환한 값을 돌려주면 컬럼 검사기가 <code>unresolved returned field</code>로 막는다.</td><td>타입 가드로 검사하고 같은 변수를 그대로 돌려준다.</td></tr>
-              <tr><td>P1 · U2</td><td>저장 비교를 현재 조회값만으로 하면 편집 중 재조회된 항목이 “바뀐 값”으로 보여 다른 기기의 변경을 덮는다.</td><td>사용자가 고친 필드(<code>isDirty</code>)이면서 값이 다른 경우만 보낸다.</td></tr>
+              <tr><td>P1 · U2</td><td>저장 비교를 현재 조회값만으로 하면 편집 중 재조회된 항목이 “바뀐 값”으로 보여 다른 기기의 변경을 덮는다.</td><td>처음 조작한 시점의 값과 비교한다. 사용자가 고친 필드(<code>isDirty</code>) 가운데 값이 다르거나 실패한 저장이 이미 보낸 항목만 보낸다.</td></tr>
               <tr><td>P1 · U3</td><td>기본 알람을 켜면 화면 표시와 겹쳐 두 번 알린다. 반대로 드로어·모달에서는 보이지 않는다.</td><td>작업별 표시 표를 시험으로 고정한다.</td></tr>
               <tr><td>P1 · U3</td><td>로더 오류를 던지면 SSR 문서 상태와 직렬화 내용이 달라진다.</td><td>G-ART의 503·민감 본문 비노출 검사를 유지한다. 원시 오류 객체를 문서에 싣지 않는다.</td></tr>
               <tr><td>P1 · U4</td><td><code>PATH</code> 토큰을 동적으로 만들면 컬럼 검사기가 막거나, 아예 보지 못한다.</td><td><code>'{taskId}'</code> 리터럴과 <code>String(request.path.taskId)</code> 형태를 유지한다.</td></tr>
@@ -539,6 +540,27 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>예산</td><td>커버리지 하한, WCAG 2.2 A·AA 자동 규칙, 화면별 JS 200,000바이트를 CI에서 막는다.</td><td>측정값은 <a href="#budgets">8절 예산 표</a>. Core 337·Showcase 105 시험 통과</td></tr>
               <tr><td>Showcase 접근성</td><td>카드 링크의 이름을 제목으로 맞추고, 내용이 넘친 표·PDF 영역을 키보드로 스크롤할 수 있게 했다.</td><td>Showcase 9개 화면의 라이트·다크, 320·1280px 조합 36개에서 자동 위반 0. 네이티브 Chrome 확인은 U10 <code>FRONT-PROVE</code>에서 한다.</td></tr>
               <tr><td>호스팅 CI</td><td><code>frontend-web</code>의 새 <code>artifact</code> 작업과 커버리지·예산 단계, <code>backend</code>의 역할 준비 스크립트</td><td>대기 (푸시 후 확인)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="u2-evidence">
+        <h2><span class="sec-num">14</span> U2 결과 (2026-12-25)</h2>
+        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 운영 서비스·DB에는 접속하지 않았고 라이브에는 아직 적용하지 않았다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">항목</th><th class="col-l">바뀐 것</th><th>확인</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>금액 (F1 · F2)</td><td>API·Web·App이 같은 10진수 문자열을 주고받는다. Web 금액 입력은 텍스트 입력으로 바뀌었고 빈 값과 오타를 0으로 저장하지 않는다.</td><td><code>5000-</code>, <code>1e</code>, <code>1-2</code>, <code>.</code>, 빈 값은 등록·수정에서 안내 한 번·요청 0건. 50자리 입력은 API 422. <code>int(1e40)</code>으로 저장된 41자리 행의 목록·상세 조회와 제목만 수정 성공</td></tr>
+              <tr><td>부분 수정 (F3)</td><td>Web·App이 바뀐 항목만 보낸다. 비교 기준은 처음 조작한 시점의 값으로 고정했다. 실패한 저장이 보낸 항목은 되돌려도 다시 보낸다.</td><td>제목만 고치면 <code>{"taskNm": …}</code>, 변경 없음은 요청·성공 안내 0건, 편집 중 재조회된 다른 기기의 변경 보존</td></tr>
+              <tr><td>비밀번호 (F7)</td><td>가입·재설정·변경·로그인·시드가 모두 유니코드 문자 8–256자를 쓴다.</td><td>7·8·256·257자를 이모지까지 포함해 Backend·Web·App에서 각각 시험</td></tr>
+              <tr><td>Backend</td><td>SQL·메타데이터·마이그레이션·컬럼 검사기·프로필 sha는 바꾸지 않았다.</td><td>DB 없이 916 통과·97 건너뜀, 격리 PG17에서 1,013 통과·0 건너뜀, <code>alembic check</code> 차이 없음</td></tr>
+              <tr><td>Web · Showcase · App</td><td>Showcase 제품 코드는 바꾸지 않았다. 공용 <code>Input</code> 어댑터에 <code>inputMode</code>만 추가했다.</td><td>시험 Core 367·Showcase 105·App 40 통과, Compiler 8·9 뷰, App 3플랫폼 번들. Core 커버리지 lines 87.5 / statements 84.5 / functions 84.1 / branches 79.4</td></tr>
+              <tr><td>산출물 · 예산</td><td><code>dashboard</code> 모드가 실제 산출물에서 문자열 금액과 부분 수정 본문을 확인한다.</td><td>G-ART 8개 모드 통과, 접근성 화면 상태 102개 위반 0. 최대 라우트 JS Core <code>/dashboard/tasks</code> 190,402, Showcase <code>/component</code> 194,595바이트</td></tr>
+              <tr><td>남은 확인</td><td>호스팅 CI, 라이브 반영(<a href="../2-tech/ops-deploy.html#rollout-027">쓰기 중지와 24시간 원장 소진</a> 뒤 Backend·Web·App 동시 교체), <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-01·02·03·10</a>, App 실기기</td><td>대기 · <code>NOT_RUN</code> · <code>BLOCKED</code></td></tr>
             </tbody>
           </table>
         </div>

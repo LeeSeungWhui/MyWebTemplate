@@ -252,9 +252,9 @@
       </section>
 
       <section class="spec-section" id="v2-033">
-        <h2><span class="sec-num">8</span> V2-033 프론트엔드 전면 정상화 결정 F1–F12 (U1 완료)</h2>
+        <h2><span class="sec-num">8</span> V2-033 프론트엔드 전면 정상화 결정 F1–F12 (U2 완료)</h2>
         <div class="callout warn">
-          <strong>“U1 완료”로 적은 항목만 코드에 있다.</strong> 나머지는 아래 “현행” 열 그대로이며 지금 바꾸지 않는다. “목표” 열은 각 유닛이 구현·게이트·독립 리뷰를 마친 커밋에서만 이 페이지 앞 절과 해당 기술 문서에 반영한다. 세부 계약은 <a href="../1-plan/v2-033.html">V2-033</a>이 소유한다.
+          <strong>“U1 완료”·“U2 완료”로 적은 항목만 코드에 있다.</strong> 나머지는 아래 “현행” 열 그대로이며 지금 바꾸지 않는다. “목표” 열은 각 유닛이 구현·게이트·독립 리뷰를 마친 커밋에서만 이 페이지 앞 절과 해당 기술 문서에 반영한다. 세부 계약은 <a href="../1-plan/v2-033.html">V2-033</a>이 소유한다.
         </div>
         <div class="table-wrap">
           <table>
@@ -262,13 +262,13 @@
               <tr><th class="col-s">결정</th><th class="col-l">목표</th><th>현행 (HEAD)</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>F1</code></td><td>API·Web·App의 <code>taskAmt</code>·<code>totalTaskAmt</code>·<code>taskAmtSum</code>은 지수 없는 10진수 문자열이다. DB <code>NUMERIC</code>·SQL·컬럼 검사기는 바꾸지 않는다. <a href="../1-plan/v2-033.html#amount">형식</a></td><td>JSON 숫자. 정수가 아닌 값은 <code>float</code>을 거친다.</td></tr>
-              <tr><td><code>F2</code></td><td>금액은 <code>inputMode="decimal"</code> 텍스트 입력이며 빈 값과 잘못된 값을 막는다. 신규 초기값은 <code>'0'</code>이다.</td><td>Web은 <code>type="number"</code>이고 빈 값과 잘못된 입력을 0으로 저장한다. App은 빈 값을 막는다.</td></tr>
-              <tr><td><code>F3</code></td><td>업무 수정은 사용자가 고쳤고 저장된 값과 다른 항목만 보낸다. 바뀐 항목이 없으면 요청하지 않는다.</td><td>Web·App 모두 태그를 뺀 네 항목을 항상 보낸다.</td></tr>
+              <tr><td><code>F1</code></td><td>API·Web·App의 <code>taskAmt</code>·<code>totalTaskAmt</code>·<code>taskAmtSum</code>은 지수 없는 10진수 문자열이다. DB <code>NUMERIC</code>·SQL·컬럼 검사기는 바꾸지 않는다. <a href="../1-plan/v2-033.html#amount">형식</a></td><td><strong>U2 완료.</strong> JSON 숫자 요청은 422, 숫자 응답은 Web·App이 거절한다. 출력 자릿수는 제한하지 않는다.</td></tr>
+              <tr><td><code>F2</code></td><td>금액은 <code>inputMode="decimal"</code> 텍스트 입력이며 빈 값과 잘못된 값을 막는다. 신규 초기값은 <code>'0'</code>이다.</td><td><strong>U2 완료.</strong> Web·App이 같은 형식·문구를 쓴다. 상한보다 긴 기존 금액은 손대지 않으면 자릿수를 제한하지 않는다.</td></tr>
+              <tr><td><code>F3</code></td><td>업무 수정은 사용자가 고쳤고 저장된 값과 다른 항목만 보낸다. 바뀐 항목이 없으면 요청하지 않는다.</td><td><strong>U2 완료.</strong> Web <code>buildTaskChanges</code>, App <code>taskChanges</code>가 첫 편집 시점의 값과 비교한다.</td></tr>
               <tr><td><code>F4</code></td><td>설정 보안 탭에 ‘모든 기기 로그아웃’을 둔다. 401은 이미 끝난 세션으로 보고 로그인 화면으로 보낸다.</td><td><code>REVOKE_ALL</code>은 BFF와 세션 서버까지 연결돼 있으나 화면이 없다.</td></tr>
               <tr><td><code>F5</code></td><td><code>srvx</code> 진입점·빌드 모드·직접 의존성을 지우고 Nitro만 유지한다. 어댑터를 다시 비교할 때는 별도 사본을 쓴다.</td><td><strong>U1 완료.</strong> Nitro 산출물 하나만 만든다. <code>srvx</code>는 Nitro의 하위 의존성으로만 lockfile에 남는다.</td></tr>
               <tr><td><code>F6</code></td><td><code>RC-08</code>은 유니온·함수 타입의 <code>type</code> 별칭을 허용한다. 객체 계약은 <code>interface</code>다. 허용은 U1에서 호스트에 먼저, 새 차단 검출기는 제품 정리가 끝난 U9에 추가한다.</td><td><strong>U1에서 호스트 허용 완료.</strong> 제품 코드는 아직 쓰지 않는다. 단일 필드 wrapper <code>interface</code>가 17개다.</td></tr>
-              <tr><td><code>F7</code></td><td>비밀번호는 Web·App·API·세션 서버에서 유니코드 문자 8–256자다. 다듬지 않는다.</td><td>가입·재설정 화면만 256자 상한이 있다. 로그인 상한은 4096, API 가입·변경·재설정에는 상한이 없다.</td></tr>
+              <tr><td><code>F7</code></td><td>비밀번호는 Web·App·API·세션 서버에서 유니코드 문자 8–256자다. 다듬지 않는다.</td><td><strong>U2 완료.</strong> 256자를 넘는 기존 비밀번호는 재설정 링크로만 복구한다.</td></tr>
               <tr><td><code>F8</code></td><td>중앙 알람이 기본이고 <code>inlineError</code>를 적은 호출만 화면이 표시한다. 서버 문구·코드·요청 ID를 보존한다. 모달과 드로어 안의 요청은 화면 표시를 쓴다.</td><td>조회는 모두 <code>inlineError</code>, 쓰기 11곳은 모두 <code>silentError</code>라 업무 오류가 중앙 알람에 오지 않는다. 대시보드 오류는 가짜 조회 키에 보관한다.</td></tr>
               <tr><td><code>F9</code></td><td>의존 방향은 <code>lib → features(.ts) → api → features(.tsx) → routes</code> 순서로만 쌓인다. 작업 상수 하나가 파사드·BFF 허용 경로·멱등 키 전달을 정한다. 공개 BFF 호출은 10초 뒤 504로 끝낸다.</td><td><code>lib/api</code>가 기능 모듈을 가져온다(20건). 작업 한 건을 5–6곳에 등록한다. 공개 BFF 호출에 시간 제한이 없다.</td></tr>
               <tr><td><code>F10</code></td><td>업무 화면을 필터·목록·행·대화상자로 나누고, 범위 복구와 뒤로가기 동기화를 effect 없이 처리한다. 공용 폼의 문맥을 별도 파일로 옮겨 순환을 없앤다.</td><td><code>tasks/-view.tsx</code> 566줄, 공용 폼 8개 파일 순환, 공용 UI 시험은 Core에 있다.</td></tr>

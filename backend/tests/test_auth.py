@@ -692,25 +692,24 @@ def testRefreshTokenReuseGraceWindow(monkeypatch):
         assert body["code"] == "AUTH_401_REFRESH_INVALID"
 
 
-def testSignupSuccessThenLogin():
+@pytest.mark.parametrize("password", ["password123", " 앞뒤 공백 유지 ", "😀" * 256])
+def testSignupSuccessThenLogin(password):
     from server import app
 
     with TestClient(app) as client:
         email = f"signup-{uuid.uuid4().hex[:8]}@demo.demo"
         signupResponse = client.post(
             "/api/v1/auth/signup",
-            json={"userNm": "Signup User", "emailTxt": email, "password": "password123"},
+            json={"userNm": "Signup User", "emailTxt": email, "password": password},
         )
         assert signupResponse.status_code == 201
         signupBody = signupResponse.json()
         assert signupBody["status"] is True
         assert signupBody["result"]["userId"] == email
 
-        loginResponse = client.post(
-            "/api/v1/auth/app/login",
-            json={"username": email, "password": "password123"},
-        )
-        assert loginResponse.status_code == 200
+        for sent, status in ((password, 200), (password[:-1] + "x", 401)):
+            loginResponse = client.post("/api/v1/auth/app/login", json={"username": email, "password": sent})
+            assert loginResponse.status_code == status
 
 
 def testSignupDuplicateEmailReturns409():

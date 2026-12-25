@@ -15,7 +15,6 @@ import type { TaskList } from '../../src/features/tasks/acceptTasks.ts';
 import { TaskEditor } from '../../src/features/tasks/TaskEditor.tsx';
 import { TaskUpdateEditor } from '../../src/features/tasks/TaskUpdateEditor.tsx';
 import { GET_STATS, GET_TASK, LIST_TASKS } from '../../src/features/tasks/taskOperations.ts';
-import { taskValidation } from '../../src/features/tasks/taskValidation.ts';
 import type { ApiRouteContext } from '../../src/lib/api/client.ts';
 import { queryKey } from '../../src/lib/api/queryKey.ts';
 import { createIdentityChanges } from '../../src/lib/auth/session.ts';
@@ -42,7 +41,7 @@ const firstPagePayload: TaskList = {
         taskNm: taskTitle,
         taskDesc: '',
         taskSt: 'ready',
-        taskAmt: 0,
+        taskAmt: '0',
         tagJson: [],
         insertDt: '2026-12-24T14:30:00.000+00:00',
         updateDt: '2026-12-24T14:30:00.000+00:00',
@@ -71,7 +70,7 @@ const detailPayload = {
     taskNm: taskTitle,
     taskDesc: '',
     taskSt: 'ready' as const,
-    taskAmt: 0,
+    taskAmt: '0',
     tagJson: [],
     insertDt: '2026-12-24T14:30:00.000+00:00',
     updateDt: '2026-12-24T14:30:00.000+00:00',
@@ -542,13 +541,219 @@ test('updates the selected task through the split editor contract', async () => 
   await act(async () => {
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalledExactlyOnceWith(1, false));
   });
-  expect(JSON.parse(capturedRequestList[0].body)).toEqual({
-    taskNm: '수정된 업무',
-    taskSt: 'ready',
-    taskDesc: '',
-    taskAmt: 0,
-  });
+  expect(JSON.parse(capturedRequestList[0].body)).toEqual({ taskNm: '수정된 업무' });
   expect(capturedRequestList[0].idempotencyKey).toBeNull();
+});
+
+/** @description 저장된 업무로 수정 편집창을 열고 입력·저장·재조회를 조작 */
+const openUpdate = (savedItem: Partial<typeof detailPayload.result>) => {
+  const context = createTaskContext();
+  const detailKey = queryKey(GET_TASK, { path: { taskId: 1 } });
+  const onSaved = vi.fn<(taskId: number, isNew: boolean) => void>();
+  const onClose = vi.fn<() => void>();
+  const storeDetail = (item: Partial<typeof detailPayload.result>): void => {
+    context.queryClient.setQueryData(detailKey, { ...detailPayload, result: { ...detailPayload.result, ...item } });
+  };
+  storeDetail(savedItem);
+  fetchMock.mockImplementation(async (input) => {
+    const { body } = await captureRequest(input);
+    return Response.json({
+      ...detailPayload,
+      result: { ...detailPayload.result, ...savedItem, ...JSON.parse(body) },
+    });
+  });
+  renderView(
+    <ValidationHost>
+      <TaskUpdateEditor taskId={1} onClose={onClose} onMissing={vi.fn()} onSaved={onSaved} />
+    </ValidationHost>,
+    context,
+  );
+  const field = <TElement extends HTMLElement>(selector: string): TElement => {
+    const element = container.querySelector<TElement>(selector);
+    if (!element) throw new Error(`Missing ${selector}`);
+    return element;
+  };
+  return {
+    detailKey,
+    onClose,
+    onSaved,
+    queryClient: context.queryClient,
+    title: field<HTMLInputElement>('#task-title'),
+    description: field<HTMLTextAreaElement>('#task-description'),
+    status: field<HTMLSelectElement>('#task-status'),
+    amount: field<HTMLInputElement>('#task-amount'),
+    /** @description 다른 기기의 변경이 편집 중에 다시 조회된 상황 */
+    refetch: async (item: Partial<typeof detailPayload.result>): Promise<void> => {
+      await act(async () => {
+        storeDetail({ ...savedItem, ...item });
+        // The query cache notifies its observers in the next timer task.
+        await new Promise((resolve) => setTimeout(resolve));
+      });
+    },
+    save: async (settled: Mock): Promise<void> => {
+      await act(async () => {
+        findButton((button) => button.textContent === '업무 저장').click();
+        await vi.waitFor(() => expect(settled).toHaveBeenCalledOnce());
+      });
+    },
+  };
+};
+
+// The former numeric API could store int(1e40); it has 41 digits, 11 more than an input may have.
+const longAmount = '10000000000000000303786028427003666890752';
+
+test('edits the title of a task whose stored amount is longer than any allowed input', async () => {
+  const editor = openUpdate({ taskAmt: longAmount, taskDesc: '설명', taskSt: 'ready' });
+  expect(editor.amount.value).toBe(longAmount);
+  changeValue(editor.title, '새 제목');
+  await editor.save(editor.onSaved);
+  expect(capturedRequestList.map(({ body }) => JSON.parse(body))).toEqual([{ taskNm: '새 제목' }]);
+  expect(editor.queryClient.getQueryData(editor.detailKey)).toMatchObject({
+    result: { taskNm: '새 제목', taskAmt: longAmount, taskDesc: '설명' },
+  });
+});
+
+test('sends only changed fields after normalization and clears the description with an empty string', async () => {
+  const editor = openUpdate({ taskAmt: '5000', taskDesc: '설명' });
+  changeValue(editor.title, `  ${taskTitle}  `);
+  changeValue(editor.description, '  ');
+  changeValue(editor.amount, ' 05000.10 ');
+  await editor.save(editor.onSaved);
+  expect(capturedRequestList.map(({ body }) => JSON.parse(body))).toEqual([{ taskDesc: '', taskAmt: '5000.1' }]);
+});
+
+test.each([
+  ['nothing was edited', {}, () => {}],
+  [
+    'every edit was undone or only added spaces and zeros',
+    { taskAmt: longAmount, taskDesc: '설명' },
+    ({ title, description, amount }: ReturnType<typeof openUpdate>) => {
+      changeValue(title, '다른 제목');
+      changeValue(title, `${taskTitle} `);
+      changeValue(description, ' 설명 ');
+      changeValue(amount, '1');
+      changeValue(amount, ` ${longAmount} `);
+    },
+  ],
+  [
+    'the amount is the same number written differently',
+    { taskAmt: '5000' },
+    ({ amount }: ReturnType<typeof openUpdate>) => changeValue(amount, '05000.00'),
+  ],
+])('closes the update editor without a request or success notice when %s', async (_case, savedItem, edit) => {
+  const editor = openUpdate(savedItem);
+  edit(editor);
+  await editor.save(editor.onClose);
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(editor.onSaved).not.toHaveBeenCalled();
+});
+
+test('keeps changes from another device that arrive while editing', async () => {
+  const editor = openUpdate({ taskDesc: '설명', taskAmt: '100' });
+  await editor.refetch({ taskDesc: '먼저 도착한 설명', taskAmt: '200' });
+  expect([editor.description.value, editor.amount.value]).toEqual(['먼저 도착한 설명', '200']);
+  changeValue(editor.title, '새 제목');
+  changeValue(editor.amount, '300');
+  changeValue(editor.amount, '200');
+  await editor.refetch({ taskDesc: '늦게 도착한 설명', taskAmt: '900', taskSt: 'ready' });
+  expect([editor.title.value, editor.description.value, editor.amount.value]).toEqual([
+    '새 제목',
+    '먼저 도착한 설명',
+    '200',
+  ]);
+  await editor.save(editor.onSaved);
+  expect(capturedRequestList.map(({ body }) => JSON.parse(body))).toEqual([{ taskNm: '새 제목' }]);
+});
+
+test.each([
+  [
+    'after only visiting a field',
+    ({ amount }: ReturnType<typeof openUpdate>) =>
+      act(() => {
+        amount.focus();
+        amount.blur();
+      }),
+  ],
+  [
+    'after undoing an edit',
+    ({ amount }: ReturnType<typeof openUpdate>) => {
+      changeValue(amount, '300');
+      changeValue(amount, '100');
+    },
+  ],
+])('compares with the task as it was at the first touch %s', async (_case, touch) => {
+  // Python and JavaScript trim different characters, so an untouched value can differ from its trimmed form.
+  const editor = openUpdate({ taskDesc: '설명\ufeff', taskAmt: '100' });
+  touch(editor);
+  await editor.refetch({ taskAmt: '200' });
+  changeValue(editor.amount, '300');
+  changeValue(editor.amount, '100');
+  changeValue(editor.title, '새 제목');
+  await editor.save(editor.onSaved);
+  expect(capturedRequestList.map(({ body }) => JSON.parse(body))).toEqual([{ taskNm: '새 제목' }]);
+});
+
+test('sends a field again after a failed save even when it is put back, because the server may have stored it', async () => {
+  const editor = openUpdate({ taskAmt: '100' });
+  fetchMock.mockImplementationOnce(async (input) => {
+    await captureRequest(input);
+    return Response.json({ status: false, code: 'DB_503_NOT_READY', message: '잠시 후 다시' }, { status: 503 });
+  });
+  changeValue(editor.amount, '200');
+  await act(async () => {
+    findButton((button) => button.textContent === '업무 저장').click();
+    await vi.waitFor(() => expect(container.textContent).toContain('잠시 후 다시'));
+  });
+  changeValue(editor.amount, '100');
+  await editor.save(editor.onSaved);
+  expect(capturedRequestList.map(({ body }) => JSON.parse(body))).toEqual([{ taskAmt: '200' }, { taskAmt: '100' }]);
+});
+
+test.each([
+  '',
+  ' ',
+  '5000-',
+  '1e',
+  '1-2',
+  '.',
+  '1e5',
+  '+1',
+  '1,000',
+  '１２',
+  '1'.repeat(31),
+  '1'.repeat(50),
+  longAmount,
+])('rejects amount %j on create and update instead of saving zero', async (invalidAmount) => {
+  const submitAndReadNotice = async (): Promise<string> => {
+    await act(async () => {
+      findButton((button) => button.textContent === '업무 저장').click();
+      await vi.waitFor(() => expect(container.querySelector('[role="alertdialog"][open]')).not.toBeNull());
+    });
+    return container.querySelector('[role="alertdialog"][open]')?.textContent ?? '';
+  };
+  const updateEditor = openUpdate({ taskAmt: '100' });
+  changeValue(updateEditor.amount, invalidAmount);
+  expect(await submitAndReadNotice()).toContain('유효한 금액을 입력해 주세요.');
+  expect(updateEditor.amount.getAttribute('aria-invalid')).toBe('true');
+  act(() => root.unmount());
+  root = createRoot(container);
+
+  const onSaved = vi.fn<(taskId: number, isNew: boolean) => void>();
+  renderView(
+    <ValidationHost>
+      <TaskEditor onClose={vi.fn()} onSaved={onSaved} />
+    </ValidationHost>,
+    createTaskContext(),
+  );
+  const title = container.querySelector<HTMLInputElement>('#task-title');
+  const amount = container.querySelector<HTMLInputElement>('#task-amount');
+  if (!title || !amount) throw new Error('Missing task fields');
+  expect([amount.value, amount.type, amount.inputMode]).toEqual(['0', 'text', 'decimal']);
+  changeValue(title, '새 업무');
+  changeValue(amount, invalidAmount);
+  expect(await submitAndReadNotice()).toContain('유효한 금액을 입력해 주세요.');
+  expect(onSaved).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 test.each([
@@ -563,11 +768,11 @@ test.each([
     const detailKey = queryKey(GET_TASK, { path: { taskId: 1 } });
     const savedFirst = {
       ...detailPayload,
-      result: { ...detailPayload.result, taskAmt: 5, taskDesc: '첫 번째 수정' },
+      result: { ...detailPayload.result, taskAmt: '5', taskDesc: '첫 번째 수정' },
     };
     const savedSecond = {
       ...detailPayload,
-      result: { ...detailPayload.result, taskAmt: 5, taskDesc: '두 번째 수정' },
+      result: { ...detailPayload.result, taskAmt: '5', taskDesc: '두 번째 수정' },
     };
     context.queryClient.setQueryData(queryKey(LIST_TASKS, { query: { page: 1, size: 5 } }), firstPagePayload);
     context.queryClient.setQueryData(detailKey, detailPayload);
@@ -608,10 +813,10 @@ test.each([
         await vi.waitFor(() => expect(capturedRequestList).toHaveLength(1));
       });
     }
-    const openUpdate = (): void => {
+    const clickUpdate = (): void => {
       act(() => findButton((button) => button.getAttribute('aria-label') === `${taskTitle} 수정`).click());
     };
-    openUpdate();
+    clickUpdate();
     if (!expanded) {
       await act(async () => {
         await vi.waitFor(() => expect(capturedRequestList).toHaveLength(1));
@@ -655,7 +860,7 @@ test.each([
     await act(async () => {
       await vi.waitFor(() => expect(listRequestCount).toBeGreaterThan(0));
     });
-    openUpdate();
+    clickUpdate();
     await act(async () => {
       await vi.waitFor(() => expect(container.querySelector('#task-amount')).not.toBeNull());
     });
@@ -673,11 +878,8 @@ test.each([
     });
     const secondUpdateRequest = capturedRequestList.filter((request) => request.path.endsWith('/update'))[1];
     expect(secondUpdateRequest).toBeDefined();
-    expect(JSON.parse(secondUpdateRequest?.body ?? '{}')).toMatchObject({
-      taskAmt: 5,
-      taskDesc: '두 번째 수정',
-    });
-    openUpdate();
+    expect(JSON.parse(secondUpdateRequest?.body ?? '{}')).toEqual({ taskDesc: '두 번째 수정' });
+    clickUpdate();
     await act(async () => {
       await vi.waitFor(() => expect(container.querySelector('#task-amount')).not.toBeNull());
     });
@@ -694,7 +896,7 @@ test.each([
     await act(async () => {
       await vi.waitFor(() => expect(container.querySelector('#task-title')).toBeNull());
     });
-    openUpdate();
+    clickUpdate();
     await act(async () => {
       await vi.waitFor(() => expect(container.querySelector('#task-amount')).not.toBeNull());
     });
@@ -714,13 +916,14 @@ test('keeps a removed detail cache empty when an update finishes', async () => {
     return updateResponse.promise;
   });
   renderView(<TaskEditor initial={detailPayload.result} onClose={vi.fn()} onSaved={onSaved} />, context);
+  changeValue(container.querySelector<HTMLInputElement>('#task-amount') ?? new HTMLInputElement(), '5');
   act(() => findButton((button) => button.textContent === '업무 저장').click());
   await act(async () => {
     await vi.waitFor(() => expect(capturedRequestList).toHaveLength(1));
   });
   context.queryClient.removeQueries({ queryKey: detailKey, exact: true });
   await act(async () => {
-    updateResponse.resolve(Response.json({ ...detailPayload, result: { ...detailPayload.result, taskAmt: 5 } }));
+    updateResponse.resolve(Response.json({ ...detailPayload, result: { ...detailPayload.result, taskAmt: '5' } }));
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalledExactlyOnceWith(1, false));
   });
   expect(context.queryClient.getQueryData(detailKey)).toBeUndefined();
@@ -818,7 +1021,7 @@ test('changing the final ready task to done recovers the applied search, not the
   context.queryClient.setQueryData(summary, {
     status: true,
     message: '',
-    result: { totalCount: 6, totalTaskAmt: 0, taskStSummaryList: [] },
+    result: { totalCount: 6, totalTaskAmt: '0', taskStSummaryList: [] },
   });
   const invalidate = vi.spyOn(context.queryClient, 'invalidateQueries');
   const key = queryKey(LIST_TASKS, { query: { page: 2, size: 5, taskSt: search.taskSt, q: search.q } });
@@ -852,7 +1055,7 @@ test('changing the final ready task to done recovers the applied search, not the
   await act(async () => {
     await vi.waitFor(() => expect(context.queryClient.getQueryData(key)).toMatchObject({ result: { taskList: [] } }));
   });
-  expect(JSON.parse(capturedRequestList[0].body)).toMatchObject({ taskSt: 'done' });
+  expect(JSON.parse(capturedRequestList[0].body)).toEqual({ taskSt: 'done' });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: selectedDetail, exact: true });
   expect(context.queryClient.getQueryState(otherList)?.isInvalidated).toBe(true);
   expect(context.queryClient.getQueryState(summary)?.isInvalidated).toBe(true);
@@ -894,7 +1097,10 @@ test.each(['inline', 'detail', 'detail refetch', 'update', 'delete'])(
         await context.queryClient.invalidateQueries({ queryKey: detailKey, exact: true });
       });
     }
-    if (operation === 'update') act(() => findButton((button) => button.textContent === '업무 저장').click());
+    if (operation === 'update') {
+      changeValue(container.querySelector<HTMLInputElement>('#task-title') ?? new HTMLInputElement(), '수정한 제목');
+      act(() => findButton((button) => button.textContent === '업무 저장').click());
+    }
     if (operation === 'delete') act(() => findButton((button) => button.textContent === '업무 삭제 확인').click());
     await act(async () => {
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
@@ -1148,9 +1354,13 @@ test.each(['create', 'update'] as const)(
   },
 );
 
-test.each(['', '0', '12.5'] as const)(
-  'trims padded text and sends amount %j while keeping the draft and idempotency key on failure',
-  async (amountValue) => {
+test.each([
+  ['0', '0'],
+  ['12.5', '12.5'],
+  [' -05000.50 ', '-5000.5'],
+])(
+  'trims padded text and sends amount %j as %j while keeping the draft and idempotency key on failure',
+  async (amountValue, expectedAmount) => {
     const context = createTaskContext();
     const onSaved = vi.fn<(taskId: number, isNew: boolean) => void>();
     const message = '잠시 후 다시 시도해 주세요.';
@@ -1181,7 +1391,6 @@ test.each(['', '0', '12.5'] as const)(
       await vi.waitFor(() => expect(capturedRequestList).toHaveLength(1));
       await vi.waitFor(() => expect(container.textContent).toContain(message));
     });
-    const expectedAmount = amountValue === '' ? 0 : Number(amountValue);
     expect(JSON.parse(capturedRequestList[0].body)).toEqual({
       taskNm: '패딩 업무',
       taskSt: 'ready',
@@ -1202,12 +1411,3 @@ test.each(['', '0', '12.5'] as const)(
     expect(capturedRequestList[1].idempotencyKey).toBe(capturedRequestList[0].idempotencyKey);
   },
 );
-
-test('parses a whitespace-only amount as zero in the shared task validation', () => {
-  expect(taskValidation.parse({ taskNm: '  제목  ', taskDesc: '  설명  ', taskSt: 'ready', taskAmt: '  ' })).toEqual({
-    taskNm: '제목',
-    taskDesc: '설명',
-    taskSt: 'ready',
-    taskAmt: 0,
-  });
-});

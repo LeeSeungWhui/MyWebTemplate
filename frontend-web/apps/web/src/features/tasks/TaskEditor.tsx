@@ -16,6 +16,11 @@ import { CREATE_TASK, GET_TASK, UPDATE_TASK } from '../../features/tasks/taskOpe
 import { extractApiError } from '../../lib/api/extractApiError.ts';
 import * as Api from '../../lib/api/index.ts';
 import { queryKey } from '../../lib/api/queryKey.ts';
+import { parseDecimal } from '../../lib/parseDecimal.ts';
+import type { EditedFields } from './buildTaskChanges.ts';
+import { buildTaskChanges } from './buildTaskChanges.ts';
+import { invalidAmountMessage } from './invalidAmountMessage.ts';
+import type { TaskEdit } from './parseTaskBody.ts';
 import type { Task } from './readTask.ts';
 import { taskStatusOptionList } from './taskStatusOptionList.ts';
 import type { TaskInput } from './taskValidation.ts';
@@ -44,7 +49,7 @@ interface IdempotencyAttempt {
 }
 
 /**
- * @description 폼 검증, 요청 중복 방지 및 같은 입력 재시도의 멱등성 키 유지
+ * @description 폼 검증, 바뀐 항목만 수정, 요청 중복 방지 및 같은 입력 재시도의 멱등성 키 유지
  * @param props - 수정 대상, 닫기 요청, 저장 완료 통지
  * @returns 입력·오류·처리 중 상태를 포함한 업무 편집 대화상자
  * @throws 없음
@@ -65,7 +70,12 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [saveErrorMessage, setSaveErrorMessage] = useState('');
+  /** 처음 조작한 시점의 업무. 편집 중에 상세가 다시 조회돼도 비교 기준과 화면 값이 어긋나지 않게 함 */
+  const [touchedTask, setTouchedTask] = useState<Task>();
+  const editedTask = touchedTask ?? initial;
   const idempotencyAttemptRef = useRef<IdempotencyAttempt | null>(null);
+  /** 직전 수정 요청의 본문. 응답을 받지 못한 저장이 서버에는 반영됐을 수 있어 재시도에서 다시 확인함 */
+  const sentChangesRef = useRef<TaskEdit>({});
   const titleRef = useRef<HTMLInputElement>(null);
   const statusRef = useRef<HTMLSelectElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
@@ -73,12 +83,28 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
   const taskForm = useAppForm({
     formId: TASK_EDITOR_FORM_ID,
     defaultValues: {
-      taskNm: initial?.taskNm ?? '',
-      taskDesc: initial?.taskDesc ?? '',
-      taskSt: String(initial?.taskSt ?? 'ready'),
-      taskAmt: initial ? String(initial.taskAmt) : '',
+      taskNm: editedTask?.taskNm ?? '',
+      taskDesc: editedTask?.taskDesc ?? '',
+      taskSt: String(editedTask?.taskSt ?? 'ready'),
+      taskAmt: editedTask?.taskAmt ?? '0',
     },
-    validators: { onSubmit: taskValidation },
+    validators: {
+      onSubmit: taskValidation,
+      /** @description 저장된 금액을 그대로 둔 수정은 통과시키고 새로 입력한 금액만 입력 자릿수까지 검사 */
+      onSubmitAsync: ({ value }) =>
+        value.taskAmt.trim() === editedTask?.taskAmt || parseDecimal(value.taskAmt) !== undefined
+          ? undefined
+          : { fields: { taskAmt: invalidAmountMessage } },
+    },
+    /** @description 폼이 새 조회값을 받지 않기 시작하는 첫 조작에서 비교 기준도 고정 */
+    listeners: {
+      onBlur: () => {
+        if (!touchedTask) setTouchedTask(initial);
+      },
+      onChange: () => {
+        if (!touchedTask) setTouchedTask(initial);
+      },
+    },
     onSubmitInvalid: ({ formApi }) => {
       const titleIssue = getFieldError(formApi, 'taskNm');
       if (!validate(titleIssue === undefined, titleIssue, titleRef)) return;
@@ -88,13 +114,20 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
       if (!validate(amountIssue === undefined, amountIssue, amountRef)) return;
       focusInvalidField(TASK_EDITOR_FORM_ID);
     },
-    /** @description 검증된 본문을 현재 편집 ID 또는 신규 업무로 저장 */
-    onSubmit: async ({ value }) => {
+    /** @description 신규 업무는 전체를, 수정은 바뀐 항목만 저장. 바뀐 항목이 없으면 요청 없이 닫음 */
+    onSubmit: async ({ value, formApi }) => {
       setSaveErrorMessage('');
       const taskBody = taskValidation.parse(value);
+      const editedFieldsObj: EditedFields = {
+        taskNm: formApi.getFieldMeta('taskNm')?.isDirty ?? false,
+        taskDesc: formApi.getFieldMeta('taskDesc')?.isDirty ?? false,
+        taskSt: formApi.getFieldMeta('taskSt')?.isDirty ?? false,
+        taskAmt: formApi.getFieldMeta('taskAmt')?.isDirty ?? false,
+      };
       try {
-        const taskId = await persistTask(taskBody);
-        onSaved(taskId, !initial);
+        const taskId = await persistTask(taskBody, editedFieldsObj);
+        if (taskId === undefined) onClose();
+        else onSaved(taskId, !initial);
       } catch (saveError) {
         const saveIssue = extractApiError(saveError);
         if (initial && onMissing && saveIssue.code === 'TASK_404_NOT_FOUND') {
@@ -120,19 +153,24 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
   };
 
   /**
-   * @description 안정 ID로 수정하거나 같은 신규 입력의 멱등성 키 사용
+   * @description 안정 ID로 바뀐 항목만 수정하거나 같은 신규 입력의 멱등성 키 사용
    * @param body - 검증된 업무 저장 본문
-   * @returns 저장 또는 생성된 업무 식별자
+   * @param edited - 항목별 사용자 수정 여부
+   * @returns 저장 또는 생성된 업무 식별자. 바뀐 항목이 없어 요청하지 않았으면 undefined
    * @throws 저장 실패 시 업무 요청 오류 전파
    */
-  const persistTask = async (body: TaskInput): Promise<number> => {
-    if (initial) {
-      const savedTask = await updateTaskMutation.mutateAsync({ body, path: { taskId: initial.taskId } });
-      const detailKey = queryKey(GET_TASK, { path: { taskId: initial.taskId } });
+  const persistTask = async (body: TaskInput, edited: EditedFields): Promise<number | undefined> => {
+    if (editedTask) {
+      const { taskId } = editedTask;
+      const changes = buildTaskChanges(editedTask, body, edited, sentChangesRef.current);
+      if (Object.keys(changes).length === 0) return undefined;
+      sentChangesRef.current = changes;
+      const savedTask = await updateTaskMutation.mutateAsync({ body: changes, path: { taskId } });
+      const detailKey = queryKey(GET_TASK, { path: { taskId } });
       // 저장 전에 시작한 상세 조회가 늦게 도착해 저장값을 덮지 않도록 먼저 취소한다.
       await queryClient.cancelQueries({ queryKey: detailKey, exact: true });
       queryClient.setQueryData<typeof savedTask>(detailKey, (cached) => cached && savedTask);
-      return initial.taskId;
+      return taskId;
     }
     const serializedBody = JSON.stringify(body);
     const previousAttempt = idempotencyAttemptRef.current;
@@ -175,7 +213,7 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
                 )}
               </taskForm.AppField>
               <taskForm.AppField name="taskAmt">
-                {(field) => <field.NumberInput id="task-amount" ref={amountRef} label="금액" step="any" />}
+                {(field) => <field.Input id="task-amount" ref={amountRef} label="금액" inputMode="decimal" />}
               </taskForm.AppField>
             </div>
           </div>

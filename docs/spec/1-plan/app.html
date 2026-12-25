@@ -85,7 +85,7 @@
               <tr>
                 <td>15개 API 작업</td>
                 <td>모두 <code>frontend-app/src/api/session.ts</code>에 있다: 회원가입(1), 재설정 요청(2), 재설정 완료(3), 앱 로그인(4), 앱 리프레시(5), <code>auth/me</code>(6), 앱 로그아웃(7), 통계(8), 목록(9), 상세(10), 등록(11), 수정(12), 삭제(13), 프로필(14), 프로필 수정(15). 응답은 필요한 키의 존재와 타입을 직접 확인하고 확인한 값만 화면에 넘긴다.</td>
-                <td>등록·수정·삭제는 <code>{taskId}</code>·<code>taskNm</code>·<code>taskDesc</code>·<code>taskSt</code>·<code>taskAmt</code>·<code>tagJson</code>·<code>insertDt</code>·<code>updateDt</code>를 사용한다. 등록일은 기기 시간대의 날짜로 표시한다. 목록 메타가 요청 크기와 다르거나 행이 size를 초과하면 거부. 삭제는 본문 없는 POST, 응답의 <code>taskId</code> 일치 확인.</td>
+                <td>등록·수정·삭제는 <code>{taskId}</code>·<code>taskNm</code>·<code>taskDesc</code>·<code>taskSt</code>·<code>taskAmt</code>·<code>tagJson</code>·<code>insertDt</code>·<code>updateDt</code>를 사용한다. 금액은 10진수 문자열이고 수정은 바뀐 항목만 보낸다(<code>tagJson</code> 제외). 등록일은 기기 시간대의 날짜로 표시한다. 목록 메타가 요청 크기와 다르거나 행이 size를 초과하면 거부. 삭제는 본문 없는 POST, 응답의 <code>taskId</code> 일치 확인.</td>
               </tr>
               <tr>
                 <td>비밀번호 변경 · 재설정 링크</td>
@@ -94,7 +94,7 @@
               </tr>
               <tr>
                 <td>입력 검증 규칙</td>
-                <td><code>checkEmail</code>: trim, ≤254, 형식. <code>checkName</code>: trim 2~80. <code>checkPassword</code>: 8~256. <code>checkLoginPassword</code>: 8~4096(UTF-16 단위). 업무 제목 1~200, 금액은 비어 있지 않은 숫자, 검색어 ≤100, 크기 1~50. 필터 적용 시 page를 1로 리셋하고, 페이지가 범위를 넘으면 마지막 유효 페이지로 보정한다(<code>Tasks.tsx</code>). 상태 5종(<code>ready/pending/running/done/failed</code> → 준비/대기/진행 중/완료/실패), 정렬 6종.</td>
+                <td><code>checkEmail</code>: trim, ≤254, 형식. <code>checkName</code>: trim 2~80. <code>checkPassword</code>: 가입·재설정·로그인 공통 8~256(유니코드 문자 수). 업무 제목 1~200, 금액은 정수부 30자리·소수부 20자리까지의 10진수(빈 값 불가), 검색어 ≤100, 크기 1~50. 필터 적용 시 page를 1로 리셋하고, 페이지가 범위를 넘으면 마지막 유효 페이지로 보정한다(<code>Tasks.tsx</code>). 상태 5종(<code>ready/pending/running/done/failed</code> → 준비/대기/진행 중/완료/실패), 정렬 6종.</td>
                 <td>검증 실패 시 네이티브 <code>Alert.alert</code>(웹은 <code>window.alert</code>)로 첫 오류 하나만 안내 후 해당 필드에 포커스한다. 기본 “입력 내용을 확인해 주세요.”.</td>
               </tr>
             </tbody>

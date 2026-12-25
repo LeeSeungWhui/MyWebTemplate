@@ -97,7 +97,7 @@ const useValidCalls = () => {
   Api.useGet(LIST_TASKS, { query });
   Api.useGet(GET_TASK, { path });
   void Api.usePost(CREATE_TASK).mutateAsync({ body, headers });
-  void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: 0 } });
+  void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: '0' } });
   const partial: TaskEdit = { taskAmt: null, tagJson: [] };
   void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: partial });
   void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { tagJson: ['태그'], taskDesc: '' } });
@@ -139,7 +139,7 @@ Api.useGet(detail);
 Api.useGet(list, { path: { taskId: 2 } });
 void Api.usePost(remove).mutateAsync(extra);
 void Api.usePost(remove).mutateAsync({ path: { taskId: 2 }, headers: { 'Idempotency-Key': 'key' } });
-void Api.usePost(add).mutateAsync({ body: { taskNm: '테스트', taskAmt: 1, taskSt: 'ready' }, headers });
+void Api.usePost(add).mutateAsync({ body: { taskNm: '테스트', taskAmt: '1', taskSt: 'ready' }, headers });
 Api.useGet(add);
 Api.usePost(list);
 Api.useGet(list, undefined, { staleTime: 600 });
@@ -159,7 +159,7 @@ void Api.loadData(context, LIST_TASKS, { query });
 Api.useGet(GET_TASK, { path });
 void Api.usePost(CREATE_TASK).mutateAsync({ body });
 void Api.usePost(UPDATE_TASK).mutateAsync({ path: { taskId: 1 }, body });
-void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: 0 } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: '0' } });
 void Api.usePost(CREATE_TASK).mutateAsync({ path: { taskId: 1 }, body: { taskNm: 'draft', taskSt: 'ready' } });
 `,
     );
@@ -181,12 +181,12 @@ void Api.usePost(CREATE_TASK).mutateAsync({ body: { title: 'draft', status: 'rea
 void Api.usePost(CREATE_TASK).mutateAsync({ body: { taskNm: 'draft' } });
 void Api.usePost(CREATE_TASK).mutateAsync({ body: { taskSt: 'ready' } });
 void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { amount: 0 } });
-void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: 0, tags: [] } });
-void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: '0' } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: '0', tags: [] } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: 0 } });
 void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { tagJson: '태그' } });
-void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskId: 2, taskAmt: 0 } });
-void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: 0 }, headers });
-void Api.usePost(UPDATE_TASK).mutateAsync({ body: { taskAmt: 0 } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskId: 2, taskAmt: '0' } });
+void Api.usePost(UPDATE_TASK).mutateAsync({ path, body: { taskAmt: '0' }, headers });
+void Api.usePost(UPDATE_TASK).mutateAsync({ body: { taskAmt: '0' } });
 void Api.usePost(DELETE_TASK).mutateAsync({ path: legacyPath });
 void Api.usePost(DELETE_TASK).mutateAsync({ path, body: {} });
 `,

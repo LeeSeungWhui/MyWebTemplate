@@ -6,9 +6,9 @@
 """
 
 import json
-import math
+import re
 from datetime import datetime
-from decimal import Decimal
+from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Decimal, localcontext
 from typing import Any, Dict, Optional
 
 from lib import Database as DB
@@ -19,6 +19,9 @@ from lib.Transaction import transaction
 
 ALLOWED_STATUS = frozenset(("ready", "pending", "running", "done", "failed"))
 MAX_TASK_ID = 2**53 - 1
+# 요청 하나로 매우 긴 숫자를 저장하지 못하게 막는 입력 상한. 이미 저장된 금액의 자릿수는 제한하지 않는다.
+AMOUNT_INPUT_PATTERN = re.compile(r"-?[0-9]{1,30}(?:\.[0-9]{1,20})?")
+AMOUNT_OUTPUT_PATTERN = re.compile(r"(?!-0\Z)-?(?:0|[1-9][0-9]*)(?:\.[0-9]*[1-9])?")
 ALLOWED_SORT = frozenset((
     "insert_dt_desc",
     "insert_dt_asc",
@@ -76,9 +79,14 @@ def normalizeTags(rawTags: list[str] | None) -> list[str]:
     return [tag.strip() for tag in rawTags or [] if tag.strip()]
 
 
-def convertAmount(value: Decimal) -> int | float:
-    """설명: PostgreSQL NUMERIC을 JSON 숫자로 변환. 정수 금액은 자릿수를 잃지 않는다. 갱신일: 2026-12-25"""
-    return int(value) if value == value.to_integral_value() else float(value)
+def convertAmount(value: Decimal) -> str:
+    """설명: 금액을 지수·끝자리 0·-0이 없는 10진수 문자열로 반올림 없이 변환. NaN·Infinity는 ValueError. 갱신일: 2026-12-25"""
+    if not value.is_finite():
+        raise ValueError("Invalid amount")
+    amount = format(value, "f")
+    if "." in amount:
+        amount = amount.rstrip("0").rstrip(".")
+    return "0" if amount == "-0" else amount
 
 
 def convertDt(value: datetime) -> str:
@@ -88,7 +96,7 @@ def convertDt(value: datetime) -> str:
 
 def checkTaskItem(item: Dict[str, Any]) -> None:
     """
-    설명: 공개할 업무 한 건의 정확한 키·타입·상태값·유한 금액을 검사
+    설명: 공개할 업무 한 건의 정확한 키·타입·상태값·금액 형식을 검사
     처리 규칙: 쓰기와 멱등 재생은 커밋 전에 호출한다. 통과한 값은 JSON 원시값뿐이라 커밋 뒤 직렬화가 실패하지 않는다
     실패 동작: 값을 담지 않은 ValueError
     갱신일: 2026-12-25
@@ -99,8 +107,8 @@ def checkTaskItem(item: Dict[str, Any]) -> None:
         parseTaskId(item["taskId"]) is None
         or not all(isinstance(item[key], str) for key in ("taskNm", "taskDesc", "taskSt", "insertDt", "updateDt"))
         or item["taskSt"] not in ALLOWED_STATUS
-        or type(item["taskAmt"]) not in (int, float)
-        or not math.isfinite(item["taskAmt"])
+        or not isinstance(item["taskAmt"], str)
+        or AMOUNT_OUTPUT_PATTERN.fullmatch(item["taskAmt"]) is None
         or not isinstance(item["tagJson"], list)
         or not all(isinstance(tag, str) for tag in item["tagJson"])
     ):
@@ -148,25 +156,19 @@ def normalizeDescription(rawDescription: Any) -> str:
     return rawDescription.strip()
 
 
-def normalizeAmount(rawAmount: Any) -> Decimal:
+def normalizeAmount(rawAmount: str | None) -> Decimal:
     """
-    설명: 금액을 NUMERIC에 그대로 저장할 Decimal로 변환
-    처리 규칙: 0.1은 0.1로 저장하고, 1과 1.0은 같은 값으로 만들어 멱등 비교가 달라지지 않는다
+    설명: 10진수 문자열 금액을 NUMERIC에 그대로 저장할 Decimal로 변환
+    처리 규칙: 공백을 다듬지 않는다. Decimal이 받아 주는 전각 숫자·밑줄·지수·NaN은 형식 검사에서 먼저 거절한다
     반환값: Decimal 금액. 생략은 0
-    실패 동작: 숫자가 아니거나 유한하지 않으면 TASK_422_INVALID_INPUT
+    실패 동작: 정수부 30자리·소수부 20자리 형식이 아니면 TASK_422_INVALID_INPUT
     갱신일: 2026-12-25
     """
     if rawAmount is None:
         return Decimal(0)
-    if isinstance(rawAmount, bool) or not isinstance(rawAmount, (int, float)):
+    if AMOUNT_INPUT_PATTERN.fullmatch(rawAmount) is None:
         raise ServiceError("TASK_422_INVALID_INPUT")
-    try:
-        finite = math.isfinite(rawAmount)
-    except OverflowError:
-        finite = False
-    if not finite:
-        raise ServiceError("TASK_422_INVALID_INPUT")
-    return Decimal(int(rawAmount)) if rawAmount == int(rawAmount) else Decimal(str(rawAmount))
+    return Decimal(rawAmount)
 
 
 def parseTaskId(rawResult: Any) -> Optional[int]:
@@ -292,13 +294,14 @@ async def createTask(
 ) -> Dict[str, Any]:
     """
     설명: 업무를 신규 등록하고, 같은 멱등성 키의 재시도에는 처음 결과를 반환
+    처리 규칙: 1과 1.0은 같은 금액이므로 정리한 문자열로 본문이 같은지 비교한다
     반환값: 커밋된 업무 한 건
     갱신일: 2026-12-25
     """
     insertPayload = buildCreatePayload(payload)
     insertPayload["userId"] = userId
     return await runIdempotentWrite(
-        f"task.create.{userId}", idempotencyKey, {**insertPayload, "taskAmt": str(insertPayload["taskAmt"])},
+        f"task.create.{userId}", idempotencyKey, {**insertPayload, "taskAmt": convertAmount(insertPayload["taskAmt"])},
         lambda: insertTask(insertPayload), accept=checkTaskItem,
     )
 
@@ -362,15 +365,18 @@ async def deleteTask(taskId: int, userId: str) -> Dict[str, Any]:
 async def getTaskStats(userId: str) -> Dict[str, Any]:
     """
     설명: 상태별 건수와 금액 합계를 집계
+    처리 규칙: 기본 문맥은 28자리에서 반올림하므로 전체 금액은 자릿수 제한이 없는 문맥에서 더한다
     반환값: 전체 건수·전체 금액과 업무가 있는 상태만 담은 taskStSummaryList
     갱신일: 2026-12-25
     """
     rows = await DB.requireManager().fetchAllQuery("task.statusSummary", {"userId": userId})
     if any(len(row) != 3 or row["taskSt"] not in ALLOWED_STATUS for row in rows):
         raise ValueError("Invalid task summary")
+    with localcontext(prec=MAX_PREC, Emax=MAX_EMAX, Emin=MIN_EMIN):
+        totalTaskAmt = sum((row["taskAmtSum"] for row in rows), Decimal(0))
     return {
         "totalCount": sum(row["taskCnt"] for row in rows),
-        "totalTaskAmt": convertAmount(sum((row["taskAmtSum"] for row in rows), Decimal(0))),
+        "totalTaskAmt": convertAmount(totalTaskAmt),
         "taskStSummaryList": [
             {"taskSt": row["taskSt"], "taskCnt": row["taskCnt"], "taskAmtSum": convertAmount(row["taskAmtSum"])}
             for row in rows

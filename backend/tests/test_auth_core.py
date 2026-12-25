@@ -1,7 +1,9 @@
 import asyncio
 from configparser import ConfigParser
+from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 import hashlib
+import inspect
 
 import jwt
 import pytest
@@ -402,6 +404,53 @@ def testPasswordChangeValidatesExactPayloadBeforeTransaction(monkeypatch):
     for userId, payload in invalidCases:
         with pytest.raises(ServiceError, match="AUTH_422_INVALID_INPUT"):
             asyncio.run(AuthService.changePassword(userId, payload))
+
+
+def testEveryStoredPasswordCountsCharactersFrom8To256(monkeypatch):
+    stored = []
+
+    async def saved(*args, **_kwargs):
+        stored.append(args)
+        return True
+
+    class Accepted(Exception):
+        """The seed path has no separate transaction step, so stop where it would hash the password."""
+
+    async def hashPassword(password):
+        stored.append((password,))
+        raise Accepted
+
+    monkeypatch.setattr(AuthService, "runIdempotentWrite", saved)
+    monkeypatch.setattr(AuthService, "completePasswordResetInTransaction", saved)
+    monkeypatch.setattr(AuthService, "changePasswordInTransaction", saved)
+    monkeypatch.setattr(AuthService, "hashPassword", hashPassword)
+    monkeypatch.setattr(AuthService.DB, "requireManager", lambda: None)
+    account = {"userNm": "이름", "emailTxt": "user@example.com"}
+    seed = inspect.unwrap(AuthService.ensureSeedUser)
+    writes = (
+        lambda password: AuthService.signup({**account, "password": password}),
+        lambda password: AuthService.completePasswordReset({"token": "A" * 43, "newPassword": password}),
+        lambda password: AuthService.changePassword("user", {"currentPassword": "1", "newPassword": password}),
+        lambda password: seed({**account, "password": password}),
+    )
+    for write in writes:
+        for password in ("a" * 8, " 1234567", "😀" * 8, "a" * 256, "😀" * 256):
+            stored.clear()
+            with suppress(Accepted):
+                asyncio.run(write(password))
+            assert len(stored) == 1
+        stored.clear()
+        for password in ("a" * 7, "😀" * 7, "a" * 257, "😀" * 257, "a" * 8 + "\ud800", 12345678, None):
+            with pytest.raises(ServiceError, match="AUTH_422_INVALID_INPUT"):
+                asyncio.run(write(password))
+        assert not stored
+    for current, isAccepted in (("😀" * 256, True), ("", False), ("a" * 257, False), ("😀" * 257, False)):
+        payload = {"currentPassword": current, "newPassword": "new-password"}
+        if isAccepted:
+            assert asyncio.run(AuthService.changePassword("user", payload)) == {"changed": True}
+        else:
+            with pytest.raises(ServiceError, match="AUTH_422_INVALID_INPUT"):
+                asyncio.run(AuthService.changePassword("user", payload))
 
 
 def testPasswordChangeRejectsEqualNewPasswordBeforeTransaction(monkeypatch):

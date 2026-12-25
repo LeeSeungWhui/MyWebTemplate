@@ -6,6 +6,7 @@
  */
 
 import { readObject } from '../../lib/api/readObject.ts';
+import { isDecimal } from '../../lib/isDecimal.ts';
 import type { TaskStatusLabelMap } from './taskStatusLabelMap.ts';
 
 /** 화면과 편집기가 공유하는 업무 한 건 */
@@ -18,8 +19,8 @@ interface Task {
   taskDesc: string;
   /** 진행 상태 */
   taskSt: keyof TaskStatusLabelMap;
-  /** 금액 */
-  taskAmt: number;
+  /** 자릿수 제한이 없는 10진수 문자열 금액 */
+  taskAmt: string;
   /** 태그 목록 */
   tagJson: string[];
   /** 시간대를 포함한 등록 일시 */
@@ -46,7 +47,7 @@ const readTask = (value: unknown): Task => {
     throw new Error('Invalid task');
   if (taskSt !== 'ready' && taskSt !== 'pending' && taskSt !== 'running' && taskSt !== 'done' && taskSt !== 'failed')
     throw new Error('Invalid task status');
-  if (typeof taskAmt !== 'number' || !Number.isFinite(taskAmt)) throw new Error('Invalid amount');
+  if (!isDecimal(taskAmt)) throw new Error('Invalid amount');
   if (!Array.isArray(tagJson) || !tagJson.every((tag) => typeof tag === 'string')) throw new Error('Invalid tags');
   if (typeof insertDt !== 'string' || typeof updateDt !== 'string') throw new Error('Invalid date');
   return { taskId, taskNm, taskDesc, taskSt, taskAmt, tagJson, insertDt, updateDt };

@@ -12,7 +12,7 @@ import { type JSX, useEffect } from 'react';
 import { GET_TASK } from '../../features/tasks/taskOperations.ts';
 import { extractApiError } from '../../lib/api/extractApiError.ts';
 import * as Api from '../../lib/api/index.ts';
-import { taskAmountFormat } from './taskAmountFormat.ts';
+import { formatDecimal } from '../../lib/formatDecimal.ts';
 
 /** 업무 상세 표시 계약 */
 interface TaskDetailsProps {
@@ -74,7 +74,7 @@ const TaskDetails = ({ taskId, onMissing }: TaskDetailsProps): JSX.Element => {
           <p className="whitespace-pre-wrap wrap-anywhere break-keep">
             {detailItem.taskDesc || '등록된 설명이 없습니다.'}
           </p>
-          <p>금액: {taskAmountFormat.format(detailItem.taskAmt)}</p>
+          <p className="wrap-anywhere">금액: {formatDecimal(detailItem.taskAmt)}</p>
         </>
       ) : null}
     </div>

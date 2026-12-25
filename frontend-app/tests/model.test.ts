@@ -2,23 +2,24 @@
 import assert from 'node:assert/strict';
 import {
   afterLogin,
-  amountFormat,
   Attempt,
   checkAmount,
   checkEmail,
   checkFilters,
-  checkLoginPassword,
   checkName,
   checkPassword,
   checkResetLink,
   checkTitle,
   defaults,
+  formatAmount,
+  isAmount,
   Latest,
   listPath,
   preferences,
   securityPage,
   sorts,
   statuses,
+  taskChanges,
   taskDate,
   taskDraft,
   themeMode,
@@ -51,14 +52,11 @@ test('trimmed profile and signup boundaries; preferences never include identity 
   for (const n of [2, 80]) assert.equal(checkName(' ' + '가'.repeat(n) + ' ').data?.length, n);
   assert.equal(checkEmail('abc@').success, false);
   assert.equal(checkEmail(' \tname@example.invalid ').data, 'name@example.invalid');
-  for (const check of [checkPassword, checkLoginPassword]) {
-    assert.equal(check('1234567').success, false);
-    assert.equal(check(' abcdef ').data, ' abcdef ');
-  }
-  assert.equal(checkPassword('a'.repeat(256)).success, true);
-  assert.equal(checkPassword('a'.repeat(257)).success, false);
-  assert.equal(checkLoginPassword('a'.repeat(4096)).success, true);
-  assert.equal(checkLoginPassword('a'.repeat(4097)).success, false);
+  // Passwords count characters, so an emoji is one of 8 to 256 although it is two UTF-16 units.
+  for (const password of [' abcdef ', '😀'.repeat(8), 'a'.repeat(256), '😀'.repeat(256)])
+    assert.equal(checkPassword(password).data, password);
+  for (const password of ['', '1234567', '😀'.repeat(7), 'a'.repeat(257), '😀'.repeat(257)])
+    assert.equal(checkPassword(password).success, false);
   const profile = {
     userNm: '사람',
     roleCd: 'USER',
@@ -68,7 +66,7 @@ test('trimmed profile and signup boundaries; preferences never include identity 
   };
   assert.deepEqual(preferences(profile), { emailNotifyYn: false, smsNotifyYn: true, pushNotifyYn: false });
 });
-test('login, normalized search and trimmed titles count UTF-16 code units, not code points', () => {
+test('normalized search and trimmed titles count UTF-16 code units, not code points', () => {
   const symbol = '\u{1D11E}';
   const query = symbol.repeat(50);
   assert.equal(checkFilters({ ...defaults, q: `\u001c ${query} \u0085` }).data?.q, query);
@@ -76,10 +74,6 @@ test('login, normalized search and trimmed titles count UTF-16 code units, not c
   const title = symbol.repeat(100);
   assert.equal(checkTitle(` ${title} `).data, title);
   assert.equal(checkTitle(symbol.repeat(101)).success, false);
-  assert.equal(checkLoginPassword(symbol.repeat(3)).success, false);
-  assert.equal(checkLoginPassword(symbol.repeat(4)).data, symbol.repeat(4));
-  assert.equal(checkLoginPassword(symbol.repeat(2048)).data, symbol.repeat(2048));
-  assert.equal(checkLoginPassword(symbol.repeat(2049)).success, false);
 });
 test('filter application, encoded Korean, API whitespace and reset', () => {
   const draft = { ...defaults, q: '\u001c 업무 & 오늘 \u0085', size: 5, page: 2, taskSt: 'ready' as const };
@@ -123,7 +117,7 @@ test('all statuses preserve tags and decimal amount; invalid inputs never become
       taskSt,
       taskDesc: '설명',
       tagJson: ['a', 'b'],
-      taskAmt: 1234.56,
+      taskAmt: '1234.56',
       insertDt: '2026-12-24T15:30:00.123+00:00',
       updateDt: '2026-12-24T15:30:00.123+00:00',
     };
@@ -140,14 +134,49 @@ test('all statuses preserve tags and decimal amount; invalid inputs never become
   }
   assert.equal(checkTitle('한'.repeat(200)).data?.length, 200);
   for (const title of ['   ', '한'.repeat(201)]) assert.equal(checkTitle(title).success, false);
-  for (const amount of ['', '  ', 'not a number', 'Infinity', '1e500'])
-    assert.equal(checkAmount(amount).success, false);
-  assert.equal(checkAmount(' 0 ').data, 0);
-  assert.equal(amountFormat.format(1234.56), '1,234.56');
   const attempt = new Attempt();
   let n = 0;
   const create = () => String(++n);
   assert.equal(attempt.id(create), attempt.id(create));
   attempt.edit();
   assert.equal(attempt.id(create), '2');
+});
+// The former numeric API could store int(1e40); it has 41 digits, 11 more than an input may have.
+const longAmount = '10000000000000000303786028427003666890752';
+test('amounts are canonical decimal strings; inputs are normalized or rejected and never become zero', () => {
+  for (const amount of ['0', '-1', '1234.56', '0.05', longAmount]) assert.equal(isAmount(amount), true);
+  for (const amount of [0, 1.5, null, '', '-0', '01', '1.50', '1.', '.5', '+1', '1e3', '1,000', '1\n'])
+    assert.equal(isAmount(amount), false);
+  for (const [input, amount] of [
+    [' 0 ', '0'],
+    ['05000', '5000'],
+    ['1.50', '1.5'],
+    ['1.00', '1'],
+    ['-0.0', '0'],
+    ['-007.250', '-7.25'],
+    [`${'9'.repeat(30)}.${'1'.repeat(20)}`, `${'9'.repeat(30)}.${'1'.repeat(20)}`],
+  ] as const)
+    assert.equal(checkAmount(input).data, amount);
+  for (const input of ['', '  ', '5000-', '1e', '1-2', '.', '.5', '5.', '+1', '1e500', '1,000', '１２', 'Infinity'])
+    assert.equal(checkAmount(input).success, false);
+  for (const input of ['1'.repeat(31), '1'.repeat(50), `0.${'1'.repeat(21)}`, longAmount])
+    assert.equal(checkAmount(input).success, false);
+  for (const [amount, text] of [
+    ['0', '0'],
+    ['999', '999'],
+    ['-1000', '-1,000'],
+    ['-123456.789', '-123,456.789'],
+    [longAmount, '10,000,000,000,000,000,303,786,028,427,003,666,890,752'],
+  ] as const)
+    assert.equal(formatAmount(amount), text);
+});
+test('an update carries only changed fields, never tags', () => {
+  const saved = { taskNm: '제목', taskDesc: '설명', taskSt: 'ready', taskAmt: longAmount, tagJson: ['가'] } as const;
+  const item = { ...saved, tagJson: [...saved.tagJson] };
+  assert.deepEqual(taskChanges(item, item), {});
+  assert.deepEqual(taskChanges(item, { ...item, taskDesc: ' 설명 ', tagJson: [] }), {});
+  assert.deepEqual(taskChanges(item, { ...item, taskNm: '새 제목' }), { taskNm: '새 제목' });
+  assert.deepEqual(taskChanges(item, { ...item, taskDesc: '' }), { taskDesc: '' });
+  assert.deepEqual(taskChanges(item, { ...item, taskSt: 'done', taskAmt: '0' }), { taskSt: 'done', taskAmt: '0' });
+  assert.deepEqual(taskChanges(item, item, { taskAmt: '0' }), { taskAmt: longAmount });
 });

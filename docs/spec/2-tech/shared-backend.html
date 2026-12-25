@@ -66,7 +66,7 @@
                 <td>잘못된 키 422 <code>IDEMPOTENCY_422_INVALID_INPUT</code>; 진행 중 409; payload 불일치 409; 런타임 설정 오류 503. <code>write</code>·<code>accept</code>·commit이 실패하면 업무+새 원장을 롤백하고 재시도하지 않는다. commit 결과 불명 시 재저장 금지.</td>
               </tr>
               <tr id="mod-json-payload-route">
-                <td><code>JsonPayloadRoute</code> <span class="tag shared">shared</span><br/>class <code>InvalidJsonBody</code> :25, <code>readJsonObject(request, *, allowEmpty)</code> :58, <code>checkKeys(payload, *, required, optional)</code> :91, <code>readText</code> :97, <code>readNumber</code> :109, <code>readFlag</code> :116, <code>readTextList</code> :123, <code>readOptional</code> :130, <code>requireEmptyRequest(request)</code> :136, class <code>JsonPayloadRoute</code> :145</td>
+                <td><code>JsonPayloadRoute</code> <span class="tag shared">shared</span><br/>class <code>InvalidJsonBody</code> :25, <code>readJsonObject(request, *, allowEmpty)</code> :58, <code>checkKeys(payload, *, required, optional)</code> :91, <code>readText</code> :97, <code>readFlag</code> :109, <code>readTextList</code> :116, <code>readOptional</code> :123, <code>requireEmptyRequest(request)</code> :129, class <code>JsonPayloadRoute</code> :138</td>
                 <td>JSON 본문을 한 번 읽어 1 MiB 초과 시 413, strict UTF-8·중복 키·NaN/Infinity·<code>1e999</code>·NUL·고립 surrogate를 422 도메인 오류로 변환(입력 에코 금지). 라우터별 키·타입 검사 보조, <code>allowEmpty=True</code>는 App logout 전용, 본문 있는 삭제는 415.</td>
                 <td><code>AuthRouter</code>, <code>TaskRouter</code>, <code>ProfileRouter</code>, <code>BffSessionServer</code></td>
                 <td>본문 형식·스키마 위반은 도메인 422; 1,048,576바이트 초과는 413 <code>HTTP_413</code>; 본문 있는 삭제는 415. 공용 입력 경계 적용은 <a href="../1-plan/v2-030.html#input">V2-030 §3</a>.</td>
@@ -265,10 +265,10 @@
       <section class="spec-section" id="shared-dtos">
         <h2><span class="sec-num">4</span> 공용 입력·응답 경계 (<code>backend/dto/</code> 제거 완료)</h2>
         <div class="callout info">
-          <strong>V2-030 적용 완료:</strong> <code>backend/dto/</code> 8파일·89클래스·613줄을 제거했고 <code>response_model=</code>은 0건이다(구현 검증·리뷰 PASS, 전체 QA PASS (2026-12-23)). 요청은 <code>lib/JsonPayloadRoute.py</code>의 <code>readJsonObject</code>·<code>checkKeys</code>·typed readers(<code>readText</code>/<code>readNumber</code>/<code>readFlag</code>/<code>readTextList</code>/<code>readOptional</code>)로 검사하고, 서비스는 명시 키 dict를 반환한다. 입력 에코는 0이며 1 MiB 초과는 413, 그 밖의 본문 형식 오류는 도메인 422, 본문 있는 삭제는 415다.
+          <strong>V2-030 적용 완료:</strong> <code>backend/dto/</code> 8파일·89클래스·613줄을 제거했고 <code>response_model=</code>은 0건이다(구현 검증·리뷰 PASS, 전체 QA PASS (2026-12-23)). 요청은 <code>lib/JsonPayloadRoute.py</code>의 <code>readJsonObject</code>·<code>checkKeys</code>·typed readers(<code>readText</code>/<code>readFlag</code>/<code>readTextList</code>/<code>readOptional</code>)로 검사하고, 서비스는 명시 키 dict를 반환한다. 입력 에코는 0이며 1 MiB 초과는 413, 그 밖의 본문 형식 오류는 도메인 422, 본문 있는 삭제는 415다.
         </div>
         <ul>
-          <li><strong>응답 검사:</strong> <code>ProfileService.checkProfileRow</code>는 정확한 7키·문자열·불리언(<code>userId,userNm,emailTxt,roleCd,emailNotifyYn,smsNotifyYn,pushNotifyYn</code>), <code>TaskService.checkTaskItem</code>은 정확한 8키·타입·<code>taskSt</code>·유한 <code>taskAmt</code>를 검사한다. 누락·추가 키는 500(쓰기 작업은 롤백)이다.</li>
+          <li><strong>응답 검사:</strong> <code>ProfileService.checkProfileRow</code>는 정확한 7키·문자열·불리언(<code>userId,userNm,emailTxt,roleCd,emailNotifyYn,smsNotifyYn,pushNotifyYn</code>), <code>TaskService.checkTaskItem</code>은 정확한 8키·타입·<code>taskSt</code>·10진수 문자열 <code>taskAmt</code>를 검사한다. 누락·추가 키는 500(쓰기 작업은 롤백)이다.</li>
           <li><strong>남은 내부 Pydantic:</strong> <code>backend/lib/Auth.py</code>의 <code>Token</code>·<code>TokenData</code>와 FastAPI 내부 OAuth/문서 모델만 남는다. <code>backend/dto/</code>는 없다.</li>
           <li><strong>응답 모델:</strong> 라우트 핸들러는 <code>-&gt; dict</code> 반환 주석이나 <code>response_model=</code>을 쓰지 않고 <code>successResponse(...)</code>/<code>errorResponse(...)</code> 명시 dict를 반환한다. <code>healthz</code>/<code>readyz</code>도 암묵 응답 모델이 없다. 상세: <a href="../1-plan/v2-030.html">V2-030</a> · <a href="./decisions.html#dto-removal">DTO 제거 결정</a>.</li>
         </ul>

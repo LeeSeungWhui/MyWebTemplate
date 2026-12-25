@@ -24,7 +24,8 @@ NOW = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
 STAMP = "2026-01-02T03:04:05.000+00:00"
 ROW = {"taskId": 1, **CREATE, "taskDesc": "원문", "taskAmt": Decimal("2.5"), "tagJson": '["보존"]',
        "insertDt": NOW, "updateDt": NOW}
-ITEM = {**ROW, "taskAmt": 2.5, "tagJson": ["보존"], "insertDt": STAMP, "updateDt": STAMP}
+LEGACY_AMOUNT = "10000000000000000303786028427003666890752"  # int(1e40): 41 digits, stored by the former numeric API.
+ITEM = {**ROW, "taskAmt": "2.5", "tagJson": ["보존"], "insertDt": STAMP, "updateDt": STAMP}
 
 
 class TaskStore:
@@ -204,10 +205,10 @@ def testTaskServesOnlyOwnedRows(client, store):
     assert listing["taskList"] == [detail]
     assert listing["listMetaObj"]["totalCount"] == 1
     stats = assertEnvelope(client.get(BASE + "/stats"), 200)
-    assert stats == {"totalCount": 1, "totalTaskAmt": 2.5,
-                     "taskStSummaryList": [{"taskSt": "ready", "taskCnt": 1, "taskAmtSum": 2.5}]}
+    assert stats == {"totalCount": 1, "totalTaskAmt": "2.5",
+                     "taskStSummaryList": [{"taskSt": "ready", "taskCnt": 1, "taskAmtSum": "2.5"}]}
     assertEnvelope(client.get(BASE + "/2"), 404, "TASK_404_NOT_FOUND")
-    assertEnvelope(client.post(BASE + "/2/update", json={"taskAmt": 0}), 404, "TASK_404_NOT_FOUND")
+    assertEnvelope(client.post(BASE + "/2/update", json={"taskAmt": "0"}), 404, "TASK_404_NOT_FOUND")
     assertEnvelope(client.post(BASE + "/2/delete"), 404, "TASK_404_NOT_FOUND")
     assert store.rows[2][1]["taskAmt"] == 100
     assert store.events.count("rollback") == 2
@@ -285,7 +286,8 @@ def testInvalidTaskWritesNeverStartTransaction(client, store, suffix):
             assertEnvelope(response, 422, "TASK_422_INVALID_INPUT")
             assert "private-value" not in response.text
     for bad in ({"taskNm": " "}, {"taskNm": "가" * 201}, {"taskSt": "unknown"}, {"taskSt": " "}, {"taskNm": 1},
-                {"taskAmt": True}, {"taskAmt": "1"}, {"tagJson": [1]}, {"taskDesc": 3}, {"tagJson": {}}, {"tagJson": "A, B"}, {"tagJson": '["A"]'}):
+                {"taskAmt": True}, {"taskAmt": 1}, {"taskAmt": 1.5}, {"taskAmt": ""}, {"taskAmt": " 1"}, {"taskAmt": "5000-"},
+                {"taskAmt": "1e"}, {"taskAmt": "1-2"}, {"taskAmt": "."}, {"taskAmt": "1" * 50}, {"tagJson": [1]}, {"taskDesc": 3}, {"tagJson": {}}, {"tagJson": "A, B"}, {"tagJson": '["A"]'}):
         assertEnvelope(client.post(target, json={**CREATE, **bad}), 422, "TASK_422_INVALID_INPUT")
     for content in (b"{", b'{"taskNm":"test","taskSt":"ready","taskAmt":1e309}', b"null", b"[]"):
         assertEnvelope(client.post(target, content=content, headers={"Content-Type": "application/json"}),
@@ -303,7 +305,7 @@ def testInvalidTaskWritesNeverStartTransaction(client, store, suffix):
 def testInvalidDataNoNeverReachesPersistence(client, store, invalid, status, code):
     path = f"{BASE}/{invalid}"
     assertEnvelope(client.get(path), status, code)
-    assertEnvelope(client.post(path + "/update", json={"taskAmt": 0}), status, code)
+    assertEnvelope(client.post(path + "/update", json={"taskAmt": "0"}), status, code)
     assertEnvelope(client.post(path + "/delete"), status, code)
     assert not store.binds and "begin" not in store.events
 
@@ -341,13 +343,13 @@ def testTaskDeleteRequiresEmptyRequestAfterAuth(client, store):
 def testTaskDefaultsAndPartialUpdateBinds(client, store):
     for options in ({}, {"taskDesc": None, "taskAmt": None, "tagJson": None}):
         created = assertEnvelope(client.post(BASE, json={**CREATE, **options}), 201)
-        assert created == {**ITEM, "taskId": store.inserts, "taskDesc": "", "taskAmt": 0, "tagJson": []}
-    item = {"taskNm": "가" * 200, "taskDesc": "원문", "taskSt": "running", "taskAmt": 2.5, "tagJson": [" 보존 ", " "]}
+        assert created == {**ITEM, "taskId": store.inserts, "taskDesc": "", "taskAmt": "0", "tagJson": []}
+    item = {"taskNm": "가" * 200, "taskDesc": "원문", "taskSt": "running", "taskAmt": "2.5", "tagJson": [" 보존 ", " "]}
     created = assertEnvelope(client.post(BASE, json={**item, "taskNm": f' {item["taskNm"]} '}), 201)
     assert created == {**ITEM, **item, "taskId": 3, "tagJson": ["보존"]}
     path = BASE + "/3/update"
-    updated = assertEnvelope(client.post(path, json={"taskAmt": 0}), 200)
-    assert updated == {**created, "taskAmt": 0, "updateDt": "2026-01-02T03:04:06.000+00:00"}
+    updated = assertEnvelope(client.post(path, json={"taskAmt": "0"}), 200)
+    assert updated == {**created, "taskAmt": "0", "updateDt": "2026-01-02T03:04:06.000+00:00"}
     assert store.binds["task.update"] == {
         "taskId": 3, "userId": "A", "setTaskNm": False, "taskNm": None, "setTaskDesc": False, "taskDesc": None,
         "setTaskSt": False, "taskSt": None, "setTaskAmt": True, "taskAmt": 0, "setTagJson": False, "tagJson": None,
@@ -360,9 +362,23 @@ def testTaskDefaultsAndPartialUpdateBinds(client, store):
     assert assertEnvelope(client.post(path, json={"tagJson": []}), 200) == cleared | {"tagJson": []}
 
 
+def testLongStoredAmountStaysReadableAndUntouchedByOtherEdits(client, store):
+    store.rows[1] = "A", {**ROW, "taskAmt": Decimal(LEGACY_AMOUNT)}
+    detail = assertEnvelope(client.get(BASE + "/1"), 200)
+    assert detail == {**ITEM, "taskAmt": LEGACY_AMOUNT}
+    assert assertEnvelope(client.get(BASE), 200)["taskList"] == [detail]
+    path = BASE + "/1/update"
+    renamed = assertEnvelope(client.post(path, json={"taskNm": "새 제목"}), 200)
+    assert renamed == {**detail, "taskNm": "새 제목", "updateDt": "2026-01-02T03:04:06.000+00:00"}
+    assert store.binds["task.update"]["setTaskAmt"] is False
+    # Sending the stored amount back is still an input over the 30-digit limit.
+    assertEnvelope(client.post(path, json={"taskAmt": LEGACY_AMOUNT}), 422, "TASK_422_INVALID_INPUT")
+    assert store.rows[1][1]["taskAmt"] == Decimal(LEGACY_AMOUNT)
+
+
 def writeRequest(client, operation):
     if operation == "update":
-        return client.post(BASE + "/1/update", json={"taskAmt": 0})
+        return client.post(BASE + "/1/update", json={"taskAmt": "0"})
     if operation == "delete":
         return client.post(BASE + "/1/delete")
     return client.post(BASE, json=CREATE, headers={} if operation == "plain" else HEADERS)
@@ -506,9 +522,9 @@ def testFreshAndReplayedResultsAreAcceptedBeforeCommit(store, sensitive):
 def testOwnerScopedReplayAfterLostResponseAndConflict(client, store):
     # Ignore the first response body to model a lost acknowledgement.
     assert client.post(BASE, json={**CREATE, "taskAmt": None}, headers=HEADERS).status_code == 201
-    replay = assertEnvelope(client.post(BASE, json={"taskNm": " 한글 & ? ", "taskSt": " READY ", "taskAmt": 0}, headers=HEADERS), 201)
-    assert replay == {**ITEM, "taskDesc": "", "taskAmt": 0, "tagJson": []}
-    assertEnvelope(client.post(BASE, json={**CREATE, "taskAmt": 1}, headers=HEADERS), 409, "IDEMPOTENCY_409_PAYLOAD_MISMATCH")
+    replay = assertEnvelope(client.post(BASE, json={"taskNm": " 한글 & ? ", "taskSt": " READY ", "taskAmt": "-0.00"}, headers=HEADERS), 201)
+    assert replay == {**ITEM, "taskDesc": "", "taskAmt": "0", "tagJson": []}
+    assertEnvelope(client.post(BASE, json={**CREATE, "taskAmt": "1"}, headers=HEADERS), 409, "IDEMPOTENCY_409_PAYLOAD_MISMATCH")
     assert store.inserts == len(store.entries) == 1
     store.owner.username = "B"
     second = assertEnvelope(writeRequest(client, "keyed"), 201)

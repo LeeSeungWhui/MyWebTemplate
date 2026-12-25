@@ -97,7 +97,7 @@ test('task search and editor keep the failed draft and retry key; zero is submit
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const writes: { key: string | null; body: unknown }[] = [];
   const reads: string[] = [];
-  const body = { taskNm: '새 업무', taskDesc: '', taskAmt: 0, taskSt: 'ready', tagJson: [] };
+  const body = { taskNm: '새 업무', taskDesc: '', taskAmt: '0', taskSt: 'ready', tagJson: [] };
   const saved = { ...body, taskId: 1, insertDt: '2026-12-24T15:30:00.123+00:00', updateDt: '2026-12-24T15:30:00.123+00:00' };
   const session = await member((path, init) => {
     if (path === 'task') {
@@ -136,7 +136,7 @@ test('task search and editor keep the failed draft and retry key; zero is submit
   await act(() => alert.mock.calls[1]?.[2]?.[0]?.onPress?.());
   await change('제목', ' 새 업무 ');
   await press('등록 저장');
-  expect(alert.mock.calls[2]?.[1]).toBe('금액을 올바른 숫자로 입력해 주세요.');
+  expect(alert.mock.calls[2]?.[1]).toBe('유효한 금액을 입력해 주세요.');
   expect(writes).toEqual([]);
   await act(() => alert.mock.calls[2]?.[2]?.[0]?.onPress?.());
   await change('금액 (원)', ' 0 ');
@@ -166,7 +166,7 @@ test('task filters select both name sorts; editing a Web task does not send its 
     taskId: 2,
     taskNm: '공동 업무',
     taskDesc: '설명',
-    taskAmt: 1.25,
+    taskAmt: '1.25',
     taskSt: 'done',
     tagJson: ['기존'],
     insertDt: '2026-12-24T15:30:00.123+00:00',
@@ -208,7 +208,128 @@ test('task filters select both name sorts; editing a Web task does not send its 
   await change('금액 (원)', '0');
   await press('수정 저장');
   await screen.findByText('태그 · 웹 수정');
-  expect(writes).toEqual([[null, { taskNm: '공동 업무', taskDesc: '설명', taskAmt: 0, taskSt: 'done' }]]);
+  expect(writes).toEqual([[null, { taskAmt: '0' }]]);
+});
+
+test('an edit sends only what changed, survives a reload, and closes silently when nothing did', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  // The former numeric API could store int(1e40), which is longer than an input may be.
+  const longAmount = '10000000000000000303786028427003666890752';
+  const item = {
+    taskId: 3,
+    taskNm: '긴 금액',
+    taskDesc: '설명',
+    taskAmt: longAmount,
+    taskSt: 'ready',
+    tagJson: [],
+    insertDt: '2026-12-24T15:30:00.123+00:00',
+    updateDt: '2026-12-24T15:30:00.123+00:00',
+  };
+  const writes: unknown[] = [];
+  const changed = jest.fn();
+  let answerLost = false;
+  const session = await member((path, init) => {
+    if (path === 'task/3/update') {
+      const body = JSON.parse(String(init.body));
+      writes.push(body);
+      Object.assign(item, body);
+      return answerLost ? new Response(null, { status: 503 }) : ok(item);
+    }
+    if (path === 'task/3') return ok(item);
+    return ok({ listMetaObj: { ...defaults, totalCount: 1 }, taskList: [item] });
+  });
+  const editor = (revision: number, selection: number | null = 3) => (
+    <Tasks
+      session={session}
+      revision={revision}
+      selection={selection}
+      select={jest.fn()}
+      changed={changed}
+      setWriting={jest.fn()}
+    />
+  );
+  await render(editor(0));
+  await screen.findByText('10,000,000,000,000,000,303,786,028,427,003,666,890,752원');
+
+  await press('수정');
+  await press('수정 저장');
+  await screen.findByText('업무 상세');
+  await press('수정');
+  await change('제목', '다른 제목');
+  await change('제목', ' 긴 금액 ');
+  await change('설명', '설명  ');
+  await change('금액 (원)', ` ${longAmount} `);
+  await press('수정 저장');
+  await screen.findByText('업무 상세');
+  expect(writes).toEqual([]);
+  expect(changed).not.toHaveBeenCalled();
+  expect(screen.queryByText('저장했습니다.')).toBeNull();
+
+  await press('수정');
+  for (const invalid of ['', '5000-', '1e', '1-2', '.', '1'.repeat(50)]) {
+    await change('금액 (원)', invalid);
+    await press('수정 저장');
+    const [, message, buttons] = alert.mock.calls.at(-1) ?? [];
+    expect(message).toBe('유효한 금액을 입력해 주세요.');
+    await act(() => buttons?.[0]?.onPress?.());
+  }
+  await change('금액 (원)', longAmount);
+  await change('제목', '새 제목');
+  // Another device changes the untouched fields and this screen reloads them mid-edit, also from the list.
+  Object.assign(item, { taskDesc: '다른 기기의 설명', taskAmt: '7' });
+  await screen.rerender(editor(1));
+  await waitFor(() => expect(screen.getByRole('button', { name: '수정 저장' })).toBeEnabled());
+  await change('제목', '새  제목');
+  await change('제목', '새 제목');
+  await screen.rerender(editor(1, null));
+  await screen.findByText('업무 등록');
+  await screen.rerender(editor(1));
+  await waitFor(() => expect(screen.getByRole('button', { name: '수정 저장' })).toBeEnabled());
+  await press('수정 저장');
+  await screen.findByText('저장했습니다.');
+  expect(writes).toEqual([{ taskNm: '새 제목' }]);
+
+  await press('수정');
+  await change('설명', '');
+  await press('수정 저장');
+  await screen.findByText('설명이 없습니다.');
+  expect(writes).toEqual([{ taskNm: '새 제목' }, { taskDesc: '' }]);
+
+  // A save whose answer is lost may have been stored, so the amount put back must reach the server.
+  writes.length = 0;
+  answerLost = true;
+  await press('수정');
+  await change('금액 (원)', '200');
+  await press('수정 저장');
+  await screen.findByText(/서비스가 일시적으로 불안정합니다/);
+  answerLost = false;
+  await change('금액 (원)', '7');
+  await press('수정 저장');
+  await screen.findByText('7원');
+  expect(writes).toEqual([{ taskAmt: '200' }, { taskAmt: '7' }]);
+});
+
+test('login accepts the same 8 to 256 characters as signup, counting an emoji once', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const login = jest.fn(async () => {});
+  await render(<Auth route="login" open={jest.fn()} login={login} back={jest.fn()} />);
+  await change('이메일', 'test@example.invalid');
+  for (const password of ['😀'.repeat(7), 'a'.repeat(257), '😀'.repeat(257)]) {
+    await change('비밀번호', password);
+    await press('로그인');
+    const [, message, buttons] = alert.mock.calls.at(-1) ?? [];
+    expect(message).toBe('비밀번호를 8~256자로 입력해 주세요.');
+    await act(() => buttons?.[0]?.onPress?.());
+  }
+  expect(login).not.toHaveBeenCalled();
+  await change('비밀번호', '😀'.repeat(256));
+  await press('로그인');
+  await waitFor(() => expect(login).toHaveBeenCalledTimes(1));
+  expect(login).toHaveBeenCalledWith({
+    username: 'test@example.invalid',
+    password: '😀'.repeat(256),
+    rememberMe: false,
+  });
 });
 
 test('settings retain a failed name, save name and notifications separately, refetch, and open only the Core security tab', async () => {

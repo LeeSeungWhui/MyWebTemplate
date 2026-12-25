@@ -210,7 +210,7 @@ test.each(['/dashboard', '/dashboard/tasks'])('renders all five task status tone
         taskNm: title,
         taskSt,
         taskDesc: '',
-        taskAmt: 8354.678901,
+        taskAmt: '8354.678901',
         tagJson: [],
         insertDt: '2026-12-24T14:30:00.000+00:00',
         updateDt: '2026-12-24T14:30:00.000+00:00',
@@ -226,8 +226,8 @@ test.each(['/dashboard', '/dashboard/tasks'])('renders all five task status tone
       message: '',
       result: {
         totalCount: 5,
-        totalTaskAmt: 12_345.678901,
-        taskStSummaryList: samples.map(([taskSt]) => ({ taskSt, taskCnt: 1, taskAmtSum: 0 })),
+        totalTaskAmt: '12345.678901',
+        taskStSummaryList: samples.map(([taskSt]) => ({ taskSt, taskCnt: 1, taskAmtSum: '0' })),
       },
     });
   });
