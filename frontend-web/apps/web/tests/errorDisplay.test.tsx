@@ -2,7 +2,7 @@
 /**
  * 파일명: tests/errorDisplay.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 실제 라우터에서 작업마다 오류를 한 곳에서만 알리는지 검증
  */
 
@@ -10,6 +10,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { getByLabel, getByRole, queryAllByRole } from '../../../tools/testQueries.ts';
 import * as authOperations from '../src/features/auth/authOperations.ts';
 import * as profileOperations from '../src/features/settings/profileOperations.ts';
 import * as taskOperations from '../src/features/tasks/taskOperations.ts';
@@ -126,19 +127,15 @@ const openPage = async (path: string): Promise<void> => {
 };
 
 const button = (name: string): HTMLButtonElement => {
-  const found = [...document.querySelectorAll('button')].filter(
-    (candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent) === name,
-  );
   // An open dialog is rendered after the page behind it.
-  const last = found.at(-1);
+  const last = queryAllByRole<HTMLButtonElement>(document, 'button', name).at(-1);
   if (!last) throw new Error(`Missing button: ${name}`);
   return last;
 };
 const click = (name: string) => act(async () => button(name).click());
-const fill = (selector: string, value: string) =>
+const fill = (label: string, value: string) =>
   act(async () => {
-    const control = document.querySelector<HTMLInputElement>(selector);
-    if (!control) throw new Error(`Missing field: ${selector}`);
+    const control = getByLabel(document, label);
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), 'value')?.set?.call(control, value);
     control.dispatchEvent(new InputEvent('input', { bubbles: true, data: value }));
   });
@@ -146,6 +143,12 @@ const alarmList = () => [
   ...document.querySelectorAll<HTMLElement>('[data-toast-surface]:not([data-position="inline"]) [role="status"]'),
 ];
 const inlineList = () => [...document.querySelectorAll<HTMLElement>('[role="alert"]')];
+/** 제출 버튼 이름으로 찾는 폼 */
+const formOf = (name: string) => () => getByRole<HTMLButtonElement>(document, 'button', name).form;
+/** 제목으로 찾는 열린 대화상자 */
+const dialogOf = (name: string) => () => getByRole(document, 'dialog', name);
+/** 업무 제목 버튼이 펼치는 상세 영역 */
+const taskDetails = () => document.getElementById(button('기존 업무').getAttribute('aria-controls') ?? '');
 
 /** 작업별 오류 표시 표의 한 행 */
 interface DisplayRow {
@@ -158,7 +161,7 @@ interface DisplayRow {
   /** 요청을 보내는 조작 */
   send: () => Promise<unknown>;
   /** 화면 표시일 때 안내가 있어야 하는 영역. 없으면 중앙 알람 */
-  inline?: string;
+  inline?: () => Element | null;
   /** 로그인하지 않은 상태에서 여는지 여부 */
   guest?: boolean;
 }
@@ -187,7 +190,7 @@ const displayRowList: DisplayRow[] = [
     path: '/dashboard/settings',
     operation: UPDATE_PROFILE,
     send: async () => {
-      await fill('#profile-name', '새 이름');
+      await fill('이름', '새 이름');
       await click('프로필 저장');
     },
   },
@@ -197,10 +200,10 @@ const displayRowList: DisplayRow[] = [
     path: '/login',
     guest: true,
     operation: LOGIN,
-    inline: '#login-form',
+    inline: formOf('로그인'),
     send: async () => {
-      await fill('#login-email', 'user@example.com');
-      await fill('#login-password', 'password1');
+      await fill('이메일', 'user@example.com');
+      await fill('비밀번호', 'password1');
       await click('로그인');
     },
   },
@@ -209,11 +212,11 @@ const displayRowList: DisplayRow[] = [
     path: '/signup',
     guest: true,
     operation: SIGNUP,
-    inline: '#signup-form',
+    inline: formOf('가입하기'),
     send: async () => {
-      await fill('#signup-name', '테스트');
-      await fill('#signup-email', 'user@example.com');
-      await fill('#signup-password', 'password1');
+      await fill('이름', '테스트');
+      await fill('이메일', 'user@example.com');
+      await fill('비밀번호', 'password1');
       await click('가입하기');
     },
   },
@@ -222,9 +225,9 @@ const displayRowList: DisplayRow[] = [
     path: '/forgot-password',
     guest: true,
     operation: REQUEST_RESET,
-    inline: '#forgot-password-form',
+    inline: formOf('재설정 요청'),
     send: async () => {
-      await fill('#forgot-email', 'user@example.com');
+      await fill('이메일', 'user@example.com');
       await click('재설정 요청');
     },
   },
@@ -233,9 +236,9 @@ const displayRowList: DisplayRow[] = [
     path: '/reset-password',
     guest: true,
     operation: COMPLETE_RESET,
-    inline: 'main',
+    inline: () => document.querySelector('main'),
     send: async () => {
-      await fill('#reset-password', 'password1');
+      await fill('새 비밀번호', 'password1');
       await click('비밀번호 변경');
     },
   },
@@ -243,11 +246,11 @@ const displayRowList: DisplayRow[] = [
     name: 'CHANGE_PASSWORD',
     path: '/dashboard/settings?tab=security',
     operation: CHANGE_PASSWORD,
-    inline: '#password-change-form',
+    inline: formOf('비밀번호 변경'),
     send: async () => {
-      await fill('#current-password', 'old-password');
-      await fill('#new-password', 'new-password');
-      await fill('#confirm-password', 'new-password');
+      await fill('현재 비밀번호', 'old-password');
+      await fill('새 비밀번호', 'new-password');
+      await fill('새 비밀번호 확인', 'new-password');
       await click('비밀번호 변경');
     },
   },
@@ -255,7 +258,7 @@ const displayRowList: DisplayRow[] = [
     name: 'REVOKE_ALL',
     path: '/dashboard/settings?tab=security',
     operation: REVOKE_ALL,
-    inline: 'section[aria-labelledby="session-settings"]',
+    inline: () => getByRole(document, 'region', '세션 관리'),
     send: async () => {
       await click('모든 기기 로그아웃');
       await click('모두 로그아웃');
@@ -265,10 +268,10 @@ const displayRowList: DisplayRow[] = [
     name: 'CREATE_TASK',
     path: '/dashboard/tasks',
     operation: CREATE_TASK,
-    inline: 'dialog[open]',
+    inline: dialogOf('업무 추가'),
     send: async () => {
       await click('업무 추가');
-      await fill('#task-title', '새 업무');
+      await fill('제목', '새 업무');
       await click('업무 저장');
     },
   },
@@ -276,11 +279,11 @@ const displayRowList: DisplayRow[] = [
     name: 'UPDATE_TASK',
     path: '/dashboard/tasks',
     operation: UPDATE_TASK,
-    inline: 'dialog[open]',
+    inline: dialogOf('업무 수정'),
     send: async () => {
       await click('기존 업무 수정');
-      await settle(() => expect(document.querySelector('#task-title')).not.toBeNull());
-      await fill('#task-title', '바뀐 업무');
+      await settle(() => getByLabel(document, '제목'));
+      await fill('제목', '바뀐 업무');
       await click('업무 저장');
     },
   },
@@ -288,28 +291,28 @@ const displayRowList: DisplayRow[] = [
     name: 'GET_TASK in the editor',
     path: '/dashboard/tasks',
     operation: GET_TASK,
-    inline: 'dialog[open]',
+    inline: dialogOf('업무 수정'),
     send: () => click('기존 업무 수정'),
   },
   {
     name: 'GET_TASK in the row',
     path: '/dashboard/tasks',
     operation: GET_TASK,
-    inline: '#task-details-1',
+    inline: taskDetails,
     send: () => click('기존 업무'),
   },
   {
     name: 'menu LOGOUT in the sidebar',
     path: '/dashboard/tasks',
     operation: LOGOUT,
-    inline: 'aside',
+    inline: () => document.querySelector('aside'),
     send: () => click('로그아웃'),
   },
   {
     name: 'menu LOGOUT in the drawer',
     path: '/dashboard/tasks',
     operation: LOGOUT,
-    inline: 'dialog[open]',
+    inline: dialogOf('작업 공간'),
     send: async () => {
       await click('메뉴');
       await click('로그아웃');
@@ -343,7 +346,7 @@ test.each(displayRowList.flatMap((row) => failureKindList.map((kind) => [row.nam
     const shown = [...alarmList(), ...inlineList()].filter((element) => element.textContent === text);
     expect(shown).toHaveLength(1);
     expect(alarmList()).toHaveLength(inline ? 0 : 1);
-    if (inline) expect(document.querySelector(inline)?.contains(shown[0])).toBe(true);
+    if (inline) expect(inline()?.contains(shown[0])).toBe(true);
     expect(document.body.textContent).not.toContain('PRIVATE_FIXTURE_BODY');
   },
 );
@@ -378,7 +381,7 @@ test('the landing session check shows only its own retry state', async () => {
 test('a failed refetch of a cached task is shown once, in the editor that covers its row', async () => {
   await openPage('/dashboard/tasks');
   await click('기존 업무');
-  await settle(() => expect(document.querySelector('#task-details-1')?.textContent).toContain('금액: '));
+  await settle(() => expect(taskDetails()?.textContent).toContain('금액: '));
   const text = `서버가 보낸 문구\n오류 코드 FIXTURE_409 · 요청 ID ${REQUEST_ID}`;
   await router.options.context.queryClient.invalidateQueries({ queryKey: queryKey(GET_TASK), refetchType: 'none' });
   failureMap.set(requestOf(GET_TASK), envelope);
@@ -387,7 +390,7 @@ test('a failed refetch of a cached task is shown once, in the editor that covers
   const dialog = document.querySelector('dialog[open]');
   expect(dialog?.contains(inlineList()[0])).toBe(true);
   failureMap.set(requestOf(UPDATE_TASK), () => envelope(409, 'SAVE_409', '저장 실패'));
-  await fill('#task-title', '바꾼 제목');
+  await fill('제목', '바꾼 제목');
   await click('업무 저장');
   await settle(() =>
     expect(inlineList().map(({ textContent }) => textContent)).toEqual([text, expect.stringMatching(/^저장 실패\n/)]),
@@ -419,7 +422,7 @@ test.each([
   ['closed', () => click('닫기')],
   [
     'left through a link that is still loading',
-    () => act(async () => document.querySelector<HTMLElement>('dialog a[href="/dashboard/settings"]')?.click()),
+    () => act(async () => getByRole(dialogOf('작업 공간')(), 'link', '설정').click()),
   ],
 ])('a logout failure is shown in the drawer again after it was %s', async (_name, leave) => {
   vi.spyOn(window, 'matchMedia').mockImplementation((media) =>
@@ -514,7 +517,8 @@ test.each([
   storedTaskList = [];
   failureMap.set(requestOf(operation), () => envelope(404, 'TASK_404_NOT_FOUND', '업무를 찾을 수 없습니다'));
   await displayRowList.find((row) => row.name === name)?.send();
-  await settle(() => expect(document.querySelector('#task-details-1')).toBeNull());
+  // The row leaves the list, and its details with it.
+  await settle(() => expect(queryAllByRole(document, 'button', '기존 업무')).toHaveLength(0));
   expect(document.querySelector('dialog[open]')).toBeNull();
   const notice = document.querySelector('[data-position="inline"]');
   const announced = [...alarmList(), ...(notice ? [notice] : [])];
@@ -533,9 +537,9 @@ test('password failures keep the server text next to what the user can fix', asy
     envelope(400, 'AUTH_400_CURRENT_PASSWORD_INVALID', '현재 비밀번호가 올바르지 않습니다'),
   );
   await displayRowList.find((row) => row.operation === CHANGE_PASSWORD)?.send();
-  const current = document.querySelector('#current-password');
+  const current = getByLabel(document, '현재 비밀번호');
   await settle(() => expect(document.activeElement).toBe(current));
-  expect(document.getElementById(current?.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+  expect(document.getElementById(current.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
     '현재 비밀번호가 올바르지 않습니다',
   );
   expect(inlineList()).toHaveLength(1);
@@ -555,7 +559,7 @@ test('a query token opens no reset form', async () => {
   await settle(() =>
     expect(inlineList().map(({ textContent }) => textContent)).toEqual(['유효한 재설정 링크가 필요합니다.']),
   );
-  expect(document.querySelector('#reset-password-form')).toBeNull();
+  expect(document.querySelector('main form')).toBeNull();
   expect(requestList).not.toContain(requestOf(COMPLETE_RESET));
 });
 
@@ -567,7 +571,7 @@ test('an expired reset link shows the server text and removes the form', async (
     envelope(400, 'AUTH_400_RESET_INVALID_OR_EXPIRED', '비밀번호 재설정 링크가 올바르지 않거나 만료되었습니다'),
   );
   await displayRowList.find((row) => row.operation === COMPLETE_RESET)?.send();
-  await settle(() => expect(document.querySelector('#reset-password-form')).toBeNull());
+  await settle(() => expect(document.querySelector('main form')).toBeNull());
   expect(inlineList().map(({ textContent }) => textContent)).toEqual([
     `비밀번호 재설정 링크가 올바르지 않거나 만료되었습니다\n오류 코드 AUTH_400_RESET_INVALID_OR_EXPIRED · 요청 ID ${REQUEST_ID}`,
   ]);

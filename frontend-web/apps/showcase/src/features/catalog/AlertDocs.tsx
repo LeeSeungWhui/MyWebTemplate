@@ -1,26 +1,21 @@
 /**
  * 파일명: src/features/catalog/AlertDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 유형별 모달형 알림의 명시적 확인과 본문 인라인 배너 비교
  */
 
 import { Alert } from '@myweb/ui/Alert';
 import { AlertDialog } from '@myweb/ui/AlertDialog';
 import { Button } from '@myweb/ui/Button';
+import type { OverlayTone } from '@myweb/ui/OverlayIcon';
 import type { JSX } from 'react';
 import { useImmer } from 'use-immer';
-
-/** 알림 유형 계약 */
-interface AlertToneName {
-  /** 알림 유형 이름 */
-  name: 'info' | 'success' | 'warning' | 'error';
-}
 
 /** 알림 프리셋 계약 */
 interface AlertPreset {
   /** 알림 유형 */
-  tone: AlertToneName['name'];
+  tone: OverlayTone;
   /** 여는 버튼 이름 */
   buttonLabel: string;
 }
@@ -30,7 +25,7 @@ interface AlertDemoState {
   /** 대화상자 열림 여부 */
   isOpen: boolean;
   /** 선택한 알림 유형 */
-  tone: AlertToneName['name'];
+  tone: OverlayTone;
   /** 확인 콜백 기록 */
   confirmedTone: string;
 }
@@ -68,7 +63,7 @@ const AlertDocs = (): JSX.Element => {
    * @returns 없음
    * @throws 없음
    */
-  const handleShowAlert = (tone: AlertToneName['name']): void => {
+  const handleShowAlert = (tone: OverlayTone): void => {
     updateAlertState((draft) => {
       draft.tone = tone;
       draft.isOpen = true;

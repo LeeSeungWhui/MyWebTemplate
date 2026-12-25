@@ -11,6 +11,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { getByLabel } from '../../../../tools/testQueries.ts';
 import { ProfileForm } from '../../src/features/settings/ProfileForm.tsx';
 import { TaskFilters } from '../../src/features/tasks/TaskFilters.tsx';
 import type { TaskFilterValues } from '../../src/features/tasks/useFilterForm.ts';
@@ -50,43 +51,43 @@ afterEach(() => {
 const filterForm = (filters: TaskFilterValues): ReactNode => <TaskFilters filters={filters} onApply={send} />;
 
 test.each<[string, ReactNode, Record<string, string>, string, string]>([
-  ['signup name', <SignupView key="name" />, {}, '#signup-name', '이름을 2자 이상 입력해 주세요.'],
+  ['signup name', <SignupView key="name" />, {}, '이름', '이름을 2자 이상 입력해 주세요.'],
   [
     'signup email',
     <SignupView key="email" />,
-    { '#signup-name': '홍길동', '#signup-email': 'a' },
-    '#signup-email',
+    { 이름: '홍길동', 이메일: 'a' },
+    '이메일',
     '올바른 이메일 주소를 입력해 주세요.',
   ],
   [
     'signup password',
     <SignupView key="password" />,
-    { '#signup-name': '홍길동', '#signup-email': 'a@example.com', '#signup-password': '1234567' },
-    '#signup-password',
+    { 이름: '홍길동', 이메일: 'a@example.com', 비밀번호: '1234567' },
+    '비밀번호',
     '비밀번호를 8자 이상 입력해 주세요.',
   ],
   [
     'profile name',
     <ProfileForm key="profile" userLabel="member" profileName="이" onSave={send} />,
     {},
-    '#profile-name',
+    '이름',
     '이름을 2자 이상 입력해 주세요.',
   ],
   [
     'filter keyword',
     filterForm({ q: '가'.repeat(101), pageSize: 99 }),
     {},
-    '#task-filter',
+    '업무 검색',
     '검색어는 100자 이하로 입력해 주세요.',
   ],
   [
     'filter page size',
     filterForm({ pageSize: 99 }),
     {},
-    '#task-filter-size',
+    '페이지당 업무',
     '페이지당 업무 수는 1 이상 50 이하로 선택해 주세요.',
   ],
-])('%s shows its own error and takes the focus after confirmation', async (_name, view, values, selector, message) => {
+])('%s shows its own error and takes the focus after confirmation', async (_name, view, values, target, message) => {
   const { context } = getRouter().options;
   routerState.context = context;
   await act(async () =>
@@ -96,9 +97,8 @@ test.each<[string, ReactNode, Record<string, string>, string, string]>([
       </QueryClientProvider>,
     ),
   );
-  for (const [control, value] of Object.entries(values)) {
-    const input = container.querySelector<HTMLInputElement>(control);
-    if (!input) throw new Error(`Missing ${control}`);
+  for (const [label, value] of Object.entries(values)) {
+    const input = getByLabel(container, label);
     act(() => {
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')?.set?.call(input, value);
       input.dispatchEvent(new InputEvent('input', { bubbles: true, data: value }));
@@ -108,6 +108,6 @@ test.each<[string, ReactNode, Record<string, string>, string, string]>([
   const dialog = container.querySelector<HTMLDialogElement>('dialog[open]');
   expect(dialog?.textContent).toContain(message);
   await act(async () => [...(dialog?.querySelectorAll('button') ?? [])].at(-1)?.click());
-  expect(document.activeElement).toBe(container.querySelector(selector));
+  expect(document.activeElement).toBe(getByLabel(container, target));
   expect(send).not.toHaveBeenCalled();
 });

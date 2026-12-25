@@ -54,5 +54,4 @@ const createResetLinkStore = (): ResetLinkStore => {
   };
 };
 
-export type { ResetLinkStore };
 export { createResetLinkStore };

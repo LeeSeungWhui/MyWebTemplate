@@ -1,12 +1,13 @@
 /**
  * 파일명: src/routes/_protected/route.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 인증된 Core 문서의 요청 시점 검증 및 내부 복귀 경계
  */
 
 import { Button } from '@myweb/ui/Button';
 import { Drawer } from '@myweb/ui/Drawer';
+import { Icon } from '@myweb/ui/Icon';
 import { createFileRoute, Link, Outlet, redirect, useRouter } from '@tanstack/react-router';
 import { type JSX, useEffect, useRef, useState } from 'react';
 import * as Api from '../../api/index.ts';
@@ -193,7 +194,7 @@ const ProtectedLayout = (): JSX.Element => {
           size="sm"
           onClick={() => setIsMenuOpen(true)}
         >
-          <span aria-hidden="true" className="grid h-3 w-4 items-center border-y-2 before:h-0.5 before:bg-current" />
+          <Icon name="menu" />
           메뉴
         </Button>
       </div>
@@ -236,7 +237,12 @@ const ProtectedErrorRoute = ({ error }: { error: unknown }): JSX.Element => {
 };
 
 export const Route = createFileRoute('/_protected')({
-  /** @description 업무 API와 분리된 요청 단위 세션 검사와 안전한 내부 복귀 */
+  /**
+   * @description 업무 API와 분리된 요청 단위 세션 검사와 안전한 내부 복귀
+   * @param options - 라우터 요청 문맥과 요청한 주소
+   * @returns 없음
+   * @throws 로그인하지 않았으면 로그인 화면 이동, 확인하지 못했으면 통신 실패 안내
+   */
   beforeLoad: async ({ context, location }) => {
     await loadMembership({ context, requireFresh: true });
     const membershipValue = membershipCache.read(context);

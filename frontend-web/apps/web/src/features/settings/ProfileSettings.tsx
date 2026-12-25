@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/settings/ProfileSettings.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 보호 프로필 및 알림 설정의 읽기·저장 경계
  */
 
@@ -97,5 +97,4 @@ const ProfileSettings = ({ isNotifications }: ProfileSettingsProps): JSX.Element
   );
 };
 
-export type { ProfileSettingsProps };
 export { ProfileSettings };

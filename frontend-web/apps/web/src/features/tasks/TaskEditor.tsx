@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/tasks/TaskEditor.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 업무 생성·수정 폼과 모달 내 저장 상태
  */
 
@@ -243,5 +243,4 @@ const TaskEditor = ({
   );
 };
 
-export type { TaskEditorProps };
 export { TaskEditor };

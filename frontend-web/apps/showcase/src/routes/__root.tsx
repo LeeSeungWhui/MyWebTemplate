@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/__root.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: Showcase 문서, 테마 UI 및 공통 탐색
  */
 
@@ -10,7 +10,7 @@ import { SkipToContent } from '@myweb/ui/SkipToContent';
 import { ThemeToggle } from '@myweb/ui/ThemeToggle';
 import { createRootRoute, HeadContent, Link, Scripts } from '@tanstack/react-router';
 import { type JSX, type ReactNode, useState } from 'react';
-import { applyTheme, readInitialTheme, type ThemeName } from '../lib/theme.ts';
+import { applyTheme, readInitialTheme, type Theme } from '../lib/theme.ts';
 import appStylesUrl from '../styles/app.css?url';
 
 /** 문서 셸 계약 */
@@ -34,7 +34,7 @@ const RootDocument = ({ children }: RootDocumentProps): JSX.Element => {
   /* 2. 서버 데이터 ================================================================================================================ */
 
   /* 3. UI·폼 ====================================================================================================================== */
-  const [themeValue, setThemeValue] = useState<ThemeName['name'] | undefined>(Route.useLoaderData());
+  const [themeValue, setThemeValue] = useState<Theme | undefined>(Route.useLoaderData());
 
   /* 4. 커스텀 훅 ================================================================================================================== */
 
@@ -45,7 +45,7 @@ const RootDocument = ({ children }: RootDocumentProps): JSX.Element => {
    * @returns 없음
    * @throws 없음
    */
-  const handleTheme = (nextTheme?: ThemeName['name']): void => {
+  const handleTheme = (nextTheme?: Theme): void => {
     applyTheme(nextTheme);
     setThemeValue(nextTheme);
   };
@@ -98,7 +98,7 @@ const RootDocument = ({ children }: RootDocumentProps): JSX.Element => {
 };
 
 export const Route = createRootRoute({
-  loader: (): ThemeName['name'] | undefined => readInitialTheme(),
+  loader: (): Theme | undefined => readInitialTheme(),
   /** @description Showcase 외부 스타일시트와 문서 메타데이터 */
   head: () => ({
     meta: [

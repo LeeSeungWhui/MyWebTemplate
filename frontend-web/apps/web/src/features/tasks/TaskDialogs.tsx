@@ -77,5 +77,4 @@ const TaskDialogs = ({
   );
 };
 
-export type { TaskDialogsProps };
 export { TaskDialogs };

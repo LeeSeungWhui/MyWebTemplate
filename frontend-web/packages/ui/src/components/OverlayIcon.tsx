@@ -9,11 +9,8 @@ import type { JSX } from 'react';
 import { Icon } from './Icon.tsx';
 import { toneClassMap } from './toneClassMap.ts';
 
-/** 오버레이 강조 계약 */
-interface OverlayTone {
-  /** 상태별 강조 색상 */
-  tone: 'info' | 'success' | 'warning' | 'error';
-}
+/** 오버레이의 상태별 강조 색상 */
+type OverlayTone = 'info' | 'success' | 'warning' | 'error';
 
 const toneIconMap: { info: 'info'; success: 'check'; warning: 'warning'; error: 'error' } = {
   info: 'info',
@@ -25,7 +22,7 @@ const toneIconMap: { info: 'info'; success: 'check'; warning: 'warning'; error: 
 /** 상태 기호 표시 계약 */
 interface OverlayIconProps {
   /** 오버레이 강조 */
-  tone: OverlayTone['tone'];
+  tone: OverlayTone;
 }
 
 /**

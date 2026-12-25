@@ -12,6 +12,7 @@ import { act, type ReactNode, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest';
+import { getByLabel } from '../../../../tools/testQueries.ts';
 import type { ApiRouteContext } from '../../src/lib/api/client.ts';
 import { NotificationHost } from '../../src/lib/ui/NotificationHost.tsx';
 import { getRouter } from '../../src/router.tsx';
@@ -66,7 +67,7 @@ const createLoginContext = (): LoginContextResult => {
   return { context, notify };
 };
 
-/** @description 식별자로 단일 요소 조회 */
+/** @description 선택자로 단일 요소 조회 */
 const findNode = <T extends HTMLElement>(selector: string): T => {
   const element = container.querySelector<T>(selector);
   if (!element) throw new Error(`Missing rendered element ${selector}`);
@@ -114,7 +115,7 @@ test('StrictMode consumes the reset link once and clears it after submission', a
     });
     expect(scrub).toHaveBeenCalledOnce();
     expect(window.location.search + window.location.hash).toBe('');
-    changeValue(findNode<HTMLInputElement>('#reset-password'), 'password1');
+    changeValue(getByLabel(container, '새 비밀번호'), 'password1');
     await act(async () => {
       findNode<HTMLButtonElement>('button[type="submit"]').click();
       await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce());
@@ -123,7 +124,7 @@ test('StrictMode consumes the reset link once and clears it after submission', a
     expect(request).toBeInstanceOf(Request);
     if (request instanceof Request) expect(await request.json()).toEqual({ token, newPassword: 'password1' });
     expect(context.queryClient.getMutationCache().getAll()).toHaveLength(0);
-    expect(container.querySelector('#reset-password')).toBeNull();
+    expect(container.querySelector('input')).toBeNull();
     expect(container.textContent).toContain('비밀번호를 변경했습니다.');
     expect(container.textContent).not.toContain('유효한 재설정 링크');
   } finally {
@@ -150,7 +151,7 @@ test('the server neither reads the reset link nor judges it, and a link without 
     window.history.replaceState(null, '', '/reset-password#token=');
     act(() => root.render(page));
     expect(container.querySelector('[role="alert"]')?.textContent).toBe('유효한 재설정 링크가 필요합니다.');
-    expect(container.querySelector('#reset-password-form')).toBeNull();
+    expect(container.querySelector('form')).toBeNull();
     expect(window.location.hash).toBe('');
   } finally {
     window.history.replaceState(null, '', previousUrl);
@@ -170,7 +171,7 @@ test('the reset token never enters the document or the form values', async () =>
         </QueryClientProvider>,
       ),
     );
-    const form = findNode<HTMLFormElement>('#reset-password-form');
+    const form = findNode<HTMLFormElement>('form');
     expect([...form.elements].filter((control) => control instanceof HTMLInputElement)).toHaveLength(1);
     expect(document.documentElement.outerHTML).not.toContain(token);
   } finally {
@@ -183,8 +184,8 @@ test('only a 204 response notifies the session and replaces the sanitized destin
   const replaceSpy = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
   transport.mockResolvedValue(new Response(null, { status: 204 }));
   renderLogin(context);
-  changeValue(findNode<HTMLInputElement>('#login-email'), ' user@example.com ');
-  changeValue(findNode<HTMLInputElement>('#login-password'), 'password1');
+  changeValue(getByLabel(container, '이메일'), ' user@example.com ');
+  changeValue(getByLabel(container, '비밀번호'), 'password1');
   await act(async () => {
     findNode<HTMLButtonElement>('button[type="submit"]').click();
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -218,8 +219,8 @@ test('shows the backend credentials message and keeps the destination for a 401 
     ),
   );
   renderLogin(context);
-  changeValue(findNode<HTMLInputElement>('#login-email'), 'user@example.com');
-  changeValue(findNode<HTMLInputElement>('#login-password'), 'password1');
+  changeValue(getByLabel(container, '이메일'), 'user@example.com');
+  changeValue(getByLabel(container, '비밀번호'), 'password1');
   await act(async () => {
     findNode<HTMLButtonElement>('button[type="submit"]').click();
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -247,8 +248,8 @@ test.each(['network', 'non-json', 'gateway', 'unexpected-200', 'abort', 'cancel'
         Response.json({ status: false, code: 'BFF_503', message: '일시적 장애' }, { status: 503 }),
       );
     renderLogin(context);
-    changeValue(findNode<HTMLInputElement>('#login-email'), 'user@example.com');
-    changeValue(findNode<HTMLInputElement>('#login-password'), 'password1');
+    changeValue(getByLabel(container, '이메일'), 'user@example.com');
+    changeValue(getByLabel(container, '비밀번호'), 'password1');
     await act(async () => {
       findNode<HTMLButtonElement>('button[type="submit"]').click();
       await new Promise((resolve) => setTimeout(resolve, 30));
@@ -290,8 +291,8 @@ test('one validation alert at a time, confirm and Escape restore the failing fie
   const replace = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
   transport.mockResolvedValue(new Response(null, { status: 204 }));
   renderLogin(context);
-  const email = findNode<HTMLInputElement>('#login-email');
-  const password = findNode<HTMLInputElement>('#login-password');
+  const email = getByLabel(container, '이메일');
+  const password = getByLabel(container, '비밀번호');
   const first = await submitInvalid();
   expect(first.textContent).toContain('올바른 이메일 주소를 입력해 주세요.');
   expect(first.textContent).not.toContain('비밀번호를 8자 이상');
@@ -330,8 +331,8 @@ test('one validation alert at a time, confirm and Escape restore the failing fie
 test('resubmitting a still-invalid email refreshes the first issue even when the password was untouched', async () => {
   const { context } = createLoginContext();
   renderLogin(context);
-  const email = findNode<HTMLInputElement>('#login-email');
-  const password = findNode<HTMLInputElement>('#login-password');
+  const email = getByLabel(container, '이메일');
+  const password = getByLabel(container, '비밀번호');
   for (const invalidEmail of ['bad', 'bad2']) {
     changeValue(email, invalidEmail);
     const alert = await submitInvalid();
@@ -362,7 +363,7 @@ test('late dismissal never transfers focus to a newly mounted form with the same
       </QueryClientProvider>,
     ),
   );
-  const replacement = findNode<HTMLInputElement>('#login-email');
+  const replacement = getByLabel(container, '이메일');
   const focus = vi.spyOn(replacement, 'focus');
   act(() => first.querySelector('button')?.click());
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

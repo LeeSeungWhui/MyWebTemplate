@@ -6,14 +6,14 @@
  */
 
 import { useImmer } from 'use-immer';
-import type { Task } from './readTask.ts';
+import type { TaskStatus } from './taskStatusList.ts';
 
 /** URL에 적용된 필터. 쪽 번호는 폼과 무관하므로 포함하지 않음 */
 interface TaskFilterValues {
   /** 검색어 */
   q?: string;
   /** 진행 상태 */
-  taskSt?: Task['taskSt'];
+  taskSt?: TaskStatus;
   /** 쪽 크기 */
   pageSize?: number;
 }

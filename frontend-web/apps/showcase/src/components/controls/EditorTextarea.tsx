@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/controls/EditorTextarea.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 편집기 전용 네이티브 여러 줄 입력
  */
 
@@ -79,5 +79,4 @@ const EditorTextarea = ({
   );
 };
 
-export type { EditorTextareaProps };
 export { EditorTextarea };

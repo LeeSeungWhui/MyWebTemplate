@@ -1,7 +1,7 @@
 /**
  * 파일명: src/lib/form/FormCombobox.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 문자열 후보 필드를 Showcase 콤보박스에 연결하는 폼 어댑터
  */
 
@@ -76,5 +76,4 @@ const FormCombobox = ({ ref, ...props }: FormComboboxProps): JSX.Element => {
   );
 };
 
-export type { FormComboboxProps };
 export { FormCombobox };

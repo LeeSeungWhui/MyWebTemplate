@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/AlertDialog.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 명시적 확인을 받는 모달형 알림
  */
 
@@ -19,7 +19,7 @@ interface AlertDialogProps {
   /** 알림 본문 */
   message: string;
   /** 본문 강조 */
-  tone?: OverlayTone['tone'];
+  tone?: OverlayTone;
   /** 확인 버튼 문구 */
   confirmLabel?: string;
   /** 닫기 요청 처리 */

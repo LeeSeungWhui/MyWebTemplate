@@ -1,7 +1,7 @@
 /**
  * 파일명: src/server/originPolicy.server.ts
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: BFF 공개 Origin·업스트림과 원본 요청 대상 판정
  */
 
@@ -10,7 +10,7 @@ import '@tanstack/react-start/server-only';
 import type { ApiOperation } from '../lib/api/client.ts';
 import { readRawTarget } from '../lib/api/requestTarget.ts';
 import { resolvePublicOrigin } from '../lib/api/resolvePublicOrigin.ts';
-import { findOperations, type SessionActionValue, sessionActionMap } from './bffRoutes.server.ts';
+import { findOperations, type SessionAction, sessionActionMap } from './bffRoutes.server.ts';
 
 const isProduction = process.env.APP_ENV === 'prod';
 const PUBLIC_ORIGIN = resolvePublicOrigin(process.env.PUBLIC_ORIGIN, isProduction);
@@ -33,7 +33,7 @@ interface BffTarget {
   /** 405 허용 메서드 */
   allow?: string;
   /** 승인된 세션 동작 */
-  action?: SessionActionValue['action'];
+  action?: SessionAction;
   /** 업스트림으로 전달할 작업 */
   operation?: ApiOperation;
   /** 고정 업스트림 URL */
@@ -170,7 +170,7 @@ const resolveBffTarget = (url: string, method: string): BffTarget => {
   return { status: 400 };
 };
 
-export type { BffTarget, HopKey };
+export type { HopKey };
 export {
   assertProductionConfiguration,
   BFF_SESSION_STORE_ORIGIN,

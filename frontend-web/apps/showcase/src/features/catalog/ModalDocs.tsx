@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/catalog/ModalDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 기본 모달과 세 크기 및 우상단 닫기 동작 비교
  */
 
@@ -10,16 +10,13 @@ import { Modal } from '@myweb/ui/Modal';
 import type { JSX } from 'react';
 import { useImmer } from 'use-immer';
 
-/** 모달 크기 계약 */
-interface ModalSizeName {
-  /** 모달 크기 이름 */
-  name: 'sm' | 'md' | 'lg';
-}
+/** 모달 크기 */
+type ModalSize = 'sm' | 'md' | 'lg';
 
 /** 모달 크기 선택지 계약 */
 interface ModalSizeOption {
   /** 모달 크기 */
-  size: ModalSizeName['name'];
+  size: ModalSize;
   /** 여는 버튼 이름 */
   label: string;
 }
@@ -29,7 +26,7 @@ interface ModalDemoState {
   /** 모달 열림 여부 */
   isOpen: boolean;
   /** 선택한 모달 크기 */
-  size: ModalSizeName['name'] | undefined;
+  size: ModalSize | undefined;
 }
 
 const MODAL_SIZE_LIST: readonly ModalSizeOption[] = [
@@ -60,7 +57,7 @@ const ModalDocs = (): JSX.Element => {
    * @returns 없음
    * @throws 없음
    */
-  const handleOpenModal = (size?: ModalSizeName['name']): void => {
+  const handleOpenModal = (size?: ModalSize): void => {
     updateModalState((draft) => {
       draft.size = size;
       draft.isOpen = true;

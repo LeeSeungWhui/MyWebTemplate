@@ -1,7 +1,7 @@
 /**
  * 파일명: src/server/bffTransport.server.ts
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 고정 업스트림, 요청별 세션 및 허용 헤더를 통한 BFF 전송
  */
 
@@ -152,7 +152,6 @@ const forwardBff = async (request: Request, inboundRequest: Request): Promise<Re
   }
   let signedHeaders: Headers;
   try {
-    if (!clientIp) throw new Error('Missing peer address');
     signedHeaders = createHopHeaders('public-api', method, pathWithQuery, clientIp);
   } catch {
     logBffFailure('hop-unavailable');

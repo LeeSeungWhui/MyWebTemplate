@@ -104,5 +104,4 @@ const NotificationsForm = ({
   );
 };
 
-export type { NotificationsFormProps };
 export { NotificationsForm };

@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/catalog/ConfirmDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 취소 또는 명시적 확인으로 끝나는 안내·경고·위험 확인창의 예제
  */
 
@@ -10,16 +10,13 @@ import { Confirm } from '@myweb/ui/Confirm';
 import type { JSX } from 'react';
 import { useImmer } from 'use-immer';
 
-/** 확인 유형 계약 */
-interface ConfirmToneName {
-  /** 확인 유형 이름 */
-  name: 'info' | 'warning' | 'danger';
-}
+/** 확인 유형 */
+type ConfirmTone = 'info' | 'warning' | 'danger';
 
 /** 확인 프리셋 계약 */
 interface ConfirmPreset {
   /** 확인 유형 */
-  tone: ConfirmToneName['name'];
+  tone: ConfirmTone;
   /** 여는 버튼 이름 */
   label: string;
 }
@@ -29,7 +26,7 @@ interface ConfirmDemoState {
   /** 대화상자 열림 여부 */
   isOpen: boolean;
   /** 선택한 확인 유형 */
-  tone: ConfirmToneName['name'];
+  tone: ConfirmTone;
   /** 확인 결과 문구 */
   result: string;
 }
@@ -66,7 +63,7 @@ const ConfirmDocs = (): JSX.Element => {
    * @returns 없음
    * @throws 없음
    */
-  const handleShowConfirm = (tone: ConfirmToneName['name']): void => {
+  const handleShowConfirm = (tone: ConfirmTone): void => {
     updateConfirmState((draft) => {
       draft.tone = tone;
       draft.isOpen = true;

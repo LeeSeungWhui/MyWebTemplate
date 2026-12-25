@@ -225,7 +225,7 @@ jobs:
         run: |
           source ./env.sh >/dev/null
           core=(pnpm -C frontend-web --filter @myweb/web)
-          (cd frontend-web/apps/web && pnpm exec biome check . ../../project.ts ../../tools/*.mjs --error-on-warnings)
+          (cd frontend-web/apps/web && pnpm exec biome check . ../../project.ts ../../tools --error-on-warnings)
           "${core[@]}" exec eslint src tests --max-warnings 0
           "${core[@]}" exec tsgo --noEmit
           "${core[@]}" exec vitest run --coverage

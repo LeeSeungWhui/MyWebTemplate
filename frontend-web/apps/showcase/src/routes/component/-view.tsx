@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/component/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 목차와 33개 Showcase 문서 섹션 조합
  */
 
@@ -14,7 +14,7 @@ import { TableOfContents } from '../../features/catalog/TableOfContents.tsx';
 import { TopButton } from '../../features/catalog/TopButton.tsx';
 
 /**
- * @description v1 순서의 목차와 33개 v2 문서·라이브 예제 조합
+ * @description 목차와 33개 문서·라이브 예제 조합
  * @returns 컴포넌트 카탈로그 문서 화면
  * @throws 없음
  */

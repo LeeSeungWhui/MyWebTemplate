@@ -7,6 +7,7 @@
 
 import { Badge } from '@myweb/ui/Badge';
 import { Button } from '@myweb/ui/Button';
+import { Icon } from '@myweb/ui/Icon';
 import type { JSX } from 'react';
 import { formatDecimal } from '../../lib/formatDecimal.ts';
 import type { Task } from './readTask.ts';
@@ -76,9 +77,14 @@ const TaskRow = ({
         tone="link"
         size="sm"
         onClick={() => onToggle(task.taskId)}
-        className="min-w-0 text-left wrap-anywhere break-keep underline-offset-[0.25rem] before:size-2 before:shrink-0 before:-rotate-45 before:border-r before:border-b hover:underline aria-expanded:before:rotate-45"
+        className="group min-w-0 text-left hover:no-underline!"
       >
-        {task.taskNm}
+        <span className="grid h-4 w-2 shrink-0 place-items-center text-lg leading-none group-aria-expanded:rotate-90">
+          <Icon name="next" />
+        </span>
+        <span className="min-w-0 wrap-anywhere break-keep underline-offset-[0.25rem] group-hover:underline">
+          {task.taskNm}
+        </span>
       </Button>
       <span>
         <Badge tone={taskStatusToneMap[task.taskSt]}>{taskStatusLabelMap[task.taskSt]}</Badge>
@@ -116,5 +122,4 @@ const TaskRow = ({
   );
 };
 
-export type { TaskRowProps };
 export { TaskRow };

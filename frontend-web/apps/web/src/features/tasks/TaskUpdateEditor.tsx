@@ -101,5 +101,4 @@ const TaskUpdateEditor = ({ context, taskId, onClose, onMissing, onSaved }: Task
   );
 };
 
-export type { TaskUpdateEditorProps };
 export { TaskUpdateEditor };

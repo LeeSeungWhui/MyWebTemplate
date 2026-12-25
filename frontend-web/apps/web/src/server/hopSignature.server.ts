@@ -1,7 +1,7 @@
 /**
  * 파일명: src/server/hopSignature.server.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 서비스 간 Hop Signature v1 생성과 정규 IP 정책
  */
 
@@ -11,16 +11,13 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { type HopKey, readHopKey } from './originPolicy.server.ts';
 
-/** Hop 대상 값 */
-interface HopAudienceValue {
-  /** 서명 대상 서비스 */
-  audience: 'public-api' | 'bff-session';
-}
+/** Hop 서명 대상 서비스 */
+type HopAudience = 'public-api' | 'bff-session';
 
 /** Hop 서명 청구 값 */
 interface HopClaims {
   /** 서명 대상 서비스 */
-  aud: HopAudienceValue['audience'];
+  aud: HopAudience;
   /** 대문자 HTTP 메서드 */
   method: string;
   /** 원본 인코딩 경로와 쿼리 */
@@ -108,7 +105,7 @@ const canonicalHop = (hopClaims: HopClaims): string => {
  * @param hopClaims - 서명 청구 값
  * @param hopKey - 활성 서명 키
  * @returns 서명 헤더 세트
- * @throws 없음
+ * @throws 클라이언트 IP가 유효하지 않을 때 오류
  */
 const signHop = (hopClaims: HopClaims, hopKey: HopKey): Headers => {
   const canonical = canonicalHop(hopClaims);
@@ -127,22 +124,22 @@ const signHop = (hopClaims: HopClaims, hopKey: HopKey): Headers => {
  * @param aud - 서명 대상 서비스
  * @param method - HTTP 메서드
  * @param pathWithQuery - 원본 인코딩 경로와 쿼리
- * @param clientIp - 정규화된 클라이언트 IP
+ * @param clientIp - 정규화된 클라이언트 IP, 알 수 없으면 미지정
  * @returns 서명 헤더 세트
- * @throws 활성 서명 키 설정이 유효하지 않을 때 오류
+ * @throws 클라이언트 IP를 모르거나 활성 서명 키 설정이 유효하지 않을 때 오류
  */
 const createHopHeaders = (
-  aud: HopAudienceValue['audience'],
+  aud: HopAudience,
   method: string,
   pathWithQuery: string,
-  clientIp: string,
+  clientIp: string | undefined,
 ): Headers =>
   signHop(
     {
       aud,
       method,
       pathWithQuery,
-      clientIp,
+      clientIp: clientIp ?? '',
       requestId: randomUUID(),
       tsUnixSec: Math.floor(Date.now() / 1000),
       nonceHex: randomBytes(16).toString('hex'),
@@ -150,5 +147,4 @@ const createHopHeaders = (
     readHopKey(process.env),
   );
 
-export type { HopAudienceValue, HopClaims };
 export { canonicalClientIp, canonicalHop, createHopHeaders, resolveClientIp, signHop };

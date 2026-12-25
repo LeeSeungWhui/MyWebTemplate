@@ -132,5 +132,4 @@ const ResetPasswordView = ({ context }: ResetPasswordViewProps): JSX.Element => 
   );
 };
 
-export type { ResetPasswordViewProps };
 export { ResetPasswordView };

@@ -1,8 +1,8 @@
 /**
  * 파일명: tests/artifact/csp.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-08
- * 설명: 문서 이동 후에도 유지되는 Go 브라우저 CSP 이벤트 원장
+ * 갱신일: 2026-12-26
+ * 설명: 문서 이동 후에도 유지되는 브라우저 CSP 이벤트 원장
  */
 
 const journals = new WeakMap();

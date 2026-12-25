@@ -5,7 +5,6 @@
  * 설명: Core 테스트 검색 경로·커버리지 하한과 Start 빌드 플러그인 분리
  */
 
-import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { project } from '../../project.ts';
 
@@ -13,7 +12,6 @@ import { project } from '../../project.ts';
 // render the generated route tree without needing the Start build transforms.
 export default defineConfig({
   define: { 'import.meta.env.VITE_PROJECT_NAME': JSON.stringify(project.name) },
-  resolve: { alias: { '@': resolve(import.meta.dirname, 'src') } },
   test: {
     include: ['tests/**/*.test.{ts,tsx}'],
     coverage: {

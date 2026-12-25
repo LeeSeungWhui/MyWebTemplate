@@ -1,7 +1,7 @@
 /**
  * 파일명: src/fixtures/overview.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: Showcase 정적 탐색·폼·차트·포트폴리오 픽스처 고정값
  */
 
@@ -152,5 +152,5 @@ const showcaseFixtureObj: ShowcaseFixture = {
   ],
 };
 
-export type { ChartSeriesItem, DemoLinkItem, PortfolioProject, PriorityOption, TeamSummaryRow };
+export type { DemoLinkItem, TeamSummaryRow };
 export { showcaseFixtureObj };

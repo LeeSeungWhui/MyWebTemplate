@@ -187,5 +187,4 @@ const TaskList = ({
   );
 };
 
-export type { TaskListProps };
 export { TaskList };

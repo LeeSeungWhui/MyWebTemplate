@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/_protected/dashboard/settings/-loader.ts
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 설정 탭 검색 계약과 프로필 Query 사전 조회
  */
 
@@ -31,5 +31,4 @@ const loadSettings = async ({ context, deps }: { context: ApiRouteContext; deps:
   await Api.loadData(context, GET_PROFILE);
 };
 
-export type { SettingsSearch };
 export { loadSettings, settingsSearchSchema };

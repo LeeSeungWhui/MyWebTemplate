@@ -88,5 +88,4 @@ const TaskDetails = ({ taskId, isEditing, onMissing }: TaskDetailsProps): JSX.El
   );
 };
 
-export type { TaskDetailsProps };
 export { TaskDetails };

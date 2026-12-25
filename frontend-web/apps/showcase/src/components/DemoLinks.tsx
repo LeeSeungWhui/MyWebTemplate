@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/DemoLinks.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 라우터의 타입이 적용된 데모 탐색 목록
  */
 
@@ -68,5 +68,4 @@ const DemoLinks = ({ links }: DemoLinksProps): JSX.Element => {
   );
 };
 
-export type { DemoLinkItem };
 export { DemoLinks };

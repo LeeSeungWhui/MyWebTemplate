@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/__root.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: Core HTML 문서 셸과 전역 스타일·알림 로딩 경계
  */
 
@@ -12,7 +12,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { createRootRouteWithContext, HeadContent, Link, Scripts } from '@tanstack/react-router';
 import { type JSX, type ReactNode, useEffect, useState } from 'react';
 import type { ApiRouteContext } from '../lib/api/client.ts';
-import { applyTheme, readInitialTheme, type ThemeValue } from '../lib/theme.ts';
+import { applyTheme, readInitialTheme, type Theme } from '../lib/theme.ts';
 import { NotificationHost } from '../lib/ui/NotificationHost.tsx';
 import appStylesUrl from '../styles/app.css?url';
 
@@ -36,7 +36,7 @@ const RootDocument = ({ children }: RootDocumentProps): JSX.Element => {
   const initialTheme = Route.useLoaderData();
 
   /* 3. UI·폼 ====================================================================================================================== */
-  const [theme, setTheme] = useState<ThemeValue['theme'] | undefined>(initialTheme);
+  const [theme, setTheme] = useState<Theme | undefined>(initialTheme);
 
   /* 4. 커스텀 훅 ================================================================================================================== */
 
@@ -47,7 +47,7 @@ const RootDocument = ({ children }: RootDocumentProps): JSX.Element => {
    * @returns 없음
    * @throws 없음
    */
-  const handleTheme = (nextTheme?: ThemeValue['theme']): void => {
+  const handleTheme = (nextTheme?: Theme): void => {
     applyTheme(nextTheme);
     setTheme(nextTheme);
   };

@@ -9,6 +9,7 @@
 import { act, type ReactNode, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { getByLabel, getByRole } from '../../../tools/testQueries.ts';
 import { Alert } from '../src/components/Alert.tsx';
 import { AlertDialog } from '../src/components/AlertDialog.tsx';
 import { Badge } from '../src/components/Badge.tsx';
@@ -150,12 +151,20 @@ function changeValue(control: HTMLInputElement | HTMLTextAreaElement, value: str
 
 test('all six inputs bind across rerenders, expose labels and preserve Korean composition', () => {
   render(<Controls />);
-  const input = node<HTMLInputElement>('#word');
-  expect(input.labels?.[0].textContent).toBe('단어');
+  const input = getByLabel(container, '단어');
+  const memo = getByLabel<HTMLTextAreaElement>(container, '메모');
+  const select = getByLabel<HTMLSelectElement>(container, '선택');
+  const numberInput = getByLabel(container, '숫자');
+  const checkbox = getByRole<HTMLInputElement>(container, 'checkbox', '약관 동의');
+  const toggle = getByRole<HTMLInputElement>(container, 'switch', '알림 수신');
+  // The queries above also accept aria-label, so the visible <label> is checked on its own.
+  expect(
+    [input, memo, select, numberInput, checkbox, toggle].map((control) => control.labels?.[0]?.textContent),
+  ).toEqual(['단어', '메모', '선택', '숫자', '약관 동의', '알림 수신']);
   expect(input.getAttribute('aria-describedby')).toBe('word-hint word-error');
   expect(document.getElementById('word-error')?.textContent).toBe('값을 입력해 주세요.');
-  expect(node('#memo').getAttribute('aria-describedby')).toBe('memo-hint memo-error');
-  expect(node('#select').getAttribute('aria-describedby')).toBe('select-hint select-error');
+  expect(memo.getAttribute('aria-describedby')).toBe('memo-hint memo-error');
+  expect(select.getAttribute('aria-describedby')).toBe('select-hint select-error');
   input.focus();
   changeValue(input, '한');
   expect(node('output').textContent).toMatch(/^한\|/);
@@ -164,22 +173,20 @@ test('all six inputs bind across rerenders, expose labels and preserve Korean co
   expect(press(input, 'Enter').defaultPrevented).toBe(false);
   changeValue(input, '한글');
   expect(document.activeElement).toBe(input);
-  const memo = node<HTMLTextAreaElement>('#memo');
   for (const control of [input, memo]) {
     expect(control.classList.contains('placeholder:text-muted')).toBe(true);
     expect(control.classList.contains('placeholder:text-muted/70')).toBe(false);
   }
   changeValue(memo, '한글\n두 줄');
-  changeValue(node<HTMLInputElement>('#number'), '42.5');
-  const select = node<HTMLSelectElement>('#select');
+  changeValue(numberInput, '42.5');
   act(() => {
     select.value = 'B';
     select.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  click(node('#check'));
-  click(node('#switch'));
+  click(checkbox);
+  click(toggle);
   expect(node('output').textContent).toBe('한글|한글\n두 줄|42.5|B|true|true');
-  expect(node<HTMLInputElement>('[role="switch"]').checked).toBe(true);
+  expect(toggle.checked).toBe(true);
 });
 
 test('Select, Checkbox and Switch keep the caller class on the part people see', () => {
@@ -190,15 +197,18 @@ test('Select, Checkbox and Switch keep the caller class on the part people see',
       <Switch id="switch" label="알림" className="mt-6" checked={false} onValueChange={vi.fn()} />
     </>,
   );
-  expect([...node('#select').classList]).toEqual(expect.arrayContaining(['max-w-40', 'appearance-none']));
+  expect([...getByLabel(container, '선택').classList]).toEqual(expect.arrayContaining(['max-w-40', 'appearance-none']));
   // The native input is invisible, so a class on it would change nothing or uncover it.
-  for (const [id, className, hiddenBy] of [
-    ['check', 'mt-4', 'opacity-0'],
-    ['switch', 'mt-6', 'sr-only'],
+  for (const [label, className, hiddenBy] of [
+    ['동의', 'mt-4', 'opacity-0'],
+    ['알림', 'mt-6', 'sr-only'],
   ]) {
-    expect([...node(`label[for="${id}"]`).classList]).toEqual(expect.arrayContaining([className, 'cursor-pointer']));
-    expect(node(`#${id}`).classList.contains(className)).toBe(false);
-    expect(node(`#${id}`).classList.contains(hiddenBy)).toBe(true);
+    const control = getByLabel(container, label);
+    const surface = control.closest('label');
+    expect(surface?.htmlFor).toBe(control.id);
+    expect([...(surface as HTMLLabelElement).classList]).toEqual(expect.arrayContaining([className, 'cursor-pointer']));
+    expect(control.classList.contains(className)).toBe(false);
+    expect(control.classList.contains(hiddenBy)).toBe(true);
   }
 });
 
@@ -215,9 +225,10 @@ test('Input places an adornment against its box, apart from the label and the er
   );
   const box = node('[data-adornment]').parentElement;
   expect(box?.classList.contains('relative')).toBe(true);
-  expect(box?.contains(node('#word'))).toBe(true);
+  const input = getByLabel(container, '단어');
+  expect(box?.contains(input)).toBe(true);
   expect(box?.querySelector('label, [role="alert"]')).toBeNull();
-  expect(node('#word').hasAttribute('adornment')).toBe(false);
+  expect(input.hasAttribute('adornment')).toBe(false);
 });
 
 test.each([
@@ -240,7 +251,7 @@ test.each([
 test('Input blocks only the commit Enter when the X11 key timestamp precedes compositionend', () => {
   const onCompositionEnd = vi.fn();
   render(<Input id="task" label="업무" value="한글" onValueChange={vi.fn()} onCompositionEnd={onCompositionEnd} />);
-  const input = node<HTMLInputElement>('#task');
+  const input = getByLabel(container, '업무');
   input.focus();
   const clock = vi.spyOn(performance, 'now').mockReturnValue(38041.4);
   const processEnter = press(input, 'Process', {
@@ -262,7 +273,7 @@ test('Input blocks only the commit Enter when the X11 key timestamp precedes com
 
 test('Input blocks only the forwarded Enter after macOS Chrome IME Enter/229', () => {
   render(<Input id="task" label="업무" value="한글" onValueChange={vi.fn()} />);
-  const input = node<HTMLInputElement>('#task');
+  const input = getByLabel(container, '업무');
   input.focus();
   const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
   const imeEnter = press(input, 'Enter', { code: 'Enter', isComposing: true, keyCode: 229 });
@@ -282,7 +293,7 @@ test.each([
   { elapsed: 80, blocked: false },
 ])('Input applies the IME grace window at $elapsed ms', ({ elapsed, blocked }) => {
   render(<Input id="task" label="업무" value="한글" onValueChange={vi.fn()} />);
-  const input = node<HTMLInputElement>('#task');
+  const input = getByLabel(container, '업무');
   input.focus();
   const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
   press(input, 'Process', { code: 'Enter', isComposing: true, keyCode: 229 });
@@ -297,7 +308,7 @@ test.each([
   { method: 'space confirmation', code: 'Space' },
 ])('Input allows an immediate search Enter after $method', ({ code }) => {
   render(<Input id="task" label="업무" value="한글" onValueChange={vi.fn()} />);
-  const input = node<HTMLInputElement>('#task');
+  const input = getByLabel(container, '업무');
   input.focus();
   const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
   if (code) press(input, 'Process', { code, isComposing: true, keyCode: 229 });
@@ -314,7 +325,7 @@ test.each([
 ])('Input allows search after Enter/$keyCode (keyup: $released)', ({ keyCode, released }) => {
   const onKeyUp = vi.fn();
   render(<Input id="task" label="업무" value="한글" onValueChange={vi.fn()} onKeyUp={onKeyUp} />);
-  const input = node<HTMLInputElement>('#task');
+  const input = getByLabel(container, '업무');
   input.focus();
   const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
   const enter = { code: 'Enter', keyCode: 13 };
@@ -538,7 +549,7 @@ function OverlayExample({
 }: {
   kind: 'modal' | 'drawer' | 'confirm' | 'alert';
   confirmed: () => void;
-  side?: DrawerSide['side'];
+  side?: DrawerSide;
   closeOnBackdrop?: boolean;
   onDismiss?: () => void;
 }) {
@@ -576,11 +587,11 @@ test.each(['modal', 'drawer'] as const)(
     render(<OverlayExample kind={kind} confirmed={vi.fn()} />);
     const opener = node('button');
     const dialog = node<HTMLDialogElement>('dialog');
-    const close = node('dialog button[aria-label="닫기"]');
     expect(dialog.open).toBe(false);
     opener.focus();
     click(opener);
     expect(dialog.open).toBe(true);
+    const close = getByRole(dialog, 'button', '닫기');
     expect(document.activeElement).toBe(close);
     const cancel = new Event('cancel', { bubbles: true, cancelable: true });
     act(() => dialog.dispatchEvent(cancel));
@@ -598,8 +609,8 @@ test.each(['modal', 'drawer'] as const)(
 test('Modal ignores a drag from its input to the backdrop but closes on a backdrop click', () => {
   render(<OverlayExample kind="modal" confirmed={vi.fn()} />);
   click(node('button'));
-  const dialog = node<HTMLDialogElement>('dialog[open]');
-  pointerDown(node('dialog input'));
+  const dialog = getByRole<HTMLDialogElement>(container, 'dialog');
+  pointerDown(getByLabel(dialog, '초안'));
   click(dialog);
   expect(dialog.open).toBe(true);
   pointerDown(dialog);
@@ -613,7 +624,7 @@ test('A native Modal close updates its parent without echoing an effect-driven c
   const opener = node('button');
   opener.focus();
   click(opener);
-  const dialog = node<HTMLDialogElement>('dialog[open]');
+  const dialog = getByRole<HTMLDialogElement>(container, 'dialog');
   act(() => dialog.close());
   expect(dismissed).toHaveBeenCalledTimes(1);
   expect(document.activeElement).toBe(opener);
@@ -622,7 +633,7 @@ test('A native Modal close updates its parent without echoing an effect-driven c
   act(() => dialog.dispatchEvent(new Event('close')));
   expect(dialog.open).toBe(true);
   expect(dismissed).toHaveBeenCalledTimes(1);
-  click(node('dialog button[aria-label="닫기"]'));
+  click(getByRole(dialog, 'button', '닫기'));
   expect(dialog.open).toBe(false);
   expect(dismissed).toHaveBeenCalledTimes(2);
 });
@@ -632,17 +643,17 @@ test('Modal retains its form draft and respects backdrop opt-out', () => {
   const opener = node('button');
   const dialog = node<HTMLDialogElement>('dialog');
   click(opener);
-  const draft = node<HTMLInputElement>('dialog input');
+  const draft = getByLabel(dialog, '초안');
   draft.value = '수정한 초안';
   click(draft);
   pointerDown(dialog);
   click(dialog);
   expect(dialog.open).toBe(true);
-  click(node('dialog button[aria-label="닫기"]'));
+  click(getByRole(dialog, 'button', '닫기'));
   expect(dialog.open).toBe(false);
   expect(dialog.contains(draft)).toBe(true);
   click(opener);
-  expect(node<HTMLInputElement>('dialog[open] input').value).toBe('수정한 초안');
+  expect(getByLabel(getByRole(container, 'dialog'), '초안').value).toBe('수정한 초안');
 });
 
 test.each(['left', 'right', 'top', 'bottom'] as const)(
@@ -652,7 +663,7 @@ test.each(['left', 'right', 'top', 'bottom'] as const)(
     const opener = node('button');
     opener.focus();
     click(opener);
-    const dialog = node<HTMLDialogElement>('dialog[open]');
+    const dialog = getByRole<HTMLDialogElement>(container, 'dialog');
     expect(dialog.dataset.side).toBe(side);
     click(node('dialog p'));
     expect(dialog.open).toBe(true);
@@ -661,7 +672,7 @@ test.each(['left', 'right', 'top', 'bottom'] as const)(
     expect(dialog.open).toBe(false);
     expect(document.activeElement).toBe(opener);
     click(opener);
-    click(node('dialog button[aria-label="드로어 접기"]'));
+    click(getByRole(dialog, 'button', '드로어 접기'));
     expect(dialog.open).toBe(false);
     expect(document.activeElement).toBe(opener);
   },
@@ -684,8 +695,8 @@ test('Unmounting an open Drawer restores focus without an explicit close action'
       본문
     </Drawer>,
   ]);
-  const dialog = node<HTMLDialogElement>('dialog[open]');
-  expect(document.activeElement?.getAttribute('aria-label')).toBe('닫기');
+  const dialog = getByRole<HTMLDialogElement>(container, 'dialog');
+  expect(document.activeElement).toBe(getByRole(dialog, 'button', '닫기'));
   render([
     <button type="button" key="opener">
       열기
@@ -702,7 +713,7 @@ test('Confirm focuses cancel, ignores its backdrop, and confirms only from the f
   const opener = node('button');
   opener.focus();
   click(opener);
-  const dialog = node<HTMLDialogElement>('dialog[open][role="alertdialog"]');
+  const dialog = getByRole<HTMLDialogElement>(container, 'alertdialog');
   const message = node('dialog p');
   expect(message.id).not.toBe('');
   expect(message.textContent).toBe('검토해 주세요.');
@@ -731,7 +742,7 @@ test('AlertDialog has one confirmation action and no backdrop dismissal', () => 
   const opener = node('button');
   opener.focus();
   click(opener);
-  const dialog = node<HTMLDialogElement>('dialog[open][role="alertdialog"]');
+  const dialog = getByRole<HTMLDialogElement>(container, 'alertdialog');
   expect(node('dialog h2').textContent).toBe('알림');
   const message = node('dialog p');
   expect(message.id).not.toBe('');
@@ -813,7 +824,7 @@ test('Toast does not steal focus and cleans its DOM and Escape listener', () => 
   expect(node('[role="status"]').textContent).toBe('저장했습니다.');
   expect(node('[data-toast-surface]').classList.contains('z-30')).toBe(true);
   expect(document.activeElement).toBe(opener);
-  const closeButton = node('[role="status"] + button');
+  const closeButton = getByRole(container, 'button', '닫기');
   closeButton.focus();
   press(closeButton, 'Escape');
   expect(container.querySelector('[role="status"]')).toBeNull();
@@ -821,8 +832,9 @@ test('Toast does not steal focus and cleans its DOM and Escape listener', () => 
   press(opener, 'Escape');
   expect(closeCalls).toHaveBeenCalledTimes(1);
   click(opener);
-  node('[role="status"] + button').focus();
-  click(node('[role="status"] + button'));
+  const reopenedCloseButton = getByRole(container, 'button', '닫기');
+  reopenedCloseButton.focus();
+  click(reopenedCloseButton);
   expect(container.querySelector('[role="status"]')).toBeNull();
   expect(document.activeElement).toBe(opener);
   expect(closeCalls).toHaveBeenCalledTimes(2);
@@ -837,7 +849,7 @@ test('in-flow feedback stays dismissible by keyboard and returns focus to the in
   const status = node('[role="status"]');
   expect(status.textContent).toBe('저장했습니다.');
   expect(status.parentElement?.classList.contains('fixed')).toBe(false);
-  const dismiss = node('[role="status"] + button');
+  const dismiss = getByRole(container, 'button', '닫기');
   dismiss.focus();
   press(dismiss, 'Escape');
   expect(container.querySelector('[role="status"]')).toBeNull();
@@ -850,9 +862,11 @@ function UpdatingToast({ message, isRemoved }: { message?: string; isRemoved?: b
   const fallbackRef = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button type="button" id="first" />
-      {!isRemoved && <button type="button" id="second" />}
-      <button type="button" id="fallback" ref={fallbackRef} />
+      <button type="button">첫 실행</button>
+      {!isRemoved && <button type="button">둘째 실행</button>}
+      <button type="button" ref={fallbackRef}>
+        대체 위치
+      </button>
       <Toast message={message} returnFocusRef={fallbackRef} onClose={vi.fn()} />
     </>
   );
@@ -860,9 +874,9 @@ function UpdatingToast({ message, isRemoved }: { message?: string; isRemoved?: b
 
 test('an updated Toast keeps focus on its close button and still returns it to the first opener', () => {
   render(<UpdatingToast />);
-  node('#first').focus();
+  getByRole(container, 'button', '첫 실행').focus();
   render(<UpdatingToast message="연결할 수 없습니다. 요청 ID a" />);
-  const dismiss = node('[role="status"] + button');
+  const dismiss = getByRole(container, 'button', '닫기');
   dismiss.focus();
   render(<UpdatingToast message="연결할 수 없습니다. 요청 ID b" />);
   expect(node('[role="status"]').textContent).toBe('연결할 수 없습니다. 요청 ID b');
@@ -870,49 +884,53 @@ test('an updated Toast keeps focus on its close button and still returns it to t
   render(<UpdatingToast message="연결할 수 없습니다. 요청 ID c" />);
   expect(document.activeElement).toBe(dismiss);
   render(<UpdatingToast />);
-  expect(document.activeElement).toBe(node('#first'));
+  expect(document.activeElement).toBe(getByRole(container, 'button', '첫 실행'));
 });
 
 test('an updated Toast returns focus to the latest action, or to the fallback when that is gone', () => {
   render(<UpdatingToast />);
-  node('#first').focus();
+  getByRole(container, 'button', '첫 실행').focus();
   render(<UpdatingToast message="등록했습니다." />);
-  node('#second').focus();
+  const secondAction = getByRole(container, 'button', '둘째 실행');
+  secondAction.focus();
   render(<UpdatingToast message="수정했습니다." />);
-  expect(document.activeElement).toBe(node('#second'));
-  node('[role="status"] + button').focus();
+  expect(document.activeElement).toBe(secondAction);
+  getByRole(container, 'button', '닫기').focus();
   render(<UpdatingToast />);
-  expect(document.activeElement).toBe(node('#second'));
+  expect(document.activeElement).toBe(secondAction);
 
   render(<UpdatingToast message="삭제했습니다." />);
-  node('[role="status"] + button').focus();
+  getByRole(container, 'button', '닫기').focus();
   render(<UpdatingToast message="삭제했습니다." isRemoved />);
   render(<UpdatingToast isRemoved />);
-  expect(document.activeElement).toBe(node('#fallback'));
+  expect(document.activeElement).toBe(getByRole(container, 'button', '대체 위치'));
 });
 
 test('two open Toasts each return focus to the action, never to the other one', () => {
   const show = (messageList: [string?, string?]) =>
     render(
       <>
-        <button type="button" id="action" />
+        <button type="button">실행</button>
         {messageList.map((message, index) => (
-          <div key={index === 0 ? 'a' : 'b'} id={index === 0 ? 'a' : 'b'}>
+          <section key={index === 0 ? 'a' : 'b'} aria-label={index === 0 ? '첫째 자리' : '둘째 자리'}>
             <Toast message={message} onClose={vi.fn()} />
-          </div>
+          </section>
         ))}
       </>,
     );
   show([undefined, undefined]);
-  node('#action').focus();
+  const firstSlot = getByRole(container, 'region', '첫째 자리');
+  const secondSlot = getByRole(container, 'region', '둘째 자리');
+  const action = getByRole(container, 'button', '실행');
+  action.focus();
   show(['첫 알림', '둘째 알림']);
-  node('#a [role="status"] + button').focus();
+  getByRole(firstSlot, 'button', '닫기').focus();
   show(['첫 알림', '둘째 알림. 요청 ID b']);
   show([undefined, '둘째 알림. 요청 ID b']);
-  expect(document.activeElement).toBe(node('#action'));
-  node('#b [role="status"] + button').focus();
+  expect(document.activeElement).toBe(action);
+  getByRole(secondSlot, 'button', '닫기').focus();
   show([undefined, undefined]);
-  expect(document.activeElement).toBe(node('#action'));
+  expect(document.activeElement).toBe(action);
 });
 
 test('Escape closes an open dialog before the Toast behind it', () => {
@@ -923,44 +941,45 @@ test('Escape closes an open dialog before the Toast behind it', () => {
       <Toast message="저장했습니다." onClose={closeCalls} />
     </>,
   );
-  press(node('dialog'), 'Escape');
+  const dialog = getByRole(container, 'dialog');
+  press(dialog, 'Escape');
   expect(closeCalls).not.toHaveBeenCalled();
-  node('dialog').removeAttribute('open');
+  dialog.removeAttribute('open');
   press(document.body, 'Escape');
   expect(closeCalls).toHaveBeenCalledOnce();
 });
 
 test('an updated Toast recovers focus that the action itself removed', () => {
   render(<UpdatingToast />);
-  node('#first').focus();
+  const firstAction = getByRole(container, 'button', '첫 실행');
+  firstAction.focus();
   render(<UpdatingToast message="등록했습니다." />);
   (document.activeElement as HTMLElement).blur();
   render(<UpdatingToast message="삭제했습니다." />);
-  expect(document.activeElement).toBe(node('#first'));
+  expect(document.activeElement).toBe(firstAction);
 });
 
 test('a reused Toast clears its earlier opener after closing', () => {
   const show = (messageList: [string?, string?]) =>
     render(
       <>
-        <button type="button" id="first-opener" />
-        <button type="button" id="second-opener" />
-        <div id="toast-a">
-          <Toast message={messageList[0]} onClose={vi.fn()} />
-        </div>
-        <div id="toast-b">
+        <button type="button">첫 실행</button>
+        <button type="button">둘째 실행</button>
+        <Toast message={messageList[0]} onClose={vi.fn()} />
+        <section aria-label="둘째 자리">
           <Toast message={messageList[1]} onClose={vi.fn()} />
-        </div>
+        </section>
       </>,
     );
   show([undefined, undefined]);
-  node('#first-opener').focus();
+  getByRole(container, 'button', '첫 실행').focus();
   show(['첫 번째 알림', undefined]);
   show([undefined, undefined]);
-  node('#second-opener').focus();
+  getByRole(container, 'button', '둘째 실행').focus();
   show([undefined, '두 번째 알림']);
-  node('#toast-b [role="status"] + button').focus();
+  const secondCloseButton = getByRole(getByRole(container, 'region', '둘째 자리'), 'button', '닫기');
+  secondCloseButton.focus();
   show(['새 알림', '두 번째 알림']);
   show([undefined, '두 번째 알림']);
-  expect(document.activeElement).toBe(node('#toast-b [role="status"] + button'));
+  expect(document.activeElement).toBe(secondCloseButton);
 });

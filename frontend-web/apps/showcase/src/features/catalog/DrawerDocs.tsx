@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/catalog/DrawerDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 기본 패널과 네 방향의 슬라이드 진입·퇴장 및 접기 버튼 예제
  */
 
@@ -14,7 +14,7 @@ import { useImmer } from 'use-immer';
 /** 드로어 방향 선택지 계약 */
 interface DrawerSideOption {
   /** 드로어 방향 */
-  side: DrawerSide['side'];
+  side: DrawerSide;
   /** 여는 버튼 이름 */
   label: string;
 }
@@ -24,7 +24,7 @@ interface DrawerDemoState {
   /** 드로어 열림 여부 */
   isOpen: boolean;
   /** 선택한 드로어 방향 */
-  side: DrawerSide['side'] | undefined;
+  side: DrawerSide | undefined;
 }
 
 const DRAWER_SIDE_LIST: readonly DrawerSideOption[] = [
@@ -56,7 +56,7 @@ const DrawerDocs = (): JSX.Element => {
    * @returns 없음
    * @throws 없음
    */
-  const handleOpenDrawer = (side?: DrawerSide['side']): void => {
+  const handleOpenDrawer = (side?: DrawerSide): void => {
     updateDrawerState((draft) => {
       draft.side = side;
       draft.isOpen = true;

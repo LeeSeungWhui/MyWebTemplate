@@ -123,5 +123,4 @@ const TaskFilters = ({ filters, onApply }: TaskFiltersProps): JSX.Element => {
   );
 };
 
-export type { TaskFiltersProps };
 export { TaskFilters };

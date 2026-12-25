@@ -1,8 +1,8 @@
 /**
  * 파일명: tests/artifact/flows.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-25
- * 설명: 실제 TLS 문서의 CSP·테마·사용자 격리 Go 스모크
+ * 갱신일: 2026-12-26
+ * 설명: 실제 TLS 문서의 CSP·테마·사용자 격리 스모크
  */
 
 import { randomBytes } from 'node:crypto';

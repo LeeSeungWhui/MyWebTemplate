@@ -2,7 +2,7 @@
  * 파일명: tests/artifact/dashboard.mjs
  * 작성자: LSH
  * 갱신일: 2026-12-26
- * 설명: 실제 TLS Nitro 아티팩트의 대시보드·업무·설정 Go 스모크
+ * 설명: 실제 TLS Nitro 아티팩트의 대시보드·업무·설정 스모크
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';

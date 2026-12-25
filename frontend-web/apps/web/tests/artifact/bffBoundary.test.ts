@@ -1,10 +1,11 @@
 /**
  * 파일명: tests/artifact/bffBoundary.test.ts
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: CDN 없이도 재현 가능한 BFF allowlist·리다이렉트·키 설정 계약
  */
 
+import { getRequestIP } from '@tanstack/react-start/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import * as authOperations from '../../src/features/auth/authOperations.ts';
 import type { ApiOperation } from '../../src/lib/api/client.ts';
@@ -15,7 +16,7 @@ import { forwardBff } from '../../src/server/bffTransport.server.ts';
 import { canonicalClientIp, resolveClientIp } from '../../src/server/hopSignature.server.ts';
 import { isBffOriginAllowed, readHopKey, resolveBffTarget } from '../../src/server/originPolicy.server.ts';
 
-vi.mock('@tanstack/react-start/server', () => ({ getRequestIP: () => '127.0.0.1' }));
+vi.mock('@tanstack/react-start/server', () => ({ getRequestIP: vi.fn(() => '127.0.0.1') }));
 
 const testKey = Buffer.alloc(32, 3).toString('base64url');
 const origin = 'http://127.0.0.1:4100';
@@ -584,6 +585,25 @@ test('login returns only the secure display-independent SID cookie, without upst
   ]);
   expect(upstream.mock.calls[0][0].href).toBe('http://127.0.0.1:4102/internal/bff-session/login');
   expect(new Headers(upstream.mock.calls[0][1].headers).has('cookie')).toBe(false);
+});
+
+test.each([
+  [
+    'public',
+    new Request(`${origin}/api/bff/api/v1/auth/password-reset/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"email":"a@example.com"}',
+    }),
+  ],
+  ['session', new Request(dashboard, { headers: { cookie: `__Host-sid=${sid}` } })],
+])('a %s call from an unknown peer answers 503 without reaching an upstream', async (_access, request) => {
+  const upstream = vi.fn<typeof fetch>();
+  vi.stubGlobal('fetch', upstream);
+  vi.mocked(getRequestIP).mockReturnValueOnce(undefined);
+  const response = await forwardBff(request, request);
+  expect(response.status).toBe(503);
+  expect(upstream).not.toHaveBeenCalled();
 });
 
 test('trusts only the explicitly enabled loopback proxy and prefers valid X-Real-IP', () => {

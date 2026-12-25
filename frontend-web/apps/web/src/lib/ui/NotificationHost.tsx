@@ -1,7 +1,7 @@
 /**
  * 파일명: src/lib/ui/NotificationHost.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 요청 트리 알림 큐와 동시 뮤테이션 로딩 표시
  */
 
@@ -37,7 +37,7 @@ const useNotificationStore = (): StoreApi<NotificationState> => {
 /**
  * @description 활성 알림과 동시 뮤테이션 로딩 표시
  * @returns 알림 목록과 로딩 표시 요소
- * @throws 없음
+ * @throws 알림 호스트가 없는 경우 오류
  */
 const NotificationViewport = (): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
@@ -109,5 +109,4 @@ const NotificationHost = ({ notificationStore }: NotificationHostProps): JSX.Ele
   );
 };
 
-export type { NotificationHostProps };
 export { NotificationHost };

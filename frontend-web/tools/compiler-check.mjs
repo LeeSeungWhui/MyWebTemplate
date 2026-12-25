@@ -1,7 +1,7 @@
 /**
  * 파일명: tools/compiler-check.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 승인 페이지와 3파일·라우트 트리·React Compiler 성공 경로 집합 비교
  */
 
@@ -80,7 +80,7 @@ const pageSource = (path) => {
 };
 
 /** @description 판정 실패 시 첫 불일치 지점과 원인 반환 */
-const compilerIssue = (app, extra, files, manifest, report) => {
+const compilerIssue = (app, extra, { files, manifest, adapters }, report) => {
   if (
     !Array.isArray(extra) ||
     extra.some((page) => typeof page !== 'string' || !/^[\w$][\w$-]*(?:\/[\w$][\w$-]*)*$/.test(page))
@@ -120,35 +120,39 @@ const compilerIssue = (app, extra, files, manifest, report) => {
   const buckets = app === 'showcase' ? ['ui', 'form', 'components', 'localForm'] : ['ui', 'form'];
   for (const source of buckets) {
     const bucket = report[source];
-    const mismatch = compareIdentities(source, bucket?.reached, bucket?.successes);
+    // 앱 전용 폼 어댑터는 폴더의 모든 파일이 화면에 쓰여야 한다.
+    const mismatch =
+      (source === 'localForm' && compareIdentities(source, adapters, bucket?.reached)) ||
+      compareIdentities(source, bucket?.reached, bucket?.successes);
     if (mismatch) return mismatch;
-    const expectedCount = source === 'localForm' ? 6 : bucket.reached.length;
-    if (
-      bucket.reached.length !== expectedCount ||
-      !compiled(bucket, expectedCount) ||
-      !Array.isArray(bucket.unreached) ||
-      bucket.unreached.length
-    ) {
+    const expectedCount = bucket.reached.length;
+    if (!compiled(bucket, expectedCount) || !Array.isArray(bucket.unreached) || bucket.unreached.length) {
       return { source, reason: 'Invalid success count, unreached file, error or bailout', expectedCount };
     }
   }
 };
 
-/** @description 해당 앱의 소스와 생성 라우트 트리 수집 */
+/** @description 해당 앱의 화면 소스, 생성 라우트 트리와 전용 폼 어댑터 수집 */
 const inventory = (app) => {
   const root = resolve(import.meta.dirname, '../apps', app);
   const routes = join(root, 'src/routes');
   const files = readdirSync(routes, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name).slice(routes.length + 1));
-  return { root, files, manifest: readFileSync(join(root, 'src/routeTree.gen.ts'), 'utf8') };
+  const adapters =
+    app === 'showcase'
+      ? readdirSync(join(root, 'src/lib/form'), { recursive: true })
+          .filter((name) => name.endsWith('.tsx'))
+          .map((name) => `apps/showcase/src/lib/form/${name}`)
+      : [];
+  return { root, files, manifest: readFileSync(join(root, 'src/routeTree.gen.ts'), 'utf8'), adapters };
 };
 
 /** @description 빌드 보고서와 불일치 근거 출력, 계약 위반 시 실패 종료 */
 const checkApp = (app) => {
-  const { root, files, manifest } = inventory(app);
-  const report = JSON.parse(readFileSync(join(root, 'dist/prod/compiler-report.json'), 'utf8'));
-  const issue = compilerIssue(app, additions[app], files, manifest, report);
+  const sources = inventory(app);
+  const report = JSON.parse(readFileSync(join(sources.root, 'dist/prod/compiler-report.json'), 'utf8'));
+  const issue = compilerIssue(app, additions[app], sources, report);
   console.log(JSON.stringify({ ...report, status: issue ? 'FAIL' : 'PASS', issue }, null, 2));
   if (issue) process.exitCode = 1;
 };

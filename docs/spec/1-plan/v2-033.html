@@ -16,7 +16,7 @@
         <div>
           <h1>V2-033 · 프론트엔드 전면 정상화</h1>
           <p class="page-sub">
-            Stage 1 기획·화면설계 승인 · U0 계약 동결 · <strong>U1 증명 도구 · U2 금액·부분 수정·비밀번호 · U3 오류 표시 · U4 레이어·작업 등록 · U5 BFF 오류·모든 기기 로그아웃 · U6 업무 화면·effect 제거 · U7 공용 UI 완료</strong> · 기준 HEAD <code>3be92f2</code> (2026-12-25)<br/>
+            Stage 1 기획·화면설계 승인 · U0 계약 동결 · <strong>U1 증명 도구 · U2 금액·부분 수정·비밀번호 · U3 오류 표시 · U4 레이어·작업 등록 · U5 BFF 오류·모든 기기 로그아웃 · U6 업무 화면·effect 제거 · U7 공용 UI · U8 잔여 정리 완료</strong> · 기준 HEAD <code>3be92f2</code> (2026-12-25)<br/>
             연결: <a href="../2-tech/decisions.html#v2-033">결정 F1–F12</a> ·
             <a href="../4-screen/scr-02-auth.html">SCR-02~05 인증</a> ·
             <a href="../4-screen/scr-03-dashboard.html">SCR-06 대시보드</a> ·
@@ -28,7 +28,7 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="review">U7 완료 · U8–U10 대기</span>
+        <span class="status-badge" data-status="review">U8 완료 · U9–U10 대기</span>
       </div>
 
       <section class="spec-section" id="goal">
@@ -37,7 +37,7 @@
           <strong>목표:</strong> 2026-12-25 프론트엔드 감사에서 확인한 <code>P0 2건 · P1 20건 · P2 19그룹</code>을 U0–U10으로 해소한다. 금액이 조용히 0으로 저장되는 문제, 고치지 않은 항목까지 덮어쓰는 수정, 화면마다 갈라진 오류 표시, <code>lib</code>와 <code>features</code>의 상호 참조, 실행되지 않던 산출물 검사(<code>G-ART</code>)가 핵심이다.
         </div>
         <div class="callout warn">
-          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. 현재 U7까지 반영했다. 결과는 <a href="#u1-evidence">13절(U1)</a>, <a href="#u2-evidence">14절(U2)</a>, <a href="#u3-evidence">15절(U3)</a>, <a href="#u4-evidence">16절(U4)</a>, <a href="#u5-evidence">17절(U5)</a>, <a href="#u6-evidence">18절(U6)</a>, <a href="#u7-evidence">19절(U7)</a>에 있다.
+          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. 현재 U8까지 반영했다. 결과는 <a href="#u1-evidence">13절(U1)</a>, <a href="#u2-evidence">14절(U2)</a>, <a href="#u3-evidence">15절(U3)</a>, <a href="#u4-evidence">16절(U4)</a>, <a href="#u5-evidence">17절(U5)</a>, <a href="#u6-evidence">18절(U6)</a>, <a href="#u7-evidence">19절(U7)</a>, <a href="#u8-evidence">20절(U8)</a>에 있다.
         </div>
         <div class="table-wrap">
           <table>
@@ -319,11 +319,11 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>U3 (완료)</td><td><code>silentError</code>, <code>protectedIssueKey.ts</code>, <code>projectProtectedIssue.ts</code>, 화면마다 복사된 오류 분기</td><td><a href="#alarm">오류 표시 계약</a></td></tr>
               <tr><td>U4 (완료)</td><td>전송 클라이언트의 405 분기(<code>client.ts:57-67</code>), 범용 전송의 업무 경로 정규식(<code>:97</code>), <code>originPolicy.server.ts</code>의 허용 표 4개와 경로 상수, <code>bffTransport.server.ts</code>의 멱등 경로 상수, <code>lib/landingMembership.ts</code></td><td>작업 상수가 <code>GET</code>/<code>POST</code>만 허용한다. 호스트 <code>TS-08</code>·<code>RC-20</code>이 요구하는 전송 직전 방식 확인은 예외를 던지는 한 줄로 남긴다.</td></tr>
               <tr><td>U5 (완료)</td><td>Web <code>resetLink.ts</code>와 App <code>checkResetLink</code>의 <code>?token=</code> 폴백, 로그인의 <code>next</code> 별칭, “샘플 환경에서는 실제 메일을 발송하지 않습니다.”</td><td>메일은 <code>#token=</code>만 만든다(<code>PasswordResetMail.py:158</code>). G-ART의 재설정·비밀번호 찾기 흐름도 함께 고쳤다.</td></tr>
-              <tr><td>U8</td><td>Showcase v1 문구(<code>CatalogHero.tsx</code>, <code>TableOfContents.tsx</code>, <code>catalogEntries.ts</code>, “Data Class” 항목)와 영어 Zod 기본 문구</td><td>현재 컴포넌트 표와 한국어 문구로 맞춘다.</td></tr>
-              <tr><td>U8</td><td>두 앱 <code>vite.config.ts</code>의 Compiler 계측 약 230줄 중복, <code>compiler-check.mjs:125</code>의 고정 숫자 <code>6</code></td><td><code>frontend-web/tools/compilerTelemetry.ts</code> 하나로 합친다.</td></tr>
-              <tr><td>U8</td><td>단일 필드 wrapper <code>interface</code> 17개</td><td><code>type</code> 별칭. 같은 값 목록(업무 상태 6곳, 이름 규칙 2곳)은 한 정의에서 가져온다.</td></tr>
-              <tr><td>U8</td><td>미사용 <code>@/</code> 별칭, 사용처 없는 export, 거짓·낡은 <code>@throws</code>와 파일 설명, 시험의 <code>#id</code> 조회 약 70곳</td><td>같은 폴더는 <code>./</code>로 가져온다. 시험은 역할·레이블로 찾는다.</td></tr>
-              <tr><td>U8</td><td><code>frontend-app/ReactNativeTODO.txt</code></td><td>완료된 메모</td></tr>
+              <tr><td>U8 (완료)</td><td>Showcase v1 문구(<code>CatalogHero.tsx</code>, <code>TableOfContents.tsx</code>, <code>catalogEntries.ts</code>, “Data Class” 항목)와 영어 Zod 기본 문구</td><td>현재 컴포넌트 표와 한국어 문구로 맞춘다. 첫 항목은 <code>forms</code> “폼 (useAppForm)”이다.</td></tr>
+              <tr><td>U8 (완료)</td><td>두 앱 <code>vite.config.ts</code>의 Compiler 계측 약 230줄 중복, <code>compiler-check.mjs:125</code>의 고정 숫자 <code>6</code></td><td><code>frontend-web/tools/compilerTelemetry.ts</code> 하나로 합친다. Showcase 폼 어댑터는 숫자 대신 폴더의 실제 파일과 대조한다.</td></tr>
+              <tr><td>U8 (완료)</td><td>단일 필드 wrapper <code>interface</code> 17개</td><td><code>type</code> 별칭. 같은 값 목록(업무 상태 6곳, 이름 규칙 2곳)은 한 정의에서 가져온다.</td></tr>
+              <tr><td>U8 (완료)</td><td>미사용 <code>@/</code> 별칭, 사용처 없는 export, 거짓·낡은 <code>@throws</code>와 파일 설명, 시험의 <code>#id</code> 조회 약 70곳</td><td>같은 폴더는 <code>./</code>로, 다른 폴더는 상대 경로로 가져온다. 컬럼 검사기가 <code>@/</code>를 해석하지 못하므로 별칭을 쓰지 않는다. 시험은 역할·레이블로 찾는다.</td></tr>
+              <tr><td>U8 (완료)</td><td><code>frontend-app/ReactNativeTODO.txt</code></td><td>완료된 메모</td></tr>
             </tbody>
           </table>
         </div>
@@ -357,7 +357,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><th class="col-s">예산</th><th class="col-l">차단 기준</th><th>U1 측정 (2026-12-25)</th></tr>
             </thead>
             <tbody>
-              <tr><td>커버리지</td><td><code>@vitest/coverage-v8</code>. 두 앱과 공용 UI의 lines·statements ≥ 70. Core와 공용 UI는 functions·branches도 지금부터 ≥ 70이다. Showcase는 U8 전까지 현재 수준인 functions ≥ 69, branches ≥ 62를 지키고 U8부터 ≥ 70이다. Core와 공용 UI는 따로 판정한다. 실행 단계는 기존 <code>test</code> 작업이다.</td><td>Core lines 87.2 / statements 84.1 / functions 83.5 / branches 78.8, Showcase 79.2 / 76.6 / <strong>69.3</strong> / <strong>62.8</strong>, 공용 UI(Core 시험 기준) 97.8 / 94.9 / 98.0 / 87.3</td></tr>
+              <tr><td>커버리지</td><td><code>@vitest/coverage-v8</code>. 두 앱과 공용 UI의 lines·statements ≥ 70. functions·branches도 ≥ 70이며 Showcase는 U8부터 적용한다. 셋을 따로 판정한다. 실행 단계는 기존 <code>test</code> 작업이다.</td><td>Core lines 87.2 / statements 84.1 / functions 83.5 / branches 78.8, Showcase 79.2 / 76.6 / <strong>69.3</strong> / <strong>62.8</strong>, 공용 UI(Core 시험 기준) 97.8 / 94.9 / 98.0 / 87.3</td></tr>
               <tr><td>접근성</td><td>G-ART의 새 모드 <code>a11y</code>가 실제 페이지에 <code>axe-core</code>를 주입해 WCAG 2.2 A·AA 위반 0. 라이트·다크와 320·1280px, Core 8개·Showcase 9개 페이지, 열린 편집창·확인창을 포함한다.</td><td>화면 상태 102개 위반 0. 첫 실행에서 Core는 0건, Showcase는 규칙 2종(보이는 글자와 다른 링크 이름, 키보드로 스크롤할 수 없는 표·PDF 영역)을 위반해 같은 유닛에서 고쳤다.</td></tr>
               <tr><td>라우트 JS</td><td>운영 빌드 manifest의 진입 파일·라우트 preload와 그 정적 import를 합친 gzip ≤ 200,000바이트. <code>check_ui_artifact.py budget</code>으로 두 앱을 검사한다. 지연 로드하는 PDF worker 등은 합계에 넣지 않고 따로 기록한다.</td><td>Core 최대 <code>/dashboard/tasks</code> 189,721, Showcase 최대 <code>/component</code> 194,508</td></tr>
               <tr><td>Lighthouse</td><td>접근성 ≥ 90, 성능 ≥ 80은 U10 전체 QA에서 측정해 기록한다. 공유 러너 점수로 CI를 막지 않는다.</td><td>미측정</td></tr>
@@ -379,7 +379,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>U1 (허용 · 완료)</td><td>작업 상수의 추가 사실: <code>access</code>, <code>query</code>, <code>idempotent: true</code>, <code>bodyless: true</code></td><td>정해진 이름과 리터럴 값만. <code>query</code>는 GET의 동결한 이름 목록(영문자·숫자·<code>_</code>), <code>idempotent</code>·<code>bodyless</code>는 POST에서만 쓴다. <code>method</code>·<code>path</code>는 계속 필수.</td></tr>
               <tr><td>U1 (허용 · 완료)</td><td>선택 키 <code>tanstack_start_form_context_files</code>(최대 1개)</td><td><code>createFormHookContexts</code>만 허용. 라우트 폴더 밖에 두며, 이 파일을 선언하면 팩토리는 문맥을 만들 수 없다. <code>createFormHook</code>은 계속 팩토리 한 곳.</td></tr>
               <tr><td>U3 (허용 · 완료)</td><td><code>RC-20</code>: <code>usePost</code>의 오류 표시 선택 항목으로 <code>inlineError</code> 허용</td><td>기존 프로젝트의 <code>silentError</code>도 계속 받는다. 둘 다 없으면 실패한다. 이 허용이 없으면 <code>silentError</code>를 지운 제품 코드가 G-RULE에서 막힌다.</td></tr>
-              <tr><td>U9 (차단)</td><td>import 순환(타입 전용 포함), <code>react_common_layers</code> 위반</td><td>남은 순환: Showcase <code>lib/theme ↔ server/theme</code>(타입 전용, 검출기를 넣기 전에 정리). Core의 순환 2건은 U4, 공용 폼 8파일의 순환은 U7에서 없앴다.</td></tr>
+              <tr><td>U9 (차단)</td><td>import 순환(타입 전용 포함), <code>react_common_layers</code> 위반</td><td>Core의 순환 2건은 U4, 공용 폼 8파일의 순환은 U7, Showcase <code>lib/theme ↔ server/theme</code>는 U8에서 없앴다. 남은 순환은 두 앱의 <code>routeTree.gen.ts ↔ router.tsx</code>뿐이며 라우터가 만드는 파일이므로 검출기가 제외한다.</td></tr>
               <tr><td>U9 (차단)</td><td><code>inlineError: true</code>는 <code>tanstack_start_inline_error_operations</code>에 적은 파일·작업만 허용. 등록했지만 쓰지 않는 행도 실패</td><td>중앙 알람을 끄고 표시하지 않는 화면을 막는다.</td></tr>
               <tr><td>U9 (차단)</td><td>화면 <code>.tsx</code>의 <code>useQueryClient</code>·<code>queryClient</code> 접근</td><td><code>api/**</code>, <code>router.tsx</code>, <code>features/**/*.ts</code>와 <code>QueryClientProvider</code> 전달은 허용</td></tr>
               <tr><td>U9 (차단)</td><td><code>useEffect</code> 본문에서 바로 부르는 라우터 이동, 부모 <code>on*</code> 콜백, 폼 값 쓰기</td><td>이벤트 구독 안의 콜백은 허용</td></tr>
@@ -423,7 +423,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
             </thead>
             <tbody>
               <tr><td><code>G-RULE</code></td><td><code>python3 -B $RG . --profile docs/hwi-work-profile.md --changed --fail-on-warn</code>(커밋 전) · <code>python3 -B $RG . --profile docs/hwi-work-profile.md --all --fail-on-warn</code> · <code>python3 -B $RG . --profile docs/hwi-work-profile.md --preset fastapi-backend-rule-preset --preset db-naming-rule-preset --all --fail-on-warn --column-identity</code></td></tr>
-              <tr><td><code>G-WEB</code></td><td><code>(cd frontend-web/apps/web &amp;&amp; pnpm exec biome check . ../../project.ts ../../tools/*.mjs --error-on-warnings) &amp;&amp; $W exec eslint src tests --max-warnings 0 &amp;&amp; $W exec tsgo --noEmit &amp;&amp; $W exec vitest run --coverage &amp;&amp; VITE_SHOWCASE_URL=$(node -p "require('./frontend-web/project.json').local.showcase") $W run build:prod &amp;&amp; $W run compiler:check &amp;&amp; node --test frontend-web/tools/*.test.mjs</code></td></tr>
+              <tr><td><code>G-WEB</code></td><td><code>(cd frontend-web/apps/web &amp;&amp; pnpm exec biome check . ../../project.ts ../../tools --error-on-warnings) &amp;&amp; $W exec eslint src tests --max-warnings 0 &amp;&amp; $W exec tsgo --noEmit &amp;&amp; $W exec vitest run --coverage &amp;&amp; VITE_SHOWCASE_URL=$(node -p "require('./frontend-web/project.json').local.showcase") $W run build:prod &amp;&amp; $W run compiler:check &amp;&amp; node --test frontend-web/tools/*.test.mjs</code></td></tr>
               <tr><td><code>G-UI</code></td><td><code>$U run quality &amp;&amp; $U run test</code>(커버리지 하한 포함)</td></tr>
               <tr><td><code>G-SHOW</code></td><td><code>$S exec biome check . --error-on-warnings &amp;&amp; $S exec eslint src tests --max-warnings 0 &amp;&amp; $S exec tsgo --noEmit &amp;&amp; $S exec vitest run --coverage &amp;&amp; APP_ENV=prod SHOWCASE_ORIGIN=$(node -p "require('./frontend-web/project.json').local.showcase") $S run build:prod &amp;&amp; $S run compiler:check</code></td></tr>
               <tr><td><code>G-APP</code></td><td><code>pnpm -C frontend-app run lint &amp;&amp; pnpm -C frontend-app run typecheck &amp;&amp; pnpm -C frontend-app test &amp;&amp; pnpm -C frontend-app exec expo export --platform all</code></td></tr>
@@ -454,7 +454,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr id="u5"><td><strong>U5</strong> (완료)</td><td>BFF 안전 오류 통합·504, <code>?token=</code>·<code>next</code>·허위 문구 제거, 모든 기기 로그아웃(F4). App 재설정 링크 포함.</td><td>G-RULE, G-WEB, G-APP, G-ART, G-SPEC. 응답 지연·본문 중단·깨진 JSON·3xx, 두 브라우저의 전체 로그아웃. <a href="#u5-evidence">결과</a></td></tr>
               <tr id="u6"><td><strong>U6</strong> (완료)</td><td>업무 화면 분해와 effect 제거(F10 화면).</td><td>G-RULE, G-WEB, G-COL, G-ART, G-SPEC. 뒤로가기·앞으로가기, 마지막 행 삭제, 범위 밖 URL, 404 네 경로. <a href="#u6-evidence">결과</a></td></tr>
               <tr id="u7"><td><strong>U7</strong> (완료)</td><td>공용 UI 순환 해제·중복 제거·시험 이동(F10 UI).</td><td>G-RULE, G-UI(시험 포함), G-WEB, G-SHOW, G-SPEC. 순환 0, 두 앱 Compiler 신원 유지. <a href="#u7-evidence">결과</a></td></tr>
-              <tr id="u8"><td><strong>U8</strong></td><td>P2 일괄 정리(F11 나머지, <code>type</code> 별칭 적용).</td><td>G-RULE, G-WEB, G-UI, G-SHOW, G-APP, G-MAN, G-CLI, G-SPEC. functions·branches 70 이상</td></tr>
+              <tr id="u8"><td><strong>U8</strong> (완료)</td><td>P2 일괄 정리(F11 나머지, <code>type</code> 별칭 적용).</td><td>G-RULE, G-WEB, G-UI, G-SHOW, G-APP, G-MAN, G-CLI, G-SPEC. functions·branches 70 이상. <a href="#u8-evidence">결과</a></td></tr>
               <tr id="u9"><td><strong>U9</strong></td><td>호스트 차단 검출기 5종과 프로필 선택 키.</td><td>G-HOST, G-RULE, G-SPEC. <code>3be92f2</code>에서 각각 실패, U8 결과에서 0건</td></tr>
               <tr id="u10"><td><strong>U10</strong></td><td>전체 수용: 모든 게이트, 네이티브 <code>:0</code> Chrome QA(<a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a>), 누적 차이 독립 리뷰, 포털 발행, 호스팅 CI. 라이브 반영은 별도 승인.</td><td>전체 게이트. P0·P1 미해결 0</td></tr>
             </tbody>
@@ -672,6 +672,32 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>시험 이동</td><td>공용 UI 시험을 <code>packages/ui/tests/</code>의 <code>components.test.tsx</code>와 <code>form.test.tsx</code>로 옮겼다. 함께 있던 업무 상세의 금액 시험만 Core <code>tests/tasks/taskDetails.test.tsx</code>에 남겼고, 대시보드로 옮길 시험은 없었다. 타입 경계 시험 <code>formTypes.test.ts</code>는 앱에서 가져다 쓰는 계약이므로 Core에 둔다.</td><td>옮기기 전후의 시험 수가 같다(525 = Core 469 + 공용 UI 56). 그 뒤 공용 UI 10개, Core 6개, Showcase 2개를 추가했다. <code>className</code>·<code>adornment</code>·초점 유지·알림 두 개 시험은 이전 코드에서 실패한다. 나머지는 바뀌지 않은 동작을 지키며, 확인하는 코드를 망가뜨리면 실패한다.</td></tr>
               <tr><td>CI</td><td><code>test</code> 작업이 <code>@myweb/ui</code>의 <code>quality</code>와 <code>test</code>를 실행한다. <code>check_manual_api.py</code>가 두 명령과 스크립트 정의를 고정한다. 추가한 개발 의존성은 두 앱이 쓰던 버전이라 새로 내려받는 패키지가 없다.</td><td>명령을 빼거나 <code>|| true</code>·앞선 명령으로 무력화하거나 스크립트를 바꾸면 G-MAN이 실패한다.</td></tr>
               <tr><td>커버리지 · 예산</td><td>Core와 공용 UI의 하한을 각자의 시험으로 판정한다. Core 수치에는 더 이상 공용 UI가 들어가지 않는다.</td><td>시험 공용 UI 66·Core 475·Showcase 107 통과. lines / statements / functions / branches: 공용 UI 97.3 / 94.0 / 97.0 / 88.1, Core 93.3 / 91.2 / 91.6 / 87.1, Showcase 78.8 / 76.3 / 69.3 / 64.9. 라우트 JS 최대 Core <code>/dashboard/tasks</code> 192,580, Showcase <code>/component</code> 194,639바이트. Compiler 8·9 뷰, G-ART 8개 모드 통과, 접근성 화면 상태 106개 위반 0</td></tr>
+              <tr><td>남은 확인</td><td>호스팅 CI, 라이브 반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 함께), <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a>, App 실기기</td><td>대기 · <code>NOT_RUN</code> · <code>BLOCKED</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="u8-evidence">
+        <h2><span class="sec-num">20</span> U8 결과 (2026-12-26)</h2>
+        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 운영 서비스·DB에는 접속하지 않았고 라이브에는 아직 적용하지 않았다. Backend와 컬럼 검사기는 바꾸지 않았다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">항목</th><th class="col-l">바뀐 것</th><th>확인</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>type</code> 별칭</td><td>값 하나에 이름을 붙이려고 만든 <code>interface</code> 17개를 없앴다. 하나는 U4에서 이미 사라졌고, 둘은 공용 <code>OverlayTone</code>으로 바꿨으며, 나머지는 유니온이나 함수 타입 별칭이다. 객체 계약은 <code>interface</code>로 남는다.</td><td>공용 UI의 Biome 안내 1건 → 0건</td></tr>
+              <tr><td>한 곳에서 정의</td><td>업무 상태 코드는 <code>taskStatusList.ts</code>가 정하고 검색 스키마·응답 판정·문구·배지 색이 함께 쓴다. 이름 길이는 <code>nameField.ts</code>가 가입과 프로필에 함께 적용한다. Showcase의 업무 상태도 픽스처 하나에서 가져온다.</td><td>상태 순서·문구·허용값이 같다. 컬럼 검사 통과</td></tr>
+              <tr><td>순환</td><td>Showcase <code>theme.server.ts</code>가 <code>lib/theme.ts</code>의 타입을 가져오지 않는다.</td><td>타입 import까지 센 순환이 Core·공용 UI·Showcase에서 0개다. 라우터가 만드는 <code>routeTree.gen.ts</code>는 제외했다(일회성 검사).</td></tr>
+              <tr><td>Compiler 계측</td><td>두 <code>vite.config.ts</code>의 계측을 <code>frontend-web/tools/compilerTelemetry.ts</code>로 합쳤다. 설정 파일은 265 → 92줄, 396 → 73줄이다. <code>compiler-check.mjs</code>는 Showcase 폼 어댑터 수를 적어 두지 않고 폴더의 파일과 대조한다. CI가 <code>tools/</code> 전체를 Biome으로 검사한다.</td><td>두 앱의 계측 보고서 내용이 이전과 같다. Compiler 8·9 뷰</td></tr>
+              <tr><td>Showcase 문구</td><td>v1·v2 설명과 “데이터 클래스 (Data Class)”를 지웠다. 첫 카탈로그 항목의 앵커는 <code>#dataclass</code>에서 <code>#forms</code>로 바뀐다. 속성 표를 실제 컴포넌트에 맞추고, 문구를 따로 적지 않은 Zod 검사도 한국어로 안내한다.</td><td>카탈로그 33개 항목 시험, G-ART <code>showcase</code></td></tr>
+              <tr><td>별칭 · export</td><td><code>@/</code> 별칭을 tsconfig·Vite·Vitest에서 지웠다. 깊은 상대 경로를 별칭으로 바꾸면 컬럼 검사기가 삭제 요청을 찾지 못해 실패하므로 상대 경로를 유지한다. 두 앱에서 아무도 가져오지 않는 타입 export 45개와 <code>catalogCopy.ts</code>를 지웠다. 공용 UI의 Props 타입은 가져다 쓰는 쪽의 계약이므로 남긴다.</td><td>별칭으로 바꾼 사본에서 컬럼 검사 실패를 확인했다. 프로필의 <code>@/api</code>는 규칙 게이트의 표기다.</td></tr>
+              <tr><td><code>@throws</code></td><td>본문이 예외를 던지는데 “없음”으로 적은 곳을 고쳤다. BFF에서 바로 되잡으려고 던지던 예외 4곳 가운데 2곳은 값 판정으로 바꾸고, 클라이언트 IP 확인 2곳은 <code>createHopHeaders</code>의 거절로 합쳤다.</td><td>거짓 “없음” 0건(일회성 검사). IP를 모를 때 503이고 업스트림을 부르지 않는 시험 2개 추가</td></tr>
+              <tr><td>시험 조회</td><td>화면 시험이 <code>frontend-web/tools/testQueries.ts</code>로 역할·이름·레이블을 찾는다.</td><td>id로 찾던 약 220곳을 바꿨다. 공용 UI의 4곳은 오류 문단 연결이나 같은 id로 다시 그린 입력처럼 id 자체를 확인하므로 남겼다. 설명으로 연결한 요소가 없으면 시험이 실패한다.</td></tr>
+              <tr><td>아이콘</td><td>Core가 CSS 테두리로 그리던 꺾쇠 3곳, 체크, 메뉴 표시를 공용 <code>Icon</code>으로 바꿨다. 메뉴 항목의 도형과 진행 상태 원은 대응하는 기호가 없어 그대로 둔다.</td><td>접근 가능한 이름이 같다. 첫 화면을 1280·390px에서 이전과 비교했다(일회성 비교).</td></tr>
+              <tr><td>App</td><td><code>ReactNativeTODO.txt</code>를 지웠다. 앱 코드는 바꾸지 않았다.</td><td>lint·typecheck·시험 40개·3플랫폼 export 통과</td></tr>
+              <tr><td>커버리지 · 예산</td><td>Showcase의 하한을 네 지표 모두 70으로 올렸다. 카탈로그 예시, PDF·편집기·차트, 테마, 서버 경계의 시험을 추가했다.</td><td>시험 공용 UI 67·Core 477·Showcase 224 통과. lines / statements / functions / branches: 공용 UI 97.3 / 94.0 / 97.0 / 88.1, Core 93.5 / 91.5 / 91.6 / 87.6, Showcase 98.2 / 95.9 / 98.1 / 88.3. 라우트 JS 최대 Core <code>/dashboard/tasks</code> 192,795, Showcase <code>/component</code> 195,407바이트. G-ART 8개 모드 통과, 접근성 화면 상태 106개 위반 0</td></tr>
               <tr><td>남은 확인</td><td>호스팅 CI, 라이브 반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 함께), <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a>, App 실기기</td><td>대기 · <code>NOT_RUN</code> · <code>BLOCKED</code></td></tr>
             </tbody>
           </table>

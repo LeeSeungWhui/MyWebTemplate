@@ -1,12 +1,13 @@
 /**
  * 파일명: tests/boundaries.test.ts
  * 작성자: LSH
- * 갱신일: 2026-12-08
+ * 갱신일: 2026-12-26
  * 설명: Showcase 보안 설정과 테마의 실패 경계
  */
 
 import { beforeEach, expect, test, vi } from 'vitest';
 import { project } from '../../../project.ts';
+import { formValidation } from '../src/features/sample/formValidation.ts';
 import { resolveShowcaseOrigin as resolveOrigin } from '../src/lib/showcaseOrigins.ts';
 import { setSecurityHeaders } from '../src/server/securityHeaders.server.ts';
 import { parseTheme } from '../src/server/theme.server.ts';
@@ -77,4 +78,17 @@ test.each([
   [undefined, undefined],
 ])('renders only valid theme cookie %s', (input, expected) => {
   expect(parseTheme(input)).toBe(expected);
+});
+
+test('explains a rule without its own message in Korean', () => {
+  const parsed = formValidation.safeParse({
+    team: '기획',
+    priority: 'someday',
+    date: '2026-12-12',
+    time: '09:00',
+    isReminder: false,
+    note: '메모',
+  });
+  expect(parsed.error?.issues.map(({ path }) => path)).toEqual([['priority']]);
+  expect(parsed.error?.issues[0].message).toMatch(/[가-힣]/);
 });

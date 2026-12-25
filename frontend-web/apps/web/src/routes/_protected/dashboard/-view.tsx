@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/_protected/dashboard/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 보호 대시보드의 업무 지표와 최근 목록
  */
 
@@ -9,6 +9,7 @@ import { Alert } from '@myweb/ui/Alert';
 import { Badge } from '@myweb/ui/Badge';
 import { Button } from '@myweb/ui/Button';
 import { Empty } from '@myweb/ui/Empty';
+import { Icon } from '@myweb/ui/Icon';
 import { Skeleton } from '@myweb/ui/Skeleton';
 import { surfaceClassName } from '@myweb/ui/surfaceClassName';
 import { Link } from '@tanstack/react-router';
@@ -128,9 +129,14 @@ const DashboardView = (): JSX.Element => {
             </h2>
             <Link
               to="/dashboard/tasks"
-              className="inline-flex items-center gap-2 py-2 text-sm font-semibold text-accent underline-offset-[0.25rem] after:mr-1 after:size-2 after:-rotate-45 after:border-r after:border-b hover:underline"
+              className="group inline-flex items-center gap-2 py-2 text-sm font-semibold text-accent"
             >
-              {recentTaskList.length ? '업무 전체 보기' : '업무 목록으로 이동'}
+              <span className="underline-offset-[0.25rem] group-hover:underline">
+                {recentTaskList.length ? '업무 전체 보기' : '업무 목록으로 이동'}
+              </span>
+              <span className="grid h-4 w-2 place-items-center text-lg leading-none">
+                <Icon name="next" />
+              </span>
             </Link>
           </div>
           {recentTaskList.length === 0 ? (

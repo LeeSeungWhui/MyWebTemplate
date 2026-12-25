@@ -34,7 +34,7 @@ interface ToastProps {
   /** 원래 포커스가 사라진 경우 복귀할 조작 요소 */
   returnFocusRef?: RefObject<HTMLElement | null>;
   /** 알림 톤 */
-  tone?: OverlayTone['tone'];
+  tone?: OverlayTone;
   /** 화면 위치 */
   position?: keyof typeof positionClassMap;
   /** 닫기 요청 처리 */

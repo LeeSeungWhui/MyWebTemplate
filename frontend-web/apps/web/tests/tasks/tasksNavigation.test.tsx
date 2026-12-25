@@ -10,6 +10,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { getByLabel, getByRole, queryAllByRole } from '../../../../tools/testQueries.ts';
 import { LIST_TASKS } from '../../src/features/tasks/taskOperations.ts';
 import { queryKey } from '../../src/lib/api/queryKey.ts';
 import { getRouter } from '../../src/router.tsx';
@@ -121,47 +122,45 @@ const openTasks = async (...entryList: string[]): Promise<void> => {
   await settle(() => expect(document.querySelector('ul[aria-busy="false"]')).not.toBeNull());
 };
 
-const field = <TField extends HTMLElement = HTMLInputElement>(selector: string): TField => {
-  const found = document.querySelector<TField>(selector);
-  if (!found) throw new Error(`Missing field: ${selector}`);
-  return found;
-};
 const click = (name: string) =>
   act(async () => {
-    const found = [...document.querySelectorAll('button')].filter(
-      (candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent) === name,
-    );
-    const last = found.at(-1);
+    const last = queryAllByRole<HTMLButtonElement>(document, 'button', name).at(-1);
     if (!last) throw new Error(`Missing button: ${name}`);
     last.focus();
     last.click();
   });
 const type = (value: string) =>
   act(async () => {
-    const keyword = field('#task-filter');
+    const keyword = getByLabel(document, '업무 검색');
     keyword.focus();
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(keyword), 'value')?.set?.call(keyword, value);
     keyword.dispatchEvent(new InputEvent('input', { bubbles: true, data: value }));
   });
-const choose = (selector: string, value: string) =>
+const choose = (label: string, value: string) =>
   act(async () => {
-    const select = field<HTMLSelectElement>(selector);
+    const select = getByLabel<HTMLSelectElement>(document, label);
     select.value = value;
     select.dispatchEvent(new Event('change', { bubbles: true }));
   });
 const readForm = () => ({
-  q: field('#task-filter').value,
-  taskSt: field<HTMLSelectElement>('#task-filter-status').value,
-  pageSize: field<HTMLSelectElement>('#task-filter-size').value,
+  q: getByLabel(document, '업무 검색').value,
+  taskSt: getByLabel<HTMLSelectElement>(document, '상태 필터').value,
+  pageSize: getByLabel<HTMLSelectElement>(document, '페이지당 업무').value,
 });
-const nameList = () => [...document.querySelectorAll('ul[aria-busy] [aria-expanded]')].map((row) => row.textContent);
+/** @description 장식 글리프를 뺀 버튼 글자 */
+const visibleText = (element: Element): string => {
+  const copy = element.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+  return (copy.textContent ?? '').trim();
+};
+const nameList = () => [...document.querySelectorAll('ul[aria-busy] [aria-expanded]')].map(visibleText);
 
 test('Back and Forward reopen the filter form with the applied search, status and page size', async () => {
   await openTasks('/dashboard/tasks?page=2&pageSize=1');
   expect(nameList()).toEqual(['가 둘']);
   await type('가');
-  await choose('#task-filter-status', 'ready');
-  await choose('#task-filter-size', '1');
+  await choose('상태 필터', 'ready');
+  await choose('페이지당 업무', '1');
   await click('필터 적용');
   await settle(() => expect(nameList()).toEqual(['가 하나']));
   expect(router.state.location.search).toEqual({ q: '가', taskSt: 'ready', page: 1, pageSize: 1 });
@@ -182,7 +181,7 @@ test.each(['가', '123', ' 한글  검색 '])(
   async (keyword) => {
     storedNameList = ['가 하나', '123', '한글  검색'];
     await openTasks('/dashboard/tasks');
-    const input = field('#task-filter');
+    const input = getByLabel(document, '업무 검색');
     await type(keyword);
     await act(async () => {
       input.form?.requestSubmit();
@@ -190,7 +189,7 @@ test.each(['가', '123', ' 한글  검색 '])(
     await type('이어서 입력');
     await settle(() => expect(nameList()).toHaveLength(1));
     expect(router.state.location.search).toMatchObject({ q: keyword.trim(), page: 1 });
-    expect(field('#task-filter')).toBe(input);
+    expect(getByLabel(document, '업무 검색')).toBe(input);
     expect(document.activeElement).toBe(input);
     expect(input.value).toBe('이어서 입력');
   },
@@ -224,7 +223,7 @@ test('an own search cancelled with Back leaves the form at the URL, and Forward 
   await openTasks('/dashboard/tasks?q=가');
   const openGate = holdList();
   await type('셋');
-  await act(async () => field('#task-filter').form?.requestSubmit());
+  await act(async () => getByLabel(document, '업무 검색').form?.requestSubmit());
   await act(async () => router.history.back());
   openGate();
   await settle(() => expect(readForm().q).toBe('가'));
@@ -246,7 +245,7 @@ test('clearing the filters and pressing Back before they are gone keeps them in 
   await click('필터 초기화');
   await settle(() => expect(nameList()).toHaveLength(3));
   expect(readForm().q).toBe('');
-  expect(document.activeElement).toBe(field('#task-filter'));
+  expect(document.activeElement).toBe(getByLabel(document, '업무 검색'));
 });
 
 test('a visited page that must be read again keeps the current list and focus until it arrives', async () => {
@@ -271,17 +270,18 @@ test('a visited page that must be read again keeps the current list and focus un
 
 test('moving between pages keeps a draft, and the menu link drops it with the applied filters', async () => {
   await openTasks('/dashboard/tasks?q=가&pageSize=1');
-  const input = field('#task-filter');
+  const input = getByLabel(document, '업무 검색');
   expect(readForm()).toEqual({ q: '가', taskSt: '', pageSize: '1' });
   await type('초안');
   await click('다음');
   await settle(() => expect(nameList()).toEqual(['가 둘']));
   act(() => router.history.back());
   await settle(() => expect(nameList()).toEqual(['가 하나']));
-  expect(field('#task-filter')).toBe(input);
+  expect(getByLabel(document, '업무 검색')).toBe(input);
   expect(input.value).toBe('초안');
 
-  await act(async () => field<HTMLAnchorElement>('nav a[href="/dashboard/tasks"]').click());
+  const menu = getByRole(document, 'navigation', '작업 공간');
+  await act(async () => getByRole(menu, 'link', '업무').click());
   await settle(() => expect(nameList()).toHaveLength(3));
   expect(readForm()).toEqual({ q: '', taskSt: '', pageSize: '20' });
 });
@@ -303,9 +303,7 @@ test('a row that the list keeps returning after its details are gone is closed, 
   await click('가 둘');
   await settle(() => expect(requestedPageList).toHaveLength(1));
   await settle(() => expect(nameList()).toHaveLength(3));
-  expect([...document.querySelectorAll('ul[aria-busy] [aria-expanded="true"]')].map((row) => row.textContent)).toEqual([
-    '가 하나',
-  ]);
+  expect([...document.querySelectorAll('ul[aria-busy] [aria-expanded="true"]')].map(visibleText)).toEqual(['가 하나']);
   expect(document.body.textContent).toContain('업무가 없습니다.');
   expect(missingReadCount).toBe(1);
 });
@@ -344,7 +342,7 @@ test('deleting the only task of the last page moves back, and the page opens aga
   await settle(() => expect(nameList()).toEqual(['가 둘']));
   expect(router.state.location.search).toEqual({ page: 2, pageSize: 1 });
   expect(router.history.length).toBe(1);
-  expect(document.activeElement).toBe(field('#new-task'));
+  expect(document.activeElement).toBe(getByRole(document, 'button', '업무 추가'));
   expect(document.body.textContent).toContain('업무를 삭제했습니다.');
 
   // Another device adds a task: the remembered count of page 3 must not send the user back.

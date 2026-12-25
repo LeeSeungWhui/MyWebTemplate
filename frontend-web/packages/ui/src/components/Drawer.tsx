@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/Drawer.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 방향과 접기 버튼을 선택하는 작업 패널
  */
 
@@ -11,7 +11,7 @@ import { type DialogBaseProps, DialogSurface, type DrawerSide } from './DialogSu
 /** 드로어 표시 계약 */
 interface DrawerProps extends DialogBaseProps {
   /** 드로어가 붙는 화면 가장자리 */
-  side?: DrawerSide['side'];
+  side?: DrawerSide;
   /** 접기 버튼 표시 여부 */
   collapseButton?: boolean;
 }

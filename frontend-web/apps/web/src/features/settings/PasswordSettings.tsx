@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/settings/PasswordSettings.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 비밀번호 변경 검증, 제한 안내 및 인증 상태 정리
  */
 
@@ -168,5 +168,4 @@ const PasswordSettings = ({ context }: PasswordSettingsProps): JSX.Element => {
   );
 };
 
-export type { PasswordSettingsProps };
 export { PasswordSettings };

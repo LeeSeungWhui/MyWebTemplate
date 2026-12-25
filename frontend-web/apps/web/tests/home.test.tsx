@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/home.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 공개 홈 URL의 서버 렌더링과 키보드 본문 이동 스모크
  */
 
@@ -258,7 +258,9 @@ test.each(['/dashboard', '/dashboard/tasks'])('renders all five task status tone
     expect(html).toMatch(/완료<\/dt><dd[^>]*>1<\/dd>/);
   } else {
     expect(html).toMatch(
-      new RegExp(`<button[^>]*aria-expanded="false"[^>]*aria-controls="task-details-1"[^>]*>${title}</button>`),
+      new RegExp(
+        `<button[^>]*aria-expanded="false"[^>]*aria-controls="task-details-1"[^>]*>(?:(?!</button>).)*>${title}</span></button>`,
+      ),
     );
     expect(html).toMatch(/<div[^>]*id="task-details-1"[^>]*hidden/);
   }

@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/_protected/dashboard/settings/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: URL과 연결된 프로필·알림·보안 설정 탐색
  */
 
@@ -91,5 +91,4 @@ const SettingsView = ({ context, tab }: SettingsViewProps): JSX.Element => {
   );
 };
 
-export type { SettingsViewProps };
 export { SettingsView };

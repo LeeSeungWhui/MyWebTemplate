@@ -1,8 +1,8 @@
 /**
  * 파일명: src/features/catalog/catalogEntries.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
- * 설명: v1 고정 항목 순서와 v2 Props·실행 예제·원문 등록
+ * 갱신일: 2026-12-26
+ * 설명: 카탈로그 항목의 순서와 속성·실행 예제·원문 등록
  */
 
 import { AlertDocs } from './AlertDocs.tsx';
@@ -75,8 +75,8 @@ import tooltipDocsSource from './TooltipDocs.tsx?raw';
 
 const catalogEntryList = [
   {
-    id: 'dataclass',
-    label: '데이터 클래스 (Data Class)',
+    id: 'forms',
+    label: '폼 (useAppForm)',
     description: '제출 폼과 안정 ID 목록을 useAppForm·useImmer로 구성하는 예제',
     props: [
       {
@@ -90,9 +90,9 @@ const catalogEntryList = [
         description: '공유 어댑터로 입력과 제출 버튼을 연결',
       },
       {
-        name: 'form.handleSubmit()',
+        name: 'submitAppForm(form)',
         type: 'Promise<void>',
-        description: '검증 통과 값을 parse한 뒤 안정 ID로 목록에 추가',
+        description: '이전 제출 오류를 지우고 검사한 뒤 통과한 값만 onSubmit에 전달',
       },
     ],
     Example: AppFormDocs,
@@ -104,8 +104,12 @@ const catalogEntryList = [
     description: '기본·보조·위험 동작의 크기와 처리 중 비활성 상태 비교',
     props: [
       { name: 'type', type: "'button' | 'submit' | 'reset'", description: '브라우저 기본 폼 동작을 명시' },
-      { name: 'tone', type: "'primary' | 'secondary' | 'danger'", description: '주·보조·위험 액션의 표현' },
-      { name: 'size', type: "'sm' | 'md' | 'lg'", description: '클릭 영역과 여백 크기' },
+      {
+        name: 'tone',
+        type: "'primary' | 'secondary' | 'danger' | 'link' | 'choice'",
+        description: '주·보조·위험·링크·선택 액션의 표현',
+      },
+      { name: 'size', type: "'sm' | 'md' | 'lg' | 'segment'", description: '클릭 영역과 여백 크기' },
       { name: 'loading / disabled', type: 'boolean', description: '처리 중에는 클릭을 막고 처리 중 문구 표시' },
     ],
     Example: ButtonDocs,
@@ -118,7 +122,7 @@ const catalogEntryList = [
     props: [
       {
         name: 'name',
-        type: 'keyof symbols',
+        type: '기호 이름',
         description: 'check, close, previous, next, info, warning, error, up, copy, menu 중 선택',
       },
       { name: 'label', type: 'string?', description: '지정하면 이름이 있는 이미지, 생략하면 보조기기에서 숨김' },
@@ -135,10 +139,11 @@ const catalogEntryList = [
       {
         name: 'value / onValueChange',
         type: 'string / (value: string) => void',
-        description: '원문을 제어하고 문자열 변경을 싱크',
+        description: '현재 문자열과 변경 콜백',
       },
       { name: 'error', type: 'string?', description: '오류 설명과 aria-invalid 표시' },
-      { name: 'maxLength / type', type: 'native attributes', description: '네이티브 입력의 길이와 의미 선택' },
+      { name: 'maxLength / type', type: '네이티브 속성', description: '네이티브 입력의 길이와 의미 선택' },
+      { name: 'adornment', type: 'ReactNode?', description: '입력 상자를 기준으로 놓는 장식이나 후보 목록' },
     ],
     Example: InputDocs,
     source: inputDocsSource,
@@ -252,7 +257,7 @@ const catalogEntryList = [
     description: '빈 값과 소수를 원문 문자열로 유지하는 범위 입력의 예제',
     props: [
       { name: 'id / label / value', type: 'string', description: '숫자가 아닌 제어 입력의 원문 문자열' },
-      { name: 'min / max / step', type: 'native attributes', description: '네이티브 범위와 증감 간격' },
+      { name: 'min / max / step', type: '네이티브 속성', description: '네이티브 범위와 증감 간격' },
       {
         name: 'onValueChange',
         type: '(value: string) => void',
@@ -271,7 +276,7 @@ const catalogEntryList = [
       { name: 'TimeInput / value', type: 'HH:mm 문자열', description: '네이티브 time 필드의 시각 입력' },
       {
         name: 'id / label / onValueChange',
-        type: 'string / string / callback',
+        type: 'string / string / (value: string) => void',
         description: 'Input의 레이블·변경 계약 공유',
       },
       { name: 'min / max', type: 'string?', description: '입력 종류에 맞는 네이티브 범위' },
@@ -382,7 +387,12 @@ const catalogEntryList = [
     props: [
       { name: 'message', type: 'string | undefined', description: '값이 없으면 감추고 값이 있으면 상태 메시지 표시' },
       { name: 'tone', type: "'info' | 'success' | 'warning' | 'error'", description: '상태 기호와 강조색' },
-      { name: 'position', type: 'top/bottom × left/center/right', description: '화면 기준 6방향 고정 배치' },
+      {
+        name: 'position',
+        type: "top/bottom × left/center/right | 'inline'",
+        description: '화면 기준 6방향 고정 배치 또는 본문 안 배치',
+      },
+      { name: 'returnFocusRef', type: 'RefObject?', description: '알림을 띄운 요소가 사라졌을 때 초점을 받을 요소' },
       { name: 'onClose', type: '() => void', description: '× 버튼이나 Escape 요청을 받는 콜백' },
     ],
     Example: ToastDocs,
@@ -431,7 +441,7 @@ const catalogEntryList = [
     label: '스켈레톤 (Skeleton)',
     description: '콘텐츠가 도착하기 전과 후의 자리 표시 전환 예제',
     props: [
-      { name: 'Skeleton', type: '별도 props 없음', description: 'aria-hidden 장식 막대, 모션 감소 선호 존중' },
+      { name: 'size', type: "'line' | 'row' | 'summary'", description: '한 줄·목록 행·요약 상자의 높이, 기본 line' },
       { name: '레이아웃', type: '부모 너비 기준', description: '본문과 비슷한 폭으로 배치해 이동 최소화' },
       { name: '접근성', type: '로딩 상태는 별도 안내', description: '필요하면 Loading 또는 aria-busy와 조합' },
     ],
@@ -464,7 +474,7 @@ const catalogEntryList = [
   },
   {
     id: 'tables',
-    label: '테이블 (Table)',
+    label: '테이블 (EasyTable)',
     description: '열 렌더러와 외부 제어로 채운 업무 표 및 빈 상태 비교',
     props: [
       { name: 'caption', type: 'string', description: '표 목적을 말해 주는 접근 가능한 제목' },
@@ -504,7 +514,7 @@ const catalogEntryList = [
         type: 'readonly { id; label; content }[]',
         description: '고유 ID·탭 레이블·선택 시 표시할 패널',
       },
-      { name: '키보드', type: 'ArrowLeft / ArrowRight / Home / End', description: '선택과 roving focus를 함께 이동' },
+      { name: '키보드', type: 'ArrowLeft / ArrowRight / Home / End', description: '선택과 초점을 함께 이동' },
     ],
     Example: TabDocs,
     source: tabDocsSource,

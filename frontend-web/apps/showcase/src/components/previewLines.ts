@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/previewLines.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 편집기 원문의 미리보기 줄 분해
  */
 
@@ -35,5 +35,4 @@ const parsePreviewLines = (sourceText: string): PreviewLine[] => {
   return lineList;
 };
 
-export type { PreviewLine };
 export { parsePreviewLines };

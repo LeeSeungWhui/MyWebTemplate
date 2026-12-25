@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: MyWebTemplate 공개 홈과 기반 구성 소개
  */
 
@@ -9,6 +9,7 @@ import { Alert } from '@myweb/ui/Alert';
 import { Badge } from '@myweb/ui/Badge';
 import { Button } from '@myweb/ui/Button';
 import { buttonClassName } from '@myweb/ui/buttonClassName';
+import { Icon } from '@myweb/ui/Icon';
 import { Link } from '@tanstack/react-router';
 import type { JSX } from 'react';
 import * as Api from '../api/index.ts';
@@ -129,9 +130,12 @@ const HomeView = ({ context }: HomeViewProps): JSX.Element => {
           <a
             href={showcaseOrigin}
             referrerPolicy="no-referrer"
-            className="inline-flex min-h-8 items-center gap-2 text-sm font-medium text-muted underline decoration-control underline-offset-[0.25rem] after:size-2 after:rotate-45 after:border-t after:border-r hover:text-accent"
+            className="inline-flex min-h-8 items-center gap-2 text-sm font-medium text-muted hover:text-accent"
           >
-            Showcase 둘러보기
+            <span className="underline decoration-control underline-offset-[0.25rem]">Showcase 둘러보기</span>
+            <span className="grid h-4 w-2 place-items-center text-lg leading-none">
+              <Icon name="next" />
+            </span>
           </a>
         )}
       </div>
@@ -155,7 +159,9 @@ const HomeView = ({ context }: HomeViewProps): JSX.Element => {
           <li className="flex items-center gap-4 border-b border-accent/40 py-4 pl-[16%] text-accent desktop:gap-7 desktop:py-6">
             <span className="font-mono text-sm">03</span>
             완료
-            <span className="ml-auto grid size-5 place-items-center rounded-full bg-accent before:mb-0.5 before:h-2.5 before:w-1.5 before:rotate-45 before:border-r-2 before:border-b-2 before:border-on-accent desktop:size-7 desktop:before:h-3 desktop:before:w-2" />
+            <span className="ml-auto grid size-5 place-items-center rounded-full bg-accent text-sm leading-none text-on-accent desktop:size-7 desktop:text-lg desktop:leading-none">
+              <Icon name="check" />
+            </span>
           </li>
         </ol>
       </div>
@@ -163,5 +169,4 @@ const HomeView = ({ context }: HomeViewProps): JSX.Element => {
   );
 };
 
-export type { HomeViewProps };
 export { HomeView };

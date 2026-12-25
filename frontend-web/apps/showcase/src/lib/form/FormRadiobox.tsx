@@ -1,7 +1,7 @@
 /**
  * 파일명: src/lib/form/FormRadiobox.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 문자열 단일 선택 필드를 Showcase 라디오 그룹에 연결하는 폼 어댑터
  */
 
@@ -80,5 +80,4 @@ const FormRadiobox = ({ ref, ...props }: FormRadioboxProps): JSX.Element => {
   );
 };
 
-export type { FormRadioboxOption, FormRadioboxProps };
 export { FormRadiobox };

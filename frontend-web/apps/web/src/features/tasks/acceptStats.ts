@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/tasks/acceptStats.ts
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 업무 통계와 상태별 수치의 허용값 판정
  */
 
@@ -9,14 +9,15 @@ import type { HttpReply } from '../../lib/api/client.ts';
 import { readObject } from '../../lib/api/readObject.ts';
 import { readSuccess, type Success } from '../../lib/api/readSuccess.ts';
 import { isDecimal } from '../../lib/isDecimal.ts';
-import type { Task } from './readTask.ts';
+import { isTaskStatus } from './isTaskStatus.ts';
+import type { TaskStatus } from './taskStatusList.ts';
 
 /** 대시보드의 업무 통계 */
 interface TaskStats
   extends Success<{
     totalCount: number;
     totalTaskAmt: string;
-    taskStSummaryList: { taskSt: Task['taskSt']; taskCnt: number; taskAmtSum: string }[];
+    taskStSummaryList: { taskSt: TaskStatus; taskCnt: number; taskAmtSum: string }[];
   }> {}
 
 /**
@@ -43,14 +44,7 @@ const acceptStats = (reply: HttpReply): TaskStats => {
       totalTaskAmt,
       taskStSummaryList: taskStSummaryList.map((summary) => {
         const { taskSt, taskCnt, taskAmtSum } = readObject(summary);
-        if (
-          taskSt !== 'ready' &&
-          taskSt !== 'pending' &&
-          taskSt !== 'running' &&
-          taskSt !== 'done' &&
-          taskSt !== 'failed'
-        )
-          throw new Error('Invalid task status');
+        if (!isTaskStatus(taskSt)) throw new Error('Invalid task status');
         if (typeof taskCnt !== 'number' || !Number.isSafeInteger(taskCnt) || taskCnt < 0 || !isDecimal(taskAmtSum))
           throw new Error('Invalid summary');
         return { taskSt, taskCnt, taskAmtSum };

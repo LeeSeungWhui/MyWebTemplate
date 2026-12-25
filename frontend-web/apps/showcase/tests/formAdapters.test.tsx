@@ -11,6 +11,7 @@ import { ValidationHost } from '@myweb/ui/form/ValidationHost';
 import { act, createRef, type JSX, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { getByLabel, getByRole, queryDescriptions } from '../../../tools/testQueries.ts';
 import { showcaseFixtureObj } from '../src/fixtures/overview.ts';
 import { useAppForm } from '../src/lib/form/useAppForm.ts';
 import { zod } from '../src/lib/schema.ts';
@@ -156,22 +157,24 @@ const renderHarness = (onSubmit: (value: ShowcaseAdapterValues) => void): void =
   act(() => root.render(<ShowcaseAdapterHarness onSubmit={onSubmit} />));
 };
 
+/** @description 팀 콤보박스 */
+const teamInput = (): HTMLInputElement => getByRole<HTMLInputElement>(container, 'combobox', '팀');
+
+/** @description 리마인더 눌림 버튼 */
+const reminderButton = (): HTMLButtonElement => getByRole<HTMLButtonElement>(container, 'button', '리마인더');
+
+/** @description 저장 버튼 */
+const saveButton = (): HTMLButtonElement => getByRole<HTMLButtonElement>(container, 'button', '저장');
+
 test('forwards each typed field ref to its native focus target', () => {
   renderHarness(vi.fn());
-  expect(comboboxRef.current).toBe(container.querySelector('#showcase-team'));
-  expect(radioboxRef.current).toBe(container.querySelector('#showcase-priority-normal'));
-  expect(dateInputRef.current).toBe(container.querySelector('#showcase-date'));
-  expect(timeInputRef.current).toBe(container.querySelector('#showcase-time'));
-  expect(checkButtonRef.current).toBe(container.querySelector('#showcase-reminder'));
-  expect(easyEditorRef.current).toBe(container.querySelector('#showcase-note'));
+  expect(comboboxRef.current).toBe(teamInput());
+  expect(radioboxRef.current).toBe(getByLabel(container, '일반'));
+  expect(dateInputRef.current).toBe(getByLabel(container, '날짜'));
+  expect(timeInputRef.current).toBe(getByLabel(container, '시간'));
+  expect(checkButtonRef.current).toBe(reminderButton());
+  expect(easyEditorRef.current).toBe(getByLabel<HTMLTextAreaElement>(container, '메모'));
 });
-
-/** @description 식별자로 단일 요소 조회 */
-const findNode = <T extends HTMLElement>(selector: string): T => {
-  const element = container.querySelector<T>(selector);
-  if (!element) throw new Error(`Missing rendered element ${selector}`);
-  return element;
-};
 
 /** @description React 제어 입력에 새 문자열 값 전달 */
 const changeValue = (control: HTMLInputElement | HTMLTextAreaElement, nextValue: string): void => {
@@ -192,21 +195,21 @@ const chooseOption = (optionLabel: string): void => {
 
 /** @description 검증 통과 값으로 제출 가능한 상태 구성 */
 const fillValidValues = (): void => {
-  changeValue(findNode<HTMLInputElement>('#showcase-team'), '기획');
+  changeValue(teamInput(), '기획');
   chooseOption('기획');
-  act(() => findNode<HTMLInputElement>('#showcase-priority-urgent').click());
-  changeValue(findNode<HTMLInputElement>('#showcase-date'), '2026-12-12');
-  changeValue(findNode<HTMLInputElement>('#showcase-time'), '13:30');
-  act(() => findNode<HTMLButtonElement>('#showcase-reminder').click());
+  act(() => getByLabel(container, '긴급').click());
+  changeValue(getByLabel(container, '날짜'), '2026-12-12');
+  changeValue(getByLabel(container, '시간'), '13:30');
+  act(() => reminderButton().click());
 };
 
 test('binds all six Showcase field adapters and submits parsed values', async () => {
   const onSubmit = vi.fn<(value: ShowcaseAdapterValues) => void>();
   renderHarness(onSubmit);
   fillValidValues();
-  expect(findNode<HTMLButtonElement>('#showcase-reminder').getAttribute('aria-pressed')).toBe('true');
+  expect(reminderButton().getAttribute('aria-pressed')).toBe('true');
   await act(async () => {
-    findNode<HTMLButtonElement>('button[type="submit"]').click();
+    saveButton().click();
     await Promise.resolve();
   });
   expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
@@ -225,7 +228,7 @@ test('forwards combobox and date errors to focusable controls and focuses the fi
   );
   renderHarness(vi.fn());
   await act(async () => {
-    findNode<HTMLButtonElement>('button[type="submit"]').click();
+    saveButton().click();
     await Promise.resolve();
   });
   await act(async () => {
@@ -233,8 +236,8 @@ test('forwards combobox and date errors to focusable controls and focuses the fi
   });
   expect(container.textContent).toContain('목록에서 팀을 선택해 주세요.');
   expect(container.textContent).toContain('날짜를 입력해 주세요.');
-  expect(findNode<HTMLInputElement>('#showcase-team').getAttribute('aria-invalid')).toBe('true');
-  expect(document.activeElement?.id).toBe('showcase-team');
+  expect(teamInput().getAttribute('aria-invalid')).toBe('true');
+  expect(document.activeElement).toBe(teamInput());
 });
 
 /**
@@ -289,16 +292,16 @@ test.each([
       ),
     ),
   );
-  await act(async () => findNode<HTMLButtonElement>('button[type="submit"]').click());
+  await act(async () => saveButton().click());
   expect(container.querySelectorAll('dialog[open]')).toHaveLength(hasHost ? 1 : 0);
-  for (const [controlId, errorId, message] of [
-    ['choice-priority-normal', 'choice-priority-error', '우선순위 오류'],
-    ['choice-reminder', 'choice-reminder-error', '리마인더 오류'],
-  ]) {
-    const error = findNode(`#${errorId}`);
+  for (const [control, message] of [
+    [getByLabel(container, '일반'), '우선순위 오류'],
+    [reminderButton(), '리마인더 오류'],
+  ] as const) {
+    const [error] = queryDescriptions(control);
     expect(error.textContent).toBe(message);
     expect(error.hidden).toBe(hasHost);
     expect(error.getAttribute('role')).toBe(hasHost ? null : 'alert');
-    expect(findNode(`#${controlId}`).getAttribute('aria-describedby')).toBe(errorId);
+    expect(control.getAttribute('aria-describedby')).toBe(error.id);
   }
 });

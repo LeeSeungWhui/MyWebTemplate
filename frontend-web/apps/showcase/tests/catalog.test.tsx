@@ -2,14 +2,15 @@
 /**
  * 파일명: tests/catalog.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
- * 설명: v1 목차와 v2 라이브 문서 카탈로그의 SSR 구조 검증
+ * 갱신일: 2026-12-26
+ * 설명: 목차와 문서·실행 예제 카탈로그의 SSR 구조 검증
  */
 
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
+import { getByLabel, getByRole } from '../../../tools/testQueries.ts';
 import { EasyChart } from '../src/components/EasyChart.tsx';
 import { AppFormDocs } from '../src/features/catalog/AppFormDocs.tsx';
 import { CodeBlock } from '../src/features/catalog/CodeBlock.tsx';
@@ -17,7 +18,7 @@ import { TableOfContents } from '../src/features/catalog/TableOfContents.tsx';
 import { CatalogView } from '../src/routes/component/-view.tsx';
 
 const sectionIds = [
-  'dataclass',
+  'forms',
   'buttons',
   'icons',
   'inputs',
@@ -52,8 +53,8 @@ const sectionIds = [
   'pdfviewer',
 ];
 
-/** @description 서버 렌더링에서 v1 순서·링크·예제·복사 UI와 엄격한 스타일 계약 확인 */
-test('renders the full v1 section order and 33 matching links with live v2 examples', () => {
+/** @description 서버 렌더링에서 순서·링크·예제·복사 UI와 엄격한 스타일 계약 확인 */
+test('renders the full section order and 33 matching links with live examples', () => {
   const markup = renderToStaticMarkup(<CatalogView />);
   const document = new DOMParser().parseFromString(markup, 'text/html');
   const main = document.querySelector('main#main-content[tabindex="-1"]');
@@ -76,14 +77,21 @@ test('renders the full v1 section order and 33 matching links with live v2 examp
     expect(panel?.getAttribute('title'), section.id).toBe(`${heading?.textContent} 구현 코드`);
     expect(section.querySelector('figure button[aria-label$="코드 복사"]'), section.id).not.toBeNull();
   }
-  expect(document.querySelector('#comboboxes input')?.getAttribute('placeholder')).toBe('팀 이름을 검색해 주세요');
-  expect(document.querySelector('#pagination nav')?.getAttribute('aria-label')).toBe('예제 작업 페이지 이동');
-  const dataClass = document.querySelector('section#dataclass code')?.textContent;
-  expect(dataClass).toContain('useAppForm');
-  expect(dataClass).toContain('form.AppField');
-  expect(dataClass).toContain('taskValidation.parse(value)');
-  expect(dataClass).not.toContain('useEasyObjRef');
-  expect(document.querySelector('#dataclass')?.textContent).toContain('목록에 1개 업무');
+  const comboboxSection = sections[sectionIds.indexOf('comboboxes')];
+  expect(getByRole(comboboxSection, 'combobox', '예제 팀 검색').getAttribute('placeholder')).toBe(
+    '팀 이름을 검색해 주세요',
+  );
+  expect(
+    sections[sectionIds.indexOf('pagination')].contains(getByRole(document, 'navigation', '예제 작업 페이지 이동')),
+  ).toBe(true);
+  const [formSection] = sections;
+  expect(getByRole(formSection, 'heading', '폼 (useAppForm)').tagName).toBe('H2');
+  const formSource = formSection.querySelector('code')?.textContent;
+  expect(formSource).toContain('useAppForm');
+  expect(formSource).toContain('form.AppField');
+  expect(formSource).toContain('taskValidation.parse(value)');
+  expect(formSource).not.toContain('useEasyObjRef');
+  expect(formSection.textContent).toContain('목록에 1개 업무');
   expect(document.querySelector('button[aria-label="맨 위로 이동"]')?.hasAttribute('hidden')).toBe(true);
   expect(markup).not.toContain(' style=');
   expect(document.querySelector('svg')).toBeNull();
@@ -226,7 +234,7 @@ test('uses the current section scroll margin after viewport changes', () => {
     },
   );
   const section = document.createElement('section');
-  section.id = 'dataclass';
+  section.id = 'forms';
   section.style.scrollMarginTop = '96px';
   const container = document.createElement('div');
   document.body.append(section, container);
@@ -280,8 +288,7 @@ test('adds a trimmed task through the AppForm example and removes the seeded row
   const root = createRoot(container);
   try {
     act(() => root.render(<AppFormDocs />));
-    const input = container.querySelector<HTMLInputElement>('#doc-task-title');
-    if (!input) throw new Error('Missing AppForm task input');
+    const input = getByLabel(container, '새 업무 이름');
     act(() => {
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')?.set?.call(input, '  정리된 업무  ');
       input.dispatchEvent(new InputEvent('input', { bubbles: true, data: '  정리된 업무  ' }));

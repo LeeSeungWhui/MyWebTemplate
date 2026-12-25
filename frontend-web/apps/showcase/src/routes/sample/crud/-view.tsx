@@ -21,16 +21,17 @@ import { DemoPage } from '../../../components/DemoPage.tsx';
 import { EasyTable, type TableColumn } from '../../../components/EasyTable.tsx';
 import { taskEditorValidation } from '../../../features/sample/taskEditorValidation.ts';
 import { taskFilterValidation } from '../../../features/sample/taskFilterValidation.ts';
-import { type WorkItem, workItemFixtureObj } from '../../../fixtures/workItems.ts';
+import { type WorkItem, type WorkStatus, workItemFixtureObj } from '../../../fixtures/workItems.ts';
 import { useAppForm } from '../../../lib/form/useAppForm.ts';
 
 const PAGE_SIZE = 3;
 const TASK_EDITOR_FORM_ID = 'task-editor-form';
 const TASK_FILTER_FORM_ID = 'task-filter-form';
-const FILTER_OPTION_LIST: readonly SelectOption[] = [
-  { label: '전체', value: '' },
-  ...workItemFixtureObj.workStatusList,
-];
+const STATUS_OPTION_LIST: readonly SelectOption[] = workItemFixtureObj.workStatusList.map((workStatus) => ({
+  label: workStatus,
+  value: workStatus,
+}));
+const FILTER_OPTION_LIST: readonly SelectOption[] = [{ label: '전체', value: '' }, ...STATUS_OPTION_LIST];
 
 /** 업무 편집 폼 값 계약 */
 interface TaskEditorValues {
@@ -39,7 +40,7 @@ interface TaskEditorValues {
   /** 업무 제목 */
   title: string;
   /** 업무 상태 */
-  status: WorkItem['status'];
+  status: WorkStatus;
 }
 
 /** 업무 검색 폼 값 계약 */
@@ -47,7 +48,7 @@ interface TaskFilterValues {
   /** 검색 키워드 */
   keyword: string;
   /** 상태 필터 */
-  status: '' | WorkItem['status'];
+  status: '' | WorkStatus;
 }
 
 const INITIAL_EDITOR_VALUES: TaskEditorValues = { id: '', title: '', status: '대기' };
@@ -74,19 +75,12 @@ const CrudView = (): JSX.Element => {
   /* 4. 커스텀 훅 ================================================================================================================== */
   const search = routeApi.useSearch();
   const navigate = routeApi.useNavigate();
-  const validateFilter = useValidation(TASK_FILTER_FORM_ID);
   const filterForm = useAppForm({
     formId: TASK_FILTER_FORM_ID,
     defaultValues: { keyword: search.keyword ?? '', status: search.status ?? '' } satisfies TaskFilterValues,
     validators: { onSubmit: taskFilterValidation },
-    /** @description 첫 오류 필드로 포커스 이동 */
-    onSubmitInvalid: ({ formApi }) => {
-      const keywordIssue = getFieldError(formApi, 'keyword');
-      if (!validateFilter(keywordIssue === undefined, keywordIssue)) return;
-      const statusIssue = getFieldError(formApi, 'status');
-      if (!validateFilter(statusIssue === undefined, statusIssue)) return;
-      focusInvalidField(TASK_FILTER_FORM_ID);
-    },
+    /** @description 검사가 잘못된 값을 빈 조건으로 바꾸므로 실제로는 부르지 않는 기본 초점 이동 */
+    onSubmitInvalid: () => focusInvalidField(TASK_FILTER_FORM_ID),
     /** @description 검증한 검색 조건으로 URL 상태 갱신 */
     onSubmit: ({ value }) => {
       const parsedValue = taskFilterValidation.parse(value);
@@ -257,12 +251,7 @@ const CrudView = (): JSX.Element => {
               </editorForm.AppField>
               <editorForm.AppField name="status">
                 {(field) => (
-                  <field.Select
-                    id="task-status"
-                    ref={statusRef}
-                    label="업무 상태"
-                    options={workItemFixtureObj.workStatusList}
-                  />
+                  <field.Select id="task-status" ref={statusRef} label="업무 상태" options={STATUS_OPTION_LIST} />
                 )}
               </editorForm.AppField>
               <div className="flex flex-wrap gap-2">

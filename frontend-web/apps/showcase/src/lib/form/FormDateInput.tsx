@@ -1,7 +1,7 @@
 /**
  * 파일명: src/lib/form/FormDateInput.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 문자열 날짜 필드를 Showcase 날짜 입력에 연결하는 폼 어댑터
  */
 
@@ -70,5 +70,4 @@ const FormDateInput = ({ ref, ...props }: FormDateInputProps): JSX.Element => {
   );
 };
 
-export type { FormDateInputProps };
 export { FormDateInput };

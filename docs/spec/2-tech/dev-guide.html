@@ -32,7 +32,7 @@
           <li><strong>검증 피드백:</strong> <code>useAppForm</code>/<code>useValidation</code>/<code>ValidationHost</code>가 첫 실패 필드 하나에 대해 AlertDialog 하나를 띄우고 닫으면 해당 필드로 초점을 복원한다. 서버/네트워크 알림과 섞지 않는다. 금액의 빈 값·오타는 0으로 바꾸지 않고 오류로 안내하며 비밀번호 공백은 절대 trim하지 않는다. 제출 오류는 <code>getFieldError(formApi, 이름)</code>으로 읽고, 새 입력 어댑터의 오류 문단은 <code>FieldError</code>로 그린다.</li>
           <li><strong>API 오류 표시:</strong> <code>useGet</code>·<code>usePost</code>의 오류는 기본으로 중앙 알람이 알리므로 화면에서 원인을 다시 적지 않는다. 폼·모달·드로어처럼 화면이 직접 보여 줄 호출에만 <code>inlineError: true</code>를 적고 <code>describeApiError</code> 결과를 <code>ErrorAlert</code>로 표시한다. 두 곳에 함께 알리지 않으며, 새 작업은 <a href="../1-plan/v2-033.html#alarm">표시 표</a>와 <code>tests/errorDisplay.test.tsx</code>에 추가한다.</li>
           <li><strong>컬럼 식별:</strong> 물리 컬럼명을 1회 camelCase로 바꾼다(<code>TASK_NM → taskNm</code>, <code>TASK_AMT → taskAmt</code>). 화면의 한국어 라벨은 그대로 둔다. alias·자동 번역·예외 레지스트리 금지. 검사기는 <code>scripts/cli/check_column_identity.py</code>. 테이블을 바꾸는 리비전은 <code>scope.json</code>의 <code>sources.migration</code>과 <code>authority.migration</code>에 순서대로 모두 등록한다. <code>upgrade()</code>의 <code>create_table</code> 1회와 그 뒤 <code>add_column</code>만 해석하고 나머지 테이블 변경은 차단한다. <code>UPDATE_DT</code>는 <code>UPDATE … SET UPDATE_DT = CURRENT_TIMESTAMP</code>로만 쓴다. <code>NOW()</code>·정밀도·캐스트·<code>CASE</code>·INSERT 값은 차단하고, 제거하거나 요청 바인드로 바꾸면 실패한다.</li>
-          <li><strong>상대 import:</strong> <code>frontend-web</code>의 상대 import에는 <code>.ts</code>·<code>.tsx</code> 확장자를 적는다. 시험 도구가 Node로 소스를 직접 읽기 때문이다. Biome <code>useImportExtensions</code>가 빠진 확장자를 오류로 막는다.</li>
+          <li><strong>상대 import:</strong> <code>frontend-web</code>의 상대 import에는 <code>.ts</code>·<code>.tsx</code> 확장자를 적는다. 시험 도구가 Node로 소스를 직접 읽기 때문이다. Biome <code>useImportExtensions</code>가 빠진 확장자를 오류로 막는다. <code>@/</code> 같은 경로 별칭은 두지 않는다. 컬럼 검사기가 상대 경로만 따라간다.</li>
           <li><strong>공유 추상화:</strong> 새 공유 유틸·컴포넌트는 실제 호출처 <strong>3곳 이상</strong>이 있을 때만 만든다. 새 DTO를 만들지 않는다. <a href="../1-plan/v2-030.html">V2-030</a>에서 <code>backend/dto/</code>와 <code>response_model=</code>을 제거 완료했고, 공용 입력 경계(<code>readJsonObject</code>·<code>checkKeys</code>·typed readers)와 명시 dict를 쓴다.</li>
           <li><strong>수기 확장 우선:</strong> SDK·OpenAPI·코드 생성기는 사용자에 의해 모두 거부됐다. OpenAPI 18개 작업은 FastAPI 스펙과 계약 테스트로 고정한다. 라우트 트리·Compiler·Nitro·Expo 빌드는 “생성기”가 아니라 프레임워크 산출물이다.</li>
           <li><strong>App 경계:</strong> Expo 앱에 Web 규칙 프리셋을 적용하지 않는다. Web과 App은 설치·배포·인증·저장소가 분리된다.</li>
@@ -50,7 +50,7 @@
           <li><strong>캐시 변경:</strong> 저장값 반영·행 제거·무효화는 <code>features/&lt;업무&gt;/</code>의 <code>.ts</code> 모듈에 둔다(예: <code>taskQueries.ts</code>). 화면(<code>.tsx</code>)에서 <code>queryClient</code>를 쓰지 않는다. 조회 실패에 따라 부모 상태를 바꿀 때는 effect 대신 <code>useGet</code>의 <code>onFailure</code>를 쓰고, 조회 결과에 따른 이동은 진입할 때는 로더의 <code>redirect</code>, 열린 화면에서는 <code>&lt;Navigate replace&gt;</code>로 처리한다.</li>
           <li><strong>화면·상태·접근성:</strong> 화면은 공통 <code>@myweb/ui</code> 29컴포넌트와 7개 섹션 마커(빈 섹션 포함)를 사용한다. rem 단위, 3테마(<code>자동/라이트/다크</code>), 키보드/IME(80ms Enter 가드), WCAG AA를 지킨다. “데이터 없음”과 “검색 결과 없음”을 구분한다.</li>
           <li><strong>등록·계약 고정:</strong> <code>frontend-web/additional-pages.json</code>의 <code>web</code> 배열에 라우트 디렉터리를 추가하고 정확한 Compiler identity(<code>routes/.../-view.tsx</code>)가 일치하도록 한다. <code>pnpm -C frontend-web --filter @myweb/web run compiler:check</code>가 페이지 수·오류 0·bailout 0·도달 UI/form 컴파일을 확인한다.</li>
-          <li><strong>테스트·문서:</strong> 해당 화면의 Vitest(폼·오류·포커스·SSR 경계)를 추가하고, 영향받는 <code>docs/spec/</code> 페이지(1-plan/4-screen/3-api-impl/5-screen-impl)를 같은 변경에서 갱신한다.</li>
+          <li><strong>테스트·문서:</strong> 해당 화면의 Vitest(폼·오류·포커스·SSR 경계)를 추가한다. 요소는 id 대신 <code>frontend-web/tools/testQueries.ts</code>의 <code>getByRole</code>·<code>getByLabel</code>로 찾는다. 이어서 영향받는 <code>docs/spec/</code> 페이지(1-plan/4-screen/3-api-impl/5-screen-impl)를 같은 변경에서 갱신한다.</li>
         </ol>
         <div class="callout info">
           <strong>페이지/도메인 공통 등록 체크리스트(README.md:23-30):</strong> 라우트 트리오 생성 → 보호 메뉴·예약 로그인 복귀 경로 확인 → 동결 GET/POST 상수(<code>access</code> 포함) → 비공개 input/accept 정책 등록 → BFF 고정 표 시험 → <code>queryKey.ts</code> 캐시 키·SSR 패턴 → <code>additional-pages.json</code> 등록과 Compiler identity 일치. Backend를 추가하면 Router·Service·SQL·ServiceError·metadata·Alembic·conftest 정리·HTTP/소비자 테스트까지 함께 등록한다.
@@ -105,18 +105,18 @@
               </tr>
               <tr>
                 <td>Core Web 품질/타입/테스트</td>
-                <td><code>pnpm -C frontend-web --filter @myweb/web exec biome check . --error-on-warnings &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec eslint src tests --max-warnings 0 &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec tsgo --noEmit &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec vitest run --coverage</code></td>
+                <td><code>(cd frontend-web/apps/web &amp;&amp; pnpm exec biome check . ../../project.ts ../../tools --error-on-warnings) &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec eslint src tests --max-warnings 0 &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec tsgo --noEmit &amp;&amp; pnpm -C frontend-web --filter @myweb/web exec vitest run --coverage &amp;&amp; node --test frontend-web/tools/*.test.mjs</code></td>
                 <td>Core 뷰 8개 + 도달 컴포넌트. 테스트는 실제 제품 계약만 검증한다. 커버리지 하한은 Core <code>src</code>의 네 지표 모두 70이다.</td>
               </tr>
               <tr>
                 <td>Showcase 품질/타입/테스트</td>
                 <td><code>pnpm -C frontend-web --filter @myweb/showcase exec biome check . --error-on-warnings &amp;&amp; pnpm -C frontend-web --filter @myweb/showcase exec eslint src tests --max-warnings 0 &amp;&amp; pnpm -C frontend-web --filter @myweb/showcase exec tsgo --noEmit &amp;&amp; pnpm -C frontend-web --filter @myweb/showcase exec vitest run --coverage</code></td>
-                <td>Showcase 뷰 9개, 33 카탈로그 섹션, 로컬 form 어댑터 6개. 하한은 lines·statements 70, functions 69, branches 62다.</td>
+                <td>Showcase 뷰 9개, 33 카탈로그 섹션, 로컬 form 어댑터 6개. 커버리지 하한은 네 지표 모두 70이다.</td>
               </tr>
               <tr>
                 <td>Compiler 검사</td>
                 <td><code>pnpm -C frontend-web --filter @myweb/web run compiler:check</code><br/><code>pnpm -C frontend-web --filter @myweb/showcase run compiler:check</code></td>
-                <td>각 앱의 정확한 view identity·도달 UI/form 컴파일. 오류/bailout 0.</td>
+                <td>각 앱의 정확한 view identity·도달 UI/form 컴파일. 오류/bailout 0. 보고서는 <code>frontend-web/tools/compilerTelemetry.ts</code>가 빌드 중에 쓴다.</td>
               </tr>
               <tr>
                 <td>프로덕션 산출물/SBOM 검사</td>

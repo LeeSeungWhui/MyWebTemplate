@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest';
+import { getByLabel, getByRole } from '../../../../tools/testQueries.ts';
 import type { TaskList } from '../../src/features/tasks/acceptTasks.ts';
 import { TaskEditor } from '../../src/features/tasks/TaskEditor.tsx';
 import { TaskUpdateEditor } from '../../src/features/tasks/TaskUpdateEditor.tsx';
@@ -182,11 +183,10 @@ const changeValue = (control: HTMLInputElement | HTMLTextAreaElement, nextValue:
 /**
  * @description 허용되지 않은 업무 상태 선택 값을 추가하고 선택
  * @returns 없음
- * @throws 없음
+ * @throws 업무 상태 입력이 하나가 아니면 오류
  */
 const chooseArchivedStatus = (): void => {
-  const status = container.querySelector<HTMLSelectElement>('#task-status');
-  if (!status) throw new Error('Missing task status');
+  const status = getByLabel<HTMLSelectElement>(container, '업무 상태');
   act(() => {
     const archivedOption = document.createElement('option');
     archivedOption.value = 'archived';
@@ -201,7 +201,7 @@ const chooseArchivedStatus = (): void => {
  * @description 조건과 일치하는 렌더링 버튼 조회
  * @param matcher - 버튼 판정 함수
  * @returns 일치하는 버튼
- * @throws 없음
+ * @throws 일치하는 버튼이 없으면 오류
  */
 const findButton = (matcher: (button: HTMLButtonElement) => boolean): HTMLButtonElement => {
   const button = [...container.querySelectorAll('button')].find(matcher);
@@ -325,8 +325,7 @@ test('late results from the first search cannot replace the new list or a Korean
   const move = createResponseDeferred();
   const onSearch = vi.fn(async () => void (await move.promise));
   renderView(<TasksView context={context} search={{ q: '이전' }} onSearch={onSearch} />, context);
-  const keyword = container.querySelector<HTMLInputElement>('#task-filter');
-  if (!keyword) throw new Error('Missing search');
+  const keyword = getByLabel(container, '업무 검색');
   changeValue(keyword, '편집 중');
   const enter = new KeyboardEvent('keydown', {
     key: 'Enter',
@@ -381,8 +380,7 @@ test('keeps the submitted filter draft across page-only navigation', () => {
   context.queryClient.setQueryData(queryKey(LIST_TASKS, { query: { page: 1, size: 5 } }), firstPagePayload);
   context.queryClient.setQueryData(queryKey(LIST_TASKS, { query: { page: 2, size: 5 } }), lastPagePayload);
   renderView(<TasksView context={context} search={{ page: 1, pageSize: 5 }} onSearch={onSearch} />, context);
-  const filterInput = container.querySelector<HTMLInputElement>('#task-filter');
-  if (!filterInput) throw new Error('Missing task filter input');
+  const filterInput = getByLabel(container, '업무 검색');
   changeValue(filterInput, '한글');
   act(() => findButton((button) => button.textContent === '다음').click());
   expect(onSearch).toHaveBeenCalledExactlyOnceWith({ page: 2, pageSize: 5 });
@@ -439,9 +437,8 @@ test('clears applied empty filters and the draft only on request, retaining the 
     );
   }
   renderView(<TasksView context={context} search={search} onSearch={onSearch} />, context);
-  const keyword = container.querySelector<HTMLInputElement>('#task-filter');
-  const status = container.querySelector<HTMLSelectElement>('#task-filter-status');
-  if (!keyword || !status) throw new Error('Missing filter');
+  const keyword = getByLabel(container, '업무 검색');
+  const status = getByLabel<HTMLSelectElement>(container, '상태 필터');
   changeValue(keyword, '입력 중');
   expect(keyword.value).toBe('입력 중');
   expect(container.textContent).toContain('조건에 맞는 업무가 없습니다.');
@@ -452,18 +449,17 @@ test('clears applied empty filters and the draft only on request, retaining the 
   act(() => findButton((button) => button.textContent === '필터 초기화').click());
   expect(onSearch).toHaveBeenCalledExactlyOnceWith({ page: 1, pageSize: 5 });
   // The cleared form is reopened at once, before the URL arrives, so the next keystroke is never lost.
-  const cleared = container.querySelector<HTMLInputElement>('#task-filter');
-  if (!cleared) throw new Error('Missing cleared filter');
+  const cleared = getByLabel(container, '업무 검색');
   expect(cleared.value).toBe('');
   expect(document.activeElement).toBe(cleared);
   renderView(<TasksView context={context} search={{ page: 1, pageSize: 5 }} onSearch={onSearch} />, context);
   await act(async () => move.resolve(new Response()));
-  expect(container.querySelector('#task-filter')).toBe(cleared);
+  expect(getByLabel(container, '업무 검색')).toBe(cleared);
   expect(document.activeElement).toBe(cleared);
   expect(container.textContent).toContain('등록된 업무가 없습니다.');
   expect(container.textContent).not.toContain('검색어: 없음');
-  expect(container.querySelector<HTMLSelectElement>('#task-filter-status')?.value).toBe('');
-  expect(container.querySelector<HTMLSelectElement>('#task-filter-size')?.value).toBe('5');
+  expect(getByLabel<HTMLSelectElement>(container, '상태 필터').value).toBe('');
+  expect(getByLabel<HTMLSelectElement>(container, '페이지당 업무').value).toBe('5');
   expect(container.textContent).not.toContain('필터 초기화');
   expect(onSearch).toHaveBeenCalledTimes(1);
 });
@@ -482,7 +478,7 @@ test('creates once while pending and reuses the idempotency key for the same ret
     );
   });
   renderView(<TaskEditor context={context} onClose={onClose} onSaved={onSaved} />, context);
-  changeValue(container.querySelector<HTMLInputElement>('#task-title') ?? new HTMLInputElement(), '새 업무');
+  changeValue(getByLabel(container, '제목'), '새 업무');
   const submitButton = findButton((button) => button.textContent === '업무 저장');
   act(() => submitButton.click());
   await act(async () => {
@@ -490,8 +486,8 @@ test('creates once while pending and reuses the idempotency key for the same ret
   });
   act(() => submitButton.click());
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  const closeButton = container.querySelector<HTMLButtonElement>('dialog button[aria-label="닫기"]');
-  if (closeButton) act(() => closeButton.click());
+  const closeButton = getByRole<HTMLButtonElement>(container, 'button', '닫기');
+  act(() => closeButton.click());
   expect(onClose).not.toHaveBeenCalled();
   firstAttempt.resolve(
     Response.json(
@@ -508,7 +504,7 @@ test('creates once while pending and reuses the idempotency key for the same ret
     await vi.waitFor(() => expect(capturedRequestList).toHaveLength(2));
   });
   expect(capturedRequestList[1].idempotencyKey).toBe(capturedRequestList[0].idempotencyKey);
-  changeValue(container.querySelector<HTMLInputElement>('#task-title') ?? new HTMLInputElement(), '다른 업무');
+  changeValue(getByLabel(container, '제목'), '다른 업무');
   act(() => submitButton.click());
   await act(async () => {
     await vi.waitFor(() => expect(capturedRequestList).toHaveLength(3));
@@ -531,8 +527,7 @@ test.each([429, 503])('keeps the draft and retry key and shows only one failure 
     return Response.json(detailPayload, { status: 201 });
   });
   renderView(<TaskEditor context={context} onClose={vi.fn()} onSaved={onSaved} />, context);
-  const title = container.querySelector<HTMLInputElement>('#task-title');
-  if (!title) throw new Error('Missing task title');
+  const title = getByLabel(container, '제목');
   changeValue(title, taskTitle);
   const submit = findButton((button) => button.textContent === '업무 저장');
   await act(async () => {
@@ -565,7 +560,7 @@ test('updates the selected task through the split editor contract', async () => 
     <TaskUpdateEditor context={context} taskId={1} onClose={onClose} onMissing={vi.fn()} onSaved={onSaved} />,
     context,
   );
-  changeValue(container.querySelector<HTMLInputElement>('#task-title') ?? new HTMLInputElement(), '수정된 업무');
+  changeValue(getByLabel(container, '제목'), '수정된 업무');
   act(() => findButton((button) => button.textContent === '업무 저장').click());
   await act(async () => {
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalledExactlyOnceWith(1, false));
@@ -597,20 +592,15 @@ const openUpdate = (savedItem: Partial<typeof detailPayload.result>) => {
     </ValidationHost>,
     context,
   );
-  const field = <TElement extends HTMLElement>(selector: string): TElement => {
-    const element = container.querySelector<TElement>(selector);
-    if (!element) throw new Error(`Missing ${selector}`);
-    return element;
-  };
   return {
     detailKey,
     onClose,
     onSaved,
     queryClient: context.queryClient,
-    title: field<HTMLInputElement>('#task-title'),
-    description: field<HTMLTextAreaElement>('#task-description'),
-    status: field<HTMLSelectElement>('#task-status'),
-    amount: field<HTMLInputElement>('#task-amount'),
+    title: getByLabel(container, '제목'),
+    description: getByLabel<HTMLTextAreaElement>(container, '설명'),
+    status: getByLabel<HTMLSelectElement>(container, '업무 상태'),
+    amount: getByLabel(container, '금액'),
     /** @description 다른 기기의 변경이 편집 중에 다시 조회된 상황 */
     refetch: async (item: Partial<typeof detailPayload.result>): Promise<void> => {
       await act(async () => {
@@ -775,9 +765,8 @@ test.each([
     </ValidationHost>,
     context,
   );
-  const title = container.querySelector<HTMLInputElement>('#task-title');
-  const amount = container.querySelector<HTMLInputElement>('#task-amount');
-  if (!title || !amount) throw new Error('Missing task fields');
+  const title = getByLabel(container, '제목');
+  const amount = getByLabel(container, '금액');
   expect([amount.value, amount.type, amount.inputMode]).toEqual(['0', 'text', 'decimal']);
   changeValue(title, '새 업무');
   changeValue(amount, invalidAmount);
@@ -838,7 +827,7 @@ test.each([
       context,
     );
     if (expanded) {
-      act(() => findButton((button) => button.textContent === taskTitle).click());
+      act(() => getByRole<HTMLButtonElement>(container, 'button', taskTitle).click());
       await act(async () => {
         await vi.waitFor(() => expect(capturedRequestList).toHaveLength(1));
       });
@@ -853,11 +842,10 @@ test.each([
       });
     }
     await act(async () => {
-      await vi.waitFor(() => expect(container.querySelector('#task-amount')).not.toBeNull());
+      await vi.waitFor(() => getByLabel(container, '금액'));
     });
-    const amount = container.querySelector<HTMLInputElement>('#task-amount');
-    const description = container.querySelector<HTMLTextAreaElement>('#task-description');
-    if (!amount || !description) throw new Error('Missing task fields');
+    const amount = getByLabel(container, '금액');
+    const description = getByLabel<HTMLTextAreaElement>(container, '설명');
     expect(amount.value).toBe('0');
     changeValue(description, '첫 번째 수정');
     changeValue(amount, '5');
@@ -874,12 +862,12 @@ test.each([
       });
       await act(async () => {
         updateResponse.resolve(Response.json(savedFirst));
-        await vi.waitFor(() => expect(container.querySelector('#task-title')).toBeNull());
+        await vi.waitFor(() => expect(container.querySelector('dialog input')).toBeNull());
       });
     } else {
       await act(async () => {
         updateResponse.resolve(Response.json(savedFirst));
-        await vi.waitFor(() => expect(container.querySelector('#task-title')).toBeNull());
+        await vi.waitFor(() => expect(container.querySelector('dialog input')).toBeNull());
         await vi.waitFor(() => expect(listRequestCount).toBeGreaterThan(0));
       });
       await act(async () => {
@@ -892,11 +880,10 @@ test.each([
     });
     clickUpdate();
     await act(async () => {
-      await vi.waitFor(() => expect(container.querySelector('#task-amount')).not.toBeNull());
+      await vi.waitFor(() => getByLabel(container, '금액'));
     });
-    const reopenedAmount = container.querySelector<HTMLInputElement>('#task-amount');
-    const reopenedDescription = container.querySelector<HTMLTextAreaElement>('#task-description');
-    if (!reopenedAmount || !reopenedDescription) throw new Error('Missing reopened task fields');
+    const reopenedAmount = getByLabel(container, '금액');
+    const reopenedDescription = getByLabel<HTMLTextAreaElement>(container, '설명');
     expect(reopenedAmount.value).toBe('5');
     changeValue(reopenedDescription, '두 번째 수정');
     act(() => findButton((button) => button.textContent === '업무 저장').click());
@@ -904,17 +891,17 @@ test.each([
       await vi.waitFor(() =>
         expect(capturedRequestList.filter((request) => request.path.endsWith('/update'))).toHaveLength(2),
       );
-      await vi.waitFor(() => expect(container.querySelector('#task-title')).toBeNull());
+      await vi.waitFor(() => expect(container.querySelector('dialog input')).toBeNull());
     });
     const secondUpdateRequest = capturedRequestList.filter((request) => request.path.endsWith('/update'))[1];
     expect(secondUpdateRequest).toBeDefined();
     expect(JSON.parse(secondUpdateRequest?.body ?? '{}')).toEqual({ taskDesc: '두 번째 수정' });
     clickUpdate();
     await act(async () => {
-      await vi.waitFor(() => expect(container.querySelector('#task-amount')).not.toBeNull());
+      await vi.waitFor(() => getByLabel(container, '금액'));
     });
-    expect(container.querySelector<HTMLInputElement>('#task-amount')?.value).toBe('5');
-    expect(container.querySelector<HTMLTextAreaElement>('#task-description')?.value).toBe('두 번째 수정');
+    expect(getByLabel(container, '금액').value).toBe('5');
+    expect(getByLabel<HTMLTextAreaElement>(container, '설명').value).toBe('두 번째 수정');
     const failuresBeforeListRelease = detailFailureCount;
     await act(async () => {
       listGate.resolve(Response.json(firstPagePayload));
@@ -924,14 +911,14 @@ test.each([
     expect(context.queryClient.getQueryState(detailKey)?.status).toBe('error');
     act(() => findButton((button) => button.textContent === '취소').click());
     await act(async () => {
-      await vi.waitFor(() => expect(container.querySelector('#task-title')).toBeNull());
+      await vi.waitFor(() => expect(container.querySelector('dialog input')).toBeNull());
     });
     clickUpdate();
     await act(async () => {
-      await vi.waitFor(() => expect(container.querySelector('#task-amount')).not.toBeNull());
+      await vi.waitFor(() => getByLabel(container, '금액'));
     });
-    expect(container.querySelector<HTMLInputElement>('#task-amount')?.value).toBe('5');
-    expect(container.querySelector<HTMLTextAreaElement>('#task-description')?.value).toBe('두 번째 수정');
+    expect(getByLabel(container, '금액').value).toBe('5');
+    expect(getByLabel<HTMLTextAreaElement>(container, '설명').value).toBe('두 번째 수정');
   },
 );
 
@@ -949,7 +936,7 @@ test('keeps a removed detail cache empty when an update finishes', async () => {
     <TaskEditor context={context} initial={detailPayload.result} onClose={vi.fn()} onSaved={onSaved} />,
     context,
   );
-  changeValue(container.querySelector<HTMLInputElement>('#task-amount') ?? new HTMLInputElement(), '5');
+  changeValue(getByLabel(container, '금액'), '5');
   act(() => findButton((button) => button.textContent === '업무 저장').click());
   await act(async () => {
     await vi.waitFor(() => expect(capturedRequestList).toHaveLength(1));
@@ -1021,8 +1008,7 @@ test.each([
     const response = createResponseDeferred();
     fetchMock.mockReturnValueOnce(response.promise);
     renderView(<TasksView context={context} search={search} onSearch={onSearch} />, context);
-    const filter = container.querySelector<HTMLInputElement>('#task-filter');
-    if (!filter) throw new Error('Missing filter');
+    const filter = getByLabel(container, '업무 검색');
     changeValue(filter, '아직 적용하지 않은 초안');
     expect(readMove()).toBeNull();
     await act(async () => {
@@ -1137,12 +1123,10 @@ test('changing the final ready task to done recovers the applied search, not the
     });
   });
   renderView(<TasksView context={context} search={search} onSearch={onSearch} />, context);
-  const filter = container.querySelector<HTMLInputElement>('#task-filter');
-  if (!filter) throw new Error('Missing filter');
+  const filter = getByLabel(container, '업무 검색');
   changeValue(filter, '수정 중');
   act(() => findButton((button) => button.textContent === '수정').click());
-  const status = container.querySelector<HTMLSelectElement>('#task-status');
-  if (!status) throw new Error('Missing status');
+  const status = getByLabel<HTMLSelectElement>(container, '업무 상태');
   act(() => {
     status.value = 'done';
     status.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1177,16 +1161,18 @@ test.each(['inline', 'detail', 'detail refetch', 'update', 'delete'])(
       return Response.json({ status: false, code: 'TASK_404_NOT_FOUND', message: '업무가 없습니다.' }, { status: 404 });
     });
     renderView(<TasksView context={context} search={{ page: 1, pageSize: 5 }} onSearch={onSearch} />, context);
-    const filter = container.querySelector<HTMLInputElement>('#task-filter');
-    if (!filter) throw new Error('Missing task filter');
+    const filter = getByLabel(container, '업무 검색');
     changeValue(filter, '입력 중');
     const action = operation === 'delete' ? '삭제' : '수정';
-    const trigger = findButton((button) => button.textContent === (operation === 'inline' ? taskTitle : action));
+    const trigger = getByRole<HTMLButtonElement>(
+      container,
+      'button',
+      operation === 'inline' ? taskTitle : `${taskTitle} ${action}`,
+    );
     trigger.focus();
     act(() => trigger.click());
     if (operation === 'detail refetch') {
-      const title = container.querySelector<HTMLInputElement>('dialog[open] #task-title');
-      if (!title) throw new Error('Missing edited task title');
+      const title = getByLabel(container, '제목');
       title.focus();
       changeValue(title, '수정 중인 업무');
       expect(document.activeElement).toBe(title);
@@ -1195,7 +1181,7 @@ test.each(['inline', 'detail', 'detail refetch', 'update', 'delete'])(
       });
     }
     if (operation === 'update') {
-      changeValue(container.querySelector<HTMLInputElement>('#task-title') ?? new HTMLInputElement(), '수정한 제목');
+      changeValue(getByLabel(container, '제목'), '수정한 제목');
       act(() => findButton((button) => button.textContent === '업무 저장').click());
     }
     if (operation === 'delete') act(() => findButton((button) => button.textContent === '업무 삭제 확인').click());
@@ -1203,7 +1189,7 @@ test.each(['inline', 'detail', 'detail refetch', 'update', 'delete'])(
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     });
     expect(container.querySelector('dialog[open]')).toBeNull();
-    expect(document.activeElement).toBe(findButton((button) => button.id === 'new-task'));
+    expect(document.activeElement).toBe(getByRole<HTMLButtonElement>(container, 'button', '업무 추가'));
     // A failed delete is announced by the central alarm, so the list adds no second notice.
     expect(container.querySelector('[data-position="inline"] [role="status"]')?.textContent).toBe(
       operation === 'delete' ? undefined : '업무가 없습니다.',
@@ -1257,13 +1243,13 @@ test.each(['edit', 'filter', 'removed row', 'create during delete'])(
     const delayed = createResponseDeferred();
     fetchMock.mockReturnValueOnce(delayed.promise).mockResolvedValueOnce(Response.json(remaining));
     renderView(<TasksView context={context} search={{ page: 1, pageSize: 5 }} onSearch={vi.fn()} />, context);
-    const add = findButton((button) => button.id === 'new-task');
+    const add = getByRole<HTMLButtonElement>(container, 'button', '업무 추가');
     const isDelete = interaction === 'create during delete';
     if (isDelete) {
       act(() => findButton((button) => button.getAttribute('aria-label') === `${taskTitle} 삭제`).click());
       act(() => findButton((button) => button.textContent === '업무 삭제 확인').click());
     } else {
-      const toggle = findButton((button) => button.textContent === taskTitle);
+      const toggle = getByRole<HTMLButtonElement>(container, 'button', taskTitle);
       toggle.focus();
       act(() => toggle.click());
     }
@@ -1273,10 +1259,9 @@ test.each(['edit', 'filter', 'removed row', 'create during delete'])(
     if (interaction === 'edit')
       act(() => findButton((button) => button.getAttribute('aria-label') === '다른 업무 수정').click());
     if (isDelete) act(() => add.click());
-    const selector = interaction === 'filter' ? '#task-filter' : 'dialog[open] #task-title';
+    const draftLabel = interaction === 'filter' ? '업무 검색' : '제목';
     if (interaction !== 'removed row') {
-      const input = container.querySelector<HTMLInputElement>(selector);
-      if (!input) throw new Error(`Missing draft field: ${selector}`);
+      const input = getByLabel(container, draftLabel);
       input.focus();
       changeValue(input, '작성 중인 초안');
     }
@@ -1301,8 +1286,8 @@ test.each(['edit', 'filter', 'removed row', 'create during delete'])(
     if (interaction === 'removed row') {
       expect(document.activeElement).toBe(add);
     } else {
-      const draft = container.querySelector<HTMLInputElement>(selector);
-      expect(draft?.value).toBe('작성 중인 초안');
+      const draft = getByLabel(container, draftLabel);
+      expect(draft.value).toBe('작성 중인 초안');
       expect(document.activeElement).toBe(draft);
     }
   },
@@ -1320,8 +1305,7 @@ test('keeps an edited draft on ordinary failure and cancels without another writ
     <TaskUpdateEditor context={context} taskId={1} onClose={onClose} onMissing={onMissing} onSaved={vi.fn()} />,
     context,
   );
-  const title = container.querySelector<HTMLInputElement>('#task-title');
-  if (!title) throw new Error('Missing task title');
+  const title = getByLabel(container, '제목');
   changeValue(title, '저장하지 못한 초안');
   act(() => findButton((button) => button.textContent === '업무 저장').click());
   await act(async () => {
@@ -1348,7 +1332,7 @@ test('deletes from the last page, invalidation recovers to the previous page and
     return Response.json(emptyPayload);
   });
   renderView(<TasksView context={context} search={{ page: 2, pageSize: 5 }} onSearch={onSearch} />, context);
-  const newTaskButton = findButton((button) => button.id === 'new-task');
+  const newTaskButton = getByRole<HTMLButtonElement>(container, 'button', '업무 추가');
   newTaskButton.removeAttribute('id');
   const deleteButton = findButton((button) => button.getAttribute('aria-label')?.endsWith('삭제') ?? false);
   act(() => deleteButton.click());
@@ -1395,10 +1379,9 @@ test.each(['create', 'update'] as const)(
         context,
       );
     }
-    const title = container.querySelector<HTMLInputElement>('#task-title');
-    const status = container.querySelector<HTMLSelectElement>('#task-status');
-    const amount = container.querySelector<HTMLInputElement>('#task-amount');
-    if (!title || !status || !amount) throw new Error('Missing task fields');
+    const title = getByLabel(container, '제목');
+    const status = getByLabel<HTMLSelectElement>(container, '업무 상태');
+    const amount = getByLabel(container, '금액');
     if (mode === 'update') changeValue(title, '');
     changeValue(amount, '1e999');
     chooseArchivedStatus();
@@ -1486,10 +1469,9 @@ test.each([
       );
     });
     renderView(<TaskEditor context={context} onClose={vi.fn()} onSaved={onSaved} />, context);
-    const title = container.querySelector<HTMLInputElement>('#task-title');
-    const description = container.querySelector<HTMLTextAreaElement>('#task-description');
-    const amount = container.querySelector<HTMLInputElement>('#task-amount');
-    if (!title || !description || !amount) throw new Error('Missing task fields');
+    const title = getByLabel(container, '제목');
+    const description = getByLabel<HTMLTextAreaElement>(container, '설명');
+    const amount = getByLabel(container, '금액');
     changeValue(title, '  패딩 업무  ');
     changeValue(description, '  패딩 설명  ');
     changeValue(amount, amountValue);

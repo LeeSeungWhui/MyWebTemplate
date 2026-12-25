@@ -7,7 +7,7 @@
 
 import '@tanstack/react-start/server-only';
 
-import { readObject } from '../lib/api/readObject.ts';
+import { type JsonObject, readObject } from '../lib/api/readObject.ts';
 import { zod } from '../lib/schema.ts';
 import { readSafeError, type SafeError } from './bffError.server.ts';
 import { createHopHeaders } from './hopSignature.server.ts';
@@ -42,11 +42,8 @@ interface SessionHop {
   signal: AbortSignal;
 }
 
-/** 세션 동작 값 */
-interface PrivateActionValue {
-  /** 승인된 비공개 동작 */
-  action: 'login' | 'authorize' | 'logout' | 'revoke-all';
-}
+/** 저장소에 요청할 수 있는 비공개 동작 */
+type PrivateAction = 'login' | 'authorize' | 'logout' | 'revoke-all';
 
 /** 비공개 저장소 응답 */
 interface PrivateResponse {
@@ -100,7 +97,7 @@ const expireSid = (headers: Headers): void => {
  * @throws 없음
  */
 const sessionRequest = async (
-  privateAction: PrivateActionValue['action'],
+  privateAction: PrivateAction,
   body: string,
   hop: SessionHop,
 ): Promise<PrivateResponse> => {
@@ -111,7 +108,6 @@ const sessionRequest = async (
   }
   let requestId: string | null = null;
   try {
-    if (!hop.clientIp) throw new Error('Missing request peer');
     const hopHeaders = createHopHeaders('bff-session', 'POST', path, hop.clientIp);
     requestId = hopHeaders.get('x-request-id');
     hopHeaders.set('content-type', 'application/json');
@@ -149,6 +145,21 @@ const sessionFailure = async (privateResponse: PrivateResponse): Promise<Session
 };
 
 /**
+ * @description 저장소 성공 본문의 result 판독. 읽을 수 없는 본문은 빈 객체로 두어 호출자의 값 검사가 거절
+ * @param storageResponse - 저장소 성공 응답
+ * @returns 속성 값이 아직 검증되지 않은 결과
+ * @throws 없음
+ */
+const readSessionResult = async (storageResponse: Response): Promise<JsonObject> => {
+  try {
+    const sessionBody: unknown = await storageResponse.json();
+    return readObject(readObject(sessionBody).result);
+  } catch {
+    return {};
+  }
+};
+
+/**
  * @description 로그인 결과에서 인증 쿠키만 발급하고 원본 JSON 폐기
  * @param request - 수신 로그인 요청
  * @param hop - 정규화된 클라이언트 IP와 취소 신호
@@ -168,24 +179,20 @@ const loginSession = async (request: Request, hop: SessionHop, headers: Headers)
   const storage = await sessionRequest('login', JSON.stringify(loginBody), hop);
   if (storage.requestId) headers.set('x-request-id', storage.requestId);
   if (storage.response.status !== 200) return sessionFailure(storage);
-  try {
-    const storageBody: unknown = await storage.response.json();
-    const loginPayload = readObject(readObject(storageBody).result);
-    if (
-      typeof loginPayload.sid !== 'string' ||
-      !sidPattern.test(loginPayload.sid) ||
-      typeof loginPayload.expiresIn !== 'number' ||
-      !Number.isSafeInteger(loginPayload.expiresIn) ||
-      loginPayload.expiresIn <= 0
-    )
-      throw new Error('Invalid session');
-    const maxAge = loginBody.rememberMe ? `; Max-Age=${loginPayload.expiresIn}` : '';
-    headers.append('set-cookie', `${SID_NAME}=${loginPayload.sid}; ${SID_ATTRIBUTES}${maxAge}`);
-    return { status: 204 };
-  } catch {
+  const { sid, expiresIn } = await readSessionResult(storage.response);
+  if (
+    typeof sid !== 'string' ||
+    !sidPattern.test(sid) ||
+    typeof expiresIn !== 'number' ||
+    !Number.isSafeInteger(expiresIn) ||
+    expiresIn <= 0
+  ) {
     logBffFailure('invalid-upstream-response');
     return { status: 503 };
   }
+  const maxAge = loginBody.rememberMe ? `; Max-Age=${expiresIn}` : '';
+  headers.append('set-cookie', `${SID_NAME}=${sid}; ${SID_ATTRIBUTES}${maxAge}`);
+  return { status: 204 };
 };
 
 /**
@@ -207,19 +214,12 @@ const authorizeSession = async (
     if (storage.response.status === 401) expireSid(headers);
     return sessionFailure(storage);
   }
-  try {
-    const storageBody: unknown = await storage.response.json();
-    const authorizePayload = readObject(readObject(storageBody).result);
-    if (
-      typeof authorizePayload.accessToken !== 'string' ||
-      !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(authorizePayload.accessToken)
-    )
-      throw new Error('Invalid authorization');
-    return { status: 200, bearer: authorizePayload.accessToken };
-  } catch {
+  const { accessToken } = await readSessionResult(storage.response);
+  if (typeof accessToken !== 'string' || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(accessToken)) {
     logBffFailure('invalid-upstream-response');
     return { status: 503 };
   }
+  return { status: 200, bearer: accessToken };
 };
 
 /**
@@ -246,5 +246,4 @@ const revokeSession = async (
   return sessionFailure(storage);
 };
 
-export type { AuthorizeResult, PrivateActionValue, SessionHop, SessionResult };
 export { authorizeSession, expireSid, loginSession, readSid, revokeSession };

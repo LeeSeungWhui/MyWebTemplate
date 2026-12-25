@@ -10,6 +10,7 @@ import * as Api from '../../../../api/index.ts';
 import { taskKeywordSchema } from '../../../../features/tasks/taskKeywordSchema.ts';
 import { LIST_TASKS } from '../../../../features/tasks/taskOperations.ts';
 import { type TaskPage, taskQueries } from '../../../../features/tasks/taskQueries.ts';
+import type { TaskStatus } from '../../../../features/tasks/taskStatusList.ts';
 import { taskStatusSchema } from '../../../../features/tasks/taskStatusSchema.ts';
 import type { ApiRouteContext } from '../../../../lib/api/client.ts';
 import { zod } from '../../../../lib/schema.ts';
@@ -32,7 +33,7 @@ interface TaskSearch {
   /** 100자 이하 검색어 */
   q?: string;
   /** 업무 상태 필터 */
-  taskSt?: 'ready' | 'pending' | 'running' | 'done' | 'failed';
+  taskSt?: TaskStatus;
   /** 1 이상 100000 이하 페이지 번호 */
   page?: number;
   /** 1 이상 50 이하 페이지 크기 */

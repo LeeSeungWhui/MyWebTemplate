@@ -1,33 +1,24 @@
 /**
  * 파일명: src/features/catalog/ToastDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 여섯 위치에 단일 알림을 띄우고 닫는 네 가지 상태의 예제
  */
 
 import { Button } from '@myweb/ui/Button';
+import type { OverlayTone } from '@myweb/ui/OverlayIcon';
 import { Select } from '@myweb/ui/Select';
 import { Toast } from '@myweb/ui/Toast';
 import type { JSX } from 'react';
 import { useImmer } from 'use-immer';
-import { demoToastMessage } from './catalogCopy.ts';
 
-/** 토스트 위치 계약 */
-interface ToastPositionName {
-  /** 화면 기준 위치 */
-  name: 'top-left' | 'top-center' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right';
-}
-
-/** 토스트 유형 계약 */
-interface ToastToneName {
-  /** 알림 유형 */
-  name: 'info' | 'success' | 'warning' | 'error';
-}
+/** 화면 기준 토스트 위치 */
+type ToastPosition = 'top-left' | 'top-center' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right';
 
 /** 토스트 위치 선택지 계약 */
 interface ToastPositionOption {
   /** 위치 값 */
-  value: ToastPositionName['name'];
+  value: ToastPosition;
   /** 화면 표시 이름 */
   label: string;
 }
@@ -35,7 +26,7 @@ interface ToastPositionOption {
 /** 토스트 프리셋 계약 */
 interface ToastPreset {
   /** 알림 유형 */
-  tone: ToastToneName['name'];
+  tone: OverlayTone;
   /** 여는 버튼 이름 */
   label: string;
   /** 표시할 메시지 */
@@ -45,9 +36,9 @@ interface ToastPreset {
 /** 토스트 예제 상태 계약 */
 interface ToastDemoState {
   /** 선택한 알림 유형 */
-  tone: ToastToneName['name'];
+  tone: OverlayTone;
   /** 선택한 표시 위치 */
-  position: ToastPositionName['name'];
+  position: ToastPosition;
   /** 표시 중인 메시지 */
   message: string | undefined;
 }
@@ -62,7 +53,7 @@ const TOAST_POSITION_LIST: readonly ToastPositionOption[] = [
 ];
 
 const TOAST_PRESET_LIST: readonly ToastPreset[] = [
-  { tone: 'info', label: '토스트 열기', message: demoToastMessage },
+  { tone: 'info', label: '토스트 열기', message: '데모 알림을 표시했습니다.' },
   { tone: 'success', label: '성공 토스트', message: '변경 내용을 확인했습니다.' },
   { tone: 'warning', label: '경고 토스트', message: '변경 전에 검토해 주세요.' },
   { tone: 'error', label: '오류 토스트', message: '오류 상태 미리보기입니다.' },
@@ -109,7 +100,7 @@ const ToastDocs = (): JSX.Element => {
    * @returns 없음
    * @throws 없음
    */
-  const handleShowToast = (tone: ToastToneName['name'], message: string): void => {
+  const handleShowToast = (tone: OverlayTone, message: string): void => {
     updateToastState((draft) => {
       draft.tone = tone;
       draft.message = message;

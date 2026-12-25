@@ -14,7 +14,7 @@ interface AlertProps {
   /** 안내 본문 */
   children: ReactNode;
   /** 안내 톤 */
-  tone?: OverlayTone['tone'];
+  tone?: OverlayTone;
 }
 
 /**

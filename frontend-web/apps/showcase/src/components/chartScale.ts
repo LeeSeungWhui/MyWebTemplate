@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/chartScale.ts
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: Canvas 막대 차트의 표시 폭·눈금·열 치수 계산
  */
 
@@ -53,5 +53,5 @@ const getChartScale = (logicalWidth: number, count: number, valueList: readonly 
   return { plotWidth, column, step, ceiling: step * GRID_INTERVALS };
 };
 
-export type { ChartScale, ChartSeriesItem };
+export type { ChartSeriesItem };
 export { getChartScale };

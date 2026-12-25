@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/artifact/apiBoundary.test.ts
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 파사드 전용 업무 호출, 전송·캐시 접근 경계, 레이어 방향 검증
  */
 
@@ -235,9 +235,7 @@ test('Core operations require direct named references and all business calls sta
     for (const statement of program.body) {
       if (statement.type !== 'ImportDeclaration' || statement.importKind === 'type') continue;
       const moduleName = statement.source.value;
-      const target = moduleName.startsWith('@/')
-        ? resolve(sourceRoot, moduleName.slice(2))
-        : resolve(path, '..', moduleName);
+      const target = resolve(path, '..', moduleName);
       if (target === apiFacadePath || `${target}/index.ts` === apiFacadePath || `${target}.ts` === apiFacadePath) {
         for (const specifier of statement.specifiers) {
           if (specifier.type !== 'ImportNamespaceSpecifier' || specifier.local.name !== 'Api') {
@@ -417,11 +415,8 @@ test('source layers import in one direction, including type-only imports', () =>
     const source = relative(sourceRoot, path);
     const layer = readLayer(source);
     const checkImport = (moduleName: string): void => {
-      if (!/^(?:@\/|\.)/.test(moduleName)) return;
-      const target = relative(
-        sourceRoot,
-        moduleName.startsWith('@/') ? resolve(sourceRoot, moduleName.slice(2)) : resolve(path, '..', moduleName),
-      );
+      if (!moduleName.startsWith('.')) return;
+      const target = relative(sourceRoot, resolve(path, '..', moduleName));
       if (target.startsWith('..')) return;
       const edge = `${source} -> ${target}`;
       const targetLayer = readLayer(target);

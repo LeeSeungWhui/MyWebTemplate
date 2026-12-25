@@ -1,7 +1,7 @@
 /**
  * 파일명: src/lib/form/FormTimeInput.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 문자열 시간 필드를 Showcase 시간 입력에 연결하는 폼 어댑터
  */
 
@@ -70,5 +70,4 @@ const FormTimeInput = ({ ref, ...props }: FormTimeInputProps): JSX.Element => {
   );
 };
 
-export type { FormTimeInputProps };
 export { FormTimeInput };

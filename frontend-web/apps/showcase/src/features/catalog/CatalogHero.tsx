@@ -1,8 +1,8 @@
 /**
  * 파일명: src/features/catalog/CatalogHero.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
- * 설명: v1 구현 카탈로그 소개와 v2 예제 안내
+ * 갱신일: 2026-12-26
+ * 설명: 구현 카탈로그 소개
  */
 
 import type { JSX } from 'react';
@@ -37,7 +37,7 @@ const CatalogHero = (): JSX.Element => {
         컴포넌트 카탈로그
       </h1>
       <p className="max-w-[38.75rem] text-sm text-hero-muted wrap-break-word break-keep">
-        33가지 UI 구성 요소를 직접 확인하세요. 실제 동작과 v2 구현 코드를 나란히 제공해 화면 구성과 재사용 시 필요한
+        33가지 UI 구성 요소를 직접 확인하세요. 실제 동작과 구현 코드를 나란히 제공해 화면 구성과 재사용 시 필요한
         상태·크기·입력 계약을 비교할 수 있습니다.
       </p>
       <ul className="flex flex-wrap gap-2">

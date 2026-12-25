@@ -121,5 +121,4 @@ const SessionSettings = ({ context }: SessionSettingsProps): JSX.Element => {
   );
 };
 
-export type { SessionSettingsProps };
 export { SessionSettings };

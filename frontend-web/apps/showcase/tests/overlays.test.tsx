@@ -30,6 +30,7 @@ import { Toast } from '@myweb/ui/Toast';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { getByLabel, getByRole, queryDescriptions } from '../../../tools/testQueries.ts';
 import { CheckButton } from '../src/components/CheckButton.tsx';
 import { Combobox } from '../src/components/Combobox.tsx';
 import { Tooltip } from '../src/components/Tooltip.tsx';
@@ -130,23 +131,23 @@ function ControlsExample() {
 
 test('preserves checkbox and switch interaction and native number and multiline input semantics', () => {
   render(<ControlsExample />);
-  const checkbox = node<HTMLInputElement>('#agree');
-  const toggle = node<HTMLInputElement>('#sound[role="switch"]');
+  const checkbox = getByLabel(container, '동의');
+  const toggle = getByRole<HTMLInputElement>(container, 'switch', '소리');
   expect(checkbox.checked).toBe(false);
   click(checkbox);
   expect(checkbox.checked).toBe(true);
   expect(toggle.getAttribute('aria-checked')).toBe('true');
   click(toggle);
   expect(toggle.getAttribute('aria-checked')).toBe('false');
-  const amount = node<HTMLInputElement>('#amount');
+  const amount = getByLabel(container, '값');
   expect(amount.labels?.[0]?.textContent).toBe('값');
   expect(amount.type).toBe('number');
   expect(amount.inputMode).toBe('decimal');
   expect(amount.value).toBe('0.25');
-  const notes = node<HTMLTextAreaElement>('#notes');
+  const notes = getByLabel<HTMLTextAreaElement>(container, '메모');
   expect(notes.value).toBe('첫 줄\n둘째 줄');
   expect(notes.getAttribute('aria-invalid')).toBe('true');
-  expect(document.getElementById(notes.getAttribute('aria-describedby') ?? '')?.textContent).toBe('메모 확인');
+  expect(queryDescriptions(notes).map((description) => description.textContent)).toEqual(['메모 확인']);
 });
 
 test('the check button toggles without adding a character to its label', () => {
@@ -370,7 +371,7 @@ test('AlertDialog prioritizes acknowledgement and Confirm prioritizes the safe a
 });
 
 /** @description 제어 상태가 닫힌 후에도 동일 셸을 유지하는 드로어 예제 */
-function DrawerExample({ side, onDismiss }: { side: DrawerSide['side']; onDismiss?: () => void }) {
+function DrawerExample({ side, onDismiss }: { side: DrawerSide; onDismiss?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>

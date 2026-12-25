@@ -126,5 +126,4 @@ const LoginView = ({ context, nextPath }: LoginViewProps): JSX.Element => {
   );
 };
 
-export type { LoginViewProps };
 export { LoginView };

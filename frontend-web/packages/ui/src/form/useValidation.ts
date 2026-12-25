@@ -1,7 +1,7 @@
 /**
  * 파일명: src/form/useValidation.ts
  * 작성자: LSH
- * 갱신일: 2026-12-16
+ * 갱신일: 2026-12-26
  * 설명: 이미 판정된 폼 검사 결과를 한 번 안내하고 선택한 필드로 복귀
  */
 
@@ -10,11 +10,8 @@ import { canFocusField } from './canFocusField.ts';
 import { focusInvalidField } from './focusInvalidField.ts';
 import { validationContext } from './validationContext.ts';
 
-/** 화면에서 순서대로 호출하는 입력 오류 안내 */
-interface ValidateField {
-  /** 검사 통과 여부·안내·선택한 대상 */
-  (isValid: boolean, message?: string, targetRef?: RefObject<HTMLElement | null>): boolean;
-}
+/** 화면에서 검사 통과 여부·안내·선택한 대상으로 순서대로 호출하는 입력 오류 안내 */
+type ValidateField = (isValid: boolean, message?: string, targetRef?: RefObject<HTMLElement | null>) => boolean;
 
 /**
  * @description 값 재검사 없이 첫 실패를 안내하고 대화상자 종료 후 원래 입력으로 복귀

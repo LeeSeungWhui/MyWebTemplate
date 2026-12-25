@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/catalog/BadgeDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 상태 선택에 따른 중립·정보·성공·경고·오류 배지의 비교
  */
 
@@ -9,16 +9,13 @@ import { Badge } from '@myweb/ui/Badge';
 import { Button } from '@myweb/ui/Button';
 import { type JSX, useState } from 'react';
 
-/** 배지 유형 계약 */
-interface BadgeToneName {
-  /** 배지 유형 이름 */
-  name: 'neutral' | 'info' | 'success' | 'warning' | 'error';
-}
+/** 배지 유형 */
+type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
 
 /** 배지 상태 계약 */
 interface BadgeState {
   /** 배지 유형 */
-  tone: BadgeToneName['name'];
+  tone: BadgeTone;
   /** 배지 문구 */
   label: string;
 }
@@ -42,7 +39,7 @@ const BadgeDocs = (): JSX.Element => {
   /* 2. 서버 데이터 ================================================================================================================ */
 
   /* 3. UI·폼 ====================================================================================================================== */
-  const [selectedTone, setSelectedTone] = useState<BadgeToneName['name']>('neutral');
+  const [selectedTone, setSelectedTone] = useState<BadgeTone>('neutral');
 
   /* 4. 커스텀 훅 ================================================================================================================== */
 

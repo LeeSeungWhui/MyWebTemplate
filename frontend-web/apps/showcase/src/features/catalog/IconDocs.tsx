@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/catalog/IconDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 기호 선택에 따라 텍스트 아이콘과 접근 가능 이름을 미리 보는 예제
  */
 
@@ -9,13 +9,10 @@ import { Button } from '@myweb/ui/Button';
 import { Icon } from '@myweb/ui/Icon';
 import { type JSX, useState } from 'react';
 
-/** 아이콘 이름 계약 */
-interface IconName {
-  /** 선택 가능한 기호 이름 */
-  name: 'check' | 'warning' | 'copy';
-}
+/** 선택 가능한 기호 이름 */
+type IconName = 'check' | 'warning' | 'copy';
 
-const ICON_NAME_LIST: readonly IconName['name'][] = ['check', 'warning', 'copy'];
+const ICON_NAME_LIST: readonly IconName[] = ['check', 'warning', 'copy'];
 const ICON_LABEL_MAP: { check: string; warning: string; copy: string } = {
   check: '완료 기호',
   warning: '경고 기호',
@@ -33,7 +30,7 @@ const IconDocs = (): JSX.Element => {
   /* 2. 서버 데이터 ================================================================================================================ */
 
   /* 3. UI·폼 ====================================================================================================================== */
-  const [selectedIcon, setSelectedIcon] = useState<IconName['name']>('check');
+  const [selectedIcon, setSelectedIcon] = useState<IconName>('check');
 
   /* 4. 커스텀 훅 ================================================================================================================== */
 

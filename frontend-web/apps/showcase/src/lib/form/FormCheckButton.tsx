@@ -76,5 +76,4 @@ const FormCheckButton = ({ ref, ...props }: FormCheckButtonProps): JSX.Element =
   );
 };
 
-export type { FormCheckButtonProps };
 export { FormCheckButton };

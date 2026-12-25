@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest';
+import { getByLabel, getByRole } from '../../../../tools/testQueries.ts';
 import type { Profile } from '../../src/features/settings/acceptProfile.ts';
 import { PasswordSettings } from '../../src/features/settings/PasswordSettings.tsx';
 import { ProfileSettings } from '../../src/features/settings/ProfileSettings.tsx';
@@ -127,7 +128,7 @@ const changeValue = (control: HTMLInputElement, nextValue: string): void => {
  * @description 조건과 일치하는 렌더링 버튼 조회
  * @param matcher - 버튼 판정 함수
  * @returns 일치하는 버튼
- * @throws 없음
+ * @throws 일치하는 버튼이 없으면 오류
  */
 const findButton = (matcher: (button: HTMLButtonElement) => boolean): HTMLButtonElement => {
   const button = [...container.querySelectorAll('button')].find(matcher);
@@ -173,11 +174,10 @@ test('renders two independent noValidate forms and submits only their own parsed
   });
   context.queryClient.setQueryData(queryKey(GET_PROFILE), profilePayload);
   renderView(<ProfileSettings isNotifications={false} />, context);
-  const profileForm = container.querySelector<HTMLFormElement>('#profile-settings-form');
-  if (!profileForm) throw new Error('Missing profile form');
-  expect(profileForm.noValidate).toBe(true);
-  expect(container.querySelector('#notification-settings-form')).toBeNull();
-  changeValue(container.querySelector<HTMLInputElement>('#profile-name') ?? new HTMLInputElement(), '  변경된 이름  ');
+  const profileForm = getByRole<HTMLButtonElement>(container, 'button', '프로필 저장').form;
+  expect(profileForm?.noValidate).toBe(true);
+  expect(container.querySelectorAll('form')).toHaveLength(1);
+  changeValue(getByLabel(container, '이름'), '  변경된 이름  ');
   act(() => findButton((button) => button.textContent === '프로필 저장').click());
   await act(async () => {
     await vi.waitFor(() => expect(requestBodyList).toHaveLength(1));
@@ -189,14 +189,10 @@ test('renders two independent noValidate forms and submits only their own parsed
     tone: 'success',
   });
   renderView(<ProfileSettings isNotifications />, context);
-  const notificationForm = container.querySelector<HTMLFormElement>('#notification-settings-form');
-  if (!notificationForm) throw new Error('Missing notification form');
-  expect(notificationForm.noValidate).toBe(true);
-  expect(container.querySelector('#profile-settings-form')).toBeNull();
-  const emailSwitch =
-    container.querySelector<HTMLInputElement>('[role="switch"][id="emailNotifyYn"]') ??
-    container.querySelector<HTMLInputElement>('#emailNotifyYn');
-  if (!emailSwitch) throw new Error('Missing notification switch');
+  const notificationForm = getByRole<HTMLButtonElement>(container, 'button', '알림 설정 저장').form;
+  expect(notificationForm?.noValidate).toBe(true);
+  expect(container.querySelectorAll('form')).toHaveLength(1);
+  const emailSwitch = getByRole(container, 'switch', '이메일 알림');
   act(() => emailSwitch.click());
   act(() => findButton((button) => button.textContent === '알림 설정 저장').click());
   await act(async () => {
@@ -213,10 +209,9 @@ test('prior confirmation errors do not hide a new password failure on resubmit',
     </ValidationHost>,
     context,
   );
-  const current = container.querySelector<HTMLInputElement>('#current-password');
-  const next = container.querySelector<HTMLInputElement>('#new-password');
-  const confirmation = container.querySelector<HTMLInputElement>('#confirm-password');
-  if (!current || !next || !confirmation) throw new Error('Missing password inputs');
+  const current = getByLabel(container, '현재 비밀번호');
+  const next = getByLabel(container, '새 비밀번호');
+  const confirmation = getByLabel(container, '새 비밀번호 확인');
   const submit = findButton((button) => button.textContent === '비밀번호 변경');
   await act(async () => {
     submit.click();
@@ -271,17 +266,16 @@ test('omits confirmation, focuses the current password on 400 and projects Retry
   });
   const replaceSpy = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
   renderView(<PasswordSettings context={context} />, context);
-  const currentInput = container.querySelector<HTMLInputElement>('#current-password');
-  const newInput = container.querySelector<HTMLInputElement>('#new-password');
-  const confirmationInput = container.querySelector<HTMLInputElement>('#confirm-password');
-  if (!currentInput || !newInput || !confirmationInput) throw new Error('Missing password inputs');
+  const currentInput = getByLabel(container, '현재 비밀번호');
+  const newInput = getByLabel(container, '새 비밀번호');
+  const confirmationInput = getByLabel(container, '새 비밀번호 확인');
   changeValue(currentInput, 'old-password');
   changeValue(newInput, 'new-password-1');
   changeValue(confirmationInput, 'new-password-1');
   act(() => findButton((button) => button.textContent === '비밀번호 변경').click());
   await act(async () => {
     await vi.waitFor(() => expect(currentInput.getAttribute('aria-invalid')).toBe('true'));
-    await vi.waitFor(() => expect(document.activeElement?.id).toBe('current-password'));
+    await vi.waitFor(() => expect(document.activeElement).toBe(currentInput));
   });
   expect(container.textContent).toContain('현재 비밀번호가 올바르지 않습니다');
   act(() => findButton((button) => button.textContent === '비밀번호 변경').click());
@@ -318,10 +312,9 @@ test('walks password validation in field order, keeps spaces in the two-key body
     </ValidationHost>,
     context,
   );
-  const current = container.querySelector<HTMLInputElement>('#current-password');
-  const next = container.querySelector<HTMLInputElement>('#new-password');
-  const confirmation = container.querySelector<HTMLInputElement>('#confirm-password');
-  if (!current || !next || !confirmation) throw new Error('Missing password inputs');
+  const current = getByLabel(container, '현재 비밀번호');
+  const next = getByLabel(container, '새 비밀번호');
+  const confirmation = getByLabel(container, '새 비밀번호 확인');
   const invalidSteps = [
     {
       values: ['', '', ''] as const,

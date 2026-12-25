@@ -1,7 +1,7 @@
 /**
  * 파일명: src/lib/ui/ErrorAlert.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 요청을 시작한 화면 안에 표시하는 API 오류 안내
  */
 
@@ -42,5 +42,4 @@ const ErrorAlert = ({ message }: ErrorAlertProps): JSX.Element | null => {
   );
 };
 
-export type { ErrorAlertProps };
 export { ErrorAlert };

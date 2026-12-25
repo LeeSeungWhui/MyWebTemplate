@@ -85,5 +85,4 @@ const ProfileForm = ({ userLabel, profileName, onSave }: ProfileFormProps): JSX.
   );
 };
 
-export type { ProfileFormProps };
 export { ProfileForm };

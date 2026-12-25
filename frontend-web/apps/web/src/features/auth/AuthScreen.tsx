@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/auth/AuthScreen.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 공개 인증 화면의 공통 레이아웃
  */
 
@@ -60,5 +60,4 @@ const AuthScreen = ({ title, description, links, children }: AuthScreenProps): J
   );
 };
 
-export type { AuthScreenProps };
 export { AuthScreen };

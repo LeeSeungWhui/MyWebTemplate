@@ -1,7 +1,7 @@
 /**
  * 파일명: src/server/bffRoutes.server.ts
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 작업 상수에서 도출한 BFF 허용 경로와 세션 동작
  */
 
@@ -12,11 +12,8 @@ import * as profileOperations from '../features/settings/profileOperations.ts';
 import * as taskOperations from '../features/tasks/taskOperations.ts';
 import type { ApiOperation } from '../lib/api/client.ts';
 
-/** 세션 동작 값 */
-interface SessionActionValue {
-  /** 승인된 세션 동작 */
-  action: 'login' | 'session' | 'logout' | 'revoke-all';
-}
+/** 승인된 세션 동작 */
+type SessionAction = 'login' | 'session' | 'logout' | 'revoke-all';
 
 const OPERATION_LIST: readonly ApiOperation[] = [
   ...Object.values(authOperations),
@@ -24,7 +21,7 @@ const OPERATION_LIST: readonly ApiOperation[] = [
   ...Object.values(taskOperations),
 ];
 
-const sessionActionMap = new Map<ApiOperation, SessionActionValue['action']>([
+const sessionActionMap = new Map<ApiOperation, SessionAction>([
   [authOperations.GET_SESSION, 'session'],
   [authOperations.LOGIN, 'login'],
   [authOperations.LOGOUT, 'logout'],
@@ -59,5 +56,5 @@ const findOperations = (path: string): ApiOperation[] => {
   });
 };
 
-export type { SessionActionValue };
+export type { SessionAction };
 export { findOperations, sessionActionMap };

@@ -1,8 +1,8 @@
 /**
  * 파일명: src/features/catalog/TableOfContents.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
- * 설명: v1 순서를 유지하는 앵커 기반 목차
+ * 갱신일: 2026-12-26
+ * 설명: 카탈로그 순서를 따르는 앵커 기반 목차
  */
 
 import { type JSX, type MouseEvent, useEffect, useState } from 'react';

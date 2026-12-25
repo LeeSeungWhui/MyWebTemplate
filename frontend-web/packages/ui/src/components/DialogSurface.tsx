@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/DialogSurface.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 네이티브 모달·드로어의 수명 주기와 포커스
  */
 
@@ -18,11 +18,8 @@ import {
 } from 'react';
 import { Icon } from './Icon.tsx';
 
-/** 드로어 방향 계약 */
-interface DrawerSide {
-  /** 드로어가 붙는 화면 가장자리 */
-  side: 'right' | 'left' | 'top' | 'bottom';
-}
+/** 드로어가 붙는 화면 가장자리 */
+type DrawerSide = 'right' | 'left' | 'top' | 'bottom';
 
 /** 모달·드로어 공통 계약 */
 interface DialogBaseProps {
@@ -45,7 +42,7 @@ interface DialogSurfaceProps extends DialogBaseProps {
   /** 표시 형태 */
   variant: 'modal' | 'drawer';
   /** 드로어가 붙는 가장자리 */
-  side?: DrawerSide['side'];
+  side?: DrawerSide;
   /** 대화상자 역할 */
   role?: 'dialog' | 'alertdialog';
   /** 설명 요소 식별자 */

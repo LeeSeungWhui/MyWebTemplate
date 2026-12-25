@@ -1,8 +1,8 @@
 /**
  * 파일명: tests/artifact/showcase.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-13
- * 설명: 독립 Showcase 빌드와 Core TLS 인증의 Go 전용 격리 검증
+ * 갱신일: 2026-12-26
+ * 설명: 독립 Showcase 빌드와 Core TLS 인증의 격리 검증
  */
 
 import { execFileSync, spawn } from 'node:child_process';
@@ -537,7 +537,7 @@ async function catalog(page, context) {
     tooltip: await escapeOverlay(page, '툴팁 도움말', 'tooltip'),
   };
   const toast = button(page, '토스트 열기');
-  const toastMessage = page.getByText('데모 알림을 표시했습니다.');
+  const toastMessage = page.getByRole('status').filter({ hasText: '데모 알림을 표시했습니다.' });
   await toast.focus();
   await page.keyboard.press('Enter');
   await toastMessage.waitFor();

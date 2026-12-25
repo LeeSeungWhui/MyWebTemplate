@@ -75,5 +75,4 @@ const ProtectedError = ({ error, standalone = false }: ProtectedErrorProps): JSX
   );
 };
 
-export type { ProtectedErrorProps };
 export { ProtectedError };

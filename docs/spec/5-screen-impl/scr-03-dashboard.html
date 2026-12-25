@@ -28,7 +28,7 @@
             <tbody>
               <tr><td><code>frontend-web/apps/web/src/routes/_protected/dashboard/index.tsx</code> :37-41</td><td>pendingComponent <code>ProtectedPending</code>, errorComponent <code>ProtectedError</code>. view identity <code>routes/_protected/dashboard/-view.tsx</code>.</td></tr>
               <tr><td><code>routes/_protected/dashboard/-loader.ts</code> :40-42</td><td>병렬 <code>Api.loadData(GET_STATS)</code> + <code>Api.loadData(LIST_TASKS, {query:{size:5, sort:'insert_dt_desc'}})</code>. 하나라도 실패하면 그 오류를 던지고 라우트 <code>errorComponent</code>가 <code>ProtectedError</code>를 렌더한다.</td></tr>
-              <tr><td><code>routes/_protected/dashboard/-view.tsx</code> :27</td><td><code>useGet(GET_STATS)</code>, <code>useGet(LIST_TASKS, {query:{size:5, sort:'insert_dt_desc'}})</code>. 폼·POST·다이얼로그 없음. 새로고침 버튼은 쿼리 refetch.</td></tr>
+              <tr><td><code>routes/_protected/dashboard/-view.tsx</code> :28</td><td><code>useGet(GET_STATS)</code>, <code>useGet(LIST_TASKS, {query:{size:5, sort:'insert_dt_desc'}})</code>. 폼·POST·다이얼로그 없음. 새로고침 버튼은 쿼리 refetch.</td></tr>
             </tbody>
           </table>
         </div>

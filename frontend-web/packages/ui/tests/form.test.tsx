@@ -9,6 +9,7 @@
 import { act, createRef, type JSX, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { getByLabel, getByRole, queryAllByRole, queryDescriptions } from '../../../tools/testQueries.ts';
 import type { SelectOption } from '../src/components/Select.tsx';
 import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '../src/form/useAppForm.ts';
 import { ValidationHost } from '../src/form/ValidationHost.tsx';
@@ -135,15 +136,15 @@ const renderHarness = (onSubmit: (value: AdapterValues) => void | Promise<void>)
 
 test('forwards each typed field ref to its native focus target', () => {
   renderHarness(vi.fn());
-  expect(inputRef.current).toBe(container.querySelector('#adapter-nickname'));
-  expect(numberInputRef.current).toBe(container.querySelector('#adapter-amount'));
-  expect(textareaRef.current).toBe(container.querySelector('#adapter-note'));
-  expect(selectRef.current).toBe(container.querySelector('#adapter-role'));
-  expect(checkboxRef.current).toBe(container.querySelector('#adapter-agreed'));
-  expect(switchRef.current).toBe(container.querySelector('#adapter-notifications'));
+  expect(inputRef.current).toBe(getByLabel(container, '이름'));
+  expect(numberInputRef.current).toBe(getByLabel(container, '수량'));
+  expect(textareaRef.current).toBe(getByLabel(container, '메모'));
+  expect(selectRef.current).toBe(getByLabel(container, '역할'));
+  expect(checkboxRef.current).toBe(getByRole(container, 'checkbox', '동의'));
+  expect(switchRef.current).toBe(getByRole(container, 'switch', '알림'));
 });
 
-/** @description 식별자로 단일 요소 조회 */
+/** @description 선택자로 단일 요소 조회 */
 const findNode = <T extends HTMLElement>(selector: string): T => {
   const element = container.querySelector<T>(selector);
   if (!element) throw new Error(`Missing rendered element ${selector}`);
@@ -167,16 +168,16 @@ const pressEnter = (control: HTMLInputElement, init: KeyboardEventInit = {}): bo
 
 /** @description 검증 통과 값으로 제출 가능한 상태 구성 */
 const fillValidValues = (): void => {
-  changeValue(findNode<HTMLInputElement>('#adapter-nickname'), '테스터');
-  changeValue(findNode<HTMLTextAreaElement>('#adapter-note'), '메모');
-  changeValue(findNode<HTMLInputElement>('#adapter-amount'), '12.5');
+  changeValue(getByLabel(container, '이름'), '테스터');
+  changeValue(getByLabel<HTMLTextAreaElement>(container, '메모'), '메모');
+  changeValue(getByLabel(container, '수량'), '12.5');
   act(() => {
-    const roleSelect = findNode<HTMLSelectElement>('#adapter-role');
+    const roleSelect = getByLabel<HTMLSelectElement>(container, '역할');
     roleSelect.value = 'admin';
     roleSelect.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  act(() => findNode<HTMLInputElement>('#adapter-agreed').click());
-  act(() => findNode<HTMLInputElement>('#adapter-notifications').click());
+  act(() => getByRole(container, 'checkbox', '동의').click());
+  act(() => getByRole(container, 'switch', '알림').click());
 };
 
 test('binds string, number-draft, select, checkbox and switch values through the shared adapters', async () => {
@@ -199,7 +200,7 @@ test('binds string, number-draft, select, checkbox and switch values through the
 
 test('shows client validation before the subordinate server hint and exposes aria wiring', async () => {
   renderHarness(vi.fn());
-  const nicknameInput = findNode<HTMLInputElement>('#adapter-nickname');
+  const nicknameInput = getByLabel(container, '이름');
   await act(async () => {
     findNode<HTMLButtonElement>('button[type="submit"]').click();
     await Promise.resolve();
@@ -217,7 +218,7 @@ test('shows client validation before the subordinate server hint and exposes ari
 
 test('keeps the native Korean IME Enter guard and 80ms follow-up through FormInput', () => {
   renderHarness(vi.fn());
-  const nicknameInput = findNode<HTMLInputElement>('#adapter-nickname');
+  const nicknameInput = getByLabel(container, '이름');
   nicknameInput.focus();
   const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
   expect(pressEnter(nicknameInput, { isComposing: true, keyCode: 229, code: 'Enter' })).toBe(true);
@@ -234,9 +235,9 @@ test('skips disabled, hidden, inert and nonfocusable error targets', () => {
     '<form id="focus-form"><input aria-invalid="true" disabled>' +
     '<input type="hidden" aria-invalid="true"><div hidden><input aria-invalid="true"></div>' +
     '<div inert><input aria-invalid="true"></div><input style="visibility:hidden" aria-invalid="true">' +
-    '<input aria-invalid="true" id="eligible"></form>';
+    '<input aria-invalid="true" aria-label="유효 입력"></form>';
   focusInvalidField('focus-form');
-  expect(document.activeElement?.id).toBe('eligible');
+  expect(document.activeElement).toBe(getByLabel(container, '유효 입력'));
 });
 
 /** 어댑터 오류 시험 화면 계약 */
@@ -245,11 +246,12 @@ interface AdapterErrorHarnessProps {
   serverError?: string;
 }
 
+/** 필드 이름, 제출 오류 문구, 화면 레이블 */
 const adapterErrorList = [
-  ['agreed', '동의가 필요합니다.'],
-  ['notified', '알림을 켜 주세요.'],
-  ['amount', '금액을 확인해 주세요.'],
-  ['memo', '메모를 확인해 주세요.'],
+  ['agreed', '동의가 필요합니다.', '동의'],
+  ['notified', '알림을 켜 주세요.', '알림'],
+  ['amount', '금액을 확인해 주세요.', '금액'],
+  ['memo', '메모를 확인해 주세요.', '메모'],
 ];
 
 /**
@@ -296,10 +298,12 @@ const AdapterErrorHarness = ({ serverError }: AdapterErrorHarnessProps): JSX.Ele
 
 test('adapter errors are announced once, in place or by the dialog, and stay linked', async () => {
   act(() => root.render(<AdapterErrorHarness serverError="서버 안내" />));
-  for (const [id] of adapterErrorList) {
-    expect(findNode(`#${id}`).getAttribute('aria-describedby')).toBe(`${id}-error`);
-    expect(findNode(`#${id}-error`).getAttribute('role')).toBe('alert');
-    expect(findNode(`#${id}-error`).textContent).toBe('서버 안내');
+  for (const [id, , label] of adapterErrorList) {
+    const control = getByLabel(container, label);
+    expect(control.getAttribute('aria-describedby')).toBe(`${id}-error`);
+    const [error] = queryDescriptions(control);
+    expect(error.getAttribute('role')).toBe('alert');
+    expect(error.textContent).toBe('서버 안내');
   }
   act(() =>
     root.render(
@@ -312,10 +316,12 @@ test('adapter errors are announced once, in place or by the dialog, and stay lin
   await act(async () => findNode<HTMLButtonElement>('button[type="submit"]').click());
   expect(container.querySelectorAll('dialog[open]')).toHaveLength(1);
   expect(container.querySelector('[role="alert"]')).toBeNull();
-  for (const [id, message] of adapterErrorList) {
-    expect(findNode(`#${id}`).getAttribute('aria-describedby')).toBe(`${id}-error`);
-    expect(findNode(`#${id}-error`).textContent).toBe(message);
-    expect(findNode(`#${id}-error`).hidden).toBe(true);
+  for (const [id, message, label] of adapterErrorList) {
+    const control = getByLabel(container, label);
+    expect(control.getAttribute('aria-describedby')).toBe(`${id}-error`);
+    const [error] = queryDescriptions(control);
+    expect(error.textContent).toBe(message);
+    expect(error.hidden).toBe(true);
   }
 });
 
@@ -331,7 +337,7 @@ test('focuses the first invalid field after a failed submission', async () => {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  expect(document.activeElement?.id).toBe('adapter-nickname');
+  expect(document.activeElement).toBe(getByLabel(container, '이름'));
 });
 
 test('disables the submit button and blocks duplicate submission while pending', async () => {
@@ -369,7 +375,7 @@ const ValidationHarness = (): JSX.Element => {
     <form id="simple-validation">
       <input ref={hiddenRef} hidden aria-invalid="true" />
       <input ref={disabledRef} disabled aria-invalid="true" />
-      <input ref={validRef} id="first-enabled" aria-invalid="true" />
+      <input ref={validRef} aria-label="첫 활성 입력" aria-invalid="true" />
       <button
         type="button"
         onClick={() => {
@@ -405,11 +411,11 @@ test.each([0, 1])(
       ),
     );
     act(() => container.querySelectorAll('button')[index].click());
-    const alert = container.querySelector('dialog[open]');
-    expect(alert?.textContent).toContain(index ? '오류 대상' : '입력한 내용을 확인해 주세요.');
-    expect(alert?.textContent).not.toMatch(/숨김|비활성|통과한 필드/);
-    act(() => alert?.querySelector('button')?.click());
-    await vi.waitFor(() => expect(document.activeElement?.id).toBe('first-enabled'));
+    const alert = getByRole(container, 'alertdialog');
+    expect(alert.textContent).toContain(index ? '오류 대상' : '입력한 내용을 확인해 주세요.');
+    expect(alert.textContent).not.toMatch(/숨김|비활성|통과한 필드/);
+    act(() => getByRole(alert, 'button', '확인').click());
+    await vi.waitFor(() => expect(document.activeElement).toBe(getByLabel(container, '첫 활성 입력')));
   },
 );
 
@@ -426,14 +432,14 @@ test.each([
         </ValidationHost>,
       ),
     );
-    const unrelated = findNode<HTMLInputElement>('#first-enabled');
+    const unrelated = getByLabel(container, '첫 활성 입력');
     const focus = vi.spyOn(unrelated, 'focus');
     await act(async () => {
       container.querySelectorAll('button')[index].click();
     });
-    const alert = findNode<HTMLDialogElement>('dialog[open]');
+    const alert = getByRole(container, 'alertdialog');
     expect(alert.textContent).toContain(message);
-    act(() => alert.querySelector('button')?.click());
+    act(() => getByRole(alert, 'button', '확인').click());
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     expect(focus).not.toHaveBeenCalled();
   },
@@ -563,9 +569,8 @@ const IneligibleTargetHarness = ({ onlyIneligible = false }: IneligibleTargetHar
         <div inert>
           <input ref={inertRef} id="inert-target" aria-invalid="true" />
         </div>
-        <input ref={eligibleRef} id="eligible-target" aria-invalid="true" />
+        <input ref={eligibleRef} aria-label="유효 입력" aria-invalid="true" />
         <button
-          id="ineligible-trigger"
           type="button"
           onClick={() => {
             if (!validate(false, '숨김 대상', inertRef)) return;
@@ -578,7 +583,7 @@ const IneligibleTargetHarness = ({ onlyIneligible = false }: IneligibleTargetHar
         </button>
       </form>
       <form id="other-validation-form">
-        <input ref={otherFormRef} id="other-form-target" aria-invalid="true" />
+        <input ref={otherFormRef} aria-label="다른 폼 입력" aria-invalid="true" />
       </form>
     </>
   );
@@ -602,7 +607,7 @@ const ReplaceTargetHarness = ({ inputKey }: ReplaceTargetHarnessProps): JSX.Elem
   return (
     <form id={REPLACE_FORM_ID}>
       <input key={inputKey} ref={targetRef} id="replace-target" aria-invalid="true" />
-      <button type="button" id="replace-trigger" onClick={() => validate(false, '교체 대상 오류', targetRef)}>
+      <button type="button" onClick={() => validate(false, '교체 대상 오류', targetRef)}>
         검증
       </button>
     </form>
@@ -621,12 +626,12 @@ test('selects the first failing field in screen order even when errors are gener
     findNode<HTMLButtonElement>('button[type="submit"]').click();
     await Promise.resolve();
   });
-  const alert = findNode<HTMLDialogElement>('dialog[role="alertdialog"][open]');
+  const alert = getByRole(container, 'alertdialog');
   expect(alert.textContent).toContain('첫째 필드 오류');
   expect(alert.textContent).not.toContain('둘째 필드 오류');
   expect(container.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
-  act(() => alert.querySelector('button')?.click());
-  await vi.waitFor(() => expect(document.activeElement?.id).toBe('screen-order-first'));
+  act(() => getByRole(alert, 'button', '확인').click());
+  await vi.waitFor(() => expect(document.activeElement).toBe(getByLabel(container, '첫째 필드')));
 });
 
 test.each([
@@ -645,11 +650,11 @@ test.each([
     findNode<HTMLButtonElement>('button[type="submit"]').click();
     await Promise.resolve();
   });
-  const alert = findNode<HTMLDialogElement>('dialog[role="alertdialog"][open]');
+  const alert = getByRole(container, 'alertdialog');
   expect(alert.textContent).toContain(expectedMessage);
   expect(container.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
-  act(() => alert.querySelector('button')?.click());
-  await vi.waitFor(() => expect(document.activeElement?.id).toBe('message-source-field'));
+  act(() => getByRole(alert, 'button', '확인').click());
+  await vi.waitFor(() => expect(document.activeElement).toBe(getByLabel(container, '메시지 필드')));
 });
 
 test('skips inert and other-form targets and announces the first eligible field', async () => {
@@ -661,15 +666,15 @@ test('skips inert and other-form targets and announces the first eligible field'
     ),
   );
   await act(async () => {
-    findNode<HTMLButtonElement>('#ineligible-trigger').click();
+    getByRole(container, 'button', '검증').click();
     await Promise.resolve();
   });
-  const alert = findNode<HTMLDialogElement>('dialog[role="alertdialog"][open]');
+  const alert = getByRole(container, 'alertdialog');
   expect(alert.textContent).toContain('유효 대상');
   expect(alert.textContent).not.toMatch(/숨김 대상|다른 폼 대상/);
   expect(container.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
-  act(() => alert.querySelector('button')?.click());
-  await vi.waitFor(() => expect(document.activeElement?.id).toBe('eligible-target'));
+  act(() => getByRole(alert, 'button', '확인').click());
+  await vi.waitFor(() => expect(document.activeElement).toBe(getByLabel(container, '유효 입력')));
 });
 
 test('shows a single deferred notice when every error target is ineligible', async () => {
@@ -681,19 +686,19 @@ test('shows a single deferred notice when every error target is ineligible', asy
     ),
   );
   const inertTarget = findNode<HTMLInputElement>('#inert-target');
-  const otherTarget = findNode<HTMLInputElement>('#other-form-target');
+  const otherTarget = getByLabel(container, '다른 폼 입력');
   const inertFocus = vi.spyOn(inertTarget, 'focus');
   const otherFocus = vi.spyOn(otherTarget, 'focus');
   await act(async () => {
-    findNode<HTMLButtonElement>('#ineligible-trigger').click();
+    getByRole(container, 'button', '검증').click();
     await Promise.resolve();
   });
-  await vi.waitFor(() => expect(container.querySelector('dialog[role="alertdialog"][open]')).not.toBeNull());
-  const alert = findNode<HTMLDialogElement>('dialog[role="alertdialog"][open]');
+  await vi.waitFor(() => expect(queryAllByRole(container, 'alertdialog')).toHaveLength(1));
+  const alert = getByRole(container, 'alertdialog');
   expect(alert.textContent).toContain('숨김 대상');
   expect(alert.textContent).not.toContain('다른 폼 대상');
   expect(container.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
-  act(() => alert.querySelector('button')?.click());
+  act(() => getByRole(alert, 'button', '확인').click());
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   expect(inertFocus).not.toHaveBeenCalled();
   expect(otherFocus).not.toHaveBeenCalled();
@@ -708,10 +713,10 @@ test('does not steal focus to an input replaced under the same id while the noti
     ),
   );
   await act(async () => {
-    findNode<HTMLButtonElement>('#replace-trigger').click();
+    getByRole(container, 'button', '검증').click();
     await Promise.resolve();
   });
-  const alert = findNode<HTMLDialogElement>('dialog[role="alertdialog"][open]');
+  const alert = getByRole(container, 'alertdialog');
   act(() =>
     root.render(
       <ValidationHost>
@@ -721,7 +726,7 @@ test('does not steal focus to an input replaced under the same id while the noti
   );
   const replacement = findNode<HTMLInputElement>('#replace-target');
   const replacementFocus = vi.spyOn(replacement, 'focus');
-  act(() => alert.querySelector('button')?.click());
+  act(() => getByRole(alert, 'button', '확인').click());
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   expect(replacementFocus).not.toHaveBeenCalled();
   expect(document.activeElement).not.toBe(replacement);
