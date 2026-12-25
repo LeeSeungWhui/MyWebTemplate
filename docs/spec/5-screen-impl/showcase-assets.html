@@ -38,10 +38,10 @@
             <thead><tr><th class="col-s">ID · 파일</th><th class="col-l">계약</th></tr></thead>
             <tbody>
               <tr id="showcase-comp-check-button"><td><code>CheckButton.tsx</code><br/><span class="tag shared">shared</span></td><td>사각 표시 + <code>aria-pressed</code> 토글. 다시 누르면 해제.</td></tr>
-              <tr id="showcase-comp-combobox"><td><code>Combobox.tsx</code><br/><span class="tag shared">shared</span></td><td>검색 입력·한글 IME·키보드 옵션 선택. 빈 결과 “일치하는 항목이 없습니다.”, 기본 “검색”.</td></tr>
+              <tr id="showcase-comp-combobox"><td><code>Combobox.tsx</code><br/><span class="tag shared">shared</span></td><td>검색 입력·한글 IME·키보드 옵션 선택. 빈 결과 “일치하는 항목이 없습니다.”, 기본 “검색”. 화살표와 후보 목록은 공용 <code>Input</code>의 <code>adornment</code>로 넘긴다.</td></tr>
               <tr id="showcase-comp-date-input"><td><code>DateInput.tsx</code><br/><span class="tag shared">shared</span></td><td>네이티브 date/date-time 제어. 기본 안내 “날짜를 선택하세요”.</td></tr>
               <tr id="showcase-comp-time-input"><td><code>TimeInput.tsx</code><br/><span class="tag shared">shared</span></td><td>시간 입력 제어. “시간을 선택하세요”.</td></tr>
-              <tr id="showcase-comp-radiobox"><td><code>Radiobox.tsx</code><br/><span class="tag shared">shared</span></td><td>연결된 라디오 그룹. 키보드 방향키로 하나 선택.</td></tr>
+              <tr id="showcase-comp-radiobox"><td><code>Radiobox.tsx</code><br/><span class="tag shared">shared</span></td><td>연결된 라디오 그룹. 키보드 방향키로 하나 선택. 오류는 공용 <code>FieldError</code>로 표시한다.</td></tr>
               <tr id="showcase-comp-tooltip"><td><code>Tooltip.tsx</code><br/><span class="tag shared">shared</span></td><td>호버·포커스에서 보조 설명. Escape 닫힘 유지.</td></tr>
               <tr id="showcase-comp-demo-links"><td><code>DemoLinks.tsx</code><br/><span class="tag shared">shared</span></td><td>샘플/참고 링크 카드 목록. 홈·샘플에서 사용. 링크 이름은 제목뿐이고 설명은 <code>aria-describedby</code>로 연결한다. 카드 전체를 누를 수 있다.</td></tr>
               <tr id="showcase-comp-demo-page"><td><code>DemoPage.tsx</code><br/><span class="tag shared">shared</span></td><td>샘플 페이지 공통 레이아웃 래퍼.</td></tr>
@@ -66,7 +66,7 @@
           <table>
             <thead><tr><th>ID · 필드</th><th>어댑터</th><th>계약</th></tr></thead>
             <tbody>
-              <tr id="showcase-form-check-button"><td><span class="tag shared">shared</span> <code>CheckButton</code></td><td><code>FormCheckButton.tsx</code> :35</td><td>CheckButton 제어를 폼 필드로 연결.</td></tr>
+              <tr id="showcase-form-check-button"><td><span class="tag shared">shared</span> <code>CheckButton</code></td><td><code>FormCheckButton.tsx</code> :41</td><td>CheckButton 제어를 폼 필드로 연결.</td></tr>
               <tr id="showcase-form-combobox"><td><span class="tag shared">shared</span> <code>Combobox</code></td><td><code>FormCombobox.tsx</code> :43</td><td>검색형 Combobox; 한글 IME/키보드/오류 포커스.</td></tr>
               <tr id="showcase-form-date-input"><td><span class="tag shared">shared</span> <code>DateInput</code></td><td><code>FormDateInput.tsx</code> :39</td><td>날짜 입력 필드, 오류 연결.</td></tr>
               <tr id="showcase-form-easy-editor"><td><span class="tag shared">shared</span> <code>EasyEditor</code></td><td><code>FormEasyEditor.tsx</code> :39</td><td>에디터 본문 필드, 검증 오류 연결.</td></tr>

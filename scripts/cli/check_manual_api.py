@@ -66,6 +66,9 @@ PACKAGE_SCRIPTS = {
         "artifact:test": "node tools/artifact-test.mjs"},
     "frontend-web/apps/showcase/package.json": {
         "build:prod": "vite build", "compiler:check": "node tools/compiler-check.mjs"},
+    "frontend-web/packages/ui/package.json": {
+        "quality": "biome check . --error-on-warnings && eslint src tests --max-warnings 0 && tsgo --noEmit",
+        "test": "vitest run --coverage"},
 }
 CONTRACT_TESTS = (
     "backend/tests/test_openapi_contract.py",
@@ -167,8 +170,10 @@ def workflow_issues(root: Path, filename: str, anchor: str, paths: set[str], job
             ) not in body:
                 yield f"{filename}: app must publish the Expo SHA-256 manifest"
             continue
-        if job == "artifact" and f"        run: |\n          source ./env.sh >/dev/null\n          {required[-1]}\n" not in body:
-            yield f"{filename}: artifact must run every mode as its own complete script"
+        alone = required[-1:] if job == "artifact" else tuple(item for item in required if "@myweb/ui " in item)
+        script = "".join(f"          {line}\n" for line in ("source ./env.sh >/dev/null", *alone))
+        if alone and f"\n        run: |\n{script}" not in body:
+            yield f"{filename}: {job} must run as its own complete script: {alone[0]}"
         lines = iter(body.splitlines())
         for command in required:
             if f"          {command}" not in lines:
@@ -210,6 +215,7 @@ def check(root: Path):
                      ("pnpm -C frontend-web --filter @myweb/web run artifact:test -- "
                       "headers isolation trust dashboard ime adapters a11y showcase")),
         "test": ("pnpm -C frontend-web install --frozen-lockfile",
+                 "pnpm -C frontend-web --filter @myweb/ui run quality", "pnpm -C frontend-web --filter @myweb/ui run test",
                  "core=(pnpm -C frontend-web --filter @myweb/web)", '"${core[@]}" exec vitest run --coverage',
                  "showcase=(pnpm -C frontend-web --filter @myweb/showcase)", '"${showcase[@]}" exec vitest run --coverage',
                  "check=(python3 -B scripts/cli/check_ui_artifact.py)", '"${check[@]}" budget "$dir/nitro-on" --app web',

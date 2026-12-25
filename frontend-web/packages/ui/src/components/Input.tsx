@@ -1,11 +1,19 @@
 /**
  * 파일명: src/components/Input.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 레이블과 오류를 연결하는 공용 제어 입력
  */
 
-import { type CompositionEvent, type InputHTMLAttributes, type JSX, type KeyboardEvent, type Ref, useRef } from 'react';
+import {
+  type CompositionEvent,
+  type InputHTMLAttributes,
+  type JSX,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+  useRef,
+} from 'react';
 import { FieldFrame } from './FieldFrame.tsx';
 import { fieldDescription } from './fieldDescription.ts';
 
@@ -25,6 +33,8 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   value: string;
   /** 필드 오류 문구 */
   error?: string;
+  /** 레이블·오류와 무관하게 입력 상자를 기준으로 배치할 장식이나 후보 목록 */
+  adornment?: ReactNode;
   /** 문자열 변경 처리 */
   onValueChange: (value: string) => void;
 }
@@ -45,6 +55,7 @@ const Input = ({
   onKeyDown,
   onKeyUp,
   className,
+  adornment,
   ...props
 }: InputProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
@@ -113,18 +124,21 @@ const Input = ({
   /* 7. 렌더링 ===================================================================================================================== */
   return (
     <FieldFrame id={id} label={label} error={error}>
-      <input
-        {...props}
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={fieldDescription(id, error, props['aria-describedby'])}
-        value={value}
-        onChange={(event) => onValueChange(event.currentTarget.value)}
-        onCompositionEnd={handleCompositionEnd}
-        onKeyDown={handleKeyDown}
-        onKeyUp={handleKeyUp}
-        className={`min-h-10 w-full min-w-0 rounded-md border border-control bg-surface px-3 py-2 text-base text-content shadow-xs transition-colors placeholder:text-muted hover:border-accent/60 focus:border-accent disabled:bg-surface-subtle disabled:opacity-60 aria-invalid:border-danger aria-invalid:bg-danger-soft/30 tablet:text-sm ${className ?? ''}`}
-      />
+      <div className="relative grid min-w-0">
+        <input
+          {...props}
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={fieldDescription(id, error, props['aria-describedby'])}
+          value={value}
+          onChange={(event) => onValueChange(event.currentTarget.value)}
+          onCompositionEnd={handleCompositionEnd}
+          onKeyDown={handleKeyDown}
+          onKeyUp={handleKeyUp}
+          className={`min-h-10 w-full min-w-0 rounded-md border border-control bg-surface px-3 py-2 text-base text-content shadow-xs transition-colors placeholder:text-muted hover:border-accent/60 focus:border-accent disabled:bg-surface-subtle disabled:opacity-60 aria-invalid:border-danger aria-invalid:bg-danger-soft/30 tablet:text-sm ${className ?? ''}`}
+        />
+        {adornment}
+      </div>
     </FieldFrame>
   );
 };

@@ -176,7 +176,7 @@
 │  ├─ components/          데모 전용 컴포넌트 (controls/ 포함)
 │  ├─ fixtures/            정적 데이터
 │  └─ lib/form/ · server/  확장 폼 · 보안 헤더
-├─ packages/ui/src/        @myweb/ui: components · form · styles
+├─ packages/ui/            @myweb/ui: src/{components,form,styles} · tests/
 ├─ packages/eslint-runner/ 공용 ESLint 실행기
 ├─ tools/                  React Compiler 결과 검사
 ├─ project.json · project.ts   공개 이름 · 주소
@@ -230,7 +230,7 @@
           </div>
           <div class="info-box">
             <h3><code>@myweb/ui</code> 소유권</h3>
-            <p>두 앱이 함께 쓰는 화면 부품만 둔다. 앱 코드·네트워크·서버 함수를 모른다. <code>form/</code>이 <code>components/</code>를 쓰며 반대는 없다. <code>package.json</code>의 <code>exports</code> 경로로만 가져온다.</p>
+            <p>두 앱이 함께 쓰는 화면 부품만 둔다. 앱 코드·네트워크·서버 함수를 모른다. <code>form/</code>이 <code>components/</code>를 쓰며 반대는 없다. 폼 문맥은 <code>form/formContexts.ts</code> 하나가 만들고 어댑터와 <code>useAppForm.ts</code>가 함께 가져오므로 순환이 없다. 시험과 커버리지 하한은 이 패키지에 있다. <code>package.json</code>의 <code>exports</code> 경로로만 가져온다.</p>
           </div>
         </div>
         <p class="muted">관련: <a href="../5-screen-impl/index.html#asset-catalogs">공통 자산 카탈로그</a> · <a href="../5-screen-impl/shared-ui.html#ui-components">@myweb/ui 컴포넌트</a> · <a href="../5-screen-impl/web-runtime.html#web-api-facade">Web API 퍼사드</a> · <a href="../5-screen-impl/web-runtime.html#web-server-modules">Web server 모듈</a> · <a href="../5-screen-impl/showcase-assets.html#showcase-isolation">Showcase 격리</a> · <a href="../3-api-impl/web-bff.html#bff-boundary">BFF 경계</a> · <a href="./dev-guide.html#add-page">페이지 추가 가이드</a>.</p>

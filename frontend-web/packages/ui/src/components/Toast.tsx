@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/Toast.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 포커스를 빼앗지 않는 알림
  */
 
@@ -60,6 +60,7 @@ const Toast = ({
 
   /* 3. UI·폼 ====================================================================================================================== */
   const toastRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<Element>(null);
 
   /* 4. 커스텀 훅 ================================================================================================================== */
   const dismiss = useEffectEvent(onClose);
@@ -67,11 +68,17 @@ const Toast = ({
   /* 5. 함수 ======================================================================================================================= */
 
   /* 6. useEffect ================================================================================================================== */
-  /** @description 표시 중에만 Escape 이벤트 구독 */
+  /** @description 표시 중에만 Escape를 구독하고, 사라질 때 초점 복구 */
   useEffect(() => {
     const toast = toastRef.current;
-    if (!message || !toast) return;
-    const opener = document.activeElement;
+    if (!message || !toast) {
+      openerRef.current = null;
+      return;
+    }
+    // 알림 안에 초점이 있는 채 문구만 바뀌면 초점도, 돌아갈 요소도 그대로 둔다. 돌아갈 요소가 있으면 곧 사라질 다른 알림의 버튼으로 바꾸지 않는다.
+    const focused = document.activeElement;
+    const isKept = openerRef.current?.isConnected && focused?.closest('[data-toast-surface]');
+    if (!isKept && !toast.contains(focused)) openerRef.current = focused;
 
     /**
      * @description 업무 삭제나 대화상자 종료로 실행 요소가 사라진 경우 대체 포커스 사용
@@ -79,7 +86,8 @@ const Toast = ({
      * @throws 없음
      */
     const restoreFocus = (): void => {
-      if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body && !toast.contains(opener)) {
+      const opener = openerRef.current;
+      if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) {
         opener.focus({ preventScroll: true });
       } else {
         returnFocusRef?.current?.focus({ preventScroll: true });
@@ -111,7 +119,7 @@ const Toast = ({
     return () => {
       document.removeEventListener('keydown', handleEscape);
       toast.removeEventListener('focusout', handleFocusOut);
-      if (toast.contains(document.activeElement) || document.activeElement === document.body) restoreFocus();
+      if (document.activeElement === document.body) restoreFocus();
     };
   }, [message, returnFocusRef]);
 

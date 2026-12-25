@@ -1,19 +1,12 @@
 /**
  * 파일명: src/components/Badge.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 보조 상태 라벨
  */
 
 import type { JSX, ReactNode } from 'react';
-
-const toneClassMap: { neutral: string; info: string; success: string; warning: string; error: string } = {
-  neutral: 'border-line bg-surface-subtle text-muted',
-  info: 'border-accent-border bg-accent-soft text-accent',
-  success: 'border-success-border bg-success-soft text-success',
-  warning: 'border-warning-border bg-warning-soft text-warning',
-  error: 'border-danger-border bg-danger-soft text-danger',
-};
+import { toneClassMap } from './toneClassMap.ts';
 
 /** 상태 라벨 계약 */
 interface BadgeProps {

@@ -1,55 +1,42 @@
 // @vitest-environment happy-dom
 /**
- * 파일명: tests/coreComponents.test.tsx
+ * 파일명: tests/components.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
- * 설명: Lean Core 컴포넌트의 접근성 및 입력 상호작용 검사
+ * 갱신일: 2026-12-26
+ * 설명: 공용 UI 컴포넌트의 접근성·입력·초점 계약 검증
  */
 
-import { Alert } from '@myweb/ui/Alert';
-import { AlertDialog } from '@myweb/ui/AlertDialog';
-import { Badge } from '@myweb/ui/Badge';
-import { Button } from '@myweb/ui/Button';
-import { buttonClassName } from '@myweb/ui/buttonClassName';
-import { Card } from '@myweb/ui/Card';
-import { Checkbox } from '@myweb/ui/Checkbox';
-import { Confirm } from '@myweb/ui/Confirm';
-import type { DrawerSide } from '@myweb/ui/DialogSurface';
-import { Drawer } from '@myweb/ui/Drawer';
-import { Dropdown } from '@myweb/ui/Dropdown';
-import { Empty } from '@myweb/ui/Empty';
-import { Icon } from '@myweb/ui/Icon';
-import { Input } from '@myweb/ui/Input';
-import { Loading } from '@myweb/ui/Loading';
-import { Modal } from '@myweb/ui/Modal';
-import { NumberInput } from '@myweb/ui/NumberInput';
-import { Pagination } from '@myweb/ui/Pagination';
-import { Select } from '@myweb/ui/Select';
-import { Skeleton } from '@myweb/ui/Skeleton';
-import { Stat } from '@myweb/ui/Stat';
-import { Switch } from '@myweb/ui/Switch';
-import { Tab } from '@myweb/ui/Tab';
-import { Textarea } from '@myweb/ui/Textarea';
-import { ThemeToggle } from '@myweb/ui/ThemeToggle';
-import { Toast } from '@myweb/ui/Toast';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, type ReactNode, useState } from 'react';
+import { act, type ReactNode, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { transport } from '../src/api/transport.ts';
-import { TaskDetails } from '../src/features/tasks/TaskDetails.tsx';
-import { GET_TASK } from '../src/features/tasks/taskOperations.ts';
-import type { ApiRouteContext } from '../src/lib/api/client.ts';
-import { queryKey } from '../src/lib/api/queryKey.ts';
-import { createIdentityChanges } from '../src/lib/auth/session.ts';
-import { createNotificationStore } from '../src/lib/ui/notificationStore.ts';
-
-const routerState = vi.hoisted(() => ({ context: undefined as unknown }));
-
-vi.mock('@tanstack/react-router', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useRouter: () => ({ options: { context: routerState.context } }),
-}));
+import { Alert } from '../src/components/Alert.tsx';
+import { AlertDialog } from '../src/components/AlertDialog.tsx';
+import { Badge } from '../src/components/Badge.tsx';
+import { Button } from '../src/components/Button.tsx';
+import { buttonClassName } from '../src/components/buttonClassName.ts';
+import { Card } from '../src/components/Card.tsx';
+import { Checkbox } from '../src/components/Checkbox.tsx';
+import { Confirm } from '../src/components/Confirm.tsx';
+import type { DrawerSide } from '../src/components/DialogSurface.tsx';
+import { Drawer } from '../src/components/Drawer.tsx';
+import { Dropdown } from '../src/components/Dropdown.tsx';
+import { Empty } from '../src/components/Empty.tsx';
+import { FieldError } from '../src/components/FieldError.tsx';
+import { Icon } from '../src/components/Icon.tsx';
+import { Input } from '../src/components/Input.tsx';
+import { Loading } from '../src/components/Loading.tsx';
+import { Modal } from '../src/components/Modal.tsx';
+import { NumberInput } from '../src/components/NumberInput.tsx';
+import { Pagination } from '../src/components/Pagination.tsx';
+import { Select } from '../src/components/Select.tsx';
+import { Skeleton } from '../src/components/Skeleton.tsx';
+import { Stat } from '../src/components/Stat.tsx';
+import { Switch } from '../src/components/Switch.tsx';
+import { Tab } from '../src/components/Tab.tsx';
+import { Textarea } from '../src/components/Textarea.tsx';
+import { ThemeToggle } from '../src/components/ThemeToggle.tsx';
+import { Toast } from '../src/components/Toast.tsx';
+import { validationDescriptionContext } from '../src/components/validationDescriptionContext.ts';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -193,6 +180,61 @@ test('all six inputs bind across rerenders, expose labels and preserve Korean co
   click(node('#switch'));
   expect(node('output').textContent).toBe('한글|한글\n두 줄|42.5|B|true|true');
   expect(node<HTMLInputElement>('[role="switch"]').checked).toBe(true);
+});
+
+test('Select, Checkbox and Switch keep the caller class on the part people see', () => {
+  render(
+    <>
+      <Select id="select" label="선택" className="max-w-40" options={[]} value="" onValueChange={vi.fn()} />
+      <Checkbox id="check" label="동의" className="mt-4" checked={false} onValueChange={vi.fn()} />
+      <Switch id="switch" label="알림" className="mt-6" checked={false} onValueChange={vi.fn()} />
+    </>,
+  );
+  expect([...node('#select').classList]).toEqual(expect.arrayContaining(['max-w-40', 'appearance-none']));
+  // The native input is invisible, so a class on it would change nothing or uncover it.
+  for (const [id, className, hiddenBy] of [
+    ['check', 'mt-4', 'opacity-0'],
+    ['switch', 'mt-6', 'sr-only'],
+  ]) {
+    expect([...node(`label[for="${id}"]`).classList]).toEqual(expect.arrayContaining([className, 'cursor-pointer']));
+    expect(node(`#${id}`).classList.contains(className)).toBe(false);
+    expect(node(`#${id}`).classList.contains(hiddenBy)).toBe(true);
+  }
+});
+
+test('Input places an adornment against its box, apart from the label and the error', () => {
+  render(
+    <Input
+      id="word"
+      label="단어"
+      error="값을 입력해 주세요."
+      adornment={<span data-adornment="true" />}
+      value=""
+      onValueChange={vi.fn()}
+    />,
+  );
+  const box = node('[data-adornment]').parentElement;
+  expect(box?.classList.contains('relative')).toBe(true);
+  expect(box?.contains(node('#word'))).toBe(true);
+  expect(box?.querySelector('label, [role="alert"]')).toBeNull();
+  expect(node('#word').hasAttribute('adornment')).toBe(false);
+});
+
+test.each([
+  [false, 'alert', false],
+  [true, null, true],
+])('FieldError announced by a dialog (%s) stays linked as a description only', (isAnnounced, role, isHidden) => {
+  render(
+    <validationDescriptionContext.Provider value={isAnnounced}>
+      <FieldError fieldId="word" message="값을 입력해 주세요." />
+      <FieldError fieldId="empty" />
+    </validationDescriptionContext.Provider>,
+  );
+  const error = node('#word-error');
+  expect(error.textContent).toBe('값을 입력해 주세요.');
+  expect(error.getAttribute('role')).toBe(role);
+  expect(error.hidden).toBe(isHidden);
+  expect(container.querySelectorAll('p')).toHaveLength(1);
 });
 
 test('Input blocks only the commit Enter when the X11 key timestamp precedes compositionend', () => {
@@ -389,44 +431,6 @@ test('Button preserves caller wrapping utilities without a default nowrap overri
   expect(button.classList.contains('wrap-anywhere')).toBe(true);
   expect(button.classList.contains('break-keep')).toBe(true);
   expect(button.classList.contains('whitespace-nowrap')).toBe(false);
-});
-
-test.each([
-  ['12345.678901', '12,345.678901'],
-  ['-1234.56789', '-1,234.56789'],
-  ['0', '0'],
-  ['10000000000000000303786028427003666890752', '10,000,000,000,000,000,303,786,028,427,003,666,890,752'],
-])('task detail formats %s without rounding away decimals or appending currency', (amount, expected) => {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-  const notificationStore = createNotificationStore();
-  const taskContext: ApiRouteContext = {
-    apiClient: transport,
-    identityChanges: createIdentityChanges(queryClient, notificationStore),
-    queryClient,
-    notificationStore,
-  };
-  routerState.context = taskContext;
-  queryClient.setQueryData(queryKey(GET_TASK, { path: { taskId: 1 } }), {
-    status: true,
-    message: '',
-    result: {
-      taskId: 1,
-      taskNm: '업무',
-      taskDesc: '',
-      taskSt: 'ready',
-      taskAmt: amount,
-      tagJson: [],
-      insertDt: '2026-12-24T14:30:00.000+00:00',
-      updateDt: '2026-12-24T14:30:00.000+00:00',
-    },
-  });
-  render(
-    <QueryClientProvider client={queryClient}>
-      <TaskDetails taskId={1} isEditing={false} onMissing={vi.fn()} />
-    </QueryClientProvider>,
-  );
-  expect(container.textContent).toContain(`금액: ${expected}`);
-  expect(container.textContent).not.toContain(`${expected}원`);
 });
 
 test('Icon, Alert, Loading, Skeleton, Card, Badge, Empty and Stat expose the intended content', () => {
@@ -839,4 +843,124 @@ test('in-flow feedback stays dismissible by keyboard and returns focus to the in
   expect(container.querySelector('[role="status"]')).toBeNull();
   expect(document.activeElement).toBe(opener);
   expect(closeCalls).toHaveBeenCalledOnce();
+});
+
+/** @description 알림 문구를 바꾸고 두 번째 실행 버튼을 없앨 수 있는 예제 */
+function UpdatingToast({ message, isRemoved }: { message?: string; isRemoved?: boolean }) {
+  const fallbackRef = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button type="button" id="first" />
+      {!isRemoved && <button type="button" id="second" />}
+      <button type="button" id="fallback" ref={fallbackRef} />
+      <Toast message={message} returnFocusRef={fallbackRef} onClose={vi.fn()} />
+    </>
+  );
+}
+
+test('an updated Toast keeps focus on its close button and still returns it to the first opener', () => {
+  render(<UpdatingToast />);
+  node('#first').focus();
+  render(<UpdatingToast message="연결할 수 없습니다. 요청 ID a" />);
+  const dismiss = node('[role="status"] + button');
+  dismiss.focus();
+  render(<UpdatingToast message="연결할 수 없습니다. 요청 ID b" />);
+  expect(node('[role="status"]').textContent).toBe('연결할 수 없습니다. 요청 ID b');
+  expect(document.activeElement).toBe(dismiss);
+  render(<UpdatingToast message="연결할 수 없습니다. 요청 ID c" />);
+  expect(document.activeElement).toBe(dismiss);
+  render(<UpdatingToast />);
+  expect(document.activeElement).toBe(node('#first'));
+});
+
+test('an updated Toast returns focus to the latest action, or to the fallback when that is gone', () => {
+  render(<UpdatingToast />);
+  node('#first').focus();
+  render(<UpdatingToast message="등록했습니다." />);
+  node('#second').focus();
+  render(<UpdatingToast message="수정했습니다." />);
+  expect(document.activeElement).toBe(node('#second'));
+  node('[role="status"] + button').focus();
+  render(<UpdatingToast />);
+  expect(document.activeElement).toBe(node('#second'));
+
+  render(<UpdatingToast message="삭제했습니다." />);
+  node('[role="status"] + button').focus();
+  render(<UpdatingToast message="삭제했습니다." isRemoved />);
+  render(<UpdatingToast isRemoved />);
+  expect(document.activeElement).toBe(node('#fallback'));
+});
+
+test('two open Toasts each return focus to the action, never to the other one', () => {
+  const show = (messageList: [string?, string?]) =>
+    render(
+      <>
+        <button type="button" id="action" />
+        {messageList.map((message, index) => (
+          <div key={index === 0 ? 'a' : 'b'} id={index === 0 ? 'a' : 'b'}>
+            <Toast message={message} onClose={vi.fn()} />
+          </div>
+        ))}
+      </>,
+    );
+  show([undefined, undefined]);
+  node('#action').focus();
+  show(['첫 알림', '둘째 알림']);
+  node('#a [role="status"] + button').focus();
+  show(['첫 알림', '둘째 알림. 요청 ID b']);
+  show([undefined, '둘째 알림. 요청 ID b']);
+  expect(document.activeElement).toBe(node('#action'));
+  node('#b [role="status"] + button').focus();
+  show([undefined, undefined]);
+  expect(document.activeElement).toBe(node('#action'));
+});
+
+test('Escape closes an open dialog before the Toast behind it', () => {
+  const closeCalls = vi.fn();
+  render(
+    <>
+      <dialog open />
+      <Toast message="저장했습니다." onClose={closeCalls} />
+    </>,
+  );
+  press(node('dialog'), 'Escape');
+  expect(closeCalls).not.toHaveBeenCalled();
+  node('dialog').removeAttribute('open');
+  press(document.body, 'Escape');
+  expect(closeCalls).toHaveBeenCalledOnce();
+});
+
+test('an updated Toast recovers focus that the action itself removed', () => {
+  render(<UpdatingToast />);
+  node('#first').focus();
+  render(<UpdatingToast message="등록했습니다." />);
+  (document.activeElement as HTMLElement).blur();
+  render(<UpdatingToast message="삭제했습니다." />);
+  expect(document.activeElement).toBe(node('#first'));
+});
+
+test('a reused Toast clears its earlier opener after closing', () => {
+  const show = (messageList: [string?, string?]) =>
+    render(
+      <>
+        <button type="button" id="first-opener" />
+        <button type="button" id="second-opener" />
+        <div id="toast-a">
+          <Toast message={messageList[0]} onClose={vi.fn()} />
+        </div>
+        <div id="toast-b">
+          <Toast message={messageList[1]} onClose={vi.fn()} />
+        </div>
+      </>,
+    );
+  show([undefined, undefined]);
+  node('#first-opener').focus();
+  show(['첫 번째 알림', undefined]);
+  show([undefined, undefined]);
+  node('#second-opener').focus();
+  show([undefined, '두 번째 알림']);
+  node('#toast-b [role="status"] + button').focus();
+  show(['새 알림', '두 번째 알림']);
+  show([undefined, '두 번째 알림']);
+  expect(document.activeElement).toBe(node('#toast-b [role="status"] + button'));
 });

@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/Combobox.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 한글 조합과 방향키 탐색을 지원하는 입력 후보
  */
 
@@ -138,74 +138,75 @@ const Combobox = ({
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
-    // 입력과 장식을 같은 그리드 행에 두어 오류 문구가 위치에 영향을 주지 않게 한다.
-    <div className="relative grid min-w-0 grid-cols-1 gap-y-1.5 [&>div:first-child]:contents [&>div:first-child>label]:row-start-1 [&>div:first-child>p]:row-start-3">
-      <Input
-        id={inputId}
-        name={name}
-        role="combobox"
-        aria-describedby={describedBy}
-        aria-autocomplete="list"
-        aria-expanded={comboboxState.isOpen}
-        aria-controls={comboboxState.isOpen ? listId : undefined}
-        aria-activedescendant={activeOptionId}
-        ref={ref}
-        autoComplete="off"
-        label={label}
-        placeholder={placeholder}
-        disabled={disabled}
-        value={value}
-        error={error}
-        onValueChange={(nextValue) => {
-          onValueChange(nextValue);
-          updateComboboxState((draft) => {
-            draft.activeIndex = -1;
-            draft.isOpen = true;
-          });
-        }}
-        onFocus={() => {
-          updateComboboxState((draft) => {
-            draft.isOpen = true;
-          });
-        }}
-        onBlur={() => {
-          closeCombobox();
-          onBlur?.();
-        }}
-        onKeyDown={handleKeyDown}
-        className="col-start-1 row-start-2 pr-9"
-      />
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none col-start-1 row-start-2 -mt-0.5 mr-3.5 size-2 self-center justify-self-end text-muted motion-safe:transition-transform after:block after:size-2 after:rotate-45 after:border-r-2 after:border-b-2 after:border-current ${comboboxState.isOpen ? 'rotate-180' : ''}`}
-      />
-      {comboboxState.isOpen && (
-        <div className="absolute inset-x-0 top-full z-20 col-start-1 row-start-2 row-end-3 mt-1.5 max-h-[13.75rem] overflow-y-auto rounded-lg border border-line bg-surface p-1.5 shadow-lg">
-          <div id={listId} role="listbox" aria-label={label} className="grid">
-            {optionList.map((option, optionIndex) => (
-              <button
-                key={option}
-                id={`${listId}-${optionIndex}`}
-                type="button"
-                role="option"
-                tabIndex={-1}
-                aria-selected={comboboxState.activeIndex === optionIndex}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => chooseOption(option)}
-                className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm text-content wrap-break-word transition-colors hover:bg-surface-subtle aria-selected:bg-accent-soft aria-selected:font-semibold aria-selected:text-accent"
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-          {optionList.length === 0 && (
-            <p role="status" className="p-2 text-sm text-muted">
-              일치하는 항목이 없습니다.
-            </p>
+    <Input
+      id={inputId}
+      name={name}
+      role="combobox"
+      aria-describedby={describedBy}
+      aria-autocomplete="list"
+      aria-expanded={comboboxState.isOpen}
+      aria-controls={comboboxState.isOpen ? listId : undefined}
+      aria-activedescendant={activeOptionId}
+      ref={ref}
+      autoComplete="off"
+      label={label}
+      placeholder={placeholder}
+      disabled={disabled}
+      value={value}
+      error={error}
+      onValueChange={(nextValue) => {
+        onValueChange(nextValue);
+        updateComboboxState((draft) => {
+          draft.activeIndex = -1;
+          draft.isOpen = true;
+        });
+      }}
+      onFocus={() => {
+        updateComboboxState((draft) => {
+          draft.isOpen = true;
+        });
+      }}
+      onBlur={() => {
+        closeCombobox();
+        onBlur?.();
+      }}
+      onKeyDown={handleKeyDown}
+      className="pr-9"
+      adornment={
+        <>
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-1/2 right-3.5 -mt-[0.0625rem] size-2 -translate-y-1/2 text-muted motion-safe:transition-transform after:block after:size-2 after:rotate-45 after:border-r-2 after:border-b-2 after:border-current ${comboboxState.isOpen ? 'rotate-180' : ''}`}
+          />
+          {comboboxState.isOpen && (
+            <div className="absolute inset-x-0 top-full z-20 mt-1.5 max-h-[13.75rem] overflow-y-auto rounded-lg border border-line bg-surface p-1.5 shadow-lg">
+              <div id={listId} role="listbox" aria-label={label} className="grid">
+                {optionList.map((option, optionIndex) => (
+                  <button
+                    key={option}
+                    id={`${listId}-${optionIndex}`}
+                    type="button"
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={comboboxState.activeIndex === optionIndex}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => chooseOption(option)}
+                    className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm text-content wrap-break-word transition-colors hover:bg-surface-subtle aria-selected:bg-accent-soft aria-selected:font-semibold aria-selected:text-accent"
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+              {optionList.length === 0 && (
+                <p role="status" className="p-2 text-sm text-muted">
+                  일치하는 항목이 없습니다.
+                </p>
+              )}
+            </div>
           )}
-        </div>
-      )}
-    </div>
+        </>
+      }
+    />
   );
 };
 

@@ -1,7 +1,7 @@
 /**
  * 파일명: src/form/FormSelect.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 단일 선택 필드 컨텍스트를 공용 선택 입력에 연결하는 폼 어댑터
  */
 
@@ -9,7 +9,7 @@ import type { JSX, Ref } from 'react';
 import { Select, type SelectOption } from '../components/Select.tsx';
 import { validationDescriptionContext } from '../components/validationDescriptionContext.ts';
 import { firstFieldError } from './firstFieldError.ts';
-import { useFieldContext } from './useAppForm.ts';
+import { useFieldContext } from './formContexts.ts';
 import { useValidationDescription } from './useValidationDescription.ts';
 
 /** 단일 선택 어댑터 계약 */

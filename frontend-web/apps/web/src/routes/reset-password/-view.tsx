@@ -6,7 +6,7 @@
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
+import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Link } from '@tanstack/react-router';
 import { type JSX, useRef, useState, useSyncExternalStore } from 'react';
 import * as Api from '../../api/index.ts';
@@ -56,7 +56,7 @@ const ResetPasswordView = ({ context }: ResetPasswordViewProps): JSX.Element => 
     validators: { onSubmit: resetValidation },
     /** @description 첫 오류를 안내하고 확인 후 해당 필드로 이동 */
     onSubmitInvalid: ({ formApi }) => {
-      const passwordIssue = firstFieldError(formApi.getFieldMeta('newPassword')?.errors ?? []);
+      const passwordIssue = getFieldError(formApi, 'newPassword');
       if (!validate(passwordIssue === undefined, passwordIssue, passwordRef)) return;
       focusInvalidField(RESET_FORM_ID);
     },

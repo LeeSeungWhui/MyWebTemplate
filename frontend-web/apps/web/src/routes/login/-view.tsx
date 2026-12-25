@@ -1,11 +1,11 @@
 /**
  * 파일명: src/routes/login/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 공용 폼 어댑터와 Zod로 검증하는 Core 로그인 화면
  */
 
-import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
+import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Link } from '@tanstack/react-router';
 import { type JSX, useRef, useState } from 'react';
 import * as Api from '../../api/index.ts';
@@ -49,9 +49,9 @@ const LoginView = ({ context, nextPath }: LoginViewProps): JSX.Element => {
     validators: { onSubmit: loginValidation },
     /** @description 첫 오류를 안내하고 확인 후 해당 필드로 이동 */
     onSubmitInvalid: ({ formApi }) => {
-      const emailIssue = firstFieldError(formApi.getFieldMeta('username')?.errors ?? []);
+      const emailIssue = getFieldError(formApi, 'username');
       if (!validate(emailIssue === undefined, emailIssue, emailRef)) return;
-      const passwordIssue = firstFieldError(formApi.getFieldMeta('password')?.errors ?? []);
+      const passwordIssue = getFieldError(formApi, 'password');
       if (!validate(passwordIssue === undefined, passwordIssue, passwordRef)) return;
       focusInvalidField(LOGIN_FORM_ID);
     },

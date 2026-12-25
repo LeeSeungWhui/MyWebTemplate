@@ -215,10 +215,11 @@ jobs:
           source ./env.sh >/dev/null
           pnpm -C frontend-web install --frozen-lockfile
 
-      - name: Shared UI quality
+      - name: Shared UI quality and unit tests
         run: |
           source ./env.sh >/dev/null
           pnpm -C frontend-web --filter @myweb/ui run quality
+          pnpm -C frontend-web --filter @myweb/ui run test
 
       - name: Core quality and unit tests
         run: |

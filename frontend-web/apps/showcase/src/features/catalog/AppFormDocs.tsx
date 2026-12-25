@@ -1,12 +1,12 @@
 /**
  * 파일명: src/features/catalog/AppFormDocs.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 제출 폼과 안정 ID 목록을 useAppForm·useImmer로 구성하는 예제
  */
 
 import { Button } from '@myweb/ui/Button';
-import { firstFieldError, focusInvalidField, submitAppForm, useValidation } from '@myweb/ui/form';
+import { focusInvalidField, getFieldError, submitAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
 import { useRef } from 'react';
 import { useImmer } from 'use-immer';
@@ -52,7 +52,7 @@ const AppFormDocs = (): JSX.Element => {
     validators: { onSubmit: taskValidation },
     /** @description 첫 오류 필드로 포커스 이동 */
     onSubmitInvalid: ({ formApi }) => {
-      const titleIssue = firstFieldError(formApi.getFieldMeta('title')?.errors ?? []);
+      const titleIssue = getFieldError(formApi, 'title');
       if (!validate(titleIssue === undefined, titleIssue, titleRef)) return;
       focusInvalidField(TASK_FORM_ID);
     },

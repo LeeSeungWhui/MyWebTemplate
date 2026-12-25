@@ -1,11 +1,11 @@
 /**
  * 파일명: src/features/settings/NotificationsForm.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 알림 선호 변경 폼
  */
 
-import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
+import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
 import { notificationSchema } from './notificationSchema.ts';
 import type { ProfileEdit } from './parseProfile.ts';
@@ -62,7 +62,7 @@ const NotificationsForm = ({
     validators: { onSubmit: notificationSchema },
     onSubmitInvalid: ({ formApi }) => {
       for (const field of NOTIFICATION_FIELD_LIST) {
-        const selectionIssue = firstFieldError(formApi.getFieldMeta(field.name)?.errors ?? []);
+        const selectionIssue = getFieldError(formApi, field.name);
         if (!validate(selectionIssue === undefined, selectionIssue)) return;
       }
       focusInvalidField(NOTIFICATION_FORM_ID);

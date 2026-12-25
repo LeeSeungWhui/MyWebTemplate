@@ -1,11 +1,11 @@
 /**
  * 파일명: src/features/settings/ProfileForm.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 프로필 이름 변경 폼
  */
 
-import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
+import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
 import { useRef } from 'react';
 import type { ProfileEdit } from './parseProfile.ts';
@@ -42,7 +42,7 @@ const ProfileForm = ({ userLabel, profileName, onSave }: ProfileFormProps): JSX.
     defaultValues: { userNm: profileName },
     validators: { onSubmit: profileSchema },
     onSubmitInvalid: ({ formApi }) => {
-      const nameIssue = firstFieldError(formApi.getFieldMeta('userNm')?.errors ?? []);
+      const nameIssue = getFieldError(formApi, 'userNm');
       if (!validate(nameIssue === undefined, nameIssue, nameRef)) return;
       focusInvalidField(PROFILE_FORM_ID);
     },

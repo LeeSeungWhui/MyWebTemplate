@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/Checkbox.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 네이티브 선택 상태 입력
  */
 
@@ -19,6 +19,8 @@ interface CheckboxProps extends InputHTMLAttributes<HTMLInputElement> {
   id: string;
   /** 화면 레이블 */
   label: string;
+  /** 숨긴 입력이 아니라 표시와 레이블을 감싼 영역에 더할 클래스 */
+  className?: string;
   /** 선택 여부 */
   checked: boolean;
   /** 선택 변경 처리 */
@@ -31,7 +33,7 @@ interface CheckboxProps extends InputHTMLAttributes<HTMLInputElement> {
  * @returns 레이블과 연결된 체크박스
  * @throws 없음
  */
-const Checkbox = ({ id, label, checked, onValueChange, ref, ...props }: CheckboxProps): JSX.Element => {
+const Checkbox = ({ id, label, checked, onValueChange, ref, className, ...props }: CheckboxProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
@@ -48,7 +50,7 @@ const Checkbox = ({ id, label, checked, onValueChange, ref, ...props }: Checkbox
   return (
     <label
       htmlFor={id}
-      className="relative flex min-h-8 cursor-pointer items-center gap-2 wrap-break-word break-keep has-disabled:cursor-not-allowed"
+      className={`relative flex min-h-8 cursor-pointer items-center gap-2 wrap-break-word break-keep has-disabled:cursor-not-allowed ${className ?? ''}`}
     >
       <input
         {...props}

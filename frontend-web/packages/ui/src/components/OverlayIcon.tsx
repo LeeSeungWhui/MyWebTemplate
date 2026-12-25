@@ -1,12 +1,13 @@
 /**
  * 파일명: src/components/OverlayIcon.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 오버레이의 상태별 기호와 색상
  */
 
 import type { JSX } from 'react';
 import { Icon } from './Icon.tsx';
+import { toneClassMap } from './toneClassMap.ts';
 
 /** 오버레이 강조 계약 */
 interface OverlayTone {
@@ -19,13 +20,6 @@ const toneIconMap: { info: 'info'; success: 'check'; warning: 'warning'; error: 
   success: 'check',
   warning: 'warning',
   error: 'error',
-};
-
-const toneClassMap: { info: string; success: string; warning: string; error: string } = {
-  info: 'border-accent-border bg-accent-soft text-accent',
-  success: 'border-success-border bg-success-soft text-success',
-  warning: 'border-warning-border bg-warning-soft text-warning',
-  error: 'border-danger-border bg-danger-soft text-danger',
 };
 
 /** 상태 기호 표시 계약 */

@@ -2,12 +2,13 @@
 /**
  * 파일명: tests/formAdapters.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: Showcase 확장 폼 어댑터 여섯 종의 값·오류·포커스 회귀 검증
  */
 
-import { focusInvalidField } from '@myweb/ui/form';
-import { act, createRef, type JSX } from 'react';
+import { focusInvalidField, getFieldError, submitAppForm, useValidation } from '@myweb/ui/form';
+import { ValidationHost } from '@myweb/ui/form/ValidationHost';
+import { act, createRef, type JSX, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { showcaseFixtureObj } from '../src/fixtures/overview.ts';
@@ -234,4 +235,70 @@ test('forwards combobox and date errors to focusable controls and focuses the fi
   expect(container.textContent).toContain('날짜를 입력해 주세요.');
   expect(findNode<HTMLInputElement>('#showcase-team').getAttribute('aria-invalid')).toBe('true');
   expect(document.activeElement?.id).toBe('showcase-team');
+});
+
+/**
+ * @description 라디오 그룹과 눌림 버튼이 항상 제출 오류를 받는 시험 폼
+ * @returns 오류 안내 위치를 확인하는 시험 폼
+ * @throws 없음
+ */
+const ChoiceErrorHarness = (): JSX.Element => {
+  const validate = useValidation('choice-error-form');
+  const reminderRef = useRef<HTMLButtonElement>(null);
+  const form = useAppForm({
+    formId: 'choice-error-form',
+    defaultValues: { priority: 'normal', isReminder: false },
+    validators: { onSubmit: () => ({ fields: { priority: '우선순위 오류', isReminder: '리마인더 오류' } }) },
+    onSubmitInvalid: ({ formApi }) => validate(false, getFieldError(formApi, 'isReminder'), reminderRef),
+  });
+  return (
+    <form.AppForm>
+      <form
+        id="choice-error-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submitAppForm(form);
+        }}
+      >
+        <form.AppField name="priority">
+          {(field) => (
+            <field.Radiobox id="choice-priority" label="우선순위" options={showcaseFixtureObj.priorityOptionList} />
+          )}
+        </form.AppField>
+        <form.AppField name="isReminder">
+          {(field) => <field.CheckButton id="choice-reminder" ref={reminderRef} label="리마인더" />}
+        </form.AppField>
+        <form.SubmitButton label="저장" />
+      </form>
+    </form.AppForm>
+  );
+};
+
+test.each([
+  ['in place', false],
+  ['by the dialog', true],
+])('radio group and check button errors are announced once %s and stay linked', async (_place, hasHost) => {
+  act(() =>
+    root.render(
+      hasHost ? (
+        <ValidationHost>
+          <ChoiceErrorHarness />
+        </ValidationHost>
+      ) : (
+        <ChoiceErrorHarness />
+      ),
+    ),
+  );
+  await act(async () => findNode<HTMLButtonElement>('button[type="submit"]').click());
+  expect(container.querySelectorAll('dialog[open]')).toHaveLength(hasHost ? 1 : 0);
+  for (const [controlId, errorId, message] of [
+    ['choice-priority-normal', 'choice-priority-error', '우선순위 오류'],
+    ['choice-reminder', 'choice-reminder-error', '리마인더 오류'],
+  ]) {
+    const error = findNode(`#${errorId}`);
+    expect(error.textContent).toBe(message);
+    expect(error.hidden).toBe(hasHost);
+    expect(error.getAttribute('role')).toBe(hasHost ? null : 'alert');
+    expect(findNode(`#${controlId}`).getAttribute('aria-describedby')).toBe(errorId);
+  }
 });

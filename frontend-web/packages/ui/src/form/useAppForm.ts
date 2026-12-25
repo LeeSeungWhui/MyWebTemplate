@@ -1,11 +1,11 @@
 /**
  * 파일명: src/form/useAppForm.ts
  * 작성자: LSH
- * 갱신일: 2026-12-22
+ * 갱신일: 2026-12-26
  * 설명: 공용 제어 컴포넌트를 등록한 단일 TanStack Form 팩토리
  */
 
-import { type AnyFormApi, createFormHook, createFormHookContexts } from '@tanstack/react-form';
+import { type AnyFormApi, createFormHook } from '@tanstack/react-form';
 import { validationDescriptionContext } from '../components/validationDescriptionContext.ts';
 import { FormCheckbox } from './FormCheckbox.tsx';
 import { FormInput } from './FormInput.tsx';
@@ -15,12 +15,12 @@ import { FormSwitch } from './FormSwitch.tsx';
 import { FormTextarea } from './FormTextarea.tsx';
 import { firstFieldError } from './firstFieldError.ts';
 import { focusInvalidField } from './focusInvalidField.ts';
+import { fieldContext, formContext, useFieldContext, useFormContext } from './formContexts.ts';
 import { getFieldError } from './getFieldError.ts';
 import { SubmitButton } from './SubmitButton.tsx';
 import { useValidation } from './useValidation.ts';
 import { useValidationDescription } from './useValidationDescription.ts';
 
-const formFactoryContexts = createFormHookContexts();
 const formHookFactory = createFormHook({
   fieldComponents: {
     Checkbox: FormCheckbox,
@@ -31,13 +31,9 @@ const formHookFactory = createFormHook({
     Textarea: FormTextarea,
   },
   formComponents: { SubmitButton },
-  fieldContext: formFactoryContexts.fieldContext,
-  formContext: formFactoryContexts.formContext,
+  fieldContext,
+  formContext,
 });
-const fieldContext = formFactoryContexts.fieldContext;
-const formContext = formFactoryContexts.formContext;
-const useFieldContext = formFactoryContexts.useFieldContext;
-const useFormContext = formFactoryContexts.useFormContext;
 const useAppForm = formHookFactory.useAppForm;
 const extendForm = formHookFactory.extendForm;
 

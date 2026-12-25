@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/Select.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 네이티브 키보드 선택 입력
  */
 
@@ -73,7 +73,7 @@ const Select = ({ id, label, value, error, options, onValueChange, className, ..
           aria-describedby={fieldDescription(id, error, props['aria-describedby'])}
           value={value}
           onChange={(event) => onValueChange(event.currentTarget.value)}
-          className="min-h-10 w-full appearance-none rounded-md border border-control bg-surface py-2 pr-9 pl-3 text-base text-content shadow-xs transition-colors hover:border-accent/60 focus:border-accent disabled:bg-surface-subtle disabled:opacity-60 aria-invalid:border-danger aria-invalid:bg-danger-soft/30 tablet:text-sm"
+          className={`min-h-10 w-full appearance-none rounded-md border border-control bg-surface py-2 pr-9 pl-3 text-base text-content shadow-xs transition-colors hover:border-accent/60 focus:border-accent disabled:bg-surface-subtle disabled:opacity-60 aria-invalid:border-danger aria-invalid:bg-danger-soft/30 tablet:text-sm ${className ?? ''}`}
         >
           {options.map((option) => (
             <option key={option.value} value={option.value} disabled={option.disabled}>

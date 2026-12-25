@@ -15,13 +15,13 @@
       <div class="page-head">
         <div>
           <h1>@myweb/ui 컴포넌트 · 폼</h1>
-          <p class="page-sub">공유 라이브러리 <code>@myweb/ui</code>의 컴포넌트 28종, 클래스·설명 헬퍼 4종, 폼 어댑터 6종 + <code>SubmitButton</code>·<code>ValidationHost</code>, <code>useAppForm</code> 계열, 라이트/다크 디자인 토큰.</p>
+          <p class="page-sub">공유 라이브러리 <code>@myweb/ui</code>의 컴포넌트 29종, 클래스·설명 헬퍼 4종, 폼 어댑터 6종 + <code>SubmitButton</code>·<code>ValidationHost</code>, <code>useAppForm</code> 계열, 라이트/다크 디자인 토큰.</p>
         </div>
         <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
 
       <section class="spec-section" id="ui-components">
-        <h2><span class="sec-num">1</span> 컴포넌트 28종 <span class="tag shared">shared</span></h2>
+        <h2><span class="sec-num">1</span> 컴포넌트 29종 <span class="tag shared">shared</span></h2>
         <p>모든 컴포넌트 export는 <code>frontend-web/packages/ui/package.json</code>의 <code>./&lt;Name&gt;</code>로 노출된다. 표의 <code>id</code>는 화면 구현 페이지가 참조하는 안정 앵커다.</p>
         <div class="table-wrap">
           <table>
@@ -29,34 +29,35 @@
               <tr><th class="col-s">ID · export</th><th class="col-l">props / variant / signature</th><th>소비자</th><th>계약</th></tr>
             </thead>
             <tbody>
-              <tr id="ui-alert"><td><code>Alert</code><br/><span class="tag shared">shared</span></td><td><code>Alert:31</code>: <code>tone</code> info/success/warning/error; <code>role=alert</code>(error), 그 외 <code>role=status</code></td><td>Web · Showcase</td><td>인라인 안내. 오류는 즉시 알림, 성공/정보는 상태 영역.</td></tr>
+              <tr id="ui-alert"><td><code>Alert</code><br/><span class="tag shared">shared</span></td><td><code>Alert:26</code>: <code>tone</code> info/success/warning/error; <code>role=alert</code>(error), 그 외 <code>role=status</code></td><td>Web · Showcase</td><td>인라인 안내. 오류는 즉시 알림, 성공/정보는 상태 영역.</td></tr>
               <tr id="ui-alert-dialog"><td><code>AlertDialog</code><br/><span class="tag shared">shared</span></td><td><code>AlertDialog:37</code>: <code>open, title="알림", message, tone, confirmLabel="확인", onClose, onConfirm</code></td><td>Showcase 직접 · Web은 <code>ValidationHost</code> 경유</td><td>모달형 알림. 확인/닫기 시 포커스 복원. 한 번에 하나만.</td></tr>
-              <tr id="ui-badge"><td><code>Badge</code><br/><span class="tag shared">shared</span></td><td><code>Badge:32</code>: <code>tone</code> neutral/info/success/warning/error</td><td>Web · Showcase</td><td>상태 라벨. 색만으로 의미를 전달하지 않고 텍스트를 함께 표시.</td></tr>
+              <tr id="ui-badge"><td><code>Badge</code><br/><span class="tag shared">shared</span></td><td><code>Badge:25</code>: <code>tone</code> neutral/info/success/warning/error</td><td>Web · Showcase</td><td>상태 라벨. 색만으로 의미를 전달하지 않고 텍스트를 함께 표시.</td></tr>
               <tr id="ui-button"><td><code>Button</code><br/><span class="tag shared">shared</span></td><td><code>Button:31</code>: 필수 <code>type</code>; <code>tone</code> primary/secondary/danger/link/choice; <code>size</code> sm/md/lg/segment; <code>loading</code> → <code>처리 중</code></td><td>Web · Showcase</td><td>네이티브 &lt;button&gt;. 로딩 중 비활성/중복 제출 방지.</td></tr>
               <tr id="ui-card"><td><code>Card</code><br/><span class="tag shared">shared</span></td><td><code>Card:27</code>: <code>title, children, action</code></td><td>Showcase</td><td>제목·액션·본문 카드. 제목 계층 유지.</td></tr>
-              <tr id="ui-checkbox"><td><code>Checkbox</code><br/><span class="tag shared">shared</span></td><td><code>Checkbox:34</code>: <code>id, label, checked, onValueChange</code></td><td>Web(폼 경유) · Showcase</td><td>네이티브 체크박스. 라벨 클릭 가능, 폼 ref 연결.</td></tr>
+              <tr id="ui-checkbox"><td><code>Checkbox</code><br/><span class="tag shared">shared</span></td><td><code>Checkbox:36</code>: <code>id, label, checked, onValueChange, className</code></td><td>Web(폼 경유) · Showcase</td><td>네이티브 체크박스. 라벨 클릭 가능, 폼 ref 연결. 입력이 숨겨져 있으므로 <code>className</code>은 표시와 레이블을 감싼 영역에 붙는다.</td></tr>
               <tr id="ui-confirm"><td><code>Confirm</code><br/><span class="tag shared">shared</span></td><td><code>Confirm:39</code>: <code>tone</code> info/warning/danger; <code>cancelLabel="취소"</code>, <code>confirmLabel="확인"</code>, 초기 포커스 취소, 배경 닫기 불가</td><td>Web · Showcase</td><td>파괴적/중요 결정 확인. 닫으면 원래 포커스 복원.</td></tr>
               <tr id="ui-dialog-surface"><td><code>DialogSurface</code><br/><span class="tag shared">shared</span></td><td><code>DialogSurface:127</code>: variant modal/drawer; side; size sm/md/lg/xl; role; closeOnBackdrop; showCloseButton; collapseButton; native <code>&lt;dialog&gt;</code>; aria <code>닫기</code>/<code>드로어 접기</code></td><td>내부 공통(Modal/AlertDialog/Drawer). Showcase는 type만</td><td>포커스 트랩·복원·배경 처리의 공통 기반. 닫기 접근성 이름 필수.</td></tr>
               <tr id="ui-drawer"><td><code>Drawer</code><br/><span class="tag shared">shared</span></td><td><code>Drawer:25</code>: <code>side</code> right/left/top/bottom; <code>collapseButton</code></td><td>Web · Showcase</td><td>모바일 메뉴/상세 패널. 열고 닫을 때 포커스 복원.</td></tr>
               <tr id="ui-dropdown"><td><code>Dropdown</code><br/><span class="tag shared">shared</span></td><td><code>Dropdown:37</code>: <code>label, items{id,label,onSelect}, align</code>; 방향키·Home·End·Escape</td><td>Showcase</td><td>메뉴형 선택. Escape 후 트리거로 포커스 복귀.</td></tr>
               <tr id="ui-empty"><td><code>Empty</code><br/><span class="tag shared">shared</span></td><td><code>Empty:26</code>: <code>title, description, children</code></td><td>Web · Showcase</td><td>빈 상태 안내. “데이터 없음”과 “검색 결과 없음”을 구분해 사용.</td></tr>
-              <tr id="ui-field-frame"><td><code>FieldFrame</code><br/><span class="tag shared">shared</span></td><td><code>FieldFrame:29</code>: <code>id, label, error, children</code></td><td>내부 공통 · Showcase</td><td>라벨/오류/설명의 공통 프레임. <code>aria-describedby</code> 연결.</td></tr>
+              <tr id="ui-field-error"><td><code>FieldError</code><br/><span class="tag shared">shared</span></td><td><code>FieldError:25</code>: <code>fieldId, message</code></td><td>내부 공통 · Showcase</td><td>모든 입력이 쓰는 오류 문단. id는 <code>{fieldId}-error</code>, 문구가 없으면 그리지 않는다. <code>validationDescriptionContext</code>가 참이면 대화상자가 이미 알린 오류이므로 숨기고 설명으로만 남긴다.</td></tr>
+              <tr id="ui-field-frame"><td><code>FieldFrame</code><br/><span class="tag shared">shared</span></td><td><code>FieldFrame:29</code>: <code>id, label, error, children</code></td><td>내부 공통 · Showcase</td><td>라벨과 <code>FieldError</code>를 입력 위아래에 놓는 공통 프레임.</td></tr>
               <tr id="ui-icon"><td><code>Icon</code><br/><span class="tag shared">shared</span></td><td><code>Icon:48</code>: check/close/previous/next/info/warning/error/up/copy/menu; <code>label</code></td><td>내부 공통 · Showcase</td><td>인라인 기호. 장식이면 aria-hidden, 의미 있으면 label.</td></tr>
-              <tr id="ui-input"><td><code>Input</code><br/><span class="tag shared">shared</span></td><td><code>Input:38</code>: <code>label, value, error, onValueChange</code>; IME Enter 80ms 가드</td><td>Web(폼 경유) · Showcase</td><td>한글 조합 Enter 중복 제출 차단. 오류는 필드와 연결.</td></tr>
+              <tr id="ui-input"><td><code>Input</code><br/><span class="tag shared">shared</span></td><td><code>Input:48</code>: <code>label, value, error, onValueChange, adornment</code>; IME Enter 80ms 가드</td><td>Web(폼 경유) · Showcase</td><td>한글 조합 Enter 중복 제출 차단. 오류는 필드와 연결. <code>adornment</code>는 레이블·오류와 무관하게 입력 상자를 기준으로 놓는 장식이나 후보 목록이다.</td></tr>
               <tr id="ui-loading"><td><code>Loading</code><br/><span class="tag shared">shared</span></td><td><code>Loading:22</code>: <code>label="불러오는 중입니다."</code></td><td>Web · Showcase</td><td>로딩 상태 표시. 라이브 영역에 안내.</td></tr>
               <tr id="ui-modal"><td><code>Modal</code><br/><span class="tag shared">shared</span></td><td><code>Modal:20</code>: <code>DialogBaseProps</code>, <code>closeOnBackdrop=true</code> 기본</td><td>Web · Showcase</td><td>모달 대화상자. 편집 중 실수로 닫히지 않도록 <code>closeOnBackdrop=false</code> 사용 가능.</td></tr>
               <tr id="ui-number-input"><td><code>NumberInput</code><br/><span class="tag shared">shared</span></td><td><code>NumberInput:25</code>: <code>Input</code> + type=number, decimal 허용</td><td>Showcase</td><td>빈 값/소수 문자열 보존. 값 해석은 사용하는 화면이 맡는다.</td></tr>
-              <tr id="ui-overlay-icon"><td><code>OverlayIcon</code><br/><span class="tag shared">shared</span></td><td><code>OverlayIcon:43</code>: tone info/success/warning/error</td><td>내부(오버레이)</td><td>모달/알림용 기호. 색과 텍스트 의미를 함께 제공.</td></tr>
+              <tr id="ui-overlay-icon"><td><code>OverlayIcon</code><br/><span class="tag shared">shared</span></td><td><code>OverlayIcon:37</code>: tone info/success/warning/error</td><td>내부(오버레이)</td><td>모달/알림용 기호. 색과 텍스트 의미를 함께 제공.</td></tr>
               <tr id="ui-pagination"><td><code>Pagination</code><br/><span class="tag shared">shared</span></td><td><code>Pagination:29</code>: <code>page, totalPages, label="페이지 이동", onPageChange</code>; <code>이전</code>, <code>{p} / {t} 페이지</code>, <code>다음</code></td><td>Web · Showcase</td><td>양 끝에서 이동 제한. 페이지 버튼 접근성 이름 유지.</td></tr>
-              <tr id="ui-select"><td><code>Select</code><br/><span class="tag shared">shared</span></td><td><code>Select:52</code>: <code>options{value,label,disabled}, value, error</code></td><td>Web(폼 경유) · Showcase</td><td>네이티브 선택. 비활성 옵션·오류 연결 지원.</td></tr>
+              <tr id="ui-select"><td><code>Select</code><br/><span class="tag shared">shared</span></td><td><code>Select:52</code>: <code>options{value,label,disabled}, value, error</code></td><td>Web(폼 경유) · Showcase</td><td>네이티브 선택. 비활성 옵션·오류 연결 지원. <code>className</code>은 선택 상자에 붙는다.</td></tr>
               <tr id="ui-skeleton"><td><code>Skeleton</code><br/><span class="tag shared">shared</span></td><td><code>Skeleton:28</code>: <code>size</code> line/row/summary</td><td>Web · Showcase</td><td>로딩 자리 표시. 레이아웃 이동 최소화.</td></tr>
               <tr id="ui-skip-to-content"><td><code>SkipToContent</code><br/><span class="tag shared">shared</span></td><td><code>SkipToContent:15</code>: <code>본문으로 건너뛰기</code> → <code>#main-content</code></td><td>Web · Showcase</td><td>키보드 사용자의 반복 탐색 건너뛰기. 각 문서 맨 앞에 배치.</td></tr>
               <tr id="ui-stat"><td><code>Stat</code><br/><span class="tag shared">shared</span></td><td><code>Stat:26</code>: <code>label, value, hint</code></td><td>Showcase</td><td>지표 카드. Web 대시보드는 <code>&lt;dl aria-label="업무 요약"&gt;</code>를 직접 사용.</td></tr>
-              <tr id="ui-switch"><td><code>Switch</code><br/><span class="tag shared">shared</span></td><td><code>Switch:36</code>: <code>id, label, checked, onValueChange</code>; <code>role=switch</code></td><td>Web(폼 경유) · Showcase</td><td><code>input type=checkbox</code> 기반 스위치. Space로 전환하며 Enter는 전환하지 않는다.</td></tr>
+              <tr id="ui-switch"><td><code>Switch</code><br/><span class="tag shared">shared</span></td><td><code>Switch:38</code>: <code>id, label, checked, onValueChange</code>; <code>role=switch</code></td><td>Web(폼 경유) · Showcase</td><td><code>input type=checkbox</code> 기반 스위치. Space로 전환하며 Enter는 전환하지 않는다. <code>className</code>은 <code>Checkbox</code>와 같이 바깥 영역에 붙는다.</td></tr>
               <tr id="ui-tab"><td><code>Tab</code><br/><span class="tag shared">shared</span></td><td><code>Tab:35</code>: <code>label, items{id,label,content}</code>; roving focus</td><td>Showcase</td><td>방향키 탭 전환. Web 설정 탭은 라우팅 링크/버튼으로 별도 구현.</td></tr>
               <tr id="ui-textarea"><td><code>Textarea</code><br/><span class="tag shared">shared</span></td><td><code>Textarea:38</code>: <code>label, value, error, compact</code></td><td>Web(폼 경유) · Showcase</td><td>멀티라인 입력. 줄바꿈 보존.</td></tr>
               <tr id="ui-theme-toggle"><td><code>ThemeToggle</code><br/><span class="tag shared">shared</span></td><td><code>ThemeToggle:33</code>: <code>value, compact, onSelect</code>; <code>자동</code>/<code>라이트</code>/<code>다크</code>; legend <code>화면 테마</code>; aria-pressed</td><td>Web · Showcase</td><td>3상태. 자동=OS/속성 제거·쿠키 만료, 라이트/다크 명시. 한 번에 하나만 pressed.</td></tr>
-              <tr id="ui-toast"><td><code>Toast</code><br/><span class="tag shared">shared</span></td><td><code>Toast:50</code>: <code>message, tone=info, position</code>(inline+6), <code>returnFocusRef, onClose</code>; Escape 닫기</td><td>Web · Showcase</td><td>일시 알림. 닫을 때 원래 포커스 복원, 중복/스택 정책은 호스트 담당.</td></tr>
+              <tr id="ui-toast"><td><code>Toast</code><br/><span class="tag shared">shared</span></td><td><code>Toast:50</code>: <code>message, tone=info, position</code>(inline+6), <code>returnFocusRef, onClose</code>; Escape 닫기</td><td>Web · Showcase</td><td>일시 알림. 닫을 때 원래 포커스 복원, 중복/스택 정책은 호스트 담당. 표시 중에 문구만 바뀌면 닫기 버튼의 초점을 유지한다.</td></tr>
             </tbody>
           </table>
         </div>
@@ -75,6 +76,7 @@
             </tbody>
           </table>
         </div>
+        <p class="muted">상태 색상 표 <code>toneClassMap.ts</code>는 <code>Alert</code>·<code>Badge</code>·<code>OverlayIcon</code>이 함께 쓰며 패키지 밖으로 내보내지 않는다.</p>
       </section>
 
       <section class="spec-section" id="ui-form">
@@ -83,19 +85,19 @@
           <table>
             <thead><tr><th class="col-s">ID · export</th><th class="col-l">시그니처 · 계약</th><th>소비자</th></tr></thead>
             <tbody>
-              <tr id="ui-form-checkbox"><td><span class="tag shared">shared</span> <code>FormCheckbox</code> :37</td><td>필드 id/label/ref/disabled/serverError/aria-describedby + native extras. <code>Checkbox</code>를 <code>fieldContext</code>에 연결.</td><td>Web · Showcase</td></tr>
+              <tr id="ui-form-checkbox"><td><span class="tag shared">shared</span> <code>FormCheckbox</code> :39</td><td>필드 id/label/ref/disabled/serverError/aria-describedby + native extras. <code>Checkbox</code>를 <code>fieldContext</code>에 연결.</td><td>Web · Showcase</td></tr>
               <tr id="ui-form-input"><td><span class="tag shared">shared</span> <code>FormInput</code> :47</td><td><code>Input</code> 어댑터. <code>inputMode</code>(<code>numeric</code>·<code>decimal</code>) 전달, IME Enter 80ms 가드, errored 필드 연결.</td><td>Web · Showcase</td></tr>
               <tr id="ui-form-number-input"><td><span class="tag shared">shared</span> <code>FormNumberInput</code> :45</td><td><code>NumberInput</code> 어댑터. 빈 문자열/소수 보존.</td><td>제품 사용처 없음(공용 폼 시험만 사용)</td></tr>
               <tr id="ui-form-select"><td><span class="tag shared">shared</span> <code>FormSelect</code> :39</td><td><code>Select</code> 어댑터. 옵션 목록·오류 연결.</td><td>Web · Showcase</td></tr>
-              <tr id="ui-form-switch"><td><span class="tag shared">shared</span> <code>FormSwitch</code> :37</td><td><code>Switch</code> 어댑터. checked/onValueChange 연결.</td><td>Web · Showcase</td></tr>
+              <tr id="ui-form-switch"><td><span class="tag shared">shared</span> <code>FormSwitch</code> :39</td><td><code>Switch</code> 어댑터. checked/onValueChange 연결.</td><td>Web · Showcase</td></tr>
               <tr id="ui-form-textarea"><td><span class="tag shared">shared</span> <code>FormTextarea</code> :45</td><td><code>Textarea</code> 어댑터. compact/error props.</td><td>Web · Showcase</td></tr>
               <tr id="ui-form-submit-button"><td><span class="tag shared">shared</span> <code>SubmitButton</code> :31</td><td><code>label, pendingLabel="처리 중…", loading, disabled</code>. 폼 제출 중 중복 방지.</td><td>Web · Showcase</td></tr>
               <tr id="ui-validation-host"><td><span class="tag shared">shared</span> <code>ValidationHost</code> :24</td><td>첫 실패 필드 하나에 대해 AlertDialog 하나를 띄우고 확인/Escape 후 해당 필드로 포커스 복원. 기본 메시지 <code>입력한 내용을 확인해 주세요.</code></td><td>Web(root) · Showcase(root)</td></tr>
-              <tr id="ui-use-app-form"><td><span class="tag shared">shared</span> <code>useAppForm</code> :41</td><td>기본 필드 6종+SubmitButton을 등록한 폼 팩토리. <code>validators.onSubmit</code>에서 첫 오류를 반환.</td><td>Web · Showcase</td></tr>
-              <tr id="ui-extend-form"><td><span class="tag shared">shared</span> <code>extendForm</code> :42</td><td>추가 컴포넌트를 등록해 폼 팩토리를 확장. Showcase는 6개 로컬 어댑터를 추가한다.</td><td>Showcase</td></tr>
-              <tr id="ui-submit-app-form"><td><span class="tag shared">shared</span> <code>submitAppForm</code> :50</td><td>오래된 제출 오류를 지우고 검증 → 첫 오류 시 ValidationHost/AlertDialog 경로. 검증 중 중복 제출 금지.</td><td>Web · Showcase</td></tr>
-              <tr id="ui-first-field-error"><td><span class="tag shared">shared</span> <code>firstFieldError</code></td><td>주어진 오류 목록에서 첫 표시 문구(문자열 또는 <code>{message}</code> 객체)를 반환. 없으면 <code>undefined</code>(기본 메시지 없음).</td><td>Web · Showcase</td></tr>
-              <tr id="ui-get-field-error"><td><span class="tag shared">shared</span> <code>getFieldError</code> :23<br/><code>packages/ui/src/form/getFieldError.ts</code></td><td>이번 제출에서 지정한 한 필드의 현재 검증 메타를 Zod 재실행·DOM 스캔 없이 읽어 첫 오류 문구를 조회한다. 오류가 없으면 <code>undefined</code>, 문구 없는 오류는 <code>''</code> 반환.</td><td>Web (업무·비밀번호)</td></tr>
+              <tr id="ui-use-app-form"><td><span class="tag shared">shared</span> <code>useAppForm</code> :37</td><td>기본 필드 6종+SubmitButton을 등록한 폼 팩토리. <code>validators.onSubmit</code>에서 첫 오류를 반환.</td><td>Web · Showcase</td></tr>
+              <tr id="ui-extend-form"><td><span class="tag shared">shared</span> <code>extendForm</code> :38</td><td>추가 컴포넌트를 등록해 폼 팩토리를 확장. Showcase는 6개 로컬 어댑터를 추가한다.</td><td>Showcase</td></tr>
+              <tr id="ui-submit-app-form"><td><span class="tag shared">shared</span> <code>submitAppForm</code> :46</td><td>오래된 제출 오류를 지우고 검증 → 첫 오류 시 ValidationHost/AlertDialog 경로. 검증 중 중복 제출 금지.</td><td>Web · Showcase</td></tr>
+              <tr id="ui-first-field-error"><td><span class="tag shared">shared</span> <code>firstFieldError</code></td><td>주어진 오류 목록에서 첫 표시 문구(문자열 또는 <code>{message}</code> 객체)를 반환. 없으면 <code>undefined</code>(기본 메시지 없음). 어댑터가 자기 필드의 오류를 읽을 때 쓴다.</td><td>Web · Showcase</td></tr>
+              <tr id="ui-get-field-error"><td><span class="tag shared">shared</span> <code>getFieldError</code> :23<br/><code>packages/ui/src/form/getFieldError.ts</code></td><td>이번 제출에서 지정한 한 필드의 현재 검증 메타를 Zod 재실행·DOM 스캔 없이 읽어 첫 오류 문구를 조회한다. 오류가 없으면 <code>undefined</code>, 문구 없는 오류는 <code>''</code> 반환. 화면의 <code>onSubmitInvalid</code>는 모두 이 함수로 읽는다.</td><td>Web · Showcase</td></tr>
               <tr id="ui-focus-invalid-field"><td><span class="tag shared">shared</span> <code>focusInvalidField</code> :18</td><td>ref 또는 첫 <code>[aria-invalid="true"]</code>로 포커스. disabled/hidden/inert/닫힌 dialog는 제외.</td><td>Web · Showcase</td></tr>
               <tr id="ui-use-validation"><td><span class="tag shared">shared</span> <code>useValidation</code></td><td>필드 검증 오류 상태·aria 연결·첫 오류 우선 규칙 제공. <code>useValidationDescription</code>과 <code>validationDescriptionContext</code> 포함.</td><td>Web · Showcase</td></tr>
             </tbody>
@@ -104,9 +106,7 @@
         <div class="callout info" id="ui-validation-ux">
           <strong>검증 UX 고정 규칙:</strong> 첫 실패 필드만 하나의 <code>AlertDialog</code>(제목 “알림”)로 안내하고, 확인 또는 Escape로 닫은 뒤 그 필드로 포커스한다. 인라인 오류 <code>&lt;p&gt;</code>는 숨겨진 상태로 <code>aria-describedby</code>에 남는다. 오류가 여러 개여도 다이얼로그를 중복으로 띄우지 않는다. 서버/네트워크 오류는 이 검증 다이얼로그와 별개다. 금액 형식 검사와 정리는 화면 검증의 책임이다.
         </div>
-        <div class="callout warn">
-          <strong>V2-033 목표 (U7 · 미구현):</strong> 폼 문맥을 <code>form/formContexts.ts</code>로 옮겨 순환을 없애고, 공용 UI 시험을 <code>packages/ui/tests/</code>로 옮긴다. 공개 이름은 바꾸지 않는다. <a href="../1-plan/v2-033.html#ui-package">공용 UI 계약</a>
-        </div>
+        <p class="muted">폼·필드 문맥은 <code>form/formContexts.ts</code>가 한 번 만들고 <code>./form</code>이 다시 내보낸다. 이 패키지의 시험은 <code>packages/ui/tests/</code>에 있으며 <code>pnpm -C frontend-web --filter @myweb/ui run test</code>로 실행한다.</p>
       </section>
 
       <section class="spec-section" id="ui-tokens">

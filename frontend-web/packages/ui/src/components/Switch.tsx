@@ -1,7 +1,7 @@
 /**
  * 파일명: src/components/Switch.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 이진 토글 입력
  */
 
@@ -21,6 +21,8 @@ interface SwitchProps extends InputHTMLAttributes<HTMLInputElement> {
   id: string;
   /** 화면 레이블 */
   label: string;
+  /** 숨긴 입력이 아니라 표시와 레이블을 감싼 영역에 더할 클래스 */
+  className?: string;
   /** 현재 켜짐 여부 */
   checked: boolean;
   /** 상태 변경 처리 */
@@ -33,7 +35,7 @@ interface SwitchProps extends InputHTMLAttributes<HTMLInputElement> {
  * @returns 레이블과 연결된 스위치
  * @throws 없음
  */
-const Switch = ({ id, label, checked, onValueChange, ref, ...props }: SwitchProps): JSX.Element => {
+const Switch = ({ id, label, checked, onValueChange, ref, className, ...props }: SwitchProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
@@ -50,7 +52,7 @@ const Switch = ({ id, label, checked, onValueChange, ref, ...props }: SwitchProp
   return (
     <label
       htmlFor={id}
-      className="flex min-h-8 cursor-pointer items-center gap-2 wrap-break-word break-keep has-disabled:cursor-not-allowed"
+      className={`flex min-h-8 cursor-pointer items-center gap-2 wrap-break-word break-keep has-disabled:cursor-not-allowed ${className ?? ''}`}
     >
       <input
         {...props}

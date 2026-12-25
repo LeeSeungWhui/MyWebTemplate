@@ -52,7 +52,8 @@ class ManualApiTest(unittest.TestCase):
             ("backend/tests/conftest.py", "-- <myweb:crud>"), ("frontend-web/src/router.tsx", "// </myweb:restore>"),
             ("frontend-web/package.json", '{"scripts":{"create:page":"node tools/new.mjs"}}'),
             ("frontend-app/pnpm-lock.yaml", "'@hey-api/openapi-ts@0.99.0': {}"),
-            ("frontend-web/packages/ui/package.json", '{"devDependencies":{"orval":"8"}}'),
+            ("frontend-web/packages/ui/package.json", json.dumps({
+                "scripts": PACKAGE_SCRIPTS["frontend-web/packages/ui/package.json"], "devDependencies": {"orval": "8"}})),
             (".github/workflows/extra.yml", "run: pnpm generate:api"),
         ):
             with self.subTest(name=name):
@@ -104,6 +105,8 @@ class ManualApiTest(unittest.TestCase):
             ("frontend-web/apps/web/package.json", json.dumps({"scripts": {
                 **PACKAGE_SCRIPTS["frontend-web/apps/web/package.json"], "artifact:test": "true"}})),
             ("frontend-web/apps/showcase/package.json", '{"scripts":{"build:prod":"vite build"}}'),
+            *(("frontend-web/packages/ui/package.json", json.dumps({"scripts": {
+                **PACKAGE_SCRIPTS["frontend-web/packages/ui/package.json"], script: "true"}})) for script in ("quality", "test")),
         ):
             with self.subTest(name=name):
                 self.write(name, replacement)
@@ -180,12 +183,16 @@ class ManualApiTest(unittest.TestCase):
             (WEB, "ime adapters a11y showcase", "ime adapters a11y showcase || true"),
             (WEB, '"${core[@]}" exec vitest run --coverage', '"${core[@]}" exec vitest run'),
             (WEB, '"${showcase[@]}" exec vitest run --coverage', '"${showcase[@]}" exec vitest run'),
+            (WEB, "--filter @myweb/ui run quality", "--filter @myweb/ui run quality || true"),
+            (WEB, "          pnpm -C frontend-web --filter @myweb/ui run test\n", ""),
+            (WEB, "--filter @myweb/ui run test", "--filter @myweb/ui run test || true"),
             (WEB, '"${check[@]}" budget', "# budget"),
             (WEB, "core=(pnpm -C frontend-web --filter @myweb/web)", "core=(true)"),
             (WEB, "showcase=(pnpm -C frontend-web --filter @myweb/showcase)", "showcase=(true)"),
             (WEB, "check=(python3 -B scripts/cli/check_ui_artifact.py)", "check=(true)"),
-            *((WEB, "          pnpm -C frontend-web --filter @myweb/web run artifact:test",
-               f"          {line}\n          pnpm -C frontend-web --filter @myweb/web run artifact:test")
+            *((WEB, f"          pnpm -C frontend-web --filter {command}",
+               f"          {line}\n          pnpm -C frontend-web --filter {command}")
+              for command in ("@myweb/web run artifact:test", "@myweb/ui run quality", "@myweb/ui run test")
               for line in ("exit", "true || \\", "pnpm() { :; }", "cat <<X >/dev/null")),
             (WEB, 'check_ui_artifact.py budget "$dir/nitro" --app showcase', "check_ui_artifact.py --help"),
             (WEB, "uv run --locked python ../scripts/cli/seed_demo_user.py", ""),

@@ -1,7 +1,7 @@
 /**
  * 파일명: src/form/FormNumberInput.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 숫자 초안 문자열을 유지하는 공용 숫자 입력 폼 어댑터
  */
 
@@ -9,7 +9,7 @@ import type { JSX, Ref } from 'react';
 import { NumberInput } from '../components/NumberInput.tsx';
 import { validationDescriptionContext } from '../components/validationDescriptionContext.ts';
 import { firstFieldError } from './firstFieldError.ts';
-import { useFieldContext } from './useAppForm.ts';
+import { useFieldContext } from './formContexts.ts';
 import { useValidationDescription } from './useValidationDescription.ts';
 
 /** 숫자 입력 어댑터 계약 */

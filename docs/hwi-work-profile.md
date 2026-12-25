@@ -7,7 +7,7 @@ project_root: /data/workspace/My/MyWebTemplate
 docs_base: docs
 status: active
 owner: hwi
-updated_at: 2026-12-25
+updated_at: 2026-12-26
 vcs_adapter: git
 db_naming_sql_dialect: postgresql
 column_identity_mode: diagnostic
@@ -32,6 +32,7 @@ react_common_source_roots:
 react_common_test_roots:
   - frontend-web/apps/web/tests
   - frontend-web/apps/showcase/tests
+  - frontend-web/packages/ui/tests
 react_common_control_roots:
   - frontend-web/packages/ui/src/components
   - frontend-web/apps/showcase/src/components/controls
@@ -83,6 +84,8 @@ tanstack_start_server_import_edges:
   - 'frontend-web/apps/showcase/src/lib/theme.ts -> @tanstack/react-start/server'
 tanstack_start_form_factory_files:
   - frontend-web/packages/ui/src/form/useAppForm.ts
+tanstack_start_form_context_files:
+  - frontend-web/packages/ui/src/form/formContexts.ts
 tanstack_start_form_extension_files:
   - frontend-web/apps/showcase/src/lib/form/useAppForm.ts
 tanstack_start_form_adapter_roots:
@@ -142,15 +145,14 @@ approval_required_for:
 [V2-032 계약](spec/1-plan/v2-032.html)은 2026-12-24 감사에 따른 전환 계약이며 U0–U10 구현·수용 검증(`ffa1593`)과 U11 라이브 컷오버(`1826584`)를 2026-12-25에 마쳤다. 활성 프리셋은 그대로 유지한다. U1은 컬럼 검사기 2.1.0과 그 `column_identity_sha256`, 호스트 FastAPI 경로 깊이 검출 제거를 반영했고, U2는 소비자 없는 Sample·Transaction 공개 API·데모 테이블 5개 제거와 `0004_drop_demo_tables`를 반영했다. U3은 단일 `ServiceError` 레지스트리·ko/en 카탈로그·단일 응답 빌더(D5), `lib/OriginPolicy.py`(D6), 레이트리밋 reserve/refund, 인증 버전 조회 실패 503, Hop `verifyRequestHop`/`consumeHopNonce` 분리를 반영했다. U4는 서비스 `@transaction()` 단일화(D3)와 커밋 전 출력 검사·멱등 재생 `accept()`(D4)를 반영했다. U5는 SQLite 지원·다중 DB 등록부·타입 기준선 파일을 제거하고(D7), 생성·수정 `RETURNING` 전체 행과 `column_identity` authority를 다시 고정했으며(D4), `lib`를 역할별로 나누고 세션 모듈을 `service/BffSessionService.py`·`internal/BffSessionServer.py`로 옮겼다. U6은 `0005_runtime_ledgers`로 `T_TOKEN_REVOCATION`·`T_PASSWORD_RESET_TOKEN`·`T_REQUEST_IDEMPOTENCY`·`T_USER_LOG`의 이름과 시각 타입을 정리하고 `T_PASSWORD_RESET_TOKEN` FK를 삭제했으며, 본문과 검색어의 NUL 문자를 422로 거절한다. U7은 `0006_user_axis`로 `T_USER`의 기본키를 `USER_ID`로 바꾸고 이름·BOOLEAN·시각 컬럼을 정리했으며, 가입(`userNm`, `emailTxt`)과 프로필(7키) 공개 이름을 Web·App과 함께 전환했다. U8은 `0007_task_axis`로 업무 테이블을 `T_TASK`로 옮기고 `/api/v1/task`와 업무 8키 공개 이름을 Web·App·컬럼 검사기와 함께 전환했다. U9는 런타임 Python의 헤더·docstring을 한국어 계약 설명으로, SQL 배치와 테스트 이름을 한 가지 형식으로 통일하고 이전 이름을 모두 없앴다. U10은 전체 시스템 수용 검증을 통과했다(G-LINT 0 diagnostics, G-BE0 `877 passed·100 skipped`, G-DB 격리 PG17 `977 passed·0 skipped`·`alembic check` 0·오류 코드 29개, G-RULE·G-COL·G-HOST 9/9·298·82·389, G-MAN·G-CLI·G-WEB Core 337·Core OFF artifact·SBOM·Showcase 105·G-APP 36+`expo install --check`+3플랫폼 export·G-SPEC, 네이티브 `:0` Chrome 19장; `output/prove/20261225-v2-032/prove-report.md`). G-ART는 U10에서 `NOT_RUN`(포트 4000–4002 라이브 점유), U11 중지 창에서 실행했으나 기존 ESM 오류로 실패(후속 수정), 호스팅 CI는 `1826584`에서 통과(backend `51754494365`, frontend-web `51754494361`), App Android/iOS 실기기 QA는 `BLOCKED`다. U11은 라이브 DB를 `0003_bff_session_store`에서 `0007_task_axis`로 올려 4개 서비스를 다시 열고, 마이그레이션 7개를 `0007_task_axis.py` 하나(`down_revision=None`)로 합치며 `column_identity_sha256`과 migration authority를 다시 고정했다(G-BE0 `878 passed·94 skipped`, 격리 PG17 `972 passed·0 skipped`). 상세는 [V2-032 단계 로드맵](spec/1-plan/v2-032.html#roadmap)에 있다. `TASK` 소유 축(D1), 40→18 공개 작업(D2), 서비스 `@transaction()` 커밋-전 검증(D3–D4), 단일 `ServiceError`(D5), `lib/OriginPolicy.py`(D6), SQLite 제거(D7), 전방 마이그레이션 `0004`–`0007`(D8), `INSERT_DT`/`UPDATE_DT` 정책(D9), `JsonPayloadRoute.py` 이름 유지(D10), 인증 프로토콜 경계(D11), 경로 깊이 검사기 제거(D12), `test`+camelCase(D13)가 구현된 목표 결정이다.
 
 <a id="v2-033-target"></a>
-### V2-033 프론트엔드 전면 정상화 목표 계약 (U6 완료, U7–U10 목표)
+### V2-033 프론트엔드 전면 정상화 목표 계약 (U7 완료, U8–U10 목표)
 
 [V2-033 계약](spec/1-plan/v2-033.html)과 [결정 F1–F12](spec/2-tech/decisions.html#v2-033)는 2026-12-25 감사(기준 HEAD `3be92f2`)에 따른 **목표**다. 각 유닛의 구현·게이트·독립 리뷰가 끝나기 전에는 이 프로필의 활성 규칙·경로 목록·프리셋·`column_identity_sha256`을 바꾸지 않는다. 아래 항목은 표시한 유닛의 같은 커밋에서만 활성 규칙으로 옮기고 이 표에서 지운다.
 
-U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-commands--gates)에 추가하고 `srvx`를 제거했다. 호스트 프리셋은 `RC-08`의 유니온·함수 타입 `type` 별칭, 작업 상수의 리터럴 사실(`access`·`query`·`idempotent`·`bodyless`), 선택 키 `tanstack_start_form_context_files`를 허용한다. 작업 상수의 사실은 U4에서 쓰기 시작했고, 나머지 허용은 U7·U8에서 쓴다. U2에서 금액을 BE·Web·App 모두 10진수 문자열로 바꾸고, 업무 수정은 바뀐 항목만 보내며, 비밀번호를 유니코드 문자 8–256자로 통일했다. U3에서 오류 표시를 중앙 알람 기본으로 되돌리고 선택 항목을 `inlineError` 하나로 통일했다. 호스트 `RC-20`은 이 이름을 허용한다(기존 프로젝트의 `silentError`도 유지). U4에서 파사드를 `src/api/`로 옮겨 `lib`가 업무 모듈을 가져오지 않게 하고, 작업 상수 하나에서 파사드 등록과 BFF 허용 경로(`server/bffRoutes.server.ts`)를 함께 얻는다. 화면(`.tsx`)은 `queryClient`를 직접 쓰지 않는다. frontmatter의 경로 6종과 `column_identity_sha256`은 이 구조를 가리킨다. U5에서 BFF 안전 오류 판정을 `server/bffError.server.ts` 하나로 모으고 공개 API 호출에 본문 수신까지 10초 제한을 두었으며, 재설정 링크는 `#token=`, 로그인 복귀 주소는 `returnTo`만 읽는다. 설정의 보안 탭에서 모든 기기 로그아웃을 실행할 수 있다. U6에서 업무 화면을 `features/tasks/`의 네 조각으로 나누고, 범위를 벗어난 쪽은 로더가 옮기며, 화면 이동과 파생 상태를 맞추던 effect를 없앴다.
+U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-commands--gates)에 추가하고 `srvx`를 제거했다. 호스트 프리셋은 `RC-08`의 유니온·함수 타입 `type` 별칭, 작업 상수의 리터럴 사실(`access`·`query`·`idempotent`·`bodyless`), 선택 키 `tanstack_start_form_context_files`를 허용한다. 작업 상수의 사실은 U4, 폼 문맥 키는 U7에서 쓰기 시작했고, `type` 별칭은 U8에서 쓴다. U2에서 금액을 BE·Web·App 모두 10진수 문자열로 바꾸고, 업무 수정은 바뀐 항목만 보내며, 비밀번호를 유니코드 문자 8–256자로 통일했다. U3에서 오류 표시를 중앙 알람 기본으로 되돌리고 선택 항목을 `inlineError` 하나로 통일했다. 호스트 `RC-20`은 이 이름을 허용한다(기존 프로젝트의 `silentError`도 유지). U4에서 파사드를 `src/api/`로 옮겨 `lib`가 업무 모듈을 가져오지 않게 하고, 작업 상수 하나에서 파사드 등록과 BFF 허용 경로(`server/bffRoutes.server.ts`)를 함께 얻는다. 화면(`.tsx`)은 `queryClient`를 직접 쓰지 않는다. frontmatter의 경로 6종과 `column_identity_sha256`은 이 구조를 가리킨다. U5에서 BFF 안전 오류 판정을 `server/bffError.server.ts` 하나로 모으고 공개 API 호출에 본문 수신까지 10초 제한을 두었으며, 재설정 링크는 `#token=`, 로그인 복귀 주소는 `returnTo`만 읽는다. 설정의 보안 탭에서 모든 기기 로그아웃을 실행할 수 있다. U6에서 업무 화면을 `features/tasks/`의 네 조각으로 나누고, 범위를 벗어난 쪽은 로더가 옮기며, 화면 이동과 파생 상태를 맞추던 effect를 없앴다. U7에서 폼 문맥을 `packages/ui/src/form/formContexts.ts`로 옮겨 순환을 없애고, 공용 UI 시험과 커버리지를 `packages/ui`에서 따로 판정한다.
 
 | 유닛 | 같은 커밋에서 활성으로 바꿀 항목 |
 |---|---|
-| U7 | `tanstack_start_form_context_files`(`packages/ui/src/form/formContexts.ts`)와 `react_common_test_roots`의 `frontend-web/packages/ui/tests`를 추가한다. |
 | U9 | 새 검출기의 선택 키 `react_common_layers`, `tanstack_start_inline_error_operations`를 추가한다. |
 
 <a id="retirement"></a>
@@ -257,7 +259,7 @@ U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-comm
 - `-view.tsx`는 `./index`를 import하지 않는다. 모든 컴포넌트 본문은 `1. 상수 → 2. 서버 데이터 → 3. UI·폼 → 4. 커스텀 훅 → 5. 함수 → 6. useEffect → 7. 렌더링` 7개 마커를 **항상** 두고, 빈 섹션도 남긴다. 마커는 번호·철자·순서가 정확해야 하며 8~10은 없다(`RC-04`).
 - SSR/브라우저 API transport 분기는 `src/api/transport.ts`의 `createIsomorphicFn` 한 곳뿐이다. 각 앱 `vite.config.ts`의 Start `importProtection: { behavior: 'error', client: { files: ['**/*.server.*', '**/server/**'] } }`, 서버 파일의 `import '@tanstack/react-start/server-only'`를 강제한다. 정적 Showcase에 Core transport나 세션/BFF를 새로 연결하지 않는다.
 - Core·Showcase의 SSR 요청마다 `src/start.ts` request middleware와 `src/server/**`가 새 CSP nonce를 만들고 그 응답 헤더와 요청 context에 같은 값을 넣는다. `src/router.tsx`의 `getRouter()`는 SSR에서만 `getGlobalStartContext()`로 이 요청의 nonce를 읽어 `createRouter` 생성 옵션 `ssr.nonce`에 한 번 주입한다. router 생성 후 옵션 변경, 전역 보관·재사용, 브라우저에서 새 nonce 생성 및 router/loader/view의 서버 모듈 직접 import는 금지한다.
-- 단일 프로필: 양 앱의 앱·라우트 루트, `packages/ui`의 공통 컴포넌트·스타일·form, Showcase 전용 컴포넌트·form을 모두 스캔한다. 별도 프로필이나 Core-only 결과는 인정하지 않는다. `ui-quality`, 두 앱 각각의 quality·test·compiler-check 및 단일 프로필 `rule_gate --all --fail-on-warn`을 통과해야 한다. 두 앱과 공유 루트의 스캔 파일/건수 및 39개 RC/TS 자동·수동 원장을 기록한다. 경고·오류·blocked 0; 루트 누락이나 `--changed`의 `not_run`은 PASS가 아니다.
+- 단일 프로필: 양 앱의 앱·라우트 루트, `packages/ui`의 공통 컴포넌트·스타일·form, Showcase 전용 컴포넌트·form을 모두 스캔한다. 별도 프로필이나 Core-only 결과는 인정하지 않는다. `ui-quality`·`ui-test`, 두 앱 각각의 quality·test·compiler-check 및 단일 프로필 `rule_gate --all --fail-on-warn`을 통과해야 한다. 두 앱과 공유 루트의 스캔 파일/건수 및 39개 RC/TS 자동·수동 원장을 기록한다. 경고·오류·blocked 0; 루트 누락이나 `--changed`의 `not_run`은 PASS가 아니다.
 - SSR 기본 true(생략); `_protected` 및 인증 페이지는 `ssr: false` 금지. 브라우저 전용 rich widget에만 명시적으로 허용하고 `pendingComponent`를 둔다. 페이지 3파일 예외가 아니다.
 - Root entry file: `frontend-web/apps/web/src/routes/__root.tsx`
 - Approved server route roots: `frontend-web/apps/web/src/routes/api/**`
@@ -265,7 +267,7 @@ U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-comm
 ### 4. State / Component Model
 - Server state: TanStack Query. `QueryClient`는 router/request 단위로 생성하며 module singleton을 두지 않는다. `QueryCache`와 `MutationCache`의 직접 `onError`가 `extractApiError`로 `{code,message,requestId}`를 읽어 취소를 뺀 모든 오류를 중앙 알람으로 알린다. `inlineError: true`인 호출은 통신 실패까지 화면이 표시하고, `Api.loadData`의 오류는 라우트 오류 화면이 표시한다. 한 오류를 두 곳에서 알리지 않으며 서버 문구를 바꾸지 않는다. 작업별 표시 자리는 [V2-033 §4](spec/1-plan/v2-033.html#alarm)가 소유한다.
 - Applied URL state: TanStack Router `validateSearch` (Zod 4, jitless).
-- Submitted forms: `@myweb/ui/form`의 단일 `useAppForm` factory(`createFormHookContexts` + `createFormHook`)를 공유한다. Showcase는 같은 factory를 `extendForm`으로 한 번 확장한다. 제출 경계는 `schema.parse()` 결과를 그대로 보낸다. 첫 무효 필드 포커스와 한글 IME `229` 가드를 유지한다.
+- Submitted forms: `@myweb/ui/form`의 단일 `useAppForm` factory를 공유한다. `createFormHookContexts`는 `form/formContexts.ts`에서, `createFormHook`은 `form/useAppForm.ts`에서 한 번씩만 부른다. Showcase는 같은 factory를 `extendForm`으로 한 번 확장한다. 제출 경계는 `schema.parse()` 결과를 그대로 보낸다. 첫 무효 필드 포커스와 한글 IME `229` 가드를 유지한다.
 - Query는 서버 결과, Form은 편집 초안을 소유한다. `AppField`로 이름을 연결한 입력이 변경과 blur를 처리한다. 화면별 구독·단순 setter·복제 저장소·프록시를 만들지 않는다. 구독은 편집기 또는 행에 한정하며 전체 목록에 값을 전파하지 않는다.
 - Local UI state: 스칼라는 `useState`, 중첩·목록·dialog/expansion 상태는 `useImmer`. 화면을 넘는 클라이언트 상태만 Zustand `createStore` + Provider로 SSR 요청마다 격리한다(`TS-05`). Valtio `useEasyObjRef`/`useEasyListRef`/`bind`는 2026-12-12에 제거됐다.
 - Shared component priority: `frontend-web/packages/ui/src/components/`의 공통 UI를 두 앱에서 `@myweb/ui/<Name>`으로 소비한다. Showcase 전용 컴포넌트는 `frontend-web/apps/showcase/src/components/`에, raw form control은 `frontend-web/apps/showcase/src/components/controls/`에 둔다.
@@ -306,12 +308,12 @@ U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-comm
 - `/` entry UX (User Confirmed 2026-12-07): `/`는 게스트·로그인 모두 HTTP 200 공개 템플릿 소개 랜딩이다. 로그인(`/login`)·대시보드(`/dashboard`) CTA를 제공하고 로그인 상태로 직접 열거나 새로고침해도 `/`에 머문다. 보호 진입은 대시보드 CTA를 누를 때만 세션에 따라 처리한다.
 
 ### 7. Gates / Evidence
-- Shared UI quality: `pnpm -C frontend-web --filter @myweb/ui run quality` (Biome `--error-on-warnings`, 타입 인식 ESLint, TS 7).
+- Shared UI quality: `pnpm -C frontend-web --filter @myweb/ui run quality` (Biome `--error-on-warnings`, 타입 인식 ESLint, TS 7)와 `pnpm -C frontend-web --filter @myweb/ui run test`.
 - Format/Lint: `biome check . --error-on-warnings`(상대 import의 파일 확장자 필수) + `eslint src tests --max-warnings 0` (`eslint-plugin-react-hooks` 7.x + `@tanstack/eslint-plugin-query` + `@tanstack/eslint-plugin-router`)
 - Typecheck: `tsgo --noEmit` (TS 7.0.2); 수기 API 경계와 소비자 회귀 시험은 별도 필수다.
 - Compiler build gate: 원본 Core 8뷰·Showcase 9뷰와 소비자가 명시적으로 추가한 페이지 전체를 대상으로 승인 목록·실제 파일·성공한 뷰의 식별자가 정확히 일치해야 한다. 클라이언트 번들에 도달한 `packages/ui/src/{components,form}` 및 `apps/showcase/src/lib/form` 어댑터의 성공도 1:1 확인한다. 빈 도달 집합, 중복, `CompileError`, 예상 밖 bailout은 실패다.
 - UI artifact gate: LIVE·로컬 빌드의 CSS 및 체크아웃 밖 단독 Nitro 기동/SSR·CSS 응답을 검사한다. `rem` 사용과 금지 px 값은 선언 문맥으로 판정한다. Showcase 물리 제거 후 Core OFF 클린 빌드에서 링크 0개·데모 경로 404·프로덕션 의존 트리 및 산출물의 Showcase/rich 자산 부재, 그리고 `--retired valtio` SBOM 부재를 검증한다.
-- Coverage gate: Core `src`와 공용 UI(Core 시험 기준)는 각각 lines·statements·functions·branches 70 이상, Showcase는 lines·statements 70, functions 69, branches 62 이상이다. Showcase의 functions·branches는 V2-033 U8에서 70으로 올린다.
+- Coverage gate: Core `src`와 공용 UI `src`는 각자의 시험으로 lines·statements·functions·branches 70 이상, Showcase는 lines·statements 70, functions 69, branches 62 이상이다. Showcase의 functions·branches는 V2-033 U8에서 70으로 올린다.
 - Route JS gate: 화면마다 처음 받는 JS와 그 정적 import의 gzip 합계는 200,000바이트 이하다. 지연 로드 파일은 따로 기록한다.
 - Artifact gate(G-ART): 운영 Nitro 산출물 두 개를 격리 PG17·TLS·Chrome으로 실행한다. 시험 포트 4100·4101·4102·4110·4443이 비어 있어야 하며 운영 포트 4000·4001·4002·4010은 접속하지 않고 수신 소켓이 그대로인지만 확인한다. `a11y` 모드는 WCAG 2.2 A·AA 자동 규칙 위반 0을 요구한다.
 - Rule gate: `hwi-rule-gate` (`tanstack-start-rule-preset`, `fastapi-backend-rule-preset`, `db-naming-rule-preset`)
@@ -460,8 +462,9 @@ All commands run after `source ./env.sh` in the same shell.
 | rule-gate-backend-all | `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --preset fastapi-backend-rule-preset --preset db-naming-rule-preset --all --fail-on-warn` |
 | rule-gate-baseline | `python3 /home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py . --profile docs/hwi-work-profile.md --all --fail-on-warn` |
 | ui-quality | `pnpm -C frontend-web --filter @myweb/ui run quality` |
+| ui-test / ui-coverage | `pnpm -C frontend-web --filter @myweb/ui run test` |
 | web-quality | `pnpm -C frontend-web --filter @myweb/web exec biome check . --error-on-warnings && pnpm -C frontend-web --filter @myweb/web exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/web exec tsgo --noEmit` |
-| web-test / web-coverage | `pnpm -C frontend-web --filter @myweb/web exec vitest run --coverage` (Core와 공용 UI 하한) |
+| web-test / web-coverage | `pnpm -C frontend-web --filter @myweb/web exec vitest run --coverage` |
 | web-compiler-check | `pnpm -C frontend-web --filter @myweb/web run compiler:check` |
 | showcase-quality | `pnpm -C frontend-web --filter @myweb/showcase exec biome check . --error-on-warnings && pnpm -C frontend-web --filter @myweb/showcase exec eslint src tests --max-warnings 0 && pnpm -C frontend-web --filter @myweb/showcase exec tsgo --noEmit` |
 | showcase-test / showcase-coverage | `pnpm -C frontend-web --filter @myweb/showcase exec vitest run --coverage` |

@@ -5,7 +5,7 @@
  * 설명: 업무 검색 조건 입력과 첫 오류 안내
  */
 
-import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
+import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { SelectOption } from '@myweb/ui/Select';
 import { type JSX, useRef } from 'react';
 import { taskFilterValidation } from './taskFilterValidation.ts';
@@ -53,11 +53,11 @@ const TaskFilters = ({ filters, onApply }: TaskFiltersProps): JSX.Element => {
     },
     validators: { onSubmit: taskFilterValidation },
     onSubmitInvalid: ({ formApi }) => {
-      const keywordIssue = firstFieldError(formApi.getFieldMeta('keyword')?.errors ?? []);
+      const keywordIssue = getFieldError(formApi, 'keyword');
       if (!validate(keywordIssue === undefined, keywordIssue, keywordRef)) return;
-      const statusIssue = firstFieldError(formApi.getFieldMeta('taskSt')?.errors ?? []);
+      const statusIssue = getFieldError(formApi, 'taskSt');
       if (!validate(statusIssue === undefined, statusIssue, statusRef)) return;
-      const pageSizeIssue = firstFieldError(formApi.getFieldMeta('pageSize')?.errors ?? []);
+      const pageSizeIssue = getFieldError(formApi, 'pageSize');
       if (!validate(pageSizeIssue === undefined, pageSizeIssue, pageSizeRef)) return;
       focusInvalidField(TASK_FILTER_FORM_ID);
     },

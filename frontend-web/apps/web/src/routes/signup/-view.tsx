@@ -1,12 +1,12 @@
 /**
  * 파일명: src/routes/signup/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 멱등 가입과 접근 가능한 필드 검증
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
+import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Link } from '@tanstack/react-router';
 import { type JSX, useRef, useState } from 'react';
 import * as Api from '../../api/index.ts';
@@ -43,11 +43,11 @@ const SignupView = (): JSX.Element => {
     validators: { onSubmit: signupValidation },
     /** @description 첫 오류를 안내하고 확인 후 해당 필드로 이동 */
     onSubmitInvalid: ({ formApi }) => {
-      const nameIssue = firstFieldError(formApi.getFieldMeta('userNm')?.errors ?? []);
+      const nameIssue = getFieldError(formApi, 'userNm');
       if (!validate(nameIssue === undefined, nameIssue, nameRef)) return;
-      const emailIssue = firstFieldError(formApi.getFieldMeta('emailTxt')?.errors ?? []);
+      const emailIssue = getFieldError(formApi, 'emailTxt');
       if (!validate(emailIssue === undefined, emailIssue, emailRef)) return;
-      const passwordIssue = firstFieldError(formApi.getFieldMeta('password')?.errors ?? []);
+      const passwordIssue = getFieldError(formApi, 'password');
       if (!validate(passwordIssue === undefined, passwordIssue, passwordRef)) return;
       focusInvalidField(SIGNUP_FORM_ID);
     },

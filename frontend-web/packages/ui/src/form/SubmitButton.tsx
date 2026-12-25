@@ -1,14 +1,14 @@
 /**
  * 파일명: src/form/SubmitButton.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 제출 중 상태를 구독해 중복 제출을 막는 공용 제출 버튼
  */
 
 import { useSelector } from '@tanstack/react-form';
 import type { JSX } from 'react';
 import { Button } from '../components/Button.tsx';
-import { useFormContext } from './useAppForm.ts';
+import { useFormContext } from './formContexts.ts';
 
 /** 제출 버튼 계약 */
 interface SubmitButtonProps {

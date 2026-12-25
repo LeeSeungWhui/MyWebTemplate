@@ -1,27 +1,18 @@
 // @vitest-environment happy-dom
 /**
- * 파일명: tests/form/appForm.test.tsx
+ * 파일명: tests/form.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-22
+ * 갱신일: 2026-12-26
  * 설명: 공용 폼 어댑터의 값·오류·포커스·제출 상태 회귀 검증
  */
 
-import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
-import { ValidationHost } from '@myweb/ui/form/ValidationHost';
-import type { SelectOption } from '@myweb/ui/Select';
 import { act, createRef, type JSX, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { zod } from '../../src/lib/schema.ts';
+import type { SelectOption } from '../src/components/Select.tsx';
+import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '../src/form/useAppForm.ts';
+import { ValidationHost } from '../src/form/ValidationHost.tsx';
 
-const adapterSchema = zod.object({
-  nickname: zod.string().min(1, '이름을 입력해 주세요.'),
-  note: zod.string(),
-  amount: zod.string(),
-  role: zod.string(),
-  agreed: zod.boolean(),
-  notifications: zod.boolean(),
-});
 const TEST_FORM_ID = 'adapter-test-form';
 const ROLE_OPTIONS: readonly SelectOption[] = [
   { value: 'normal', label: '일반' },
@@ -52,6 +43,10 @@ const INITIAL_ADAPTER_VALUES: AdapterValues = {
   agreed: false,
   notifications: true,
 };
+
+/** @description 표시 이름이 비었을 때만 오류를 내는 폼 검증 */
+const validateValues = ({ value }: { value: AdapterValues }) =>
+  value.nickname ? undefined : { fields: { nickname: [{ message: '이름을 입력해 주세요.' }] } };
 
 /** 어댑터 시험 화면 계약 */
 interface AdapterHarnessProps {
@@ -92,11 +87,11 @@ afterEach(() => {
 const AdapterHarness = ({ onSubmit }: AdapterHarnessProps): JSX.Element => {
   const form = useAppForm({
     defaultValues: INITIAL_ADAPTER_VALUES,
-    validators: { onChange: adapterSchema, onSubmit: adapterSchema },
+    validators: { onChange: validateValues, onSubmit: validateValues },
     /** @description 첫 오류 필드로 포커스 이동 */
     onSubmitInvalid: () => focusInvalidField(TEST_FORM_ID),
     /** @description 검증 통과 값을 시험 처리로 전달 */
-    onSubmit: ({ value }) => onSubmit(adapterSchema.parse(value)),
+    onSubmit: ({ value }) => onSubmit(value),
   });
   return (
     <form.AppForm>
@@ -242,6 +237,86 @@ test('skips disabled, hidden, inert and nonfocusable error targets', () => {
     '<input aria-invalid="true" id="eligible"></form>';
   focusInvalidField('focus-form');
   expect(document.activeElement?.id).toBe('eligible');
+});
+
+/** 어댑터 오류 시험 화면 계약 */
+interface AdapterErrorHarnessProps {
+  /** 제출 오류보다 뒤에 표시할 서버 안내 */
+  serverError?: string;
+}
+
+const adapterErrorList = [
+  ['agreed', '동의가 필요합니다.'],
+  ['notified', '알림을 켜 주세요.'],
+  ['amount', '금액을 확인해 주세요.'],
+  ['memo', '메모를 확인해 주세요.'],
+];
+
+/**
+ * @description 네 어댑터가 항상 제출 오류를 받는 시험 폼
+ * @param props - 서버 안내
+ * @returns 체크박스·스위치·숫자·여러 줄 입력의 오류 시험 폼
+ * @throws 없음
+ */
+const AdapterErrorHarness = ({ serverError }: AdapterErrorHarnessProps): JSX.Element => {
+  const validate = useValidation('adapter-error-form');
+  const agreedRef = useRef<HTMLInputElement>(null);
+  const form = useAppForm({
+    formId: 'adapter-error-form',
+    defaultValues: { agreed: false, notified: false, amount: '', memo: '' },
+    validators: { onSubmit: () => ({ fields: Object.fromEntries(adapterErrorList) }) },
+    onSubmitInvalid: ({ formApi }) => validate(false, getFieldError(formApi, 'agreed'), agreedRef),
+  });
+  return (
+    <form.AppForm>
+      <form
+        id="adapter-error-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submitAppForm(form);
+        }}
+      >
+        <form.AppField name="agreed">
+          {(field) => <field.Checkbox ref={agreedRef} id="agreed" label="동의" serverError={serverError} />}
+        </form.AppField>
+        <form.AppField name="notified">
+          {(field) => <field.Switch id="notified" label="알림" serverError={serverError} />}
+        </form.AppField>
+        <form.AppField name="amount">
+          {(field) => <field.NumberInput id="amount" label="금액" serverError={serverError} />}
+        </form.AppField>
+        <form.AppField name="memo">
+          {(field) => <field.Textarea id="memo" label="메모" serverError={serverError} />}
+        </form.AppField>
+        <form.SubmitButton label="저장" />
+      </form>
+    </form.AppForm>
+  );
+};
+
+test('adapter errors are announced once, in place or by the dialog, and stay linked', async () => {
+  act(() => root.render(<AdapterErrorHarness serverError="서버 안내" />));
+  for (const [id] of adapterErrorList) {
+    expect(findNode(`#${id}`).getAttribute('aria-describedby')).toBe(`${id}-error`);
+    expect(findNode(`#${id}-error`).getAttribute('role')).toBe('alert');
+    expect(findNode(`#${id}-error`).textContent).toBe('서버 안내');
+  }
+  act(() =>
+    root.render(
+      <ValidationHost>
+        <AdapterErrorHarness />
+      </ValidationHost>,
+    ),
+  );
+  expect(container.querySelector('#agreed-error')).toBeNull();
+  await act(async () => findNode<HTMLButtonElement>('button[type="submit"]').click());
+  expect(container.querySelectorAll('dialog[open]')).toHaveLength(1);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  for (const [id, message] of adapterErrorList) {
+    expect(findNode(`#${id}`).getAttribute('aria-describedby')).toBe(`${id}-error`);
+    expect(findNode(`#${id}-error`).textContent).toBe(message);
+    expect(findNode(`#${id}-error`).hidden).toBe(true);
+  }
 });
 
 test('focuses the first invalid field after a failed submission', async () => {

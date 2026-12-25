@@ -1,14 +1,14 @@
 /**
  * 파일명: src/routes/sample/crud/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 업무 CRUD Showcase 화면
  */
 
 import { Badge } from '@myweb/ui/Badge';
 import { Button } from '@myweb/ui/Button';
 import { Confirm } from '@myweb/ui/Confirm';
-import { firstFieldError, focusInvalidField, submitAppForm, useValidation } from '@myweb/ui/form';
+import { focusInvalidField, getFieldError, submitAppForm, useValidation } from '@myweb/ui/form';
 import { Pagination } from '@myweb/ui/Pagination';
 import type { SelectOption } from '@myweb/ui/Select';
 import { surfaceClassName } from '@myweb/ui/surfaceClassName';
@@ -81,9 +81,9 @@ const CrudView = (): JSX.Element => {
     validators: { onSubmit: taskFilterValidation },
     /** @description 첫 오류 필드로 포커스 이동 */
     onSubmitInvalid: ({ formApi }) => {
-      const keywordIssue = firstFieldError(formApi.getFieldMeta('keyword')?.errors ?? []);
+      const keywordIssue = getFieldError(formApi, 'keyword');
       if (!validateFilter(keywordIssue === undefined, keywordIssue)) return;
-      const statusIssue = firstFieldError(formApi.getFieldMeta('status')?.errors ?? []);
+      const statusIssue = getFieldError(formApi, 'status');
       if (!validateFilter(statusIssue === undefined, statusIssue)) return;
       focusInvalidField(TASK_FILTER_FORM_ID);
     },
@@ -108,9 +108,9 @@ const CrudView = (): JSX.Element => {
     validators: { onSubmit: taskEditorValidation },
     /** @description 첫 오류 필드로 포커스 이동 */
     onSubmitInvalid: ({ formApi }) => {
-      const titleIssue = firstFieldError(formApi.getFieldMeta('title')?.errors ?? []);
+      const titleIssue = getFieldError(formApi, 'title');
       if (!validateEditor(titleIssue === undefined, titleIssue, titleRef)) return;
-      const statusIssue = firstFieldError(formApi.getFieldMeta('status')?.errors ?? []);
+      const statusIssue = getFieldError(formApi, 'status');
       if (!validateEditor(statusIssue === undefined, statusIssue, statusRef)) return;
       focusInvalidField(TASK_EDITOR_FORM_ID);
     },

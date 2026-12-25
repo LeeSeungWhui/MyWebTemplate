@@ -1,25 +1,20 @@
 /**
  * 파일명: src/components/Alert.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 상태와 오류 안내
  */
 
 import type { JSX, ReactNode } from 'react';
-
-const toneClassMap: { info: string; success: string; warning: string; error: string } = {
-  info: 'border-accent-border bg-accent-soft text-accent',
-  success: 'border-success-border bg-success-soft text-success',
-  warning: 'border-warning-border bg-warning-soft text-warning',
-  error: 'border-danger-border bg-danger-soft text-danger',
-};
+import type { OverlayTone } from './OverlayIcon.tsx';
+import { toneClassMap } from './toneClassMap.ts';
 
 /** 안내 표시 계약 */
 interface AlertProps {
   /** 안내 본문 */
   children: ReactNode;
   /** 안내 톤 */
-  tone?: keyof typeof toneClassMap;
+  tone?: OverlayTone['tone'];
 }
 
 /**

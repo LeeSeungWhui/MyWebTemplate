@@ -2,7 +2,7 @@
 /**
  * 파일명: tests/overlays.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-09
+ * 갱신일: 2026-12-26
  * 설명: 독립 Showcase 공용 UI의 접근성 및 동작 회귀 검증
  */
 
@@ -210,10 +210,11 @@ test('an invalid combobox announces the field error and still selects a keyboard
   const error = document.getElementById(input.getAttribute('aria-describedby') ?? '');
   expect(error?.textContent).toBe('팀을 선택해 주세요.');
   act(() => input.focus());
-  const popup = document.getElementById(input.getAttribute('aria-controls') ?? '')?.parentElement;
-  expect(popup?.classList.contains('row-start-2')).toBe(true);
-  expect(popup?.classList.contains('row-end-3')).toBe(true);
-  expect(popup?.classList.contains('col-start-1')).toBe(true);
+  // The list opens against the input box, so neither the label nor the error moves it.
+  const box = document.getElementById(input.getAttribute('aria-controls') ?? '')?.closest('.relative');
+  expect(box?.contains(input)).toBe(true);
+  expect(box?.contains(error)).toBe(false);
+  expect(box?.querySelector('label')).toBeNull();
   press(input, 'ArrowDown');
   const option = document.getElementById(input.getAttribute('aria-activedescendant') ?? '');
   expect(option?.textContent).toBe('개발');

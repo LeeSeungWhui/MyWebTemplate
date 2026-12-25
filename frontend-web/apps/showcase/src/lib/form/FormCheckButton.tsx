@@ -1,12 +1,18 @@
 /**
  * 파일명: src/lib/form/FormCheckButton.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 불리언 필드를 Showcase 눌림 상태 버튼에 연결하는 폼 어댑터
  */
 
+import { FieldError } from '@myweb/ui/FieldError';
 import { fieldDescription } from '@myweb/ui/fieldDescription';
-import { firstFieldError, useFieldContext, useValidationDescription } from '@myweb/ui/form';
+import {
+  firstFieldError,
+  useFieldContext,
+  useValidationDescription,
+  validationDescriptionContext,
+} from '@myweb/ui/form';
 import type { JSX, Ref } from 'react';
 import { CheckButton } from '../../components/CheckButton.tsx';
 
@@ -50,35 +56,23 @@ const FormCheckButton = ({ ref, ...props }: FormCheckButtonProps): JSX.Element =
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (
-    <div className="grid min-w-0 gap-1.5">
-      <CheckButton
-        id={props.id}
-        name={field.name}
-        aria-invalid={errorMessage ? true : undefined}
-        aria-describedby={fieldDescription(props.id, errorMessage, props['aria-describedby'])}
-        ref={ref}
-        label={props.label}
-        checked={field.state.value}
-        disabled={props.disabled}
-        onChange={field.handleChange}
-        onBlur={fieldValidation.onBlur}
-      />
-      {errorMessage && (
-        <p
-          id={`${props.id}-error`}
-          role={fieldValidation.isDescriptionOnly ? undefined : 'alert'}
-          hidden={fieldValidation.isDescriptionOnly}
-          className={
-            fieldValidation.isDescriptionOnly
-              ? 'hidden'
-              : 'flex items-center gap-1.5 text-xs font-medium text-danger wrap-break-word break-keep'
-          }
-        >
-          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
-          {errorMessage}
-        </p>
-      )}
-    </div>
+    <validationDescriptionContext.Provider value={fieldValidation.isDescriptionOnly}>
+      <div className="grid min-w-0 gap-1.5">
+        <CheckButton
+          id={props.id}
+          name={field.name}
+          aria-invalid={errorMessage ? true : undefined}
+          aria-describedby={fieldDescription(props.id, errorMessage, props['aria-describedby'])}
+          ref={ref}
+          label={props.label}
+          checked={field.state.value}
+          disabled={props.disabled}
+          onChange={field.handleChange}
+          onBlur={fieldValidation.onBlur}
+        />
+        <FieldError fieldId={props.id} message={errorMessage} />
+      </div>
+    </validationDescriptionContext.Provider>
   );
 };
 

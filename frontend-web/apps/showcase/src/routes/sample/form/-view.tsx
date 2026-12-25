@@ -1,12 +1,12 @@
 /**
  * 파일명: src/routes/sample/form/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 확장 폼 어댑터로 검증하는 Showcase 업무 신청 화면
  */
 
 import { Alert } from '@myweb/ui/Alert';
-import { firstFieldError, focusInvalidField, submitAppForm, useValidation } from '@myweb/ui/form';
+import { focusInvalidField, getFieldError, submitAppForm, useValidation } from '@myweb/ui/form';
 import { type JSX, useRef, useState } from 'react';
 import { DemoPage } from '../../../components/DemoPage.tsx';
 import { formValidation } from '../../../features/sample/formValidation.ts';
@@ -64,13 +64,13 @@ const FormView = (): JSX.Element => {
     /** @description 첫 오류를 안내하고 확인 후 해당 필드로 이동 */
     onSubmitInvalid: ({ formApi }) => {
       setSummaryMessage('');
-      const teamIssue = firstFieldError(formApi.getFieldMeta('team')?.errors ?? []);
+      const teamIssue = getFieldError(formApi, 'team');
       if (!validate(teamIssue === undefined, teamIssue, teamRef)) return;
-      const dateIssue = firstFieldError(formApi.getFieldMeta('date')?.errors ?? []);
+      const dateIssue = getFieldError(formApi, 'date');
       if (!validate(dateIssue === undefined, dateIssue, dateRef)) return;
-      const timeIssue = firstFieldError(formApi.getFieldMeta('time')?.errors ?? []);
+      const timeIssue = getFieldError(formApi, 'time');
       if (!validate(timeIssue === undefined, timeIssue, timeRef)) return;
-      const noteIssue = firstFieldError(formApi.getFieldMeta('note')?.errors ?? []);
+      const noteIssue = getFieldError(formApi, 'note');
       if (!validate(noteIssue === undefined, noteIssue, noteRef)) return;
       focusInvalidField(SAMPLE_FORM_ID);
     },

@@ -1,13 +1,13 @@
 /**
  * 파일명: src/components/Radiobox.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-26
  * 설명: 접근 가능한 라디오 그룹과 옵션 구성
  */
 
+import { FieldError } from '@myweb/ui/FieldError';
 import { fieldDescription } from '@myweb/ui/fieldDescription';
-import { validationDescriptionContext } from '@myweb/ui/form';
-import { type JSX, type Ref, useContext } from 'react';
+import type { JSX, Ref } from 'react';
 import { RadioButton } from './controls/RadioButton.tsx';
 
 /** 라디오 선택지 계약 */
@@ -65,7 +65,6 @@ const Radiobox = ({
   /* 1. 상수 ======================================================================================================================= */
   const focusOption =
     options.find((option) => !option.disabled && option.value === value) ?? options.find((option) => !option.disabled);
-  const errorId = id ? `${id}-error` : undefined;
   const descriptionId = id ? fieldDescription(id, error, describedBy) : describedBy;
 
   /* 2. 서버 데이터 ================================================================================================================ */
@@ -73,7 +72,6 @@ const Radiobox = ({
   /* 3. UI·폼 ====================================================================================================================== */
 
   /* 4. 커스텀 훅 ================================================================================================================== */
-  const isDescriptionOnly = useContext(validationDescriptionContext);
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -99,16 +97,7 @@ const Radiobox = ({
           onBlur={onBlur}
         />
       ))}
-      {error && (
-        <p
-          id={errorId}
-          role={isDescriptionOnly ? undefined : 'alert'}
-          hidden={isDescriptionOnly}
-          className="text-xs font-medium text-danger wrap-break-word break-keep"
-        >
-          {error}
-        </p>
-      )}
+      <FieldError fieldId={id} message={error} />
     </fieldset>
   );
 };

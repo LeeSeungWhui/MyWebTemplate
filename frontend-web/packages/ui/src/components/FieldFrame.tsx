@@ -1,12 +1,12 @@
 /**
  * 파일명: src/components/FieldFrame.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
+ * 갱신일: 2026-12-26
  * 설명: 공통 입력 레이블 및 오류 연결
  */
 
-import { type JSX, type ReactNode, useContext } from 'react';
-import { validationDescriptionContext } from './validationDescriptionContext.ts';
+import type { JSX, ReactNode } from 'react';
+import { FieldError } from './FieldError.tsx';
 
 /** 입력 레이블·오류 표시 계약 */
 interface FieldFrameProps {
@@ -34,7 +34,6 @@ const FieldFrame = ({ id, label, error, children }: FieldFrameProps): JSX.Elemen
   /* 3. UI·폼 ====================================================================================================================== */
 
   /* 4. 커스텀 훅 ================================================================================================================== */
-  const isDescriptionOnly = useContext(validationDescriptionContext);
 
   /* 5. 함수 ======================================================================================================================= */
 
@@ -47,21 +46,7 @@ const FieldFrame = ({ id, label, error, children }: FieldFrameProps): JSX.Elemen
         {label}
       </label>
       {children}
-      {error && (
-        <p
-          id={`${id}-error`}
-          role={isDescriptionOnly ? undefined : 'alert'}
-          hidden={isDescriptionOnly}
-          className={
-            isDescriptionOnly
-              ? 'hidden'
-              : 'flex items-center gap-1.5 text-xs font-medium text-danger wrap-break-word break-keep'
-          }
-        >
-          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
-          {error}
-        </p>
-      )}
+      <FieldError fieldId={id} message={error} />
     </div>
   );
 };
