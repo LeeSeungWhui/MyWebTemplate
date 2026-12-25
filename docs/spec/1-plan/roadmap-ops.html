@@ -21,6 +21,7 @@
             <a href="./v2-029.html">V2-029</a> ·
             <a href="./v2-030.html">V2-030</a> ·
             <a href="./v2-031.html">V2-031</a> ·
+            <a href="./v2-032.html">V2-032</a> ·
             <a href="../2-tech/dev-guide.html">2. 개발 가이드</a> ·
             <a href="../2-tech/ops-deploy.html">2. 배포 토폴로지</a> ·
             <a href="../3-api-impl/platform.html">3. 플랫폼 API</a>
@@ -30,7 +31,7 @@
       </div>
 
       <section class="spec-section">
-        <h2><span class="sec-num">1</span> V2-001 ~ V2-031 상태표</h2>
+        <h2><span class="sec-num">1</span> V2-001 ~ V2-032 상태표</h2>
         <div class="table-wrap">
           <table>
             <thead>
@@ -102,16 +103,21 @@
                 <td><strong>구현 완료, 구현 검증·리뷰 PASS (독립 사본; 원본 제품 무수정)</strong>. 2026-12-23 <strong>전체 QA 6/7 PASS · ASSET-PROVE-04 PARTIAL</strong>(도구 한계, 독립 사본 전용).</td>
                 <td><code>ASSET-PROVE-01/02/03/05/06/07</code> PASS · <code>ASSET-PROVE-04</code> PARTIAL(도구 한계) · <code>output/prove/20261223-v2-031/prove-report.md</code> · <a href="./v2-031.html">V2-031 계약</a></td>
               </tr>
+              <tr>
+                <td><strong>V2-032</strong></td>
+                <td><strong>계획 동결 (U0) · 구현 미착수</strong>. 2026-12-24 감사 기준으로 백엔드 설계·스키마·스타일 전면 정상화 계약 D1–D13과 U0–U11 단계 로드맵을 동결했다. 현행 코드·스키마·공개 API는 <code>f3275a6</code> 그대로다.</td>
+                <td>U0–U10은 각 유닛 완료 시 CI green 유지, U11 라이브 컷오버·squash는 <strong>별도 승인</strong> 필요. 전체 QA·구현은 U1 이후. <a href="./v2-032.html">V2-032 계약</a></td>
+              </tr>
             </tbody>
           </table>
         </div>
         <div class="callout warn">
-          <strong>문서 드리프트 정정:</strong> 구 로드맵의 “V2-001~024 최종 실DB·브라우저 전체 QA까지 대기” 서술은 사실이 아니다. 001~015는 이미 전체 QA PASS(016은 기기 BLOCKED), 017~023은 실험 결과·미채택·미개시이며, 024~028만 전체 QA NOT_RUN이다. V2-029는 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED(도구 한계), V2-030은 전체 QA PASS, V2-031은 독립 사본 전용 전체 QA 6/7 PASS · ASSET-PROVE-04 PARTIAL(도구 한계, 원본 제품 무수정)다.
+          <strong>문서 드리프트 정정:</strong> 구 로드맵의 “V2-001~024 최종 실DB·브라우저 전체 QA까지 대기” 서술은 사실이 아니다. 001~015는 이미 전체 QA PASS(016은 기기 BLOCKED), 017~023은 실험 결과·미채택·미개시이며, 024~028만 전체 QA NOT_RUN이다. V2-029는 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED(도구 한계), V2-030은 전체 QA PASS, V2-031은 독립 사본 전용 전체 QA 6/7 PASS · ASSET-PROVE-04 PARTIAL(도구 한계, 원본 제품 무수정), V2-032는 <strong>계획 동결 U0(구현 미착수)</strong>다.
         </div>
       </section>
 
       <section class="spec-section">
-        <h2><span class="sec-num">2</span> V2-029 ~ V2-031 구현 · 전체 QA 현황</h2>
+        <h2><span class="sec-num">2</span> V2-029 ~ V2-032 구현 · 전체 QA 현황</h2>
         <div class="table-wrap">
           <table>
             <thead>
@@ -132,6 +138,11 @@
                 <td><strong>V2-031</strong> (완료)<br/>비품 수기 작성</td>
                 <td><code>FE-WEB-START-012</code>. 030 직후 동결본의 독립 사본에서 비품(<code>/dashboard/assets</code>) 4입력 5작업을 수기 구현(A) 후 동결하고, 메모 필드만 추가(B)해 확장성을 증명. V2-030의 <code>readJsonObject</code>를 그대로 사용한다.</td>
                 <td><strong>구현 완료, 구현 검증·리뷰 PASS</strong>(독립 사본; 원본 제품 무수정), <code>ASSET-PROVE-01/02/03/05/06/07</code> PASS, <code>ASSET-PROVE-04</code> PARTIAL, <strong>전체 QA 6/7 PASS · ASSET-PROVE-04 PARTIAL (2026-12-23, 독립 사본 전용; 도구 한계)</strong>(Phase A <code>d6dc2f5</code> PG17 4/4 → 동일 PG17 <code>cf37673</code> <code>0005_asset_note</code> 인플레이스 업그레이드 <code>alembic check</code> 0 drift → Phase B PG17 5/5 + 네이티브 <code>:0</code> Chrome 19장 + A→B 멱등 재생·409·500 롤백·을 격리 0; X11 xdotool 한글 IME preedit 조합 중 Enter 미실행, <code>assetsFlows.test.tsx</code>는 목록 검색 입력의 조합 중 Enter만 자동화·폼 가드는 공용 <code>appForm.test.tsx:228</code> 병행; <code>output/prove/20261223-v2-031/prove-report.md</code>). A/B 각각 빌드·테스트·룰게이트·컬럼 검사. <a href="./v2-031.html">전체 계약</a></td>
+              </tr>
+              <tr>
+                <td><strong>V2-032</strong> (계획 동결 U0)<br/>백엔드 전면 정상화</td>
+                <td>공개 작업 40 → 18, 단일 트랜잭션·오류·Origin 규칙, DB 명명 프리셋 100% 정합, Hwi 코드 스타일, <code>ty-baseline</code> 0, SQLite·데모 API 제거, <code>T_DATA</code> → <code>T_TASK</code> 전환. 구현은 U1부터 순차 진행한다.</td>
+                <td><strong>U0 계획 동결 완료(2026-12-25 문서)</strong> · 구현 검증·전체 QA NOT_RUN · U0–U10은 각 유닛 CI green, U11 라이브 컷오버·migration squash는 별도 승인 필요. <a href="./v2-032.html">전체 계약</a></td>
               </tr>
             </tbody>
           </table>

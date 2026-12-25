@@ -4,7 +4,7 @@ window.HWI_SPEC_NAV = {
   "project": "MyWebTemplate",
   "title": "기획 · 설계 포털",
   "slug": "mywebtemplate",
-  "updated": "2026-12-23",
+  "updated": "2026-12-25",
   "status": "approved",
   "requireAuth": false,
   "tabs": [
@@ -23,6 +23,7 @@ window.HWI_SPEC_NAV = {
         {"file": "v2-029.html", "label": "V2-029 · 첫 오류 안내"},
         {"file": "v2-030.html", "label": "V2-030 · Backend DTO 제거"},
         {"file": "v2-031.html", "label": "V2-031 · 비품 수기 작성"},
+        {"file": "v2-032.html", "label": "V2-032 · 백엔드 전면 정상화"},
         {"file": "qa-prove.html", "label": "QA 기준"},
         {"file": "roadmap-ops.html", "label": "품질 · 남은 과제 · 운영 전환"}
       ]

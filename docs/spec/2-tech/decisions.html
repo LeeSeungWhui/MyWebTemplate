@@ -220,6 +220,36 @@
           </table>
         </div>
       </section>
+
+      <section class="spec-section" id="v2-032">
+        <h2><span class="sec-num">7</span> V2-032 백엔드 전면 정상화 결정 D1–D13 (계획 동결 U0)</h2>
+        <div class="callout warn">
+          <strong>계획 동결 (V2-032, U0):</strong> 아래 D1–D13은 2026-12-24 감사 기준 <strong>목표 결정</strong>이며 구현은 U1부터 진행한다. 현행 HEAD(<code>f3275a6</code>)의 <code>T_DATA</code>·<code>dataNo</code> 공개 계약, <code>column_identity_sha256</code>, 활성 프리셋과 컬럼 검사기 규칙은 지금 바꾸지 않는다. Before/After 스키마·API·단계 계획은 <a href="../1-plan/v2-032.html">V2-032 계약</a>.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">결정</th><th class="col-l">목표 계약</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>D1</code></td><td>소유자 축은 <strong><code>TASK</code></strong>다. <code>T_TASK</code>, <code>query/task.sql</code>, <code>TaskRouter</code>, <code>TaskService</code>, <code>/api/v1/task</code>, <code>TASK_*</code>, UI 라벨 ‘업무’를 쓴다. Web 화면 URL <code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code>과 폴더 <code>features/tasks</code>는 화면 이름이므로 유지한다.</td></tr>
+              <tr><td><code>D2</code></td><td>공개 작업 40 → <strong>18</strong>. 별칭·410·기능 플래그를 두지 않는다. 사설 <code>/internal/bff-session/{login,authorize,logout,revoke-all}</code> 4경로는 유지한다.</td></tr>
+              <tr><td><code>D3</code></td><td>서비스 함수의 <code>@transaction()</code>만 트랜잭션을 연다. 주 DB는 호출 시점에 해석한다.</td></tr>
+              <tr><td><code>D4</code></td><td>쓰기 순서: <code>RETURNING</code> 전체 행 → 트랜잭션 내부의 엄격한 출력 검증 → 커밋 → 라우터가 JSON 원시값(primitive)으로 봉투 구성.</td></tr>
+              <tr><td><code>D5</code></td><td><code>ServiceError(code)</code>가 유일한 업무 오류다. 레지스트리·ko/en 카탈로그·응답 빌더를 각각 하나로 두고 코드가 응답 코드 자체가 되므로 <code>responseCode</code> 필드를 없앤다.</td></tr>
+              <tr><td><code>D6</code></td><td><code>lib/OriginPolicy.py</code>가 유일한 Origin 소유자다. 엄격한 <code>[CORS] allow_origins</code>와 정규식만 쓰고 <code>frontendHost</code> 병합·localhost 별칭을 두지 않는다.</td></tr>
+              <tr><td><code>D7</code></td><td>SQLite 지원을 전부 제거한다. 테스트는 PostgreSQL 또는 순수 가짜 객체만 쓴다.</td></tr>
+              <tr><td><code>D8</code></td><td>라이브 DB가 있으므로 전방 마이그레이션 <code>0004</code>–<code>0007</code>을 먼저 적용한다. 라이브가 최신에 도달한 뒤에만 하나의 baseline으로 squash한다.</td></tr>
+              <tr><td><code>D9</code></td><td>영속 테이블에 <code>INSERT_DT</code>, 갱신되는 행에만 <code>UPDATE_DT</code>를 둔다. 임시 저장소는 실제로 쓰는 시각만 유지한다.</td></tr>
+              <tr><td><code>D10</code></td><td><code>lib/JsonPayloadRoute.py</code>는 모듈 이름을 유지한다. 컬럼 검사기가 <code>readJsonObject</code>/<code>checkKeys</code>를 정확히 그 경로로 해석한다.</td></tr>
+              <tr><td><code>D11</code></td><td>인증 프로토콜 이름을 유지한다: <code>username</code>, <code>password</code>, <code>rememberMe</code>, 재설정 <code>email</code>, <code>/auth/me.username</code>, JWT <code>authVersion</code>, <code>Idempotency-Key</code>. <code>FASTAPI-BE-038</code> 경계로 스펙에 기록한다.</td></tr>
+              <tr><td><code>D12</code></td><td>호스트 스킬에서 FastAPI 경로 깊이 검사를 제거한다(<code>FASTAPI-BE-048</code>: 프리셋에 없는 검출 규칙은 두지 않는다). Spring 검사는 자체 규칙으로 유지한다.</td></tr>
+              <tr><td><code>D13</code></td><td>테스트 함수는 <code>test</code> + camelCase로 쓴다(<code>FASTAPI-BE-028</code>).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">브리프 정정: <code>_TP</code>·<code>_NO</code> 접미사는 허용하지 않고 <code>_CD</code>/<code>_ID</code>를 쓴다. <code>TIMESTAMPTZ</code>는 프리셋 규칙이 아니라 자체 결정이다. 컬럼 검사기는 교체가 아니라 재조준(retarget)한다. <code>UPDATE_DT = CURRENT_TIMESTAMP</code>는 검사기 엔진의 새 릴리스(U1)가 필요하다.</p>
+      </section>
     </main>
   </div>
 </body>
