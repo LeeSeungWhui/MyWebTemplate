@@ -123,7 +123,7 @@
             <tr><th>upstream</th><td><a href="./auth.html#ep-auth-password-change">ep-auth-password-change</a> (<code>POST /api/v1/auth/password-change</code>). BFF는 이 요청에만 업스트림 <code>Origin</code> 헤더를 전달한다.</td></tr>
             <tr><th>request</th><td>JSON; exact Origin(BFF와 백엔드 모두 검사); Idempotency-Key 미전달. 성공 HTTP 200에서 BFF는 <code>__Host-sid</code>를 만료한다.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-05-settings.html">SCR-08 비밀번호 변경 구현</a> · <a href="../4-screen/scr-05-settings.html#scr-08">4-screen SCR-08</a>. App은 직접 호출 없음(브라우저 Core 보안 탭 안내).</td></tr>
-            <tr><th>edge</th><td>성공 시 모든 기기 Web 로그아웃. <code>currentPassword</code> 오류 400은 화면에서 “현재 비밀번호가 일치하지 않습니다.”+포커스, 429는 남은 초 안내. 성공 후 <code>reset</code>·notify·<code>identityChanges.notify</code>·<code>/login</code> 이동. 서버 Origin 검증은 BFF exact <code>PUBLIC_ORIGIN</code>이지만, 직접 백엔드 호출자는 CORS 허용 목록·regex·<code>frontendHost</code> 및 Origin/Referer 폴백이 적용된다.</td></tr>
+            <tr><th>edge</th><td>성공 시 모든 기기 Web 로그아웃. <code>currentPassword</code> 오류 400은 화면에서 “현재 비밀번호가 일치하지 않습니다.”+포커스, 429는 남은 초 안내. 성공 후 <code>reset</code>·notify·<code>identityChanges.notify</code>·<code>/login</code> 이동. 서버 Origin 검증은 BFF exact <code>PUBLIC_ORIGIN</code>이지만, 직접 백엔드 호출자는 <code>lib/OriginPolicy.py</code>의 <code>[CORS] allow_origins</code>·전체 일치 regex와 Origin/Referer만 적용된다(<code>frontendHost</code>·localhost 별칭 없음).</td></tr>
           </tbody></table>
         </article>
 

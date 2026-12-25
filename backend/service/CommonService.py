@@ -1,7 +1,7 @@
 """
 파일명: backend/service/CommonService.py
 작성자: LSH
-갱신일: 2026-02-24
+갱신일: 2026-12-25
 설명: 공통(헬스체크 및 레디니스) 서비스 로직
 """
 
@@ -9,10 +9,11 @@ import asyncio
 import os
 import time
 from datetime import datetime, timezone
-from typing import Dict, Tuple, Any
+from typing import Any, Dict
 
 from lib import Database as DB
 from lib.RuntimeState import RuntimeStateConfigurationError, requireRuntimeStateConfiguration
+from lib.ServiceError import ServiceError
 
 startedAt = datetime.now(timezone.utc)
 
@@ -65,16 +66,16 @@ async def healthz(_: Dict | None = None) -> Dict[str, str | int | bool]:
     }
 
 
-async def readyz(_: Dict | None = None) -> Tuple[Dict[str, Any], bool]:
+async def readyz() -> dict[str, Any]:
     """
     설명: 레디니스 체크. DB 핑 및 타임아웃/지표를 포함해 관측성 확장
-    처리 규칙: 유지보수, 런타임 상태 저장소 설정 오류 또는 DB ping 실패 시 ok=False
-    반환값: (상태 payload, 준비 완료 여부 bool) 튜플을 반환
-    갱신일: 2025-12-03
+    실패 동작: 유지보수, 런타임 상태 저장소 설정 오류 또는 DB ping 실패는 상태 payload를 담은 OBS_503_NOT_READY
+    반환값: 준비된 상태 payload
+    갱신일: 2026-12-25
     """
     maintenance = os.getenv("MAINTENANCE_MODE", "false").lower() in ("1", "true", "yes")
     if maintenance:
-        return {"ok": False}, False
+        raise ServiceError("OBS_503_NOT_READY", result={"ok": False})
 
     timeoutMs = parseReadyzTimeoutMs()
     primary = DB.getPrimaryDbName()
@@ -84,17 +85,17 @@ async def readyz(_: Dict | None = None) -> Tuple[Dict[str, Any], bool]:
         "dbTargets": [primary] if manager is not None else [],
     }
     if manager is None:
-        return result, False
+        raise ServiceError("OBS_503_NOT_READY", result=result)
 
     try:
         requireRuntimeStateConfiguration(manager.dialectName)
     except RuntimeStateConfigurationError:
         result["db"] = "skipped"
-        return result, False
+        raise ServiceError("OBS_503_NOT_READY", result=result) from None
     started = time.perf_counter()
     try:
         await asyncio.wait_for(manager.fetchOneQuery("common.ping"), timeout=timeoutMs / 1000)
-    except Exception:
-        return result, False
+    except Exception as error:
+        raise ServiceError("OBS_503_NOT_READY", result=result) from error
     result.update(ok=True, db="up", dbLatencyMs=int((time.perf_counter() - started) * 1000))
-    return result, True
+    return result

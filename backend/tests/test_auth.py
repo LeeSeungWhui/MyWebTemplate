@@ -11,7 +11,7 @@ import uuid
 import asyncio
 
 import pytest
-from lib.Auth import hashPassword, verifyPassword
+from lib.Auth import verifyPassword
 
 from fastapi.testclient import TestClient
 
@@ -24,78 +24,7 @@ if baseDir not in sys.path:
     sys.path.insert(0, baseDir)
 
 
-def findCookie(headers, name):
-    for cookie in headers.get_list("set-cookie"):
-        if cookie.lower().startswith(f"{name}="):
-            return cookie
-    return ""
-
-
 WEB_ORIGIN_HEADERS = {"Origin": "https://web.localhost:4443"}
-
-
-def testIsSecureRequestIgnoresForwardedProtoWhenProxyHeadersUntrusted(monkeypatch):
-    from router import AuthRouter
-    from starlette.requests import Request
-
-    monkeypatch.delenv("MYWEB_TRUST_LOOPBACK_PROXY", raising=False)
-    monkeypatch.delenv("ENV", raising=False)
-
-    scope = {
-        "type": "http",
-        "method": "POST",
-        "path": "/api/v1/auth/password-change",
-        "headers": [(b"x-forwarded-proto", b"https")],
-        "scheme": "http",
-        "server": ("testserver", 80),
-        "client": ("127.0.0.1", 12345),
-    }
-    request = Request(scope)
-    assert AuthRouter.isSecureRequest(request) is False
-
-
-def testIsSecureRequestTrustsForwardedProtoWhenProxyHeadersEnabled(monkeypatch):
-    from router import AuthRouter
-    from starlette.requests import Request
-
-    monkeypatch.setenv("MYWEB_TRUST_LOOPBACK_PROXY", "1")
-    monkeypatch.delenv("ENV", raising=False)
-
-    scope = {
-        "type": "http",
-        "method": "POST",
-        "path": "/api/v1/auth/password-change",
-        "headers": [(b"x-forwarded-proto", b"https")],
-        "scheme": "http",
-        "server": ("testserver", 80),
-        "client": ("127.0.0.1", 12345),
-    }
-    request = Request(scope)
-    assert AuthRouter.isSecureRequest(request) is True
-
-
-def testAuthenticateUserStripsPasswordFields(monkeypatch):
-    from service import AuthService
-
-    storedHash = asyncio.run(hashPassword("password123"))
-
-    class FakeDb:
-        async def fetchOneQuery(self, queryName, params):
-            return {
-                "USER_ID": "demo@demo.demo",
-                "USER_PW": storedHash,
-                "USER_NM": "Demo User",
-            }
-
-    monkeypatch.setattr("service.AuthService.DB.getManager", lambda: FakeDb())
-
-    authUser, username = asyncio.run(
-        AuthService.authenticateUser({"username": "demo@demo.demo", "password": "password123"})
-    )
-    assert username == "demo@demo.demo"
-    assert authUser is not None
-    assert "userPw" not in authUser
-    assert "passwordHash" not in authUser
 
 
 def testAppLoginRefreshMeLogoutFlow():
@@ -114,8 +43,7 @@ def testAppLoginRefreshMeLogoutFlow():
         assert appAccessToken
         assert appRefreshToken
         assert loginBody["result"]["tokenType"] == "bearer"
-        assert not findCookie(loginResponse.headers, "access_token")
-        assert not findCookie(loginResponse.headers, "refresh_token")
+        assert "Set-Cookie" not in loginResponse.headers
 
         meResponse = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {appAccessToken}"})
         assert meResponse.status_code == 200
@@ -132,8 +60,7 @@ def testAppLoginRefreshMeLogoutFlow():
         assert nextAccessToken
         assert nextRefreshToken
         assert nextAccessToken != appAccessToken
-        assert not findCookie(refreshResponse.headers, "access_token")
-        assert not findCookie(refreshResponse.headers, "refresh_token")
+        assert "Set-Cookie" not in refreshResponse.headers
 
         logoutResponse = client.post(
             "/api/v1/auth/app/logout",
@@ -148,7 +75,7 @@ def testAppLoginRefreshMeLogoutFlow():
         assert rejected.status_code == 401
         rejectedBody = rejected.json()
         assert rejectedBody["status"] is False
-        assert rejectedBody["code"] == "AUTH_401_INVALID"
+        assert rejectedBody["code"] == "AUTH_401_REFRESH_INVALID"
 
 
 def testLoginInvalidAndWwwAuthenticateHeader():
@@ -244,31 +171,6 @@ def testAppLogoutAllowsEmptyBodyButRejectsUnknownFields():
         body = extraFieldResponse.json()
         assert body["status"] is False
         assert body["code"] == "AUTH_422_INVALID_INPUT"
-
-
-def testAppRefreshNonStringRefreshTokenStillReturns401():
-    from server import app
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/auth/app/refresh",
-            json={"refreshToken": 123},
-        )
-        assert response.status_code == 401
-        body = response.json()
-        assert body["status"] is False
-        assert body["code"] == "AUTH_401_INVALID"
-
-
-def testAppLogoutNonStringRefreshTokenStillSucceedsAsEmpty():
-    from server import app
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/auth/app/logout",
-            json={"refreshToken": 123},
-        )
-        assert response.status_code == 204
 
 
 def testRequiresBearerHeaderNotCookie():
@@ -528,8 +430,6 @@ def testPasswordChangePostgresEndToEndPreservesOtherUser(monkeypatch):
             )
             assert wrongCurrentResponse.status_code == 400
             assert wrongCurrentResponse.json()["code"] == "AUTH_400_CURRENT_PASSWORD_INVALID"
-            assert not findCookie(wrongCurrentResponse.headers, "access_token")
-            assert not findCookie(wrongCurrentResponse.headers, "refresh_token")
             assert snapshotUserAndReset(targetEmail, targetResetHash) == targetBefore
             assert snapshotUserAndReset(controlEmail, controlResetHash) == controlBefore
 
@@ -560,10 +460,7 @@ def testPasswordChangePostgresEndToEndPreservesOtherUser(monkeypatch):
             successBody = successResponse.json()
             assert successBody["result"] == {"changed": True}
             assert "token" not in str(successBody).lower()
-            for cookieName in ("access_token", "refresh_token"):
-                expiredCookie = findCookie(successResponse.headers, cookieName)
-                assert expiredCookie
-                assert "max-age=0" in expiredCookie.lower()
+            assert "Set-Cookie" not in successResponse.headers
 
             targetAfter = snapshotUserAndReset(targetEmail, targetResetHash)
             controlAfter = snapshotUserAndReset(controlEmail, controlResetHash)
@@ -649,37 +546,6 @@ def testPasswordResetRequestRejectsInvalidEmail():
         assert body["code"] == "AUTH_422_INVALID_INPUT"
 
 
-def testWebOriginAllowsServerFrontendHostFallback(monkeypatch):
-    from router import AuthRouter
-
-    class FakeSection(dict):
-        def get(self, key, fallback=None):
-            return dict.get(self, key, fallback)
-
-    fakeConfig = {
-        "CORS": FakeSection(
-            {
-                "allow_origins": "http://localhost:3000,http://localhost",
-                "allow_origin_regex": "",
-            }
-        ),
-        "SERVER": FakeSection(
-            {
-                "frontendHost": "http://localhost:4000",
-            }
-        ),
-    }
-
-    AuthRouter.getCorsOriginRules.cache_clear()
-    monkeypatch.setattr(AuthRouter, "getConfig", lambda: fakeConfig)
-    try:
-        assert AuthRouter.isAllowedWebOrigin("http://localhost:4000") is True
-        assert AuthRouter.isAllowedWebOrigin("http://127.0.0.1:4000") is True
-        assert AuthRouter.isAllowedWebOrigin("http://evil.example") is False
-    finally:
-        AuthRouter.getCorsOriginRules.cache_clear()
-
-
 def testLoginRateLimit():
     from server import app
     with TestClient(app) as client:
@@ -703,29 +569,6 @@ def testRateLimiterLimitEnvFallback(monkeypatch):
     assert parseRateLimitLimit() == 5
 
 
-def testRefreshReturns503WhenTokenStateStoreUnavailable(monkeypatch):
-    from server import app
-    from service import AuthService
-
-    async def raiseUnavailable(_: str):
-        raise RuntimeError("token state store unavailable")
-
-    with TestClient(app) as client:
-        loginResponse = client.post(
-            "/api/v1/auth/app/login",
-            json={"username": "demo@demo.demo", "password": "password123", "rememberMe": True},
-        )
-        assert loginResponse.status_code == 200
-        monkeypatch.setattr(AuthService, "refresh", raiseUnavailable)
-
-        response = client.post("/api/v1/auth/app/refresh", json={"refreshToken": loginResponse.json()["result"]["refreshToken"]})
-        assert response.status_code == 503
-        assert response.headers.get("Cache-Control") == "no-store"
-        body = response.json()
-        assert body["status"] is False
-        assert body["code"] == "AUTH_503_STATE_STORE"
-
-
 @pytest.mark.parametrize("failedQuery", ["auth.deleteExpiredTokenState", "auth.claimRefresh"])
 def testRefreshReturns503WhenTokenStateQueryFails(monkeypatch, failedQuery):
     from server import app
@@ -741,14 +584,14 @@ def testRefreshReturns503WhenTokenStateQueryFails(monkeypatch, failedQuery):
 
         async def injectFailure(queryName, values=None):
             if queryName == failedQuery:
-                raise ServiceError("DB_NOT_READY")
+                raise ServiceError("DB_503_NOT_READY")
             return await call(queryName, values)
 
         monkeypatch.setattr(manager, method, injectFailure)
         response = client.post("/api/v1/auth/app/refresh", json={"refreshToken": login.json()["result"]["refreshToken"]})
         assert response.status_code == 503
         assert response.headers.get("Cache-Control") == "no-store"
-        assert response.json()["code"] == "AUTH_503_STATE_STORE"
+        assert response.json()["code"] == "DB_503_NOT_READY"
 
 
 def testRefreshUsesMigratedTokenStateTable():
@@ -771,29 +614,6 @@ def testRefreshUsesMigratedTokenStateTable():
 
 
 
-def testLogoutReturns503WhenTokenStateStoreUnavailable(monkeypatch):
-    from server import app
-    from service import AuthService
-
-    async def raiseUnavailable(_: str | None):
-        raise RuntimeError("token state store unavailable")
-
-    with TestClient(app) as client:
-        loginResponse = client.post(
-            "/api/v1/auth/app/login",
-            json={"username": "demo@demo.demo", "password": "password123", "rememberMe": True},
-        )
-        assert loginResponse.status_code == 200
-        monkeypatch.setattr(AuthService, "revokeRefreshToken", raiseUnavailable)
-
-        response = client.post("/api/v1/auth/app/logout", json={"refreshToken": loginResponse.json()["result"]["refreshToken"]})
-        assert response.status_code == 503
-        assert response.headers.get("Cache-Control") == "no-store"
-        body = response.json()
-        assert body["status"] is False
-        assert body["code"] == "AUTH_503_STATE_STORE"
-
-
 @pytest.mark.parametrize("failedQuery", ["auth.revokeRefresh", "runtimeState.deleteRefreshGrace"])
 def testLogoutReturns503WhenTokenStateQueryFails(monkeypatch, failedQuery):
     from server import app
@@ -808,14 +628,14 @@ def testLogoutReturns503WhenTokenStateQueryFails(monkeypatch, failedQuery):
 
         async def injectFailure(queryName, values=None):
             if queryName == failedQuery:
-                raise ServiceError("DB_NOT_READY")
+                raise ServiceError("DB_503_NOT_READY")
             return await call(queryName, values)
 
         monkeypatch.setattr(manager, "executeQuery", injectFailure)
         response = client.post("/api/v1/auth/app/logout", json={"refreshToken": login.json()["result"]["refreshToken"]})
         assert response.status_code == 503
         assert response.headers.get("Cache-Control") == "no-store"
-        assert response.json()["code"] == "AUTH_503_STATE_STORE"
+        assert response.json()["code"] == "DB_503_NOT_READY"
 
 
 def testAppLoginRememberMeFalseIssuesNonPersistentTokenPayload():
@@ -868,7 +688,7 @@ def testRefreshTokenReuseGraceWindow(monkeypatch):
         assert response3.headers.get("WWW-Authenticate") == "Bearer"
         body = response3.json()
         assert body["status"] is False
-        assert body["code"] == "AUTH_401_INVALID"
+        assert body["code"] == "AUTH_401_REFRESH_INVALID"
 
 
 def testSignupSuccessThenLogin():
@@ -990,7 +810,7 @@ def testLoginDbBackendNotRunningReturns503(monkeypatch):
         dialectName = "postgresql"
 
         async def fetchOneQuery(self, queryName, bindValues=None):
-            raise ServiceError("DB_NOT_READY")
+            raise ServiceError("DB_503_NOT_READY")
 
     monkeypatch.setattr(AuthService.DB, "getManager", lambda: FakeDb())
 
@@ -1002,7 +822,7 @@ def testLoginDbBackendNotRunningReturns503(monkeypatch):
         assert response.status_code == 503
         body = response.json()
         assert body["status"] is False
-        assert body["code"] == "AUTH_503_DB_NOT_READY"
+        assert body["code"] == "DB_503_NOT_READY"
 
 
 def testSignupInvalidInputReturns422():

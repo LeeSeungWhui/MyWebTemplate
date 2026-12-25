@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lib.Auth import getCurrentUser
+from lib.ServiceError import ServiceError
 
 ORIGIN = {"Origin": "https://web.localhost:4443"}
 PRIVATE = "/internal/bff-session"
@@ -27,28 +28,28 @@ WRONG = {"text": (1, True, [], {}), "number": ("1", True, []), "flag": (1, 0, "t
          "tags": (1, True, [1], {})}
 
 
-def operation(path, code, call, result, fields, required=(), *, omitted="keep", status=200, wire=None, **valid):
+def operation(path, code, call, result, fields, required=(), *, omitted="keep", status=200, **valid):
     """omitted: "keep" passes None to the service, "drop" removes the key and "none" allows no optional key."""
     body = {key: valid.get(key, VALID[kind]) for key, kind in fields.items()}
     return pytest.param(SimpleNamespace(path=path, code=code, call=call, result=result, fields=fields, body=body,
-                                        required=required, omitted=omitted, status=status, wire=wire or result), id=path)
+                                        required=required, omitted=omitted, status=status), id=path)
 
 
 OPERATIONS = [
-    operation("/api/v1/auth/signup", AUTH, "AuthService.signup.0", ({"userId": "a", "userNm": "b"}, None),
+    operation("/api/v1/auth/signup", AUTH, "AuthService.signup.0", {"userId": "a", "userNm": "b"},
               {"name": "text", "email": "text", "password": "text"}, ("name", "email", "password"),
-              status=201, wire={"userId": "a", "userNm": "b"}),
-    operation("/api/v1/auth/password-reset/request", AUTH, "AuthService.requestPasswordReset.0", ({"accepted": True}, None),
-              {"email": "text"}, ("email",), wire={"accepted": True}),
+              status=201),
+    operation("/api/v1/auth/password-reset/request", AUTH, "AuthService.requestPasswordReset.0", {"accepted": True},
+              {"email": "text"}, ("email",)),
     operation("/api/v1/auth/password-reset/complete", AUTH,
-              "AuthService.completePasswordReset.0", ({"completed": True}, None), {"token": "text", "newPassword": "text"},
-              ("token", "newPassword"), wire={"completed": True}),
-    operation("/api/v1/auth/password-change", AUTH, "AuthService.changePassword.1", ({"changed": True}, None),
+              "AuthService.completePasswordReset.0", {"completed": True}, {"token": "text", "newPassword": "text"},
+              ("token", "newPassword")),
+    operation("/api/v1/auth/password-change", AUTH, "AuthService.changePassword.1", {"changed": True},
               {"currentPassword": "text", "newPassword": "text"}, ("currentPassword", "newPassword"),
-              wire={"changed": True}, currentPassword="1", newPassword="12345678"),
-    operation("/api/v1/auth/app/login", AUTH, "AuthService.login.0", {"token": TOKEN},
+              currentPassword="1", newPassword="12345678"),
+    operation("/api/v1/auth/app/login", AUTH, "AuthService.login.0", TOKEN,
               {"username": "text", "password": "text", "rememberMe": "flag"}, ("username", "password"),
-              omitted="none", wire=TOKEN, username="abc", password="12345678"),
+              omitted="none", username="abc", password="12345678"),
     operation("/api/v1/dashboard", DASH, "DashboardService.createDataTemplate.0", TASK, TASK_FIELDS, ("dataNm", "statCd"),
               status=201),
     operation("/api/v1/dashboard/1/update", DASH, "DashboardService.updateDataTemplate.1", TASK, TASK_FIELDS, omitted="drop"),
@@ -58,13 +59,23 @@ OPERATIONS = [
 
 
 @pytest.fixture
-def api(monkeypatch):
+def refund(monkeypatch):
+    """Admit every attempt without a database and expose the refund of a reserved one."""
+    from lib import RateLimit
     from router import AuthRouter
+
+    consume, refund = AsyncMock(return_value=()), AsyncMock()
+    monkeypatch.setattr(AuthRouter, "consumeRateLimit", consume)
+    monkeypatch.setattr(RateLimit, "consumeRateLimit", consume)
+    monkeypatch.setattr(RateLimit, "refundRateLimit", refund)
+    return refund
+
+
+@pytest.fixture
+def api(monkeypatch, refund):
     from server import app
 
     monkeypatch.setitem(app.dependency_overrides, getCurrentUser, lambda: SimpleNamespace(username="fixture"))
-    monkeypatch.setattr(AuthRouter, "checkRateLimit", AsyncMock(return_value=None))
-    monkeypatch.setattr(AuthRouter, "reserveRateLimit", AsyncMock(return_value=(None, None)))
     client = TestClient(app, headers=ORIGIN, raise_server_exceptions=False)
     yield client
     client.close()
@@ -80,7 +91,7 @@ def stub(monkeypatch, name, result):
 def assertRejected(response, code):
     assert response.status_code == 422, response.text
     body = response.json()
-    assert body == {"status": False, "code": code, "message": "잘못된 입력", "requestId": response.headers["X-Request-Id"]}
+    assert body == {"status": False, "code": code, "message": "잘못된 입력입니다", "requestId": response.headers["X-Request-Id"]}
     assert response.headers["Cache-Control"] == "no-store"
     assert "WWW-Authenticate" not in response.headers
 
@@ -100,7 +111,7 @@ def testBodyOperationPassesOnlyCheckedFields(api, monkeypatch, op):
         response = post(api, op.path, sent)
         assert response.status_code == op.status, response.text
         body = response.json()
-        assert body == {"status": True, "message": body["message"], "result": op.wire,
+        assert body == {"status": True, "message": body["message"], "result": op.result,
                         "requestId": response.headers["X-Request-Id"]}
         assert response.headers["Cache-Control"] == "no-store"
         expected = {key: sent.get(key) for key in op.fields}
@@ -152,18 +163,28 @@ def testAppTokenBodies(api, monkeypatch, operation):
         assertRejected(post(api, path, sent), AUTH)
     assertRejected(api.post(path, content=b"{", headers={"Content-Type": "application/json"}), AUTH)
     assert not refresh.await_count and not revoke.await_count
-    for value in (None, 1, True, [], {}, ""):
-        response = post(api, path, {"refreshToken": value})
-        assert response.status_code == (401 if operation == "refresh" else 204)
+    for value in (1, True, [], {}):
+        assertRejected(post(api, path, {"refreshToken": value}), AUTH)
     if operation == "refresh":
+        for sent in ({}, {"refreshToken": None}):
+            assertRejected(post(api, path, sent), AUTH)
         assertRejected(api.post(path), AUTH)
-        assert response.headers["WWW-Authenticate"] == "Bearer"
-        assert response.json()["code"] == "AUTH_401_INVALID" and not refresh.await_count
+        assert not refresh.await_count
         assert post(api, path, {"refreshToken": "r"}).json()["result"] == TOKEN
         refresh.assert_awaited_once_with("r")
     else:
-        assert api.post(path).status_code == api.post(path, headers={"Content-Type": "text/plain"}).status_code == 204
-        assert [call.args[0] for call in revoke.await_args_list] == [None] * 5 + ["", None, None]
+        for response in (post(api, path, {"refreshToken": None}), post(api, path, {"refreshToken": ""}), api.post(path),
+                         api.post(path, headers={"Content-Type": "text/plain"})):
+            assert response.status_code == 204
+        assert [call.args[0] for call in revoke.await_args_list] == [None, "", None, None]
+
+
+@pytest.mark.parametrize("token", ["", " ", "not-a-jwt"])
+def testAppRefreshReportsUnusableTokenAsRefreshFailure(api, token):
+    response = post(api, "/api/v1/auth/app/refresh", {"refreshToken": token})
+    assert response.status_code == 401 and response.headers["WWW-Authenticate"] == "Bearer"
+    assert response.json()["code"] == "AUTH_401_REFRESH_INVALID"
+    assert response.json()["message"] == "유효하지 않은 리프레시 토큰입니다"
 
 
 READS = [
@@ -225,7 +246,8 @@ def testInvalidBodyPrecedesMissingDashboardItem(api):
 def testReadyzAndDashboardDelete(api, monkeypatch):
     for ready, status in ((True, 200), (False, 503)):
         result = {"ok": ready, "db": "up" if ready else "down", "dbTimeoutMs": 300}
-        stub(monkeypatch, "CommonService.readyz", (result, ready))
+        readyz, _ = stub(monkeypatch, "CommonService.readyz", result)
+        readyz.side_effect = None if ready else ServiceError("OBS_503_NOT_READY", result=result)
         response = api.get("/readyz")
         assert response.status_code == status and response.json()["result"] == result
         assert response.json().get("code") == (None if ready else "OBS_503_NOT_READY")
@@ -237,17 +259,18 @@ def testReadyzAndDashboardDelete(api, monkeypatch):
 
 
 @pytest.fixture
-def privateApi(monkeypatch):
+def privateApi(monkeypatch, refund):
     from internal import session_router
     from service import AuthService
 
     store = SimpleNamespace(create=AsyncMock(return_value=(SID, 60)), authorize=AsyncMock(return_value=("access", 60)),
                             logout=AsyncMock(), revokeAll=AsyncMock(return_value=True), db=None)
-    monkeypatch.setattr(session_router, "resolveRequestClientIp", AsyncMock(return_value="127.0.0.1"))
-    monkeypatch.setattr(session_router, "reserveRateLimit", AsyncMock(return_value=(None, None)))
+    hop = SimpleNamespace(clientIp="127.0.0.1")
+    monkeypatch.setattr(session_router, "verifyRequestHop", lambda request, *, aud, nowDt: hop)
+    monkeypatch.setattr(session_router, "consumeHopNonce", AsyncMock())
     monkeypatch.setattr(session_router, "databaseNow", AsyncMock())
     monkeypatch.setattr(session_router, "requireHopKeyring", lambda: None)
-    monkeypatch.setattr(AuthService, "authenticateUser", AsyncMock(return_value=({"authVersion": 1}, "user")))
+    monkeypatch.setattr(AuthService, "authenticateUser", AsyncMock(return_value=("user", 1)))
     monkeypatch.setattr(session_router.app.state, "sessionStore", store, raising=False)
     client = TestClient(session_router.app, client=("127.0.0.1", 1234))
     yield client, store
@@ -276,6 +299,51 @@ def testPrivateSessionOperations(privateApi):
     for operation in ("logout", "revoke-all"):
         response = post(client, f"{PRIVATE}/{operation}", {"sid": SID})
         assert response.status_code == 204 and response.content == b""
+
+
+@pytest.mark.parametrize(("path", "call", "body", "keepCode"), [
+    ("/api/v1/auth/app/login", "AuthService.login", {"username": "abc", "password": "12345678"}, "AUTH_401_INVALID"),
+    (f"{PRIVATE}/login", "AuthService.authenticateUser", {"username": "abc", "password": "12345678"}, "AUTH_401_INVALID"),
+    ("/api/v1/auth/password-change", "AuthService.changePassword", {"currentPassword": "1", "newPassword": "12345678"},
+     "AUTH_400_CURRENT_PASSWORD_INVALID"),
+], ids=["app-login", "private-login", "password-change"])
+def testOnlyWrongCredentialsKeepTheRateLimitCharge(api, privateApi, refund, monkeypatch, path, call, body, keepCode):
+    client = privateApi[0] if path.startswith(PRIVATE) else api
+    service, _ = stub(monkeypatch, call, None)
+    for error, status, code in (
+        (ServiceError(keepCode), int(keepCode.split("_")[1]), keepCode),
+        (ServiceError("AUTH_422_INVALID_INPUT"), 422, "AUTH_422_INVALID_INPUT"),
+        (ServiceError("DB_503_NOT_READY"), 503, "DB_503_NOT_READY"),
+        (RuntimeError("private-detail"), 500, "HTTP_500_INTERNAL"),
+    ):
+        refund.reset_mock()
+        service.side_effect = error
+        response = post(client, path, body)
+        assert response.status_code == status and response.json()["code"] == code
+        assert response.headers["Cache-Control"] == "no-store" and "private-detail" not in response.text
+        assert refund.await_count == (0 if code == keepCode else 1)
+
+
+@pytest.mark.parametrize("failure", [
+    ServiceError("DB_503_NOT_READY"),
+    __import__("sqlalchemy.exc", fromlist=["DBAPIError"]).DBAPIError("DELETE FROM T_RATE_LIMIT", {}, RuntimeError("lock")),
+])
+def testCommittedPasswordChangeSurvivesRefundOutage(api, refund, monkeypatch, failure):
+    stub(monkeypatch, "AuthService.changePassword", {"changed": True})
+    refund.side_effect = failure
+    response = post(api, "/api/v1/auth/password-change", {"currentPassword": "1", "newPassword": "12345678"})
+    assert response.status_code == 200 and response.json()["result"] == {"changed": True}
+    refund.assert_awaited_once()
+
+
+def testPrivateSessionFailuresShareOneUnauthorizedCode(privateApi):
+    client, store = privateApi
+    store.create.return_value = store.authorize.return_value = None
+    store.revokeAll.return_value = False
+    for path, body in (("login", {"username": "abc", "password": "12345678"}), ("authorize", {"sid": SID}), ("revoke-all", {"sid": SID})):
+        response = post(client, f"{PRIVATE}/{path}", body)
+        assert response.status_code == 401 and response.json()["code"] == "AUTH_401_SESSION_INVALID"
+        assert response.headers["WWW-Authenticate"] == "Bearer"
 
 
 def testPrivateListenerHealth(privateApi):

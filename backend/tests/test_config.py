@@ -27,7 +27,6 @@ def testLoadConfigPreservesLiteralPercentCharacters(tmp_path):
 
 @pytest.mark.parametrize("section, field, value", [
     ("SERVER", "backendHost", "@project.unknown"),
-    ("SERVER", "frontendHost", "@project.api"),
     ("CORS", "allow_origins", "http://localhost,@project.weeb"),
     ("PASSWORD_RESET", "public_origin", "@project.core/"),
 ])
@@ -65,14 +64,14 @@ def testSelectedProjectOriginsAndRuntimeCache(tmp_path, monkeypatch, mode, group
     monkeypatch.setenv("MYWEB_PROJECT_FILE", str(path))
     ini = tmp_path / "public.ini"
     ini.write_text(
-        f"[SERVER]\nruntime={mode}\nbackendHost=@project.api\nfrontendHost=@project.web\n"
+        f"[SERVER]\nruntime={mode}\nbackendHost=@project.api\n"
         "[CORS]\nallow_origins=@project.web\n[PASSWORD_RESET]\npublic_origin=@project.core\n",
         encoding="utf-8",
     )
     config = Config.loadConfig(str(ini))
     origins = source[group]
     expected = origins["core"] if group == "live" else "http://127.0.0.1:4100," + origins["core"]
-    assert config["SERVER"]["frontendHost"] == config["CORS"]["allow_origins"] == expected
+    assert config["CORS"]["allow_origins"] == expected
     assert config["SERVER"]["backendHost"] == origins["api"]
     assert config["PASSWORD_RESET"]["public_origin"] == origins["core"]
     changed = {**source, "name": "새 소비자"}

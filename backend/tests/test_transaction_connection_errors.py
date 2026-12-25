@@ -1,14 +1,22 @@
 """Only unavailable connections are translated at transaction acquisition."""
 
 import asyncio
+import traceback
+import uuid
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
 from sqlalchemy.exc import DBAPIError, TimeoutError as PoolTimeoutError
 
-from lib.Database import DatabaseManager
+from lib.Database import DatabaseManager, getManager, isUniqueViolationError
 from lib.ServiceError import ServiceError
+
+
+class PostgresFailure(Exception):
+    def __init__(self, sqlstate):
+        super().__init__(sqlstate)
+        self.sqlstate = sqlstate
 
 
 @pytest.mark.parametrize("stage", ["checkout", "begin", "savepoint"])
@@ -23,6 +31,9 @@ from lib.ServiceError import ServiceError
             ),
             True,
         ),
+        (DBAPIError(None, None, PostgresFailure("53300")), True),
+        (DBAPIError(None, None, PostgresFailure("57014")), True),
+        (DBAPIError(None, None, PostgresFailure("42P01")), False),
         (DBAPIError(None, None, ValueError("invalid SQL")), False),
     ],
 )
@@ -62,8 +73,34 @@ def testTransactionMapsUnavailableDriverFailures(
         asyncio.run(exercise())
     if mapped:
         assert isinstance(failure.value, ServiceError)
-        assert failure.value.code == "DB_NOT_READY"
+        assert failure.value.code == "DB_503_NOT_READY"
         assert failure.value.__cause__ is driverError
     else:
         assert failure.value is driverError
     assert released == ([True] if stage == "begin" else [])
+
+
+@pytest.mark.backend_integration
+def testFailedRowValuesNeverReachTheTraceback():
+    from server import app
+
+    userId, passwordHash = (uuid.uuid4().hex for _ in range(2))
+
+    async def exercise():
+        async with app.router.lifespan_context(app):
+            manager = getManager()
+            assert manager is not None
+            insert = "INSERT INTO T_USER (USER_ID, USER_PW) VALUES (:userId, :userPw)"
+            with pytest.raises(DBAPIError) as missing:
+                await manager.execute(insert, {"userId": userId, "userPw": None})
+            with pytest.raises(DBAPIError) as duplicate:
+                async with manager.transaction():
+                    for _ in range(2):
+                        await manager.execute(insert, {"userId": userId, "userPw": passwordHash})
+        return missing.value, duplicate.value
+
+    missing, duplicate = asyncio.run(exercise())
+    assert isUniqueViolationError(duplicate) and not isUniqueViolationError(missing)
+    for error in (missing, duplicate):
+        logged = "".join(traceback.format_exception(error))
+        assert "violates" in logged and userId not in logged and passwordHash not in logged

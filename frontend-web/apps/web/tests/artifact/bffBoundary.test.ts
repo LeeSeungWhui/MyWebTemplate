@@ -276,7 +276,7 @@ for (const surface of ['public', 'private']) {
           {
             status: false,
             code: 'AUTH_422_INVALID_INPUT',
-            message: '잘못된 입력',
+            message: '잘못된 입력입니다',
             requestId,
             ...patch,
           },

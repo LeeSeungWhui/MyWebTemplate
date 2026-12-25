@@ -1,7 +1,7 @@
 """
 파일명: backend/router/DashboardRouter.py
 작성자: LSH
-갱신일: 2026-12-22
+갱신일: 2026-12-25
 설명: 대시보드용 T_DATA 목록/상세/CRUD/집계 API. 토큰 인증 후 서비스 계층을 통해 처리
 """
 
@@ -9,7 +9,6 @@ from contextlib import AsyncExitStack
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Request, Response
-from fastapi.responses import JSONResponse
 
 from lib.Auth import getCurrentUser
 from lib.JsonPayloadRoute import (
@@ -24,7 +23,7 @@ from lib.JsonPayloadRoute import (
 )
 from lib.RequestContext import getRequestId
 from lib.Response import apiResponses, successResponse
-from lib.ServiceError import ServiceError, buildMappedErrorResponse
+from lib.ServiceError import ServiceError
 from service import DashboardService
 
 
@@ -36,19 +35,6 @@ class DashboardPayloadRoute(JsonPayloadRoute):
 
 
 router = APIRouter(prefix="/api/v1/dashboard", tags=["dashboard"], route_class=DashboardPayloadRoute)
-
-
-def handleDashboardError(exc: Exception) -> JSONResponse:
-    """
-    설명: 대시보드 서비스 코드(DB_NOT_READY/422/404/500)를 HTTP 에러 응답으로 매핑하 변환기
-    처리 규칙: 정의된 코드만 고정 매핑하고, 미정의 예외는 상위 핸들러로 재전파
-    반환값: 매핑된 JSONResponse
-    갱신일: 2026-02-22
-    """
-    mappedResponse = buildMappedErrorResponse(exc, includeNoStore=True)
-    if mappedResponse is not None:
-        return mappedResponse
-    raise exc
 
 
 def requireDataNo(dataNo: int) -> None:
@@ -101,40 +87,37 @@ async def listDataTemplates(
 ):
     """
     설명: 목록 쿼리 파라미터를 서비스로 위임하고 응답 본문(meta 포함)으로 직렬화하 라우터
-    실패 동작: 서비스 예외는 handleDashboardError에서 코드별 HTTP 응답으로 변환
-    갱신일: 2026-02-22
+    실패 동작: 폐기된 status 조건과 잘못된 정렬은 DASH_422_INVALID_INPUT
+    갱신일: 2026-12-25
     """
-    try:
-        if "status" in request.query_params:
-            raise ServiceError("DASH_422_INVALID_INPUT")
-        # 단일 필드로 파싱하면 마지막 값만 남으므로 앞에 숨은 폐기 정렬도 검사한다.
-        for rawSort in request.query_params.getlist("sort"):
-            DashboardService.normalizeSort(rawSort)
-        result = await DashboardService.listDataTemplates(
-            userId=user.username,
-            q=q,
-            statCd=statCd,
-            page=page,
-            size=size,
-            sort=sort,
-        )
-        response.headers["Cache-Control"] = "no-store"
-        return successResponse(
-            result={
-                "dataTemplateList": result["dataTemplateList"],
-                "listMetaObj": {
-                    "page": result["page"],
-                    "size": result["size"],
-                    "sort": result["sort"],
-                    "q": result["q"],
-                    "statCd": result["statCd"],
-                    "totalCount": result["total"],
-                },
+    if "status" in request.query_params:
+        raise ServiceError("DASH_422_INVALID_INPUT")
+    # 단일 필드로 파싱하면 마지막 값만 남으므로 앞에 숨은 폐기 정렬도 검사한다.
+    for rawSort in request.query_params.getlist("sort"):
+        DashboardService.normalizeSort(rawSort)
+    result = await DashboardService.listDataTemplates(
+        userId=user.username,
+        q=q,
+        statCd=statCd,
+        page=page,
+        size=size,
+        sort=sort,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return successResponse(
+        result={
+            "dataTemplateList": result["dataTemplateList"],
+            "listMetaObj": {
+                "page": result["page"],
+                "size": result["size"],
+                "sort": result["sort"],
+                "q": result["q"],
+                "statCd": result["statCd"],
+                "totalCount": result["total"],
             },
-            count=result["total"],
-        )
-    except Exception as exc:
-        return handleDashboardError(exc)
+        },
+        count=result["total"],
+    )
 
 
 @router.get("/stats", responses=apiResponses(401, 503))
@@ -144,12 +127,9 @@ async def dataTemplateStats(response: Response, user=Depends(getCurrentUser)):
     반환값: 상태별 count/amount 집계 리스트를 담은 successResponse
     갱신일: 2026-02-22
     """
-    try:
-        result = await DashboardService.dataTemplateStats(userId=user.username)
-        response.headers["Cache-Control"] = "no-store"
-        return successResponse(result=result)
-    except Exception as exc:
-        return handleDashboardError(exc)
+    result = await DashboardService.dataTemplateStats(userId=user.username)
+    response.headers["Cache-Control"] = "no-store"
+    return successResponse(result=result)
 
 
 @router.get("/{dataNo}", responses=apiResponses(401, 404, 422, 503))
@@ -159,13 +139,10 @@ async def getDataTemplateDetail(dataNo: int, response: Response, user=Depends(ge
     반환값: dataNo에 해당하는 단건 상세를 담은 successResponse
     갱신일: 2026-12-16
     """
-    try:
-        requireDataNo(dataNo)
-        result = await DashboardService.getDataTemplateDetail(dataNo, userId=user.username)
-        response.headers["Cache-Control"] = "no-store"
-        return successResponse(result=result)
-    except Exception as exc:
-        return handleDashboardError(exc)
+    requireDataNo(dataNo)
+    result = await DashboardService.getDataTemplateDetail(dataNo, userId=user.username)
+    response.headers["Cache-Control"] = "no-store"
+    return successResponse(result=result)
 
 
 @router.post("", status_code=201, responses=apiResponses(400, 401, 409, 413, 422, 500, 503, status=201))

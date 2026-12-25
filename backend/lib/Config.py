@@ -267,8 +267,6 @@ def configureAuth(config: ConfigParser) -> None:
         refreshExpireMinutes=refreshExpireMinutes,
         refreshGraceMs=refreshGraceMs,
         tokenEnable=tokenEnable,
-        accessCookie=authConfig.get("access_cookie", "access_token"),
-        refreshCookie=authConfig.get("refresh_cookie", "refresh_token"),
         strictSecretValidation=strictSecretValidation,
         runtime=runtime,
         allowWeakAuthSecret=allowWeakAuthSecretRequested,
@@ -329,8 +327,8 @@ def loadConfig(filename: str) -> ConfigParser:
         config.read_file(f)
 
     publicFields = (
-        ("SERVER", "backendHost", "api"), ("SERVER", "frontendHost", "web"),
-        ("CORS", "allow_origins", "web"), ("PASSWORD_RESET", "public_origin", "core"),
+        ("SERVER", "backendHost", "api"), ("CORS", "allow_origins", "web"),
+        ("PASSWORD_RESET", "public_origin", "core"),
     )
     origins = None
     for section, field, key in publicFields:

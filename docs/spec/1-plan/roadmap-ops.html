@@ -105,14 +105,14 @@
               </tr>
               <tr>
                 <td><strong>V2-032</strong></td>
-                <td><strong>U2 구현·격리 PG17 검증 완료(호스팅 CI 대기) · U3 이후 미착수</strong>. 2026-12-24 감사 기준으로 백엔드 설계·스키마·스타일 전면 정상화 계약 D1–D13과 U0–U11 단계 로드맵을 동결했고, U1에서 컬럼 검사기 2.1.0(<code>RELEASE</code> <code>60ae1800…5f6c</code>)과 호스트 FastAPI 경로 깊이 검출 제거를, U2에서 공개 API 40→18·Sample/Transaction API·데모 테이블 5개 제거와 <code>0004_drop_demo_tables</code>를 반영했다. 제품 업무 스키마(<code>T_DATA</code>)와 Web/App 화면 코드는 유지한다.</td>
-                <td>U0–U10은 각 유닛 완료 시 CI green 유지, U11 라이브 컷오버·squash는 <strong>별도 승인</strong> 필요. 나머지 제품 구현은 U3 이후, 전체 QA는 U10. <a href="./v2-032.html">V2-032 계약</a></td>
+                <td><strong>U3 구현·격리 PG17 검증 완료(G-ART/호스팅 CI 대기) · U4 이후 미착수</strong>. 2026-12-24 감사 기준으로 백엔드 설계·스키마·스타일 전면 정상화 계약 D1–D13과 U0–U11 단계 로드맵을 동결했고, U1에서 컬럼 검사기 2.1.0(<code>RELEASE</code> <code>60ae1800…5f6c</code>)과 호스트 FastAPI 경로 깊이 검출 제거를, U2에서 공개 API 40→18·Sample/Transaction API·데모 테이블 5개 제거와 <code>0004_drop_demo_tables</code>를 반영했다. U3에서 단일 <code>ServiceError</code> 레지스트리·ko/en 카탈로그·응답 빌더, <code>lib/OriginPolicy.py</code>, 레이트리밋 reserve/refund(<code>keepCodeList</code>), 인증 버전 조회 실패 503, Hop <code>verifyRequestHop</code>/<code>consumeHopNonce</code> 분리, private authorize/revoke-all 401 <code>AUTH_401_SESSION_INVALID</code>를 반영했다. 제품 업무 스키마(<code>T_DATA</code>)와 Web/App 화면 코드는 유지한다.</td>
+                <td>U0–U10은 각 유닛 완료 시 CI green 유지, U11 라이브 컷오버·squash는 <strong>별도 승인</strong> 필요. 나머지 제품 구현은 U4 이후, 전체 QA는 U10. <a href="./v2-032.html">V2-032 계약</a></td>
               </tr>
             </tbody>
           </table>
         </div>
         <div class="callout warn">
-                  <strong>문서 드리프트 정정:</strong> 구 로드맵의 “V2-001~024 최종 실DB·브라우저 전체 QA까지 대기” 서술은 사실이 아니다. 001~015는 이미 전체 QA PASS(016은 기기 BLOCKED), 017~023은 실험 결과·미채택·미개시이며, 024~028만 전체 QA NOT_RUN이다. V2-029는 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED(도구 한계), V2-030은 전체 QA PASS, V2-031은 독립 사본 전용 전체 QA 6/7 PASS · ASSET-PROVE-04 PARTIAL(도구 한계, 원본 제품 무수정), V2-032는 <strong>U2 구현·비-PG 검증 완료(G-DB/호스팅 CI 대기) · U3 이후 미착수</strong>다.
+                  <strong>문서 드리프트 정정:</strong> 구 로드맵의 “V2-001~024 최종 실DB·브라우저 전체 QA까지 대기” 서술은 사실이 아니다. 001~015는 이미 전체 QA PASS(016은 기기 BLOCKED), 017~023은 실험 결과·미채택·미개시이며, 024~028만 전체 QA NOT_RUN이다. V2-029는 전체 QA 4/5 PASS · FEEDBACK-PROVE-04 BLOCKED(도구 한계), V2-030은 전체 QA PASS, V2-031은 독립 사본 전용 전체 QA 6/7 PASS · ASSET-PROVE-04 PARTIAL(도구 한계, 원본 제품 무수정), V2-032는 <strong>U3 구현·비-PG 검증 완료(G-DB/G-ART/호스팅 CI 대기) · U4 이후 미착수</strong>다.
         </div>
       </section>
 
@@ -140,9 +140,9 @@
                 <td><strong>구현 완료, 구현 검증·리뷰 PASS</strong>(독립 사본; 원본 제품 무수정), <code>ASSET-PROVE-01/02/03/05/06/07</code> PASS, <code>ASSET-PROVE-04</code> PARTIAL, <strong>전체 QA 6/7 PASS · ASSET-PROVE-04 PARTIAL (2026-12-23, 독립 사본 전용; 도구 한계)</strong>(Phase A <code>d6dc2f5</code> PG17 4/4 → 동일 PG17 <code>cf37673</code> <code>0005_asset_note</code> 인플레이스 업그레이드 <code>alembic check</code> 0 drift → Phase B PG17 5/5 + 네이티브 <code>:0</code> Chrome 19장 + A→B 멱등 재생·409·500 롤백·을 격리 0; X11 xdotool 한글 IME preedit 조합 중 Enter 미실행, <code>assetsFlows.test.tsx</code>는 목록 검색 입력의 조합 중 Enter만 자동화·폼 가드는 공용 <code>appForm.test.tsx:228</code> 병행; <code>output/prove/20261223-v2-031/prove-report.md</code>). A/B 각각 빌드·테스트·룰게이트·컬럼 검사. <a href="./v2-031.html">전체 계약</a></td>
               </tr>
               <tr>
-                <td><strong>V2-032</strong> (U2 완료)<br/>백엔드 전면 정상화</td>
-                <td>공개 작업 40 → 18, 단일 트랜잭션·오류·Origin 규칙, DB 명명 프리셋 100% 정합, Hwi 코드 스타일, <code>ty-baseline</code> 0, SQLite·데모 API 제거, <code>T_DATA</code> → <code>T_TASK</code> 전환. U2에서 공개 API 18개·데모 테이블 제거·<code>0004</code>를 반영했고, 나머지 제품 구현은 U3부터 순차 진행한다.</td>
-                <td><strong>U2 구현·격리 PG17 검증 완료(2026-12-25, 호스팅 CI 대기)</strong> · 전체 QA NOT_RUN(U10) · U0–U10은 각 유닛 CI green, U11 라이브 컷오버·migration squash는 별도 승인 필요. <a href="./v2-032.html">전체 계약</a></td>
+                <td><strong>V2-032</strong> (U3 완료)<br/>백엔드 전면 정상화</td>
+                <td>공개 작업 40 → 18, 단일 트랜잭션·오류·Origin 규칙, DB 명명 프리셋 100% 정합, Hwi 코드 스타일, <code>ty-baseline</code> 0, SQLite·데모 API 제거, <code>T_DATA</code> → <code>T_TASK</code> 전환. U2에서 공개 API 18개·데모 테이블 제거·<code>0004</code>를 반영했고, U3에서 단일 <code>ServiceError</code> 레지스트리·ko/en 카탈로그·응답 빌더, <code>OriginPolicy</code>, 레이트리밋 reserve/refund, 인증 버전 503, Hop 검증/소비 분리를 반영했다. G-RULE/G-COL/G-MAN/G-LINT/G-CLI/G-WEB/G-APP/G-SPEC pass, G-BE0 915 passed·90 skipped, Web 350·Showcase 105·App 35 tests. 나머지 제품 구현은 U4부터 순차 진행한다.</td>
+                <td><strong>U3 구현·비-PG 검증 완료(2026-12-25, G-DB/G-ART/호스팅 CI 대기)</strong> · 전체 QA NOT_RUN(U10) · U0–U10은 각 유닛 CI green, U11 라이브 컷오버·migration squash는 별도 승인 필요. <a href="./v2-032.html">전체 계약</a></td>
               </tr>
             </tbody>
           </table>

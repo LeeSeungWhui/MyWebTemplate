@@ -1,4 +1,6 @@
 from lib.I18n import MESSAGES, detectLocale
+from lib.Response import isSafeErrorCode, isSafeErrorMessage
+from lib.ServiceError import SERVICE_ERROR_SPECS
 
 
 class LocaleRequest:
@@ -38,25 +40,10 @@ def testDetectLocaleAcceptsRfcQualityWithEmptyFraction():
     assert detectLocale(LocaleRequest("ko;q=0., en;q=0.5")) == "en"
 
 
-def testAuthMessageCatalogContainsExactEnglishAndKoreanValues():
-    expected = {
-        "error.db_not_ready": (
-            "database not ready",
-            "데이터베이스가 준비되지 않았습니다",
-        ),
-        "error.server_error": ("server error", "서버 오류가 발생했습니다"),
-        "auth.user_exists": ("user already exists", "이미 가입된 사용자입니다"),
-        "auth.current_password_invalid": ("current password is invalid", "현재 비밀번호가 올바르지 않습니다"),
-        "auth.password_reset_invalid": (
-            "password reset link is invalid or expired", "비밀번호 재설정 링크가 올바르지 않거나 만료되었습니다",
-        ),
-        "auth.refresh_missing": ("refresh token missing", "리프레시 토큰이 없습니다"),
-        "auth.refresh_invalid": (
-            "invalid refresh token",
-            "유효하지 않은 리프레시 토큰입니다",
-        ),
-    }
-
-    for key, (english, korean) in expected.items():
-        assert MESSAGES["en"][key] == english
-        assert MESSAGES["ko"][key] == korean
+def testEveryErrorCodeHasOneStatusAndSafeMessagesInBothLanguages():
+    for locale in ("ko", "en"):
+        assert MESSAGES[locale].keys() == SERVICE_ERROR_SPECS.keys()
+        assert all(isSafeErrorMessage(message) for message in MESSAGES[locale].values())
+    for code, status in SERVICE_ERROR_SPECS.items():
+        assert isSafeErrorCode(code)
+        assert code.split("_")[1] == str(status)

@@ -1,15 +1,13 @@
 """
 파일명: backend/router/CommonRouter.py
 작성자: LSH
-갱신일: 2026-12-22
+갱신일: 2026-12-25
 설명: 공통(헬스/레디니스) 라우터. 서비스에는 필요한 데이터만 전달
 """
 
-from fastapi import APIRouter, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Response
 
-from lib.I18n import detectLocale, translate as i18nTranslate
-from lib.Response import apiResponses, errorResponse, successResponse
+from lib.Response import apiResponses, successResponse
 from service import CommonService
 
 router = APIRouter(tags=["common"])
@@ -28,24 +26,11 @@ async def healthz(response: Response):
 
 
 @router.get("/readyz", responses=apiResponses(503))
-async def readyz(request: Request, response: Response):
+async def readyz(response: Response):
     """
-    설명: 런타임 상태 설정과 기본 PostgreSQL 풀의 가용성을 확인하여 상태코드와 함께 반환
-    처리 규칙: isReady=true면 200 success, false면 로케일 메시지와 code(OBS_503_NOT_READY)로 503 반환
-    반환값: Cache-Control=no-store가 적용된 표준 JSONResponse
-    갱신일: 2026-02-28
+    설명: 런타임 상태 설정과 기본 PostgreSQL 풀의 가용성을 확인
+    실패 동작: 준비되지 않으면 상태 payload를 담은 OBS_503_NOT_READY
+    갱신일: 2026-12-25
     """
-    result, isReady = await CommonService.readyz()
-    if isReady:
-        response.headers["Cache-Control"] = "no-store"
-        return successResponse(result=result)
-
-    return JSONResponse(
-        status_code=503,
-        content=errorResponse(
-            message=i18nTranslate("obs.not_ready", "not ready", detectLocale(request)),
-            result=result,
-            code="OBS_503_NOT_READY",
-        ),
-        headers={"Cache-Control": "no-store"},
-    )
+    response.headers["Cache-Control"] = "no-store"
+    return successResponse(result=await CommonService.readyz())

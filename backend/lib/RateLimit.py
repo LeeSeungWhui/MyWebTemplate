@@ -4,35 +4,22 @@ import hashlib
 import hmac
 import os
 import re
-from dataclasses import dataclass
+from collections.abc import AsyncGenerator, Collection
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from math import ceil
 
 from fastapi import Request
-from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from lib import Database as DB
-from lib.I18n import detectLocale, translate as i18nTranslate
+from lib.Logger import logger
 from lib.RequestTrust import getTrustedForwardedIp, peerIp
-from lib.Response import errorResponse
 from lib.RuntimeState import RuntimeStateConfigurationError, requireRuntimeStateConfiguration
-from lib.ServiceError import SERVICE_ERROR_SPECS, ServiceError
+from lib.ServiceError import ServiceError
 
 WINDOW = timedelta(seconds=60)
 NAMESPACE_PATTERN = re.compile(r"[a-z0-9][a-z0-9._-]{0,47}")
-
-
-class RateLimitExceeded(Exception):
-    """Roll back all bucket reservations when any single bucket is full."""
-
-
-@dataclass
-class Reservation:
-    """One request's reserved slots, tied to each exact window generation."""
-
-    manager: DB.DatabaseManager
-    slots: tuple[tuple[str, datetime], ...]
 
 
 def parseRateLimitLimit(defaultValue: int = 5) -> int:
@@ -54,79 +41,75 @@ def _keys(request: Request, username: str | None, namespace: str, secret: bytes)
     return sorted(keys)
 
 
-def _unavailable(code: str = "AUTH_503_DB_NOT_READY") -> JSONResponse:
-    error = SERVICE_ERROR_SPECS[code]
-    return JSONResponse(
-        status_code=error.statusCode, content=errorResponse(message=error.defaultMessage, code=error.responseCode),
-        headers={"Cache-Control": "no-store"},
-    )
+async def consumeRateLimit(
+    request: Request, username: str | None, namespace: str,
+) -> tuple[tuple[str, datetime], ...]:
+    """
+    설명: IP와 계정 한도를 한 트랜잭션에서 함께 차감
+    실패 동작: 하나라도 한도를 넘으면 모두 롤백하고 Retry-After를 담은 429. 설정 오류와 DB 장애는 503
+    반환값: 차감한 버킷과 창 시작 시각. 정확히 그 창만 환불하는 데 쓴다
+    갱신일: 2026-12-25
+    """
+    manager = DB.requireManager()
+    try:
+        secret = requireRuntimeStateConfiguration(manager.dialectName)
+    except RuntimeStateConfigurationError as error:
+        raise ServiceError("AUTH_503_RUNTIME_CONFIG") from error
+    keys = _keys(request, username, namespace, secret)
+    now = await manager.fetchOneQuery("runtimeState.now")
+    if now is None:
+        raise ServiceError("DB_503_NOT_READY")
+    nowDt = now["nowDt"]
+    expireDt = nowDt + WINDOW
+    await manager.executeQuery("runtimeState.pruneRateLimits", {"nowDt": nowDt})
+    slots = []
+    hitLimitCnt = parseRateLimitLimit()
+    blockExpireDt = expireDt if hitLimitCnt == 1 else None
+    async with manager.transaction():
+        for bucketId in keys:
+            row = await manager.fetchOneQuery("runtimeState.reserveRateLimit", {
+                "bucketId": bucketId, "nowDt": nowDt, "expireDt": expireDt,
+                "blockExpireDt": blockExpireDt, "hitLimitCnt": hitLimitCnt,
+            })
+            if row is None:
+                expiry = await manager.fetchOneQuery("runtimeState.rateLimitExpiry", {"bucketId": bucketId})
+                blockedExpireDt = expiry["expireDt"] if expiry else expireDt
+                retryAfterSec = max(1, ceil((blockedExpireDt - nowDt).total_seconds()))
+                raise ServiceError("AUTH_429_RATE_LIMIT", headers={"Retry-After": str(retryAfterSec)})
+            slots.append((bucketId, row["windowStartDt"]))
+    return tuple(slots)
 
 
+async def refundRateLimit(slots: tuple[tuple[str, datetime], ...]) -> None:
+    """설명: 차감한 창이 그대로일 때만 되돌림. 새 창의 횟수는 바꾸지 않는다. 갱신일: 2026-12-25"""
+    manager = DB.requireManager()
+    async with manager.transaction():
+        for bucketId, windowStartDt in slots:
+            await manager.executeQuery(
+                "runtimeState.releaseRateLimit", {"bucketId": bucketId, "windowStartDt": windowStartDt},
+            )
+
+
+@asynccontextmanager
 async def reserveRateLimit(
-    request: Request, username: str | None = None, *, namespace: str,
-) -> tuple[JSONResponse | None, Reservation | None]:
-    """Commit all IP/account slots together, or return a denial without partial writes."""
-    manager = DB.getManager()
+    request: Request, username: str | None, namespace: str, *, keepCodeList: Collection[str] = (),
+) -> AsyncGenerator[None]:
+    """
+    설명: 본문을 실행하는 동안 한도를 예약하고, 자격 증명 실패만 횟수로 남김
+    처리 규칙: 본문이 keepCodeList의 ServiceError로 끝나면 유지. 성공과 그 밖의 실패는 환불
+    실패 동작: 환불이 DB 장애로 실패하면 로그만 남긴다. 차감은 창이 끝날 때 사라지고 본문 결과는 바뀌지 않는다
+    갱신일: 2026-12-25
+    """
+    slots = await consumeRateLimit(request, username, namespace)
+    keep = False
     try:
-        secret = requireRuntimeStateConfiguration(manager.dialectName if manager is not None else None)
-    except RuntimeStateConfigurationError:
-        return _unavailable("AUTH_503_RUNTIME_CONFIG"), None
-    if manager is None:
-        return _unavailable(), None
-    try:
-        keys = _keys(request, username, namespace, secret)
-        now = await manager.fetchOneQuery("runtimeState.now")
-        if now is None:
-            return _unavailable(), None
-        nowDt = now["nowDt"]
-        expireDt = nowDt + WINDOW
-        await manager.executeQuery("runtimeState.pruneRateLimits", {"nowDt": nowDt})
-        slots = []
-        hitLimitCnt = parseRateLimitLimit()
-        blockExpireDt = expireDt if hitLimitCnt == 1 else None
-        async with manager.transaction():
-            for bucketId in keys:
-                row = await manager.fetchOneQuery("runtimeState.reserveRateLimit", {
-                    "bucketId": bucketId, "nowDt": nowDt, "expireDt": expireDt,
-                    "blockExpireDt": blockExpireDt, "hitLimitCnt": hitLimitCnt,
-                })
-                if row is None:
-                    expiry = await manager.fetchOneQuery("runtimeState.rateLimitExpiry", {"bucketId": bucketId})
-                    blockedExpireDt = expiry["expireDt"] if expiry else expireDt
-                    raise RateLimitExceeded(max(1, ceil((blockedExpireDt - nowDt).total_seconds())))
-                slots.append((bucketId, row["windowStartDt"]))
-        return None, Reservation(manager, tuple(slots))
-    except RateLimitExceeded as error:
-        return JSONResponse(
-            status_code=429,
-            content=errorResponse(
-                message=i18nTranslate("error.too_many_requests", "요청이 너무 많습니다", detectLocale(request)),
-                code="AUTH_429_RATE_LIMIT",
-            ),
-            headers={"Retry-After": str(error.args[0]), "Cache-Control": "no-store"},
-        ), None
-    except (ServiceError, SQLAlchemyError):
-        return _unavailable(), None
-
-
-async def checkRateLimit(request: Request, username: str | None = None, *, namespace: str) -> JSONResponse | None:
-    """Consume a request-counted limit without refunding the admitted attempt."""
-    denied, _ = await reserveRateLimit(request, username, namespace=namespace)
-    return denied
-
-
-async def finalizeRateLimitReservation(reservation: Reservation | None, *, keep: bool) -> None:
-    """Refund the reserved slots, without changing a newer window or refunding twice."""
-    if reservation is None or not reservation.slots:
-        return
-    slots, reservation.slots = reservation.slots, ()
-    if keep:
-        return
-    try:
-        async with reservation.manager.transaction():
-            for bucketId, windowStartDt in slots:
-                await reservation.manager.executeQuery(
-                    "runtimeState.releaseRateLimit", {"bucketId": bucketId, "windowStartDt": windowStartDt},
-                )
-    except (ServiceError, SQLAlchemyError) as error:
-        raise ServiceError("AUTH_503_DB_NOT_READY") from error
+        yield
+    except ServiceError as error:
+        keep = error.code in keepCodeList
+        raise
+    finally:
+        if not keep:
+            try:
+                await refundRateLimit(slots)
+            except (ServiceError, SQLAlchemyError) as error:
+                logger.error("rate limit refund failed: namespace=%s error=%s", namespace, type(error).__name__)

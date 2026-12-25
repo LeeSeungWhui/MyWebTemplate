@@ -33,4 +33,4 @@ def testI18nInvalidInputEn():
         assert response.status_code == 422
         j = response.json()
         assert j["code"] == "AUTH_422_INVALID_INPUT"
-        assert j["message"] in ("invalid input", "잘못된 입력")  # 폴백 안전성 확인
+        assert j["message"] == "invalid input"

@@ -105,23 +105,9 @@
     ],
     "tests/test_auth_core.py": [
       {
-        "rule": "invalid-argument-type",
-        "startColumn": 64,
-        "endColumn": 71,
-        "lineCount": 1
-      },
-      {
         "rule": "not-iterable",
         "startColumn": 20,
         "endColumn": 33,
-        "lineCount": 1
-      }
-    ],
-    "tests/test_auth_router_hardening.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 45,
-        "endColumn": 65,
         "lineCount": 1
       }
     ],

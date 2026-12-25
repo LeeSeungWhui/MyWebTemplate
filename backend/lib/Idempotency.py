@@ -56,13 +56,11 @@ async def runIdempotentWrite(
         if dashboardScope is not None:
             await dashboardScope.enter_async_context(DB.requireManager().transaction())
         return await write()
-    manager = DB.getManager()
+    manager = DB.requireManager()
     try:
-        secret = requireRuntimeStateConfiguration(manager.dialectName if manager is not None else None)
+        secret = requireRuntimeStateConfiguration(manager.dialectName)
     except RuntimeStateConfigurationError as error:
         raise ServiceError("IDEMPOTENCY_503_RUNTIME_CONFIG") from error
-    if manager is None:
-        raise ServiceError("DB_NOT_READY")
     digest = buildIdempotencyPayloadDigest(scopeType, payload, secret=secret if sensitive else None)
     nowMs = time.time_ns() // 1_000_000
     keyParams = {"scopeType": scopeType, "idempotencyKey": key}

@@ -11,7 +11,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from lib.ServiceError import ServiceError, buildMappedErrorResponse, resolveServiceErrorCode
+from lib.ServiceError import ServiceError
 
 
 baseDir = os.path.dirname(os.path.dirname(__file__))
@@ -27,35 +27,6 @@ def assertDefaultSecurityHeaders(response):
         "magnetometer=(), microphone=(), payment=(), usb=()"
     )
     assert response.headers.get("X-Frame-Options") == "DENY"
-
-
-@pytest.mark.parametrize(
-    "originRegex",
-    (
-        ".*",
-        "^.*$",
-        "https://.*",
-        r"^https?://[^/]+$",
-        r"^https://[^/]+\.com$",
-        r"^http://[^/]+\.net$",
-        "null",
-    ),
-)
-def testCorsOriginRegexRejectsBroadPatterns(originRegex):
-    from server import validateCorsOriginRegex
-
-    with pytest.raises(ValueError, match="allow_origin_regex is too broad"):
-        validateCorsOriginRegex(originRegex)
-
-
-def testCorsOriginRegexRejectsInvalidSyntaxAndAllowsNarrowPattern():
-    from server import validateCorsOriginRegex
-
-    with pytest.raises(ValueError, match="invalid allow_origin_regex"):
-        validateCorsOriginRegex("[")
-
-    narrowPattern = r"^https://([a-z0-9-]+\.)?example\.com$"
-    assert validateCorsOriginRegex(narrowPattern) == narrowPattern
 
 
 def testShutdownCleanupContinuesAfterResourceFailures(monkeypatch):
@@ -427,19 +398,15 @@ def testOperationalSecurityHeadersOnUnhandledError(monkeypatch):
     assertDefaultSecurityHeaders(response)
 
 
-def testOperationalSecurityHeadersOnHttpExceptionPreserveAuthHeaders():
+def testUnauthorizedServiceErrorCarriesSecurityAndAuthHeaders():
     from server import app
 
-    testPath = "/__test__/operational/security-http-exception"
+    testPath = "/__test__/operational/unauthorized"
 
     if not any(getattr(route, "path", None) == testPath for route in app.routes):
         @app.get(testPath, include_in_schema=False)
-        def operationalSecurityHttpExceptionRoute():
-            raise HTTPException(
-                status_code=401,
-                detail={"message": "auth required", "code": "DASH_401_UNAUTHORIZED"},
-                headers={"WWW-Authenticate": "Bearer"},
-            )
+        def unauthorizedRoute():
+            raise ServiceError("AUTH_401_UNAUTHORIZED")
 
     with TestClient(app) as client:
         response = client.get(testPath)
@@ -447,7 +414,7 @@ def testOperationalSecurityHeadersOnHttpExceptionPreserveAuthHeaders():
     assert response.status_code == 401
     assert response.headers.get("WWW-Authenticate") == "Bearer"
     assert response.headers.get("Cache-Control") == "no-store"
-    assert response.json()["code"] == "DASH_401_UNAUTHORIZED"
+    assert response.json()["code"] == "AUTH_401_UNAUTHORIZED"
     assert response.json()["message"] == "인증이 필요합니다"
     requestId = response.headers.get("X-Request-Id")
     assert requestId
@@ -464,7 +431,7 @@ def testHttpExceptionRedactsUnsafeDetailAndPreservesStatus():
         @app.get(testPath, include_in_schema=False)
         def unsafeHttpDetailRoute():
             raise HTTPException(
-                status_code=422,
+                status_code=415,
                 detail={
                     "message": ["not-public"],
                     "detail": {"nested": "not-public"},
@@ -477,10 +444,10 @@ def testHttpExceptionRedactsUnsafeDetailAndPreservesStatus():
         response = client.get(testPath)
 
     body = response.json()
-    assert response.status_code == 422
+    assert response.status_code == 415
     assert response.headers.get("Cache-Control") == "no-store"
-    assert body["message"] == "요청 형식이 올바르지 않습니다"
-    assert body["code"] == "HTTP_422"
+    assert body["message"] == "지원하지 않는 요청 형식입니다"
+    assert body["code"] == "HTTP_415"
     assert body["result"] == {"path": testPath}
     assert "not-public" not in response.text
     assert body["requestId"] == response.headers["X-Request-Id"]
@@ -512,43 +479,6 @@ def testHttpException404PreservesUnrelatedHeaderAndNoStore():
     assert body["requestId"] == response.headers["X-Request-Id"]
 
 
-def testMappedServiceErrorRequestIdMatchesResponseHeader():
-    from server import app
-
-    testPath = "/__test__/operational/mapped-service-error"
-
-    if not any(getattr(route, "path", None) == testPath for route in app.routes):
-        @app.get(testPath, include_in_schema=False)
-        def mappedServiceErrorRoute():
-            return buildMappedErrorResponse(
-                ServiceError("OBS_503_NOT_READY"),
-                includeNoStore=True,
-            )
-
-    with TestClient(app) as client:
-        response = client.get(testPath)
-
-    assert response.status_code == 503
-    assert response.headers.get("Cache-Control") == "no-store"
-    requestId = response.headers.get("X-Request-Id")
-    assert requestId
-    assert response.json()["requestId"] == requestId
-
-
-def testServiceCodeResolverIgnoresSqlAlchemyMetadataAndExceptionMessages():
-    from sqlalchemy.exc import DBAPIError, OperationalError
-
-    for error in (
-        OperationalError(None, None, OSError("driver operation failed")),
-        DBAPIError(None, None, OSError("driver operation failed")),
-        RuntimeError("DB_NOT_READY"),
-    ):
-        assert resolveServiceErrorCode(error) is None
-        assert buildMappedErrorResponse(error) is None
-    assert resolveServiceErrorCode(ServiceError("AUTH_400_RESET_INVALID_OR_EXPIRED")) == "AUTH_400_RESET_INVALID_OR_EXPIRED"
-    assert resolveServiceErrorCode("  DB_NOT_READY  ") == "DB_NOT_READY"
-
-
 def testDbBackendNotRunningOperationalMapping():
     from lib.Database import DatabaseManager
 
@@ -557,4 +487,4 @@ def testDbBackendNotRunningOperationalMapping():
     with pytest.raises(ServiceError) as raised:
         asyncio.run(manager.execute("SELECT 1", queryName="operational.test"))
 
-    assert raised.value.code == "DB_NOT_READY"
+    assert raised.value.code == "DB_503_NOT_READY"

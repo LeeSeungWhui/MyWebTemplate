@@ -8,11 +8,11 @@ import json
 import os
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 from fastapi import Request
-from sqlalchemy.exc import SQLAlchemyError
 
 from lib import Database as DB
 from lib.RuntimeState import RuntimeStateConfigurationError
@@ -25,6 +25,16 @@ LOOPBACK_PEERS = frozenset({"127.0.0.1", "::1"})
 REQUEST_ID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 KID_PATTERN = re.compile(r"[A-Za-z0-9._-]{1,64}")
 B64URL_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
+
+
+@dataclass(frozen=True)
+class RequestHop:
+    """A verified signature whose nonce still has to be consumed."""
+
+    clientIp: str
+    keyId: str
+    nonceId: str
+    verifyDt: datetime
 
 
 def canonicalIp(value: str | None) -> str | None:
@@ -137,7 +147,7 @@ def _keyForKid(kid: str) -> bytes | None:
     return None
 
 
-def _verifyHop(request: Request, nowSec: int, aud: str, keyring: Mapping[str, bytes] | None) -> tuple[str, str, str] | None:
+def _readSignedHop(request: Request, aud: str, nowDt: datetime, keyring: Mapping[str, bytes] | None) -> RequestHop | None:
     if peerIp(request) not in LOOPBACK_PEERS:
         return None
     fields = [request.headers.getlist(name) for name in (*HOP_HEADERS, "x-request-id")]
@@ -152,7 +162,7 @@ def _verifyHop(request: Request, nowSec: int, aud: str, keyring: Mapping[str, by
     ):
         return None
     timestamp = int(ts)
-    if str(timestamp) != ts or abs(nowSec - timestamp) > 30:
+    if str(timestamp) != ts or abs(int(nowDt.timestamp()) - timestamp) > 30:
         return None
     key = keyring.get(kid) if keyring is not None else _keyForKid(kid)
     rawPath = request.scope.get("raw_path")
@@ -163,29 +173,46 @@ def _verifyHop(request: Request, nowSec: int, aud: str, keyring: Mapping[str, by
     if not target.isascii() or any(byte < 33 or byte == 127 for byte in target):
         return None
     canonical = canonicalHop(aud, request.method, target.decode("ascii"), clientIp, requestId, timestamp, nonce)
-    return (clientIp, kid, nonce) if hmac.compare_digest(signature, hopSignature(key, canonical)) else None
+    if not hmac.compare_digest(signature, hopSignature(key, canonical)):
+        return None
+    return RequestHop(clientIp, kid, nonce, nowDt)
 
 
-async def resolveRequestClientIp(request: Request, *, aud: str = "public-api") -> str | None:
-    """Resolve ordinary public traffic or consume the audience-bound nonce in PostgreSQL."""
-    if aud == "public-api" and not hasReservedHopHeaders(request):
-        return getTrustedForwardedIp(request) or peerIp(request)
-    keyring = requireHopKeyring() if aud == "bff-session" else None
-    nowDt = datetime.now(timezone.utc)
-    verified = _verifyHop(request, int(nowDt.timestamp()), aud, keyring)
-    if verified is None:
+def verifyRequestHop(request: Request, *, aud: str, nowDt: datetime) -> RequestHop:
+    """
+    설명: Hop 서명을 저장소 접근 없이 검증
+    실패 동작: 헤더·시각·서명이 하나라도 맞지 않으면 AUTH_403_FORBIDDEN
+    갱신일: 2026-12-25
+    """
+    hop = _readSignedHop(request, aud, nowDt, requireHopKeyring() if aud == "bff-session" else None)
+    if hop is None:
         raise ServiceError("AUTH_403_FORBIDDEN")
-    clientIp, keyId, nonceId = verified
-    manager = DB.getManager()
-    if manager is None:
-        raise ServiceError("AUTH_503_DB_NOT_READY")
-    try:
-        await manager.executeQuery("runtimeState.pruneHopNonces", {"nowDt": nowDt})
-        consumed = await manager.fetchOneQuery(
-            "runtimeState.consumeHopNonce", {"keyId": keyId, "nonceId": nonceId, "expireDt": nowDt + timedelta(seconds=90)},
-        )
-    except (ServiceError, SQLAlchemyError) as error:
-        raise ServiceError("AUTH_503_DB_NOT_READY") from error
+    return hop
+
+
+async def consumeHopNonce(hop: RequestHop) -> None:
+    """
+    설명: 검증한 Hop의 nonce를 PostgreSQL에 한 번만 기록해 재전송을 차단
+    실패 동작: 이미 쓴 nonce는 AUTH_403_FORBIDDEN, DB 장애는 DB_503_NOT_READY
+    갱신일: 2026-12-25
+    """
+    manager = DB.requireManager()
+    await manager.executeQuery("runtimeState.pruneHopNonces", {"nowDt": hop.verifyDt})
+    consumed = await manager.fetchOneQuery("runtimeState.consumeHopNonce", {
+        "keyId": hop.keyId, "nonceId": hop.nonceId, "expireDt": hop.verifyDt + timedelta(seconds=90),
+    })
     if consumed is None:
         raise ServiceError("AUTH_403_FORBIDDEN")
-    return clientIp
+
+
+async def resolveRequestClientIp(request: Request) -> str | None:
+    """
+    설명: 공개 API의 클라이언트 주소 확정
+    처리 규칙: Hop 헤더가 하나라도 있으면 서명을 검증하고 nonce를 소비. 없으면 신뢰 프록시 또는 직접 연결 주소
+    갱신일: 2026-12-25
+    """
+    if not hasReservedHopHeaders(request):
+        return getTrustedForwardedIp(request) or peerIp(request)
+    hop = verifyRequestHop(request, aud="public-api", nowDt=datetime.now(timezone.utc))
+    await consumeHopNonce(hop)
+    return hop.clientIp

@@ -5,7 +5,6 @@ import hashlib
 
 import jwt
 import pytest
-from fastapi import HTTPException
 from starlette.requests import Request
 
 from lib.ServiceError import ServiceError
@@ -101,9 +100,8 @@ def testNonTestRuntimeRejectsDisabledTokenAuthentication(runtime):
 def testDisabledTokenDefenseInDepthRejectsNonTestState():
     AuthConfig.tokenEnable = False
     AuthConfig.runtime = "PROD"
-    with pytest.raises(HTTPException) as raised:
+    with pytest.raises(ServiceError, match="AUTH_503_RUNTIME_CONFIG"):
         asyncio.run(getCurrentUser(makeRequest(), None))
-    assert raised.value.status_code == 500
 
 
 @pytest.mark.parametrize("runtime", ["DEV", "STAGING", "PROD"])
@@ -271,12 +269,25 @@ def testAccessAuthVersionInvalidatesOnlyChangedUser(monkeypatch):
     oldToken = createAccessToken({"sub": "changed@example.com", "authVersion": 1})
     otherToken = createAccessToken({"sub": "other@example.com", "authVersion": 0})
 
-    with pytest.raises(HTTPException) as rejected:
+    with pytest.raises(ServiceError, match="AUTH_401_UNAUTHORIZED"):
         asyncio.run(getCurrentUser(makeRequest(), oldToken.accessToken))
-    assert rejected.value.status_code == 401
     accepted = asyncio.run(getCurrentUser(makeRequest(), otherToken.accessToken))
     assert accepted.username == "other@example.com"
 
+
+
+@pytest.mark.parametrize("failure", ["missing-manager", "query"])
+def testAuthVersionOutageIsNotReportedAsExpiredLogin(monkeypatch, failure):
+    configureTestAuth()
+
+    class FakeDb:
+        async def fetchOneQuery(self, queryName, values):
+            raise ServiceError("DB_503_NOT_READY")
+
+    monkeypatch.setattr("lib.Auth.DB.getManager", lambda: None if failure == "missing-manager" else FakeDb())
+    token = createAccessToken({"sub": "user@example.com", "authVersion": 0}).accessToken
+    with pytest.raises(ServiceError, match="DB_503_NOT_READY"):
+        asyncio.run(getCurrentUser(makeRequest(), token))
 
 
 def testPasswordResetRequestUsesHashOnlyAndKeepsGenericResult(monkeypatch):
@@ -300,8 +311,7 @@ def testPasswordResetRequestUsesHashOnlyAndKeepsGenericResult(monkeypatch):
         )
     )
 
-    assert existing == ({"accepted": True}, None)
-    assert missing == ({"accepted": True}, None)
+    assert existing == missing == {"accepted": True}
     assert scheduled == ["exists@example.com", "missing@example.com"]
 
 
@@ -361,16 +371,13 @@ def testPasswordResetCompleteValidationAndOneTimeResult(monkeypatch):
     first = asyncio.run(
         AuthService.completePasswordReset({"token": rawToken, "newPassword": "newpassword123"})
     )
-    reused = asyncio.run(
-        AuthService.completePasswordReset({"token": rawToken, "newPassword": "newpassword123"})
-    )
-    short = asyncio.run(
-        AuthService.completePasswordReset({"token": rawToken, "newPassword": "short"})
-    )
-
-    assert first == ({"completed": True}, None)
-    assert reused == (None, "AUTH_400_RESET_INVALID_OR_EXPIRED")
-    assert short == (None, "AUTH_422_INVALID_INPUT")
+    assert first == {"completed": True}
+    with pytest.raises(ServiceError, match="AUTH_400_RESET_INVALID_OR_EXPIRED"):
+        asyncio.run(AuthService.completePasswordReset({"token": rawToken, "newPassword": "newpassword123"}))
+    for payload in ({"token": rawToken, "newPassword": "short"}, {"token": "short", "newPassword": "newpassword123"}):
+        with pytest.raises(ServiceError, match="AUTH_422_INVALID_INPUT"):
+            asyncio.run(AuthService.completePasswordReset(payload))
+    assert len(seen) == 2
     assert seen[0][0] == hashlib.sha256(rawToken.encode()).hexdigest()
     assert rawToken not in repr(seen)
 
@@ -383,7 +390,6 @@ def testPasswordChangeValidatesExactPayloadBeforeTransaction(monkeypatch):
     invalidCases = [
         (None, {"currentPassword": "current-password", "newPassword": "new-password"}),
         ("", {"currentPassword": "current-password", "newPassword": "new-password"}),
-        ("user@example.com", None),
         ("user@example.com", {"currentPassword": "", "newPassword": "new-password"}),
         ("user@example.com", {"currentPassword": "current-password", "newPassword": "short"}),
         (
@@ -393,8 +399,8 @@ def testPasswordChangeValidatesExactPayloadBeforeTransaction(monkeypatch):
     ]
 
     for userId, payload in invalidCases:
-        result = asyncio.run(AuthService.changePassword(userId, payload))
-        assert result == (None, "AUTH_422_INVALID_INPUT")
+        with pytest.raises(ServiceError, match="AUTH_422_INVALID_INPUT"):
+            asyncio.run(AuthService.changePassword(userId, payload))
 
 
 def testPasswordChangeRejectsEqualNewPasswordBeforeTransaction(monkeypatch):
@@ -407,16 +413,16 @@ def testPasswordChangeRejectsEqualNewPasswordBeforeTransaction(monkeypatch):
     monkeypatch.setattr(AuthService, "changePasswordInTransaction", forbiddenChange)
     password = "same-password-123"
 
-    result = asyncio.run(
-        AuthService.changePassword(
-            "user@example.com",
-            {"currentPassword": password, "newPassword": password},
+    with pytest.raises(ServiceError, match="AUTH_422_INVALID_INPUT") as rejected:
+        asyncio.run(
+            AuthService.changePassword(
+                "user@example.com",
+                {"currentPassword": password, "newPassword": password},
+            )
         )
-    )
 
-    assert result == (None, "AUTH_422_INVALID_INPUT")
     assert transactionCalls == []
-    assert password not in repr(result)
+    assert password not in repr(rejected.value)
 
 
 def testPasswordChangeMismatchPerformsNoMutation(monkeypatch):
@@ -682,18 +688,18 @@ def testPasswordChangeConcurrentSameCurrentPasswordAllowsOnlyOneSuccess(monkeypa
     assert finalMatches.count(True) == 1
 
 
-def testPasswordChangeMapsDbNotReadyAndAuditsWithoutPlaintext(monkeypatch):
+def testPasswordChangePropagatesDbNotReadyAndAuditsWithoutPlaintext(monkeypatch):
     async def dbNotReady(*_args, **_kwargs):
-        raise ServiceError("AUTH_503_DB_NOT_READY")
+        raise ServiceError("DB_503_NOT_READY")
 
     monkeypatch.setattr(AuthService, "changePasswordInTransaction", dbNotReady)
-    unavailable = asyncio.run(
-        AuthService.changePassword(
-            "user@example.com",
-            {"currentPassword": "current-secret", "newPassword": "new-secret-123"},
+    with pytest.raises(ServiceError, match="DB_503_NOT_READY"):
+        asyncio.run(
+            AuthService.changePassword(
+                "user@example.com",
+                {"currentPassword": "current-secret", "newPassword": "new-secret-123"},
+            )
         )
-    )
-    assert unavailable == (None, "AUTH_503_DB_NOT_READY")
 
     auditCalls = []
 
@@ -715,7 +721,7 @@ def testPasswordChangeMapsDbNotReadyAndAuditsWithoutPlaintext(monkeypatch):
         )
     )
 
-    assert success == ({"changed": True}, None)
+    assert success == {"changed": True}
     assert auditCalls == [
         ("auth.password_change", "user@example.com", True, {"changed": True})
     ]
@@ -1162,11 +1168,9 @@ def testInvalidTokenReturns401WithoutErrorLogAmplification(monkeypatch):
     monkeypatch.setattr("lib.Auth.logger.error", lambda *args, **kwargs: errorMessages.append(args))
     monkeypatch.setattr("lib.Auth.logger.debug", lambda *args, **kwargs: debugMessages.append(args))
 
-    with pytest.raises(HTTPException) as raised:
+    with pytest.raises(ServiceError, match="AUTH_401_UNAUTHORIZED"):
         asyncio.run(getCurrentUser(makeRequest(), "not-a-jwt"))
 
-    assert raised.value.status_code == 401
-    assert raised.value.headers == {"WWW-Authenticate": "Bearer"}
     assert errorMessages == []
     assert len(debugMessages) == 1
     assert "not-a-jwt" not in repr(debugMessages)

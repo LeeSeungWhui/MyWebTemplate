@@ -134,7 +134,7 @@ def testPrivateProdLaunchesOnlyAfterCheckingKeys(monkeypatch, privatePreflightCo
     }))
     # Restore the shared JWT settings after exercising successful supervisor preflight.
     for setting in ("secretKey", "runtime", "strictSecretValidation", "tokenEnable", "accessTokenExpireMinutes",
-                    "refreshTokenExpireMinutes", "refreshGraceMs", "accessCookieName", "refreshCookieName"):
+                    "refreshTokenExpireMinutes", "refreshGraceMs"):
         monkeypatch.setattr(AuthConfig, setting, getattr(AuthConfig, setting))
     launches = []
 
@@ -171,7 +171,7 @@ def testPrivateSignedRequestFailsClosedWithoutPostgres(monkeypatch):
         response = client.post(path, headers=signed(key, path), json={"sid": "A" * 43})
         assert response.status_code == 503
         assert response.headers["Cache-Control"] == "no-store"
-        assert response.json()["code"] == "AUTH_503_DB_NOT_READY"
+        assert response.json()["code"] == "DB_503_NOT_READY"
     finally:
         client.close()
 
@@ -557,7 +557,7 @@ def testLoopbackListenersUseEncryptedSessionsAndOnePgRotation(monkeypatch):
                     await controlDb.execute("LOCK TABLE T_HOP_NONCE IN ACCESS EXCLUSIVE MODE")
                     waiting = requests.create_task(private("authorize", {"sid": sidB}))
                     await waitForLocks(inspect, "DELETE FROM T_HOP_NONCE")
-                    expect(await private("authorize", {"sid": sid1}), 503, "AUTH_503_DB_NOT_READY")
+                    expect(await private("authorize", {"sid": sid1}), 503, "DB_503_NOT_READY")
             expect(waiting.result(), 200)
             expect(await private("authorize", {"sid": sid1}), 401)
             expect(await private("authorize", {"sid": sidB}), 200)

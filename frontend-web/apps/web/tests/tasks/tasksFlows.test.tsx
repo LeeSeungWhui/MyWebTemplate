@@ -805,7 +805,7 @@ test('stale overrun metadata cannot navigate during a refetch or after failure',
   renderView(<TasksView context={context} search={{ page: 2, pageSize: 5 }} onSearch={onSearch} />, context);
   expect(onSearch).not.toHaveBeenCalled();
   await act(async () => {
-    response.resolve(Response.json({ code: 'DB_NOT_READY', message: '오류' }, { status: 503 }));
+    response.resolve(Response.json({ code: 'DB_503_NOT_READY', message: '오류' }, { status: 503 }));
     await vi.waitFor(() => expect(context.queryClient.getQueryState(key)?.status).toBe('error'));
   });
   expect(container.textContent).toContain('다시 시도');

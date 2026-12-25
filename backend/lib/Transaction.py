@@ -23,6 +23,7 @@ from lib.Database import dbManagers
 from lib import Database as DB
 from lib.RequestContext import getRequestId
 from lib.Logger import logger
+from lib.ServiceError import ServiceError
 
 
 class TransactionError(Exception):
@@ -103,7 +104,7 @@ def transaction(
                     async with asyncio.timeout(timeout), AsyncExitStack() as stack:
                         for name in dbList:
                             if name not in dbManagers:
-                                raise TransactionError(f"database not found: {name}")
+                                raise ServiceError("DB_503_NOT_READY")
                             await stack.enter_async_context(dbManagers[name].transaction(isolation=isolation))
                             logger.info(
                                 f"tx.begin txId={txId} db={name} isolation={isolation} timeoutMs={timeoutMs} requestId={getRequestId()}"

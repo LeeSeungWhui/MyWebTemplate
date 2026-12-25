@@ -18,6 +18,7 @@ import pytest
 from conftest import pgAppSettings, testSigningKey
 from db_support import fetchRowPg
 from lib.RequestTrust import canonicalHop, hopSignature
+from lib.ServiceError import ServiceError
 
 pytestmark = pytest.mark.backend_integration
 
@@ -185,7 +186,8 @@ def test_concurrent_refresh_replays_one_rotation_and_logout_is_idempotent(monkey
             assert (await client.post(path, json=payload)).status_code == 401
             assert await manager.fetchOne("SELECT COUNT(*) AS n FROM T_REFRESH_GRACE") == {"n": 0}
             assert await manager.fetchOne("SELECT COUNT(*) AS n, COUNT(TOKEN_PAYLOAD_JSON) AS payloads FROM T_TOKEN") == {"n": 1, "payloads": 0}
-            assert await AuthService.refresh(original) is None
+            with pytest.raises(ServiceError, match="AUTH_401_REFRESH_INVALID"):
+                await AuthService.refresh(original)
 
     asyncio.run(verify())
 
@@ -206,20 +208,22 @@ def test_refresh_grace_has_global_cap_and_exact_expiry(monkeypatch):
             monkeypatch.setattr(AuthService, "readCurrentEpochMs", lambda: now)
             tokens = [createRefreshToken({"sub": "demo@demo.demo"}).accessToken for _ in range(3)]
             for token in tokens:
-                assert await AuthService.refresh(token) is not None
+                await AuthService.refresh(token)
                 now += 1
             assert await manager.fetchOne("SELECT COUNT(*) AS n FROM T_REFRESH_GRACE") == {"n": 2}
-            assert await AuthService.refresh(tokens[0]) is None
+            with pytest.raises(ServiceError, match="AUTH_401_REFRESH_INVALID"):
+                await AuthService.refresh(tokens[0])
             now += 98
-            assert await AuthService.refresh(tokens[1]) is None
-            assert await AuthService.refresh(tokens[2]) is not None
+            with pytest.raises(ServiceError, match="AUTH_401_REFRESH_INVALID"):
+                await AuthService.refresh(tokens[1])
+            await AuthService.refresh(tokens[2])
 
     asyncio.run(verify())
 
 
 def test_rate_limit_release_cannot_refund_a_new_window(monkeypatch):
     from lib import Database as DB
-    from lib.RateLimit import finalizeRateLimitReservation, reserveRateLimit
+    from lib.RateLimit import consumeRateLimit, reserveRateLimit
     from server import app
     from starlette.requests import Request
 
@@ -229,21 +233,15 @@ def test_rate_limit_release_cannot_refund_a_new_window(monkeypatch):
             assert manager is not None
             monkeypatch.setenv("AUTH_RATE_LIMIT", "1")
             request = Request({"type": "http", "client": ("192.0.2.80", 1), "headers": []})
-            denied, first = await reserveRateLimit(request, "internal@example.test", namespace="auth.password_change")
-            assert denied is None and first is not None
-            clock = await manager.fetchOneQuery("runtimeState.now")
-            assert clock is not None
-            await manager.execute("UPDATE T_RATE_LIMIT SET EXPIRE_DT = :expireDt", {"expireDt": clock["nowDt"]})
-            denied, second = await reserveRateLimit(request, "internal@example.test", namespace="auth.password_change")
-            assert denied is None and second is not None
-            await finalizeRateLimitReservation(first, keep=False)
-            denied, _ = await reserveRateLimit(request, "internal@example.test", namespace="auth.password_change")
-            assert denied is not None and denied.status_code == 429
-            await finalizeRateLimitReservation(second, keep=False)
-            await finalizeRateLimitReservation(second, keep=False)
-            denied, third = await reserveRateLimit(request, "internal@example.test", namespace="auth.password_change")
-            assert denied is None and third is not None
-            await finalizeRateLimitReservation(third, keep=True)
+            attempt = request, "internal@example.test", "auth.password_change"
+            async with reserveRateLimit(*attempt):
+                clock = await manager.fetchOneQuery("runtimeState.now")
+                assert clock is not None
+                await manager.execute("UPDATE T_RATE_LIMIT SET EXPIRE_DT = :expireDt", {"expireDt": clock["nowDt"]})
+                await consumeRateLimit(*attempt)
+            with pytest.raises(ServiceError, match="AUTH_429_RATE_LIMIT") as denied:
+                await consumeRateLimit(*attempt)
+            assert denied.value.headers is not None and 1 <= int(denied.value.headers["Retry-After"]) <= 60
 
     asyncio.run(verify())
 
@@ -258,7 +256,7 @@ def test_password_change_rate_limit_denies_before_second_service_call(monkeypatc
     async def rejectChange(_username, _payload):
         nonlocal attempts
         attempts += 1
-        return None, "AUTH_400_CURRENT_PASSWORD_INVALID"
+        raise ServiceError("AUTH_400_CURRENT_PASSWORD_INVALID")
 
     async def verify():
         async with app.router.lifespan_context(app), httpx.AsyncClient(
@@ -283,7 +281,7 @@ def test_password_change_rate_limit_denies_before_second_service_call(monkeypatc
 
 def test_rate_limit_namespaces_use_disjoint_hmac_buckets(monkeypatch):
     from lib import Database as DB
-    from lib.RateLimit import checkRateLimit
+    from lib.RateLimit import consumeRateLimit
     from server import app
     from starlette.requests import Request
 
@@ -293,16 +291,16 @@ def test_rate_limit_namespaces_use_disjoint_hmac_buckets(monkeypatch):
             assert manager is not None
             request = Request({"type": "http", "client": ("192.0.2.81", 1), "headers": []})
             identity = "namespace@example.test"
-            assert await checkRateLimit(request, identity, namespace="auth.signup") is None
+            await consumeRateLimit(request, identity, "auth.signup")
             signupRows = await manager.fetchAll('SELECT BUCKET_ID AS "bucketId" FROM T_RATE_LIMIT')
             assert len(signupRows) == 2
-            assert await checkRateLimit(request, identity, namespace="auth.password_reset") is None
+            await consumeRateLimit(request, identity, "auth.password_reset")
             buckets = await manager.fetchAll('SELECT BUCKET_ID AS "bucketId", HIT_CNT AS "hitCnt" FROM T_RATE_LIMIT')
             assert len(buckets) == 4
             assert all(len(row["bucketId"]) == 64 and row["hitCnt"] == 1 for row in buckets)
             for namespace in ("auth.signup", "auth.password_reset"):
-                denied = await checkRateLimit(request, identity, namespace=namespace)
-                assert denied is not None and denied.status_code == 429
+                with pytest.raises(ServiceError, match="AUTH_429_RATE_LIMIT"):
+                    await consumeRateLimit(request, identity, namespace)
 
     monkeypatch.setenv("AUTH_RATE_LIMIT", "1")
     asyncio.run(verify())
@@ -310,7 +308,6 @@ def test_rate_limit_namespaces_use_disjoint_hmac_buckets(monkeypatch):
 
 def test_signed_hop_nonce_unavailable_returns_503_and_recovers(monkeypatch):
     from lib import Database as DB
-    from lib.ServiceError import ServiceError
     from server import app
 
     async def verify():
@@ -323,7 +320,7 @@ def test_signed_hop_nonce_unavailable_returns_503_and_recovers(monkeypatch):
 
             async def failNonceStore(queryName, values=None):
                 if queryName == "runtimeState.consumeHopNonce":
-                    raise ServiceError("DB_NOT_READY")
+                    raise ServiceError("DB_503_NOT_READY")
                 return await fetch(queryName, values)
 
             key = secrets.token_bytes(32)
@@ -333,7 +330,7 @@ def test_signed_hop_nonce_unavailable_returns_503_and_recovers(monkeypatch):
             with monkeypatch.context() as patch:
                 patch.setattr(manager, "fetchOneQuery", failNonceStore)
                 unavailable = await client.get("/healthz", headers=headers)
-            assert unavailable.status_code == 503 and unavailable.json()["code"] == "AUTH_503_DB_NOT_READY"
+            assert unavailable.status_code == 503 and unavailable.json()["code"] == "DB_503_NOT_READY"
             assert (await client.get("/healthz", headers=headers)).status_code == 200
 
     asyncio.run(verify())
@@ -341,7 +338,7 @@ def test_signed_hop_nonce_unavailable_returns_503_and_recovers(monkeypatch):
 
 def test_rate_limit_rejection_of_second_bucket_rolls_back_first(monkeypatch):
     from lib import Database as DB
-    from lib.RateLimit import finalizeRateLimitReservation, reserveRateLimit
+    from lib.RateLimit import consumeRateLimit
     from server import app
     from starlette.requests import Request
 
@@ -352,11 +349,8 @@ def test_rate_limit_rejection_of_second_bucket_rolls_back_first(monkeypatch):
             request = Request({"type": "http", "client": ("192.0.2.83", 1), "headers": []})
             identity = "rollback@example.test"
             namespace = "auth.password_change"
-            denied, initial = await reserveRateLimit(request, identity, namespace=namespace)
-            assert denied is None and initial is not None
-            (firstId, _), (secondId, _) = initial.slots
+            (firstId, _), (secondId, _) = await consumeRateLimit(request, identity, namespace)
             assert firstId < secondId
-            await finalizeRateLimitReservation(initial, keep=True)
             readBucket = ('SELECT HIT_CNT AS "hitCnt", BLOCK_EXPIRE_DT AS "blockExpireDt"'
                           ' FROM T_RATE_LIMIT WHERE BUCKET_ID = :bucketId')
             await manager.execute(
@@ -379,8 +373,8 @@ def test_rate_limit_rejection_of_second_bucket_rolls_back_first(monkeypatch):
 
             with monkeypatch.context() as patch:
                 patch.setattr(manager, "fetchOneQuery", observeAdmission)
-                denied, reservation = await reserveRateLimit(request, identity, namespace=namespace)
-            assert denied is not None and denied.status_code == 429 and reservation is None
+                with pytest.raises(ServiceError, match="AUTH_429_RATE_LIMIT"):
+                    await consumeRateLimit(request, identity, namespace)
             assert admissions == [(firstId, True), (secondId, False)]
             assert await manager.fetchOne(readBucket, {"bucketId": firstId}) == before
             assert await manager.fetchOne(readBucket, {"bucketId": secondId}) == blocked

@@ -25,7 +25,7 @@ from .Database import getSqlCount, resetSqlCount
 from .Config import getConfig
 from .RequestContext import resetRequestId, setRequestId
 from .RequestTrust import REQUEST_ID_PATTERN, peerIp, resolveRequestClientIp
-from .ServiceError import ServiceError, buildMappedErrorResponse
+from .ServiceError import ServiceError, buildServiceErrorResponse
 from .UserAccessLog import IpGeoLookup, writeUserAccessLog
 
 SECURITY_RESPONSE_HEADERS = (
@@ -306,10 +306,7 @@ class RequestLogMiddleware:
             try:
                 request.state.trustedClientIp = await resolveRequestClientIp(request)
             except ServiceError as error:
-                denied = buildMappedErrorResponse(error, includeNoStore=True)
-                if denied is None:
-                    raise
-                await denied(scope, receive, sendWithRequestId)
+                await buildServiceErrorResponse(request, error)(scope, receive, sendWithRequestId)
             else:
                 await self.app(scope, receive, sendWithRequestId)
         except Exception:

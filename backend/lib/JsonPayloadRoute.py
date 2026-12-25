@@ -2,7 +2,7 @@
 파일명: backend/lib/JsonPayloadRoute.py
 작성자: LSH
 갱신일: 2026-12-25
-설명: JSON 본문을 한 번 읽어 검사하는 공용 입력 경계와 도메인별 422 응답
+설명: JSON 본문을 한 번 읽어 검사하는 공용 입력 경계와 도메인별 422 오류
 """
 
 import json
@@ -13,12 +13,10 @@ from email.message import Message
 from typing import Any
 
 from fastapi import HTTPException, Request, Response
-from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from starlette.requests import ClientDisconnect
 
-from lib.I18n import detectLocale, translate
-from lib.Response import errorResponse
+from lib.ServiceError import ServiceError
 
 MAX_BODY_BYTES = 1_048_576
 LONE_SURROGATE_PATTERN = re.compile("[\ud800-\udfff]")
@@ -150,20 +148,13 @@ class JsonPayloadRoute(APIRoute):
     bodyErrorCode = "VALID_422_REQUEST"
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
-        """설명: 입력값과 필드명을 담지 않은 도메인 422 응답을 연결. 갱신일: 2026-12-22"""
+        """설명: 입력값과 필드명을 담지 않은 도메인 422 오류로 전환. 갱신일: 2026-12-25"""
         handle = super().get_route_handler()
 
         async def handleRequest(request: Request) -> Response:
             try:
                 return await handle(request)
             except InvalidJsonBody:
-                return JSONResponse(
-                    status_code=422,
-                    content=errorResponse(
-                        message=translate("error.invalid_input", "잘못된 입력입니다", detectLocale(request)),
-                        code=self.bodyErrorCode,
-                    ),
-                    headers={"Cache-Control": "no-store"},
-                )
+                raise ServiceError(self.bodyErrorCode) from None
 
         return handleRequest

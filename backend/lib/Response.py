@@ -1,7 +1,7 @@
 """
 파일명: backend/lib/Response.py
 작성자: LSH
-갱신일: 2026-12-22
+갱신일: 2026-12-25
 설명: 공통 응답 스키마/헬퍼. { status, message, result, count. , code. , requestId }
 """
 
@@ -16,7 +16,6 @@ MAX_ERROR_MESSAGE_LENGTH = 200
 # BFF의 String.trim()과 동일한 유니코드 공백 집합으로 정규화한다.
 MESSAGE_WHITESPACE = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 NO_STORE_HEADERS = {"Cache-Control": {"schema": {"type": "string", "example": "no-store"}}}
-COOKIE_HEADERS = {**NO_STORE_HEADERS, "Set-Cookie": {"schema": {"type": "string"}}}
 SAFE_ERROR_CODE_PATTERN = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
 UNSAFE_ERROR_MESSAGE_PATTERN = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff<>]|traceback|exception", re.IGNORECASE)
 
@@ -98,9 +97,9 @@ def apiErrorResponses(*statuses: int) -> dict[int | str, dict[str, Any]]:
     return responses
 
 
-def apiResponses(*errors: int, status: int = 200, cookies: bool = False) -> dict[int | str, dict[str, Any]]:
+def apiResponses(*errors: int, status: int = 200) -> dict[int | str, dict[str, Any]]:
     """Document the status and headers of the JSON success response and its errors."""
     return {
-        status: {"headers": COOKIE_HEADERS if cookies else NO_STORE_HEADERS},
+        status: {"headers": NO_STORE_HEADERS},
         **apiErrorResponses(*errors),
     }

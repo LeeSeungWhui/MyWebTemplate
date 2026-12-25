@@ -9,6 +9,7 @@ from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 
 from lib.Auth import AuthConfig, getCurrentUser
+from lib.ServiceError import ServiceError
 
 
 PUBLIC_OPERATIONS = {
@@ -111,7 +112,7 @@ def testOpenapiKeepsParametersSecurityAndHeadersWithoutSchemas():
     assert not any(path.startswith("/internal/") for path in paths)
     passwordChange = paths["/api/v1/auth/password-change"]["post"]
     assert {item["name"] for item in passwordChange["parameters"]} == {"Origin", "Referer"}
-    assert "Set-Cookie" in passwordChange["responses"]["200"]["headers"]
+    assert passwordChange["responses"]["200"]["headers"].keys() == {"Cache-Control"}
     assert "Retry-After" in passwordChange["responses"]["429"]["headers"]
 
 
@@ -212,14 +213,15 @@ def testProfileWireResultsPreservePartialUpdates(publicApiClient, monkeypatch):
 
 
 def testAppAuthWireResultsAndEmptyLogout(publicApiClient, monkeypatch):
-    from router import AuthRouter
+    from lib import RateLimit
     from service import AuthService
 
     result = {"accessToken": "fixture-access", "refreshToken": "fixture-refresh",
               "tokenType": "bearer", "expiresIn": 60, "refreshExpiresIn": 120}
     revoke = AsyncMock()
-    monkeypatch.setattr(AuthRouter, "reserveRateLimit", AsyncMock(return_value=(None, None)))
-    monkeypatch.setattr(AuthService, "login", AsyncMock(return_value={"token": {**result, "private": True}}))
+    monkeypatch.setattr(RateLimit, "consumeRateLimit", AsyncMock(return_value=()))
+    monkeypatch.setattr(RateLimit, "refundRateLimit", AsyncMock())
+    monkeypatch.setattr(AuthService, "login", AsyncMock(return_value={**result, "private": True}))
     monkeypatch.setattr(AuthService, "revokeRefreshToken", revoke)
     path = "/api/v1/auth/app"
     response = publicApiClient.post(path + "/login", json={"username": "fixture", "password": "synthetic-pass"})
@@ -324,30 +326,30 @@ def testPublicListenerDoesNotRegisterPrivateSessionRoutes(publicApiClient, opera
     ("application/problem+json; charset=utf-8", True),
 ))
 def testAuthRequiresJsonMediaTypeEvenWithValidPayload(publicApiClient, monkeypatch, mediaType, reachesService):
-    from router import AuthRouter
+    from lib import RateLimit
     from service import AuthService
 
     credentials = {"username": "fixture", "password": "synthetic-pass", "rememberMe": False}
     calls = []
 
-    async def reserve(request, username, *, namespace):
+    async def consume(request, username, namespace):
         if not reachesService:
             pytest.fail("Invalid media type reached rate-limit/service flow")
-        return None, None
+        return ()
 
-    async def login(payload, rememberMe):
+    async def login(payload):
         if not reachesService:
             pytest.fail("Invalid media type reached the login service")
-        calls.append((payload, rememberMe))
-        return None
+        calls.append(payload)
+        raise ServiceError("AUTH_401_INVALID")
 
-    monkeypatch.setattr(AuthRouter, "reserveRateLimit", reserve)
+    monkeypatch.setattr(RateLimit, "consumeRateLimit", consume)
     monkeypatch.setattr(AuthService, "login", login)
     response = publicApiClient.post("/api/v1/auth/app/login", content=json.dumps(credentials),
                                     headers={"Content-Type": mediaType} if mediaType else {})
     if reachesService:
         assertErrorEnvelope(response, 401, "AUTH_401_INVALID")
-        assert calls == [(credentials, False)]
+        assert calls == [credentials]
     else:
         assertErrorEnvelope(response, 422, "AUTH_422_INVALID_INPUT")
         assert not calls
@@ -406,11 +408,12 @@ def testFormerWriteMethodsAreRejected(publicApiClient, method, path, allow):
 def privateApiClient(monkeypatch):
     from internal import session_router
 
-    async def resolve(request, *, aud):
+    def verify(request, *, aud, nowDt):
         assert aud == "bff-session"
-        return "127.0.0.1"
+        return SimpleNamespace(clientIp="127.0.0.1")
 
-    monkeypatch.setattr(session_router, "resolveRequestClientIp", resolve)
+    monkeypatch.setattr(session_router, "verifyRequestHop", verify)
+    monkeypatch.setattr(session_router, "consumeHopNonce", AsyncMock())
     client = TestClient(session_router.app, client=("127.0.0.1", 1234))
     try:
         yield client
@@ -437,35 +440,25 @@ def testSignupAndRateLimitLocale(publicApiClient, privateApiClient, monkeypatch,
     path = "/api/v1/auth/signup"
     invalid = publicApiClient.post(path, json={}, headers=headers)
     assertErrorEnvelope(invalid, 422, "AUTH_422_INVALID_INPUT")
-    assert invalid.json()["message"] == ("invalid input" if english else "잘못된 입력")
+    assert invalid.json()["message"] == ("invalid input" if english else "잘못된 입력입니다")
     for client, target in (
         (publicApiClient, "/api/v1/auth/app/login"), (privateApiClient, "/internal/bff-session/login"),
     ):
         invalid = client.post(target, json={}, headers=headers)
         assertErrorEnvelope(invalid, 422, "AUTH_422_INVALID_INPUT")
-        assert invalid.json()["message"] == ("invalid input" if english else "잘못된 입력")
-
-    async def duplicate(*args, **kwargs):
-        return None, "AUTH_409_USER_EXISTS"
-
-    async def admit(*args, **kwargs):
-        return None
-
-    async def deny(*args, **kwargs):
-        raise RateLimit.RateLimitExceeded(7)
+        assert invalid.json()["message"] == ("invalid input" if english else "잘못된 입력입니다")
 
     with monkeypatch.context() as local:
-        local.setattr(AuthRouter, "checkRateLimit", admit)
-        local.setattr(AuthService, "signup", duplicate)
+        local.setattr(AuthRouter, "consumeRateLimit", AsyncMock(return_value=()))
+        local.setattr(AuthService, "signup", AsyncMock(side_effect=ServiceError("AUTH_409_USER_EXISTS")))
         signup = publicApiClient.post(path, headers=headers, json={
             "name": "Demo", "email": "demo@example.com", "password": "password123",
         })
         assertErrorEnvelope(signup, 409, "AUTH_409_USER_EXISTS")
         assert signup.json()["message"] == ("user already exists" if english else "이미 가입된 사용자입니다")
 
-    manager = SimpleNamespace(dialectName="postgresql", fetchOneQuery=deny)
-    monkeypatch.setattr(RateLimit.DB, "getManager", lambda: manager)
-    monkeypatch.setattr(RateLimit, "requireRuntimeStateConfiguration", lambda dialect: bytes(32))
+    denied = ServiceError("AUTH_429_RATE_LIMIT", headers={"Retry-After": "7"})
+    monkeypatch.setattr(RateLimit, "consumeRateLimit", AsyncMock(side_effect=denied))
     for client, url in ((publicApiClient, "/api/v1/auth/app/login"), (privateApiClient, "/internal/bff-session/login")):
         response = client.post(url, headers=headers, json={"username": "fixture", "password": "synthetic-pass"})
         assertErrorEnvelope(response, 429, "AUTH_429_RATE_LIMIT")
@@ -476,7 +469,6 @@ def testSignupAndRateLimitLocale(publicApiClient, privateApiClient, monkeypatch,
 @pytest.mark.parametrize("service", [True, False])
 def testUnknownErrorsUseControlled500(publicApiClient, monkeypatch, service):
     from fastapi import HTTPException
-    from lib.ServiceError import ServiceError
     from service import CommonService
 
     async def fail():

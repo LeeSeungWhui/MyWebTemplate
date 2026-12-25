@@ -30,7 +30,7 @@ def testSqliteReturningWritesPersistAndBindsIgnoreLookalikes():
             await manager.disconnect()
         with pytest.raises(ServiceError) as error:
             await manager.fetchOne("SELECT 1")
-        assert error.value.code == "DB_NOT_READY"
+        assert error.value.code == "DB_503_NOT_READY"
 
     asyncio.run(exercise())
 

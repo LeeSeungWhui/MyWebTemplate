@@ -1,52 +1,81 @@
 """
 파일명: backend/lib/I18n.py
 작성자: LSH
-갱신일: 2026-12-13
-설명: 최소한의 i18n 메시지 헬퍼(언어 감지 + 메시지 조회)
+갱신일: 2026-12-25
+설명: 요청 언어 판별과 오류 코드별 한국어·영어 문구
 """
 
-from __future__ import annotations
+from typing import Any
 
-from types import MappingProxyType
-from typing import Optional, Any
-
-# 최소 메시지 카탈로그 정의
-MESSAGES = MappingProxyType({
-    "en": MappingProxyType({
-        "success": "success",
-        "error.invalid_input": "invalid input",
-        "error.invalid_credentials": "invalid credentials",
-        "error.csrf_required": "CSRF required",
-        "db.unavailable": "db unavailable",
-        "obs.not_ready": "not ready",
-        "auth.state_store_unavailable": "temporary auth state storage unavailable",
-        "error.db_not_ready": "database not ready",
-        "error.server_error": "server error",
-        "auth.user_exists": "user already exists",
-        "auth.password_reset_invalid": "password reset link is invalid or expired",
-        "auth.current_password_invalid": "current password is invalid",
-        "auth.refresh_missing": "refresh token missing",
-        "auth.refresh_invalid": "invalid refresh token",
-        "error.too_many_requests": "too many requests",
-    }),
-    "ko": MappingProxyType({
-        "success": "성공",
-        "error.invalid_input": "잘못된 입력",
-        "error.invalid_credentials": "아이디 또는 비밀번호가 올바르지 않습니다",
-        "error.csrf_required": "CSRF 토큰이 필요합니다",
-        "db.unavailable": "DB를 사용할 수 없습니다",
-        "obs.not_ready": "준비되지 않았습니다",
-        "auth.state_store_unavailable": "인증 상태 저장소를 일시적으로 사용할 수 없습니다",
-        "error.db_not_ready": "데이터베이스가 준비되지 않았습니다",
-        "error.server_error": "서버 오류가 발생했습니다",
-        "auth.user_exists": "이미 가입된 사용자입니다",
-        "auth.password_reset_invalid": "비밀번호 재설정 링크가 올바르지 않거나 만료되었습니다",
-        "auth.current_password_invalid": "현재 비밀번호가 올바르지 않습니다",
-        "auth.refresh_missing": "리프레시 토큰이 없습니다",
-        "auth.refresh_invalid": "유효하지 않은 리프레시 토큰입니다",
-        "error.too_many_requests": "요청이 너무 많습니다",
-    }),
-})
+# 오류 코드별 사용자 문구. 코드 목록과 HTTP 상태는 lib/ServiceError.py가 소유한다.
+MESSAGES: dict[str, dict[str, str]] = {
+    "en": {
+        "AUTH_400_CURRENT_PASSWORD_INVALID": "current password is invalid",
+        "AUTH_400_RESET_INVALID_OR_EXPIRED": "password reset link is invalid or expired",
+        "AUTH_401_INVALID": "invalid credentials",
+        "AUTH_401_REFRESH_INVALID": "invalid refresh token",
+        "AUTH_401_SESSION_INVALID": "invalid or expired session",
+        "AUTH_401_UNAUTHORIZED": "authentication required",
+        "AUTH_403_FORBIDDEN": "forbidden",
+        "AUTH_403_ORIGIN_DENIED": "request origin is not allowed",
+        "AUTH_403_ORIGIN_REQUIRED": "request origin is required",
+        "AUTH_404_USER_NOT_FOUND": "user not found",
+        "AUTH_409_USER_EXISTS": "user already exists",
+        "AUTH_422_INVALID_INPUT": "invalid input",
+        "AUTH_429_RATE_LIMIT": "too many requests",
+        "AUTH_503_RUNTIME_CONFIG": "invalid server configuration",
+        "DASH_401_UNAUTHORIZED": "authentication required",
+        "DASH_404_NOT_FOUND": "data not found",
+        "DASH_422_INVALID_INPUT": "invalid input",
+        "DASH_500_CREATE_FAILED": "failed to create data",
+        "DB_503_NOT_READY": "database not ready",
+        "HTTP_400": "bad request",
+        "HTTP_404_NOT_FOUND": "resource not found",
+        "HTTP_405_METHOD_NOT_ALLOWED": "method not allowed",
+        "HTTP_413": "request body too large",
+        "HTTP_415": "unsupported request format",
+        "HTTP_500_INTERNAL": "server error",
+        "IDEMPOTENCY_409_IN_PROGRESS": "the same request is in progress",
+        "IDEMPOTENCY_409_PAYLOAD_MISMATCH": "idempotency key was used with a different request",
+        "IDEMPOTENCY_422_INVALID_INPUT": "invalid idempotency key",
+        "IDEMPOTENCY_503_RUNTIME_CONFIG": "invalid server configuration",
+        "OBS_503_NOT_READY": "not ready",
+        "VALID_422_REQUEST": "invalid request format",
+    },
+    "ko": {
+        "AUTH_400_CURRENT_PASSWORD_INVALID": "현재 비밀번호가 올바르지 않습니다",
+        "AUTH_400_RESET_INVALID_OR_EXPIRED": "비밀번호 재설정 링크가 올바르지 않거나 만료되었습니다",
+        "AUTH_401_INVALID": "아이디 또는 비밀번호가 올바르지 않습니다",
+        "AUTH_401_REFRESH_INVALID": "유효하지 않은 리프레시 토큰입니다",
+        "AUTH_401_SESSION_INVALID": "인증 정보 또는 세션이 올바르지 않습니다",
+        "AUTH_401_UNAUTHORIZED": "인증이 필요합니다",
+        "AUTH_403_FORBIDDEN": "접근 권한이 없습니다",
+        "AUTH_403_ORIGIN_DENIED": "허용되지 않은 요청 출처입니다",
+        "AUTH_403_ORIGIN_REQUIRED": "요청 출처를 확인할 수 없습니다",
+        "AUTH_404_USER_NOT_FOUND": "사용자를 찾을 수 없습니다",
+        "AUTH_409_USER_EXISTS": "이미 가입된 사용자입니다",
+        "AUTH_422_INVALID_INPUT": "잘못된 입력입니다",
+        "AUTH_429_RATE_LIMIT": "요청이 너무 많습니다",
+        "AUTH_503_RUNTIME_CONFIG": "서버 설정이 올바르지 않습니다",
+        "DASH_401_UNAUTHORIZED": "인증이 필요합니다",
+        "DASH_404_NOT_FOUND": "데이터를 찾을 수 없습니다",
+        "DASH_422_INVALID_INPUT": "잘못된 입력입니다",
+        "DASH_500_CREATE_FAILED": "데이터 생성에 실패했습니다",
+        "DB_503_NOT_READY": "데이터베이스가 준비되지 않았습니다",
+        "HTTP_400": "요청이 올바르지 않습니다",
+        "HTTP_404_NOT_FOUND": "요청한 리소스를 찾을 수 없습니다",
+        "HTTP_405_METHOD_NOT_ALLOWED": "허용되지 않은 요청 방식입니다",
+        "HTTP_413": "요청 본문이 너무 큽니다",
+        "HTTP_415": "지원하지 않는 요청 형식입니다",
+        "HTTP_500_INTERNAL": "서버 오류가 발생했습니다",
+        "IDEMPOTENCY_409_IN_PROGRESS": "동일한 요청이 처리 중입니다",
+        "IDEMPOTENCY_409_PAYLOAD_MISMATCH": "멱등성 키에 대한 요청 내용이 일치하지 않습니다",
+        "IDEMPOTENCY_422_INVALID_INPUT": "멱등성 키가 올바르지 않습니다",
+        "IDEMPOTENCY_503_RUNTIME_CONFIG": "서버 설정이 올바르지 않습니다",
+        "OBS_503_NOT_READY": "준비되지 않았습니다",
+        "VALID_422_REQUEST": "요청 형식이 올바르지 않습니다",
+    },
+}
 
 
 def detectLocale(request: Any) -> str:
@@ -118,10 +147,6 @@ def detectLocale(request: Any) -> str:
     return candidates[0][2]
 
 
-def translate(key: str, default: str, locale: Optional[str] = None) -> str:
-    """설명: 메시지 키를 번역하고 실패 시 기본값 반환 갱신일: 2026-12-13"""
-    loc = locale or "ko"
-    try:
-        return MESSAGES.get(loc, {}).get(key) or default
-    except Exception:
-        return default
+def translate(code: str, locale: str) -> str:
+    """설명: 등록된 오류 코드의 언어별 문구 조회. 갱신일: 2026-12-25"""
+    return MESSAGES[locale][code]

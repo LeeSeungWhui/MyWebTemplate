@@ -266,32 +266,37 @@ def testReadyzReportsExhaustionAndDisconnect(monkeypatch):
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
             ) as client:
                 assert (await client.get("/readyz")).status_code == 200
-                async def loginStatus():
-                    return (await client.post(
+                async def login():
+                    return await client.post(
                         "/api/v1/auth/app/login",
                         json={"username": "demo@demo.demo", "password": "password123"},
-                    )).status_code
+                    )
 
-                assert await loginStatus() == 200
+                async def outageCodes():
+                    bearer = {"Authorization": f"Bearer {token}"}
+                    responses = [await login(), await client.get("/api/v1/auth/me", headers=bearer)]
+                    return [(response.status_code, response.json()["code"]) for response in responses]
+
+                token = (await login()).json()["result"]["accessToken"]
                 async with manager.requireEngine().connect():
                     with pytest.raises(ServiceError) as unavailable:
                         async with manager.transaction():
                             pytest.fail(
                                 "Exhausted pool must not enter the transaction body."
                             )
-                    assert unavailable.value.code == "DB_NOT_READY"
+                    assert unavailable.value.code == "DB_503_NOT_READY"
                     exhausted = await client.get("/readyz")
                     assert exhausted.status_code == 503
                     assert exhausted.json()["code"] == "OBS_503_NOT_READY"
-                    assert await loginStatus() == 503
+                    assert await outageCodes() == [(503, "DB_503_NOT_READY")] * 2
                 assert (await client.get("/readyz")).status_code == 200
-                assert await loginStatus() == 200
+                assert (await login()).status_code == 200
                 await manager.disconnect()
                 assert (await client.get("/readyz")).status_code == 503
-                assert await loginStatus() == 503
+                assert await outageCodes() == [(503, "DB_503_NOT_READY")] * 2
                 await manager.connect()
                 assert (await client.get("/readyz")).status_code == 200
-                assert await loginStatus() == 200
+                assert (await login()).status_code == 200
 
     primary = getConfig()["DATABASE"]
     for key, value in {"pool_size": "1", "max_overflow": "0", "pool_timeout": "0.05"}.items():

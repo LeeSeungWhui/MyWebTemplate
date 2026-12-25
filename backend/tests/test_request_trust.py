@@ -2,13 +2,14 @@
 
 import asyncio
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 from starlette.requests import Request
 
 from lib.Middleware import resolveRequestId
-from lib.RequestTrust import _verifyHop, canonicalHop, canonicalIp, decodeHopKey, hopSignature, resolveRequestClientIp
+from lib.RequestTrust import RequestHop, canonicalHop, canonicalIp, decodeHopKey, hopSignature, resolveRequestClientIp, verifyRequestHop
 from lib.ServiceError import ServiceError
 
 VECTORS = Path(__file__).resolve().parents[2] / "docs/contracts/hop-signature-v1-vectors.json"
@@ -57,8 +58,9 @@ def test_any_reserved_hop_header_requires_full_signature_even_on_trusted_proxy(m
 
 
 @pytest.mark.parametrize(("offset", "accepted"), [(-31, False), (-30, True), (30, True), (31, False)])
-def test_hop_timestamp_allows_exactly_thirty_seconds_of_skew(offset, accepted):
+def test_hop_timestamp_allows_exactly_thirty_seconds_of_skew(monkeypatch, offset, accepted):
     nowSec, key, nonce = 1_796_691_600, b"k" * 32, "0" * 32
+    monkeypatch.setenv("MYWEB_INTERNAL_HOP_KEYS_JSON", json.dumps({"unit": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s"}))
     ip, requestId = "192.0.2.10", "123e4567-e89b-42d3-a456-426614174000"
     timestamp = nowSec + offset
     signature = hopSignature(key, canonicalHop("public-api", "GET", "/healthz", ip, requestId, timestamp, nonce))
@@ -67,8 +69,12 @@ def test_hop_timestamp_allows_exactly_thirty_seconds_of_skew(offset, accepted):
         (b"x-myweb-hop-ts", str(timestamp).encode()), (b"x-myweb-hop-nonce", nonce.encode()),
         (b"x-myweb-hop-sig", signature.encode()),
     ]
-    verified = _verifyHop(request("127.0.0.1", headers), nowSec, "public-api", {"unit": key})
-    assert verified == ((ip, "unit", nonce) if accepted else None)
+    nowDt = datetime.fromtimestamp(nowSec, timezone.utc)
+    if accepted:
+        assert verifyRequestHop(request("127.0.0.1", headers), aud="public-api", nowDt=nowDt) == RequestHop(ip, "unit", nonce, nowDt)
+        headers[1] = (b"x-myweb-client-ip", b"192.0.2.11")
+    with pytest.raises(ServiceError, match="AUTH_403_FORBIDDEN"):
+        verifyRequestHop(request("127.0.0.1", headers), aud="public-api", nowDt=nowDt)
 
 
 def test_canonical_v4_request_id_is_preserved_and_other_ids_replaced():
@@ -77,14 +83,3 @@ def test_canonical_v4_request_id_is_preserved_and_other_ids_replaced():
     for invalid in (valid.upper(), valid.replace("-4", "-7"), "not-a-uuid", None):
         replacement = resolveRequestId(invalid)
         assert replacement != invalid and resolveRequestId(replacement) == replacement
-
-
-def test_forwarded_proto_is_ignored_from_non_loopback_peer(monkeypatch):
-    from lib.Auth import AuthConfig
-    from router.AuthRouter import isSecureRequest
-
-    monkeypatch.setenv("MYWEB_TRUST_LOOPBACK_PROXY", "1")
-    monkeypatch.setattr(AuthConfig, "runtime", "TEST")
-    proxyHeaders = [(b"x-forwarded-proto", b"https")]
-    assert isSecureRequest(request("192.0.2.7", proxyHeaders)) is False
-    assert isSecureRequest(request("::1", proxyHeaders)) is True

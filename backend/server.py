@@ -1,7 +1,7 @@
 """
 파일명: backend/server.py
 작성자: LSH
-갱신일: 2026-12-22
+갱신일: 2026-12-25
 설명: FastAPI 서버 기동, DB/CORS/라우터 전체 초기화 담당
 """
 
@@ -9,7 +9,6 @@ import importlib
 import json
 import os
 import pkgutil
-import re
 from collections.abc import Sequence
 from configparser import ConfigParser
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -20,7 +19,6 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import router
@@ -46,60 +44,16 @@ from lib.Middleware import (
     SecurityHeadersMiddleware,
     applyDefaultSecurityHeaders,
     drainUserAccessLogTasks,
-    resolveRequestId,
 )
+from lib.OriginPolicy import getOriginPolicy
 from lib.PasswordResetMail import configurePasswordResetMail
 from lib.Project import runtimeProject
-from lib.Response import DEFAULT_ERROR_MESSAGE, errorResponse
+from lib.RequestContext import resetRequestId, setRequestId
 from lib.RuntimeState import requireRuntimeStateConfiguration
-from lib.ServiceError import SERVICE_ERROR_SPECS, ServiceError, buildMappedErrorResponse
+from lib.ServiceError import INTERNAL_ERROR_CODE, ServiceError, buildServiceErrorResponse, httpErrorCode
 from lib.UserAccessLog import IpGeoLookup
 
 sqlObserver = None
-
-# ---------------------------------------------------------------------------
-# 설정 관련 헬퍼
-# ---------------------------------------------------------------------------
-
-
-def validateCorsOriginRegex(value: str):
-    """
-    설명: CORS origin 정규식 문법과 과도하게 넓은 허용 패턴을 검증
-    처리 규칙: 임의의 HTTP(S) origin을 포괄하는 패턴과 null origin 허용을 거부
-    반환값: 빈 값은 None, 유효한 정규식은 원문 문자열을 반환
-    갱신일: 2026-07-10
-    """
-    if not value:
-        return None
-
-    try:
-        pattern = re.compile(value)
-    except re.error as exc:
-        raise ValueError(
-            f"CORS misconfig: invalid allow_origin_regex: {exc}"
-        ) from exc
-
-    commonPublicSuffixes = ("com", "net", "org", "io", "dev", "app", "co.kr")
-    broadOriginProbeGroups = tuple(
-        (
-            f"{scheme}://cors-probe-a.{suffix}{port}",
-            f"{scheme}://unrelated-probe-b.{suffix}{port}",
-        )
-        for scheme in ("https", "http")
-        for suffix in commonPublicSuffixes
-        for port in ("", ":49152")
-    )
-    matchesBroadOriginGroup = any(
-        all(pattern.fullmatch(origin) for origin in probeGroup)
-        for probeGroup in broadOriginProbeGroups
-    )
-    if matchesBroadOriginGroup or pattern.fullmatch("null"):
-        raise ValueError(
-            "CORS misconfig: allow_origin_regex is too broad. "
-            "Use a regex restricted to trusted hosts instead."
-        )
-
-    return value
 
 
 async def onShutdown():
@@ -229,37 +183,12 @@ app = FastAPI(
     openapi_url="/openapi.json" if docsEnabled else None,
 )
 
-# CORS 설정
-corsConfig = config["CORS"]
-originsRaw = corsConfig.get("allow_origins", "").strip()
-originRegexRaw = corsConfig.get("allow_origin_regex", "").strip()
-try:
-    allowCredentials = corsConfig.getboolean("allow_credentials", True)
-except ValueError:
-    raise ValueError("Invalid CORS allow_credentials setting.") from None
-
-# 공통 규칙: CORS는 와일드카드('*')를 허용하지 않는다(환경별 allowlist 강제).
-if originsRaw == "*":
-    raise ValueError(
-        "CORS misconfig: allow_origins='*' is forbidden. "
-        "Use explicit allowlist origins instead."
-    )
-else:
-    origins = [o.strip() for o in originsRaw.split(",") if o.strip()]
-
-if "*" in origins:
-    raise ValueError(
-        "CORS misconfig: wildcard '*' token is forbidden in allow_origins list. "
-        "Use explicit allowlist origins instead."
-    )
-
-allowOriginRegex = validateCorsOriginRegex(originRegexRaw)
-
+originPolicy = getOriginPolicy()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
-    allow_origin_regex=allowOriginRegex,
-    allow_credentials=allowCredentials,
+    allow_origins=originPolicy.originList,
+    allow_origin_regex=originPolicy.originRegex,
+    allow_credentials=originPolicy.allowCredentials,
     allow_methods=["GET", "POST"],
     allow_headers=["*"]
 )
@@ -280,27 +209,18 @@ logger.info("router load done")
 
 @app.exception_handler(ServiceError)
 async def serviceExceptionHandler(request: Request, exc: ServiceError):
-    """Return mapped service errors; unknown codes stay sanitized."""
-    response = buildMappedErrorResponse(exc, includeNoStore=True)
-    if response is not None:
-        return response
-    logger.error(json.dumps({
-        "msg": "unmapped_service_error",
-        "requestId": getattr(request.state, "requestId", None),
-        "path": request.url.path,
-    }, ensure_ascii=False))
-    return internalErrorResponse(request)
+    """설명: 의존성·라우터·서비스가 던진 오류 코드를 표준 오류 응답으로 변환. 갱신일: 2026-12-25"""
+    return buildServiceErrorResponse(request, exc)
 
 
 @app.exception_handler(Exception)
 async def globalExceptionHandler(request: Request, exc: Exception):
     """
-    설명: 처리되지 않은 예외를 표준 에러 응답(JSON)으로 변환
-    처리 규칙: 내부 예외 상세는 응답에서 숨기고 path/code만 포함한 500 응답을 반환
-    반환값: status=500 표준 JSONResponse
-    갱신일: 2026-02-28
+    설명: 처리되지 않은 예외를 상세 없이 HTTP_500_INTERNAL로 변환
+    처리 규칙: 요청 미들웨어 바깥에서 실행되므로 요청 ID와 보안 헤더를 직접 붙인다
+    갱신일: 2026-12-25
     """
-    requestId = getattr(request.state, "requestId", None)
+    requestId = request.state.requestId
     logger.exception(json.dumps({
         "level": "ERROR",
         "msg": "unhandled_exception",
@@ -308,69 +228,14 @@ async def globalExceptionHandler(request: Request, exc: Exception):
         "requestId": requestId,
         "errorType": type(exc).__name__,
     }, ensure_ascii=False))
-    return internalErrorResponse(request)
-
-
-PUBLIC_STATUS_CODES = {
-    401: "AUTH_401_UNAUTHORIZED",
-    403: "AUTH_403_FORBIDDEN",
-    404: "HTTP_404_NOT_FOUND",
-    405: "HTTP_405_METHOD_NOT_ALLOWED",
-    500: "HTTP_500_INTERNAL",
-}
-PUBLIC_STATUS_MESSAGES = {
-    400: "요청이 올바르지 않습니다",
-    401: "인증이 필요합니다",
-    403: "접근 권한이 없습니다",
-    404: "요청한 리소스를 찾을 수 없습니다",
-    405: "허용되지 않은 요청 방식입니다",
-    409: "요청이 현재 상태와 충돌합니다",
-    413: "요청 본문이 너무 큽니다",
-    415: "지원하지 않는 요청 형식입니다",
-    422: "요청 형식이 올바르지 않습니다",
-    429: "요청이 너무 많습니다",
-    500: "서버 오류가 발생했습니다",
-    503: "서비스를 일시적으로 사용할 수 없습니다",
-}
-
-
-def publicStatusDefaults(statusCode: int) -> tuple[str, str]:
-    """Resolve the controlled code and message for an HTTP status."""
-    code = PUBLIC_STATUS_CODES.get(statusCode, f"HTTP_{statusCode}")
-    return code, PUBLIC_STATUS_MESSAGES.get(statusCode, DEFAULT_ERROR_MESSAGE)
-
-
-def errorJsonResponse(
-    request: Request,
-    statusCode: int,
-    content: dict[str, Any],
-    headers: dict[str, str] | None = None,
-) -> JSONResponse:
-    """Deliver one error with its canonical request identity and no-store policy."""
-    requestId = getattr(request.state, "requestId", None)
-    if not isinstance(requestId, str) or not requestId:
-        requestId = resolveRequestId(request.headers.get("X-Request-Id"))
-    content["requestId"] = requestId
-    response = JSONResponse(
-        status_code=statusCode,
-        content=content,
-        headers={**(headers or {}), "Cache-Control": "no-store", "X-Request-Id": requestId},
-    )
-    applyDefaultSecurityHeaders(response)
-    return response
-
-
-def internalErrorResponse(request: Request):
-    """Return the shared 500 envelope without exception detail."""
-    return errorJsonResponse(
-        request,
-        500,
-        errorResponse(
-            message="서버 오류가 발생했습니다",
-            result={"path": request.url.path},
-            code="HTTP_500_INTERNAL",
-        ),
-    )
+    context = setRequestId(requestId)
+    try:
+        response = buildServiceErrorResponse(request, ServiceError(
+            INTERNAL_ERROR_CODE, headers={"X-Request-Id": requestId}, result={"path": request.url.path},
+        ))
+    finally:
+        resetRequestId(context)
+    return applyDefaultSecurityHeaders(response)
 
 
 def sanitizeValidationErrors(errors: Sequence[dict]) -> list[dict[str, Any]]:
@@ -386,39 +251,21 @@ def sanitizeValidationErrors(errors: Sequence[dict]) -> list[dict[str, Any]]:
 @app.exception_handler(RequestValidationError)
 async def requestValidationExceptionHandler(request: Request, exc: RequestValidationError):
     """
-    설명: 요청 바디/파라미터 검증 실패를 표준 422 응답으로 변환
+    설명: 경로·쿼리·헤더 형식 오류를 VALID_422_REQUEST로 변환
     처리 규칙: 검증 오류 detail에서 loc/msg/type 최소 필드만 노출
-    반환값: status=422 표준 JSONResponse
-    갱신일: 2026-02-28
+    갱신일: 2026-12-25
     """
-    content = errorResponse(
-        message="요청 형식이 올바르지 않습니다",
-        result={"path": request.url.path, "detail": sanitizeValidationErrors(exc.errors())},
-        code="VALID_422_REQUEST",
-    )
-    return errorJsonResponse(request, 422, content)
+    result = {"path": request.url.path, "detail": sanitizeValidationErrors(exc.errors())}
+    return buildServiceErrorResponse(request, ServiceError("VALID_422_REQUEST", result=result))
 
 
 @app.exception_handler(StarletteHTTPException)
 async def httpExceptionHandler(request: Request, exc: StarletteHTTPException):
     """
-    설명: HTTPException을 통제된 공개 상태/코드/메시지로 변환하고 401 헤더 보강
-    처리 규칙: 등록된 서비스 코드만 채택하고 임의 detail/내부 문자열은 상태 기본값으로 대체
-    반환값: Allow/WWW-Authenticate/Retry-After를 보존한 표준 JSONResponse
-    갱신일: 2026-12-12
+    설명: 프레임워크의 HTTP 오류를 공개 코드로 변환. detail은 응답에 쓰지 않는다
+    처리 규칙: Allow 같은 프로토콜 헤더는 보존
+    갱신일: 2026-12-25
     """
-    statusCode = int(getattr(exc, "status_code", 500) or 500)
-    if statusCode < 400:
-        statusCode = 500
-    code, message = publicStatusDefaults(statusCode)
-    detail = getattr(exc, "detail", None)
-    if isinstance(detail, dict):
-        spec = SERVICE_ERROR_SPECS.get(detail.get("code") if isinstance(detail.get("code"), str) else "")
-        if spec is not None and spec.statusCode == statusCode:
-            code, message = spec.responseCode, spec.defaultMessage
-
-    headers = dict(getattr(exc, "headers", None) or {})
-    if statusCode == 401:
-        headers.setdefault("WWW-Authenticate", "Bearer")
-    content = errorResponse(message=message, result={"path": request.url.path}, code=code)
-    return errorJsonResponse(request, statusCode, content, headers)
+    return buildServiceErrorResponse(request, ServiceError(
+        httpErrorCode(exc.status_code), headers=exc.headers, result={"path": request.url.path},
+    ))

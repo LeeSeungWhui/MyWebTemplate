@@ -1,11 +1,10 @@
 """
 파일명: backend/service/AuthService.py
 작성자: LSH
-갱신일: 2026-04-08
+갱신일: 2026-12-25
 설명: 인증 도메인 서비스. 비즈니스 로직만 포함(HTTP/세션은 라우터 책임)
 """
 
-import uuid
 from typing import Any, Callable
 import asyncio
 
@@ -16,8 +15,6 @@ import secrets
 from datetime import datetime, timezone
 from math import isfinite
 
-from sqlalchemy.exc import SQLAlchemyError
-
 from lib.Auth import (
     AuthConfig,
     JWTError,
@@ -27,6 +24,7 @@ from lib.Auth import (
     decodeAuthToken,
     hashPassword,
     isUtf8Password,
+    readCurrentAuthVersion,
     verifyPassword,
 )
 from lib import Database as DB
@@ -39,7 +37,6 @@ from lib import PasswordResetMail
 from lib.RefreshGraceCache import RefreshGraceStore, RefreshReplay
 from lib.RequestContext import getRequestId
 from lib.ServiceError import ServiceError
-from lib.ServiceError import resolveServiceErrorCode
 from lib.Transaction import transaction
 
 # 리프레시 토큰 상태 타입
@@ -48,13 +45,6 @@ TOKEN_STATE_REVOKED = "revoked"
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_RESET_TOKEN_TTL_MS = 30 * 60 * 1000
 PASSWORD_RESET_TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{43}$")
-
-def getTokenStateManager() -> DB.DatabaseManager:
-    """Require the shared token ledger before serving a refresh or logout."""
-    manager = DB.getManager()
-    if manager is None:
-        raise RuntimeError("token state store unavailable")
-    return manager
 
 
 def readCurrentEpochMs() -> int:
@@ -134,42 +124,16 @@ async def me(user):
     return {"username": user.username}
 
 
-async def login(payload: dict, rememberMe: bool = False) -> dict | None:
+async def login(credentials: dict) -> dict:
     """
-    설명: 로그인 자격 증명 검증/토큰 발급/감사로그 오케스트레이션 처리
-    반환값: 인증 성공 시 user/token dict, 실패 시 None
-    갱신일: 2026-02-22
+    설명: 자격 증명을 확인하고 App 토큰 쌍을 발급
+    실패 동작: 계정·비밀번호 불일치는 AUTH_401_INVALID, DB 미준비는 DB_503_NOT_READY
+    갱신일: 2026-12-25
     """
-    candidateUsername: str | None = None
-    if isinstance(payload, dict):
-        candidateUsername = normalizeLoginUsername(payload.get("username"))
-
-    try:
-        authUser, username = await authenticateUser(payload)
-    except ServiceError as error:
-        if resolveServiceErrorCode(error) == "AUTH_503_DB_NOT_READY":
-            auditLog("auth.login", candidateUsername, False, {"reason": "auth_503_db_not_ready"})
-        raise
-    if not authUser or not username:
-        auditLog("auth.login", candidateUsername, False, {"reason": "invalid_credentials"})
-        return None
-    tokenPayload = issueTokens(
-        username,
-        rememberMe,
-        normalizeAuthVersion(authUser.get("authVersion")),
-    )
-    auditLog("auth.login", username, True, {"remember": bool(rememberMe)})
-    return {"user": authUser, "token": tokenPayload}
-
-
-def normalizeAuthVersion(value: Any) -> int:
-    if isinstance(value, bool):
-        return 0
-    try:
-        parsedAuthVersion = int(value or 0)
-    except (TypeError, ValueError):
-        return 0
-    return max(0, parsedAuthVersion)
+    userId, authVersion = await authenticateUser(credentials)
+    tokenPayload = issueTokens(userId, credentials["rememberMe"], authVersion)
+    auditLog("auth.login", userId, True, {"remember": credentials["rememberMe"]})
+    return tokenPayload
 
 
 def hashPasswordResetToken(rawToken: str) -> str:
@@ -183,9 +147,7 @@ async def createPasswordResetTokenInTransaction(
     createdAtMs: int,
     expiresAtMs: int,
 ) -> str | None:
-    db = DB.getManager()
-    if not db:
-        raise ServiceError("AUTH_503_DB_NOT_READY")
+    db = DB.requireManager()
     userRow = await db.fetchOneQuery("auth.userForPasswordReset", {"email": email})
     if not userRow:
         return None
@@ -258,20 +220,18 @@ async def processPasswordResetRequest(email: str) -> None:
 async def requestPasswordReset(
     payload: dict,
     processingScheduler: Callable[[str], None] | None = None,
-) -> tuple[dict | None, str | None]:
+) -> dict:
     """
-    설명: 비밀번호 재설정 요청 입력을 검증하고 계정 존재 여부를 숨긴 채 성공 응답 반환
-    반환값: (성공 결과 dict, None) 또는 (None, 에러코드)
-    갱신일: 2026-04-08
+    설명: 비밀번호 재설정 요청 입력을 검증하고 계정 존재 여부를 숨긴 채 성공 결과 반환
+    실패 동작: 이메일 형식 오류는 AUTH_422_INVALID_INPUT
+    갱신일: 2026-12-25
     """
-    if not isinstance(payload, dict):
-        return None, "AUTH_422_INVALID_INPUT"
     rawEmail = payload.get("email")
     if not isinstance(rawEmail, str):
-        return None, "AUTH_422_INVALID_INPUT"
+        raise ServiceError("AUTH_422_INVALID_INPUT")
     email = rawEmail.strip().lower()
     if not isValidEmail(email):
-        return None, "AUTH_422_INVALID_INPUT"
+        raise ServiceError("AUTH_422_INVALID_INPUT")
 
     if processingScheduler:
         try:
@@ -289,7 +249,7 @@ async def requestPasswordReset(
             )
 
     auditLog("auth.password_reset.request", email, True, {"accepted": True})
-    return {"accepted": True}, None
+    return {"accepted": True}
 
 
 @transaction("main_db")
@@ -303,9 +263,7 @@ async def changePasswordInTransaction(
     설명: 현재 사용자 row를 잠근 뒤 비밀번호 검증, hash/auth-version 갱신, reset token 대체를 원자 처리
     반환값: 현재 비밀번호가 일치해 변경되면 True, 사용자/비밀번호 불일치면 False
     """
-    db = DB.getManager()
-    if not db:
-        raise ServiceError("AUTH_503_DB_NOT_READY")
+    db = DB.requireManager()
     lockedUserRow = await db.fetchOneQuery(
         "auth.userForPasswordChange",
         {"userId": userId},
@@ -321,7 +279,7 @@ async def changePasswordInTransaction(
         {"userId": userId, "userPw": await hashPassword(newPassword)},
     )
     if not updated:
-        raise ServiceError("AUTH_500_PASSWORD_CHANGE_FAILED")
+        raise RuntimeError("locked user row was not updated")
     await db.executeQuery(
         "auth.supersedePasswordResetTokens",
         {"userId": userId, "usedAtMs": usedAtMs},
@@ -330,18 +288,16 @@ async def changePasswordInTransaction(
     return True
 
 
-async def changePassword(
-    userId: str | None,
-    payload: dict,
-) -> tuple[dict | None, str | None]:
+async def changePassword(userId: str | None, payload: dict) -> dict:
     """
-    설명: 인증 사용자 비밀번호 변경 입력을 방어 검증하고 transaction 결과를 안전한 코드로 변환
-    반환값: (changed 결과, None) 또는 (None, 공개 가능한 auth 에러 코드)
+    설명: 인증 사용자의 비밀번호 변경 입력을 검증하고 변경 결과를 반환
+    실패 동작: 입력 오류는 AUTH_422_INVALID_INPUT, 현재 비밀번호 불일치는 AUTH_400_CURRENT_PASSWORD_INVALID
+    갱신일: 2026-12-25
     """
     if not isinstance(userId, str) or not userId.strip():
-        return None, "AUTH_422_INVALID_INPUT"
-    if not isinstance(payload, dict) or set(payload) != {"currentPassword", "newPassword"}:
-        return None, "AUTH_422_INVALID_INPUT"
+        raise ServiceError("AUTH_422_INVALID_INPUT")
+    if set(payload) != {"currentPassword", "newPassword"}:
+        raise ServiceError("AUTH_422_INVALID_INPUT")
     currentPassword = payload.get("currentPassword")
     newPassword = payload.get("newPassword")
     if (
@@ -353,42 +309,20 @@ async def changePassword(
         or not isUtf8Password(currentPassword)
         or not isUtf8Password(newPassword)
     ):
-        return None, "AUTH_422_INVALID_INPUT"
+        raise ServiceError("AUTH_422_INVALID_INPUT")
 
     canonicalUserId = userId.strip()
-    try:
-        changed = await changePasswordInTransaction(
-            canonicalUserId,
-            currentPassword,
-            newPassword,
-            readCurrentEpochMs(),
-        )
-    except ServiceError as error:
-        errorCode = resolveServiceErrorCode(error)
-        if errorCode in {"AUTH_503_DB_NOT_READY", "DB_NOT_READY"}:
-            return None, "AUTH_503_DB_NOT_READY"
-        logger.error("password change failed: error=%s", type(error).__name__)
-        return None, "AUTH_500_PASSWORD_CHANGE_FAILED"
-    except Exception as error:
-        logger.error("password change failed: error=%s", type(error).__name__)
-        return None, "AUTH_500_PASSWORD_CHANGE_FAILED"
+    changed = await changePasswordInTransaction(canonicalUserId, currentPassword, newPassword, readCurrentEpochMs())
     if not changed:
-        auditLog(
-            "auth.password_change",
-            canonicalUserId,
-            False,
-            {"reason": "current_password_invalid"},
-        )
-        return None, "AUTH_400_CURRENT_PASSWORD_INVALID"
+        auditLog("auth.password_change", canonicalUserId, False, {"reason": "current_password_invalid"})
+        raise ServiceError("AUTH_400_CURRENT_PASSWORD_INVALID")
     auditLog("auth.password_change", canonicalUserId, True, {"changed": True})
-    return {"changed": True}, None
+    return {"changed": True}
 
 
 @transaction("main_db")
 async def completePasswordResetInTransaction(tokenHash: str, newPassword: str, nowMs: int) -> bool:
-    db = DB.getManager()
-    if not db:
-        raise ServiceError("AUTH_503_DB_NOT_READY")
+    db = DB.requireManager()
     ownerRow = await db.fetchOneQuery(
         "auth.passwordResetTokenOwner",
         {"tokenHash": tokenHash, "nowMs": nowMs},
@@ -425,9 +359,12 @@ async def completePasswordResetInTransaction(tokenHash: str, newPassword: str, n
     return True
 
 
-async def completePasswordReset(payload: dict) -> tuple[dict | None, str | None]:
-    if not isinstance(payload, dict):
-        return None, "AUTH_422_INVALID_INPUT"
+async def completePasswordReset(payload: dict) -> dict:
+    """
+    설명: 일회용 토큰을 소비해 새 비밀번호로 변경
+    실패 동작: 입력 오류는 AUTH_422_INVALID_INPUT, 없음·만료·사용·대체 토큰은 모두 AUTH_400_RESET_INVALID_OR_EXPIRED
+    갱신일: 2026-12-25
+    """
     rawToken = payload.get("token")
     newPassword = payload.get("newPassword")
     if (
@@ -437,29 +374,12 @@ async def completePasswordReset(payload: dict) -> tuple[dict | None, str | None]
         or len(newPassword) < PASSWORD_MIN_LENGTH
         or not isUtf8Password(newPassword)
     ):
-        return None, "AUTH_422_INVALID_INPUT"
+        raise ServiceError("AUTH_422_INVALID_INPUT")
 
-    tokenHash = hashPasswordResetToken(rawToken)
-    try:
-        completed = await completePasswordResetInTransaction(
-            tokenHash,
-            newPassword,
-            readCurrentEpochMs(),
-        )
-    except ServiceError as error:
-        errorCode = resolveServiceErrorCode(error)
-        if errorCode == "AUTH_400_RESET_INVALID_OR_EXPIRED":
-            return None, errorCode
-        if errorCode in {"AUTH_503_DB_NOT_READY", "DB_NOT_READY"}:
-            return None, "AUTH_503_DB_NOT_READY"
-        return None, "AUTH_500_PASSWORD_RESET_FAILED"
-    except Exception as error:
-        logger.error("password reset completion failed: error=%s", type(error).__name__)
-        return None, "AUTH_500_PASSWORD_RESET_FAILED"
-    if not completed:
-        return None, "AUTH_400_RESET_INVALID_OR_EXPIRED"
+    if not await completePasswordResetInTransaction(hashPasswordResetToken(rawToken), newPassword, readCurrentEpochMs()):
+        raise ServiceError("AUTH_400_RESET_INVALID_OR_EXPIRED")
     auditLog("auth.password_reset.complete", None, True, {"completed": True})
-    return {"completed": True}, None
+    return {"completed": True}
 
 
 def isValidEmail(value: str) -> bool:
@@ -476,44 +396,35 @@ def isDuplicateUserConstraintError(error: Exception) -> bool:
     return DB.isUniqueViolationError(error)
 
 
-async def signup(payload: dict, idempotencyKey: str | None = None) -> tuple[dict | None, str | None]:
+async def signup(payload: dict, idempotencyKey: str | None = None) -> dict:
     """
-    설명: 회원가입 입력 검증, 중복 확인, 계정 생성, 결과 코드 매핑까지 처리하 흐름
-    반환값: (성공 결과 dict, None) 또는 (None, 에러코드)
-    갱신일: 2026-02-22
+    설명: 회원가입 입력을 검증하고 멱등 처리로 계정을 한 번만 생성
+    실패 동작: 입력 오류는 AUTH_422_INVALID_INPUT, 이미 있는 계정은 AUTH_409_USER_EXISTS. 원인은 감사 로그에 남기고 그대로 전파
+    갱신일: 2026-12-25
     """
-    if not isinstance(payload, dict):
-        return None, "AUTH_422_INVALID_INPUT"
-
     rawName = payload.get("name")
     rawEmail = payload.get("email")
     rawPassword = payload.get("password")
     if not isinstance(rawName, str) or not isinstance(rawEmail, str) or not isinstance(rawPassword, str):
-        return None, "AUTH_422_INVALID_INPUT"
+        raise ServiceError("AUTH_422_INVALID_INPUT")
 
     name = rawName.strip()
     email = rawEmail.strip().lower()
     password = rawPassword
     if len(name) < 2 or len(password) < PASSWORD_MIN_LENGTH or not isUtf8Password(password) or not isValidEmail(email):
-        return None, "AUTH_422_INVALID_INPUT"
+        raise ServiceError("AUTH_422_INVALID_INPUT")
 
     try:
         result = await runIdempotentWrite(
             "auth.signup", idempotencyKey, {"name": name, "email": email, "password": password},
             lambda: signupInTransaction(name, email, password), sensitive=True,
         )
-        auditLog("auth.signup", email, True, {})
-        return result, None
-    except Exception as e:
-        serviceErrorCode = resolveServiceErrorCode(e)
-        if serviceErrorCode == "DB_NOT_READY":
-            serviceErrorCode = "AUTH_503_DB_NOT_READY"
-        if serviceErrorCode:
-            auditLog("auth.signup", email, False, {"reason": serviceErrorCode.lower()})
-            return None, serviceErrorCode
-        auditLog("auth.signup", email, False, {"reason": "exception"})
-        logger.error(f"signup failed: error={type(e).__name__}")
-        return None, "AUTH_500_SIGNUP_FAILED"
+    except Exception as error:
+        reason = error.code.lower() if isinstance(error, ServiceError) else "exception"
+        auditLog("auth.signup", email, False, {"reason": reason})
+        raise
+    auditLog("auth.signup", email, True, {})
+    return result
 
 
 @transaction("main_db")
@@ -523,9 +434,7 @@ async def signupInTransaction(name: str, email: str, password: str) -> dict:
     반환값: 성공 결과 dict
     갱신일: 2026-06-24
     """
-    db = DB.getManager()
-    if not db:
-        raise ServiceError("AUTH_503_DB_NOT_READY")
+    db = DB.requireManager()
 
     exists = await db.fetchOneQuery("auth.userByUsername", {"u": email})
     if exists:
@@ -549,7 +458,7 @@ async def signupInTransaction(name: str, email: str, password: str) -> dict:
         raise
     created = await db.fetchOneQuery("auth.userByUsername", {"u": email})
     if not created:
-        raise ServiceError("AUTH_500_SIGNUP_FAILED")
+        raise RuntimeError("inserted user row was not found")
     createdUser = convertKeysToCamelCase(created)
     return {
         "userId": createdUser.get("userId") or email,
@@ -565,9 +474,6 @@ async def ensureSeedUser(payload: dict) -> dict:
     실패 동작: 입력 오류와 DB 미준비를 ServiceError로 반환
     갱신일: 2026-04-08
     """
-    if not isinstance(payload, dict):
-        raise ServiceError("AUTH_422_INVALID_INPUT")
-
     rawName = payload.get("name")
     rawEmail = payload.get("email")
     rawPassword = payload.get("password")
@@ -584,9 +490,7 @@ async def ensureSeedUser(payload: dict) -> dict:
     if len(name) < 2 or len(password) < PASSWORD_MIN_LENGTH or not isUtf8Password(password) or not isValidEmail(email):
         raise ServiceError("AUTH_422_INVALID_INPUT")
 
-    db = DB.getManager()
-    if not db:
-        raise ServiceError("AUTH_503_DB_NOT_READY")
+    db = DB.requireManager()
 
     userParams = {
         "userId": email,
@@ -611,76 +515,50 @@ async def ensureSeedUser(payload: dict) -> dict:
     }
 
 
-def session(payload: dict) -> dict:
+async def refresh(refreshToken: str) -> dict:
     """
-    설명: 세션 조회 원본 payload를 authenticated 중심 표준 결과 형태로 정규화하 매퍼
-    반환값: authenticated/userId/name 필드를 갖는 세션 결과 dict
-    갱신일: 2026-02-22
-    """
-    userId = (payload or {}).get("userId")
-    name = (payload or {}).get("name")
-    authed = bool(userId)
-    result: dict[str, object] = {"authenticated": authed}
-    if authed:
-        result.update({"userId": userId, "name": name})
-    return result
-
-
-def csrf(_: dict | None = None) -> dict:
-    """
-    설명: 프런트 초기 연동용 임시 CSRF 응답 payload 생성 유틸
-    반환값: uuid 기반 csrf 토큰 dict
-    갱신일: 2026-02-22
-    """
-    return {"csrf": uuid.uuid4().hex}
-
-
-async def refresh(refreshToken: str) -> dict | None:
-    """
-    설명: refresh 토큰 회전 정책으로 새 Access/Refresh 토큰 발급
-    반환값: 재발급 토큰 payload dict 또는 실패 시 None
-    갱신일: 2026-02-22
+    설명: 리프레시 토큰을 한 번 소비하고 새 토큰 쌍을 발급. 유예 시간 안의 재시도는 같은 쌍을 반환
+    처리 규칙: 거절 전에 쓰는 것은 만료 행 정리뿐이라 트랜잭션 안에서 던져도 폐기 기록이 사라지지 않는다.
+              Web 세션 토큰은 rejectBffRefresh가 계열 폐기를 커밋한 뒤에 거절한다
+    실패 동작: 무효·재사용·버전 불일치는 AUTH_401_REFRESH_INVALID, DB 미준비는 DB_503_NOT_READY
+    갱신일: 2026-12-25
     """
     payload = decodeRefreshTokenPayload(refreshToken)
     if not payload:
         auditLog("auth.refresh", None, False, {"reason": "invalid_refresh"})
-        return None
+        raise ServiceError("AUTH_401_REFRESH_INVALID")
     username, jti, authVersion = payload["sub"], payload["jti"], payload["authVersion"]
-    remember = bool(payload.get("remember"))
-    manager = getTokenStateManager()
+    manager = DB.requireManager()
+    if BFF_FAMILY_CLAIM in payload:
+        await rejectBffRefresh(manager, payload)
+        raise ServiceError("AUTH_401_REFRESH_INVALID")
     graceStore = RefreshGraceStore(manager)
-    try:
-        if BFF_FAMILY_CLAIM in payload:
-            await rejectBffRefresh(manager, payload)
-            return None
-        async with manager.transaction():
-            if await readUserAuthVersion(username) != authVersion:
-                auditLog("auth.refresh", username, False, {"reason": "auth_version_mismatch"})
-                return None
-            nowMs = readCurrentEpochMs()
-            expiry = extractExpiryMs(payload, nowMs)
-            if expiry <= nowMs:
-                return None
-            await manager.executeQuery("auth.deleteExpiredTokenState", {"nowMs": nowMs})
-            claimed = await manager.fetchOneQuery(
-                "auth.claimRefresh", {"stateType": TOKEN_STATE_REVOKED, "tokenJti": jti, "expiresAtMs": expiry},
-            )
-            if claimed is None:
-                if AuthConfig.refreshGraceMs <= 0:
-                    return None
+    async with manager.transaction():
+        if await readCurrentAuthVersion(username) != authVersion:
+            auditLog("auth.refresh", username, False, {"reason": "auth_version_mismatch"})
+            raise ServiceError("AUTH_401_REFRESH_INVALID")
+        nowMs = readCurrentEpochMs()
+        expiry = extractExpiryMs(payload, nowMs)
+        if expiry <= nowMs:
+            raise ServiceError("AUTH_401_REFRESH_INVALID")
+        await manager.executeQuery("auth.deleteExpiredTokenState", {"nowMs": nowMs})
+        claimed = await manager.fetchOneQuery(
+            "auth.claimRefresh", {"stateType": TOKEN_STATE_REVOKED, "tokenJti": jti, "expiresAtMs": expiry},
+        )
+        if claimed is None:
+            replay = None
+            if AuthConfig.refreshGraceMs > 0:
                 replay = await graceStore.read(jti, datetime.fromtimestamp(readCurrentEpochMs() / 1000, timezone.utc))
-                if replay is None:
-                    auditLog("auth.refresh", username, False, {"reason": "reused_token"})
-                    return None
-            else:
-                nowDt = datetime.fromtimestamp(nowMs / 1000, timezone.utc)
-                replay = RefreshReplay.create(nowDt)
-                await graceStore.save(jti, replay, nowDt, datetime.fromtimestamp(expiry / 1000, timezone.utc))
-            result = issueTokens(username, remember, authVersion, replay=replay)
-    except (ServiceError, SQLAlchemyError) as error:
-        raise RuntimeError("token state store unavailable") from error
+            if replay is None:
+                auditLog("auth.refresh", username, False, {"reason": "reused_token"})
+                raise ServiceError("AUTH_401_REFRESH_INVALID")
+        else:
+            nowDt = datetime.fromtimestamp(nowMs / 1000, timezone.utc)
+            replay = RefreshReplay.create(nowDt)
+            await graceStore.save(jti, replay, nowDt, datetime.fromtimestamp(expiry / 1000, timezone.utc))
+        tokenPayload = issueTokens(username, bool(payload.get("remember")), authVersion, replay=replay)
     auditLog("auth.refresh", username, True, {"grace": claimed is None})
-    return result
+    return tokenPayload
 
 
 async def revokeRefreshToken(refreshToken: str | None) -> None:
@@ -690,62 +568,34 @@ async def revokeRefreshToken(refreshToken: str | None) -> None:
     payload = decodeRefreshTokenPayload(refreshToken)
     if not payload or BFF_FAMILY_CLAIM in payload:
         return
-    manager = getTokenStateManager()
-    try:
-        async with manager.transaction():
-            await manager.executeQuery("auth.revokeRefresh", {
-                "stateType": TOKEN_STATE_REVOKED,
-                "tokenJti": payload["jti"],
-                "expiresAtMs": extractExpiryMs(payload, readCurrentEpochMs()),
-            })
-            await RefreshGraceStore(manager).discard(payload["jti"])
-    except (ServiceError, SQLAlchemyError) as error:
-        raise RuntimeError("token state store unavailable") from error
+    manager = DB.requireManager()
+    async with manager.transaction():
+        await manager.executeQuery("auth.revokeRefresh", {
+            "stateType": TOKEN_STATE_REVOKED,
+            "tokenJti": payload["jti"],
+            "expiresAtMs": extractExpiryMs(payload, readCurrentEpochMs()),
+        })
+        await RefreshGraceStore(manager).discard(payload["jti"])
     auditLog("auth.logout", payload["sub"], True)
 
 
-async def authenticateUser(payload: dict) -> tuple[dict | None, str | None]:
+async def authenticateUser(credentials: dict) -> tuple[str, int]:
     """
-    설명: 로그인 payload에서 자격 증명 확인 후 사용자 도메인 객체를 조회하는 인증 단계
-    반환값: (인증 사용자 dict, username) 또는 (None, None)
-    갱신일: 2026-02-22
+    설명: 계정과 비밀번호를 확인해 토큰 발급에 쓸 사용자 식별자와 인증 버전을 반환
+    처리 규칙: 계정이 없어도 같은 비용으로 비밀번호를 검사하고, 실패 원인은 감사 로그에만 남긴다
+    실패 동작: 불일치는 AUTH_401_INVALID, DB 미준비는 DB_503_NOT_READY
+    갱신일: 2026-12-25
     """
-    if not isinstance(payload, dict):
-        return None, None
-    username = normalizeLoginUsername(payload.get("username"))
-    password = payload.get("password")
-    if not isinstance(username, str) or not isinstance(password, str):
-        return None, None
-    db = DB.getManager()
-    if not db:
-        raise ServiceError("AUTH_503_DB_NOT_READY")
+    username = normalizeLoginUsername(credentials["username"])
     try:
-        user = await db.fetchOneQuery("auth.userByUsername", {"u": username})
-    except Exception as error:
-        if resolveServiceErrorCode(error) == "DB_NOT_READY":
-            raise ServiceError("AUTH_503_DB_NOT_READY") from error
+        user = await DB.requireManager().fetchOneQuery("auth.userByUsername", {"u": username})
+    except ServiceError as error:
+        auditLog("auth.login", username, False, {"reason": error.code.lower()})
         raise
-    authUser = convertKeysToCamelCase(user) if user else {}
-    passwordHash = authUser.get("passwordHash") or authUser.get("userPw")
-    if not await verifyPassword(password, passwordHash if isinstance(passwordHash, str) else None):
-        return None, None
-    authUser.pop("userPw", None)
-    authUser.pop("passwordHash", None)
-    canonicalUserId = authUser.get("userId")
-    if isinstance(canonicalUserId, str) and canonicalUserId.strip():
-        return authUser, canonicalUserId.strip()
-    return authUser, username
-
-
-async def readUserAuthVersion(username: str) -> int | None:
-    db = DB.getManager()
-    if not db:
-        return None
-    row = await db.fetchOneQuery("auth.userAuthVersion", {"userId": username})
-    if not row:
-        return None
-    user = convertKeysToCamelCase(row)
-    return normalizeAuthVersion(user.get("authVersion"))
+    if not await verifyPassword(credentials["password"], user["userPw"] if user else None) or user is None:
+        auditLog("auth.login", username, False, {"reason": "invalid_credentials"})
+        raise ServiceError("AUTH_401_INVALID")
+    return user["userId"], user["authVersion"]
 
 
 def decodeRefreshTokenPayload(refreshToken: str) -> dict[str, Any] | None:
@@ -771,7 +621,7 @@ def issueTokens(
     claims = {
         "sub": username,
         "remember": remember,
-        "authVersion": normalizeAuthVersion(authVersion),
+        "authVersion": authVersion,
     }
     if replay is None:
         accessToken: Token = createAccessToken(claims, tokenType="access")

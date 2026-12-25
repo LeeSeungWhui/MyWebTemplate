@@ -101,7 +101,7 @@ async def databaseNow(db: DatabaseManager) -> datetime:
     """Use the database clock, including after a contended row lock."""
     row = await db.fetchOneQuery("runtimeState.now")
     if row is None:
-        raise ServiceError("AUTH_503_DB_NOT_READY")
+        raise ServiceError("DB_503_NOT_READY")
     return row["nowDt"]
 
 
@@ -266,7 +266,7 @@ class BffSessionStore:
                     "aeadKeyId": self.keys.keyId,
                 })
                 if updated is None:
-                    raise ServiceError("AUTH_503_DB_NOT_READY")
+                    raise ServiceError("DB_503_NOT_READY")
                 accessExpireSec = decodeAuthToken(tokens.accessToken, expectedTokenType="access")["exp"]
                 await self._pruneExpired(nowDt)
             else:

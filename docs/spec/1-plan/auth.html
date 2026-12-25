@@ -88,7 +88,7 @@
               </tr>
               <tr>
                 <td>비밀번호 변경</td>
-                <td><code>POST /api/v1/auth/password-change</code>는 Bearer + 현재 비밀번호를 요구한다. Origin 규칙: BFF는 정확히 <code>PUBLIC_ORIGIN</code>만 허용한다. Backend 직접 요청은 설정된 CORS <code>allow_origins</code>·정규식·<code>frontendHost</code>(localhost/127.0.0.1 별칭 포함)와 <code>Origin</code> 또는 <code>Referer</code> 폴백을 검사한다. 성공 시 <code>auth_version</code> 증가, 미사용 재설정 토큰 무효화, 모든 웹 세션 삭제 및 폐기 기록을 단일 트랜잭션으로 수행한다.</td>
+                <td><code>POST /api/v1/auth/password-change</code>는 Bearer + 현재 비밀번호를 요구한다. Origin 규칙: BFF는 정확히 <code>PUBLIC_ORIGIN</code>만 허용한다. Backend 직접 요청은 <code>lib/OriginPolicy.py</code>가 <code>[CORS] allow_origins</code>의 명시적 HTTP(S) origin 목록과 선택적 전체 일치 정규식만 허용하며 <code>Origin</code>이 없으면 <code>Referer</code>를 검사한다(<code>frontendHost</code> 병합·localhost 별칭 없음). 성공 시 <code>auth_version</code> 증가, 미사용 재설정 토큰 무효화, 모든 웹 세션 삭제 및 폐기 기록을 단일 트랜잭션으로 수행한다.</td>
                 <td>본인 토큰을 포함한 모든 기기 세션이 무효화되며 Web은 성공 시 폼을 비우고 신원 변경 알림 후 <code>/login</code>으로 이동한다. BFF는 비밀번호 변경 HTTP 200에서만 <code>__Host-sid</code> 쿠키를 만료시킨다. Origin 불일치는 <code>403</code>.</td>
               </tr>
               <tr>

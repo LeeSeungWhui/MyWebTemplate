@@ -1,7 +1,7 @@
 """
 파일명: backend/lib/Auth.py
 작성자: LSH
-갱신일: 2026-01-18
+갱신일: 2026-12-25
 설명: JWT 발급/검증과 인증 공통 설정
 """
 
@@ -11,11 +11,12 @@ from math import isfinite
 import uuid
 
 import jwt
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer
 from jwt import PyJWTError as JWTError
 from lib.Logger import logger
 from lib import Database as DB
+from lib.ServiceError import ServiceError
 from pydantic import BaseModel
 from pwdlib import PasswordHash
 from pwdlib.exceptions import PwdlibError
@@ -79,8 +80,6 @@ class AuthConfig:
 
     # refresh 토큰 회전 직후, 동일 refresh 토큰 재시도(탭 경합/네트워크 재시도)를 허용하는 유예 시간(ms)
     refreshGraceMs: int = 10_000
-    accessCookieName: str = "access_token"
-    refreshCookieName: str = "refresh_token"
     tokenEnable: bool = True
     strictSecretValidation: bool = False
     runtime: str = "DEV"
@@ -93,16 +92,14 @@ class AuthConfig:
         refreshExpireMinutes: int = 60 * 24 * 7,
         refreshGraceMs: int = 10_000,
         tokenEnable: bool = True,
-        accessCookie: str = "access_token",
-        refreshCookie: str = "refresh_token",
         strictSecretValidation: bool | None = None,
         runtime: str = "DEV",
         allowWeakAuthSecret: bool = False,
     ):
         """
-        설명: 인증 토큰 만료/쿠키/보안 강제 옵션을 전역 설정에 반영
-        부작용: AuthConfig 클래스 전역 속성(secret/expire/cookie/security 정책)이 모두 갱신
-        갱신일: 2026-02-24
+        설명: 인증 토큰 만료/보안 강제 옵션을 전역 설정에 반영
+        부작용: AuthConfig 클래스 전역 속성(secret/expire/security 정책)이 모두 갱신
+        갱신일: 2026-12-25
         """
         normalizedRuntime, resolvedStrictSecretValidation = resolveAuthRuntimePolicy(
             runtime=runtime,
@@ -130,8 +127,6 @@ class AuthConfig:
         cls.accessTokenExpireMinutes = validatedAccessExpireMinutes
         cls.refreshTokenExpireMinutes = validatedRefreshExpireMinutes
         cls.refreshGraceMs = int(refreshGraceMs or 0)
-        cls.accessCookieName = accessCookie
-        cls.refreshCookieName = refreshCookie
         cls.tokenEnable = tokenEnable
         cls.strictSecretValidation = resolvedStrictSecretValidation
         cls.runtime = normalizedRuntime
@@ -279,24 +274,14 @@ def decodeAuthToken(token: str, *, expectedTokenType: str) -> dict:
 
 
 async def readCurrentAuthVersion(username: str) -> int | None:
-    manager = DB.getManager()
-    if not manager:
-        return None
-    try:
-        row = await manager.fetchOneQuery("auth.userAuthVersion", {"userId": username})
-    except Exception as error:
-        logger.error("auth version lookup failed: error=%s", type(error).__name__)
-        return None
-    if not row:
-        return None
-    value = row.get("authVersion", row.get("AUTH_VERSION", 0))
-    if isinstance(value, bool):
-        return None
-    try:
-        normalized = int(value or 0)
-    except (TypeError, ValueError):
-        return None
-    return normalized if normalized >= 0 else None
+    """
+    설명: 계정의 현재 인증 버전 조회
+    실패 동작: DB 미준비는 인증 실패로 바꾸지 않고 DB_503_NOT_READY로 전파
+    반환값: 계정이 없으면 None
+    갱신일: 2026-12-25
+    """
+    row = await DB.requireManager().fetchOneQuery("auth.userAuthVersion", {"userId": username})
+    return row["authVersion"] if row else None
 
 
 def bindAuthUsernameToRequestState(request: Request, username: str | None) -> None:
@@ -373,49 +358,37 @@ def createRefreshToken(data: dict) -> Token:
     )
 
 
-async def getCurrentUser(request: Request, token: str | None = Depends(oauth2Scheme)):
+async def getCurrentUser(request: Request, token: str | None = Depends(oauth2Scheme)) -> TokenData:
     """
     설명: Bearer 토큰을 검증하고 인증된 사용자 식별자 반환
-    갱신일: 2026-02-26
-    처리 규칙: 입력값을 검증하고 실패 시 예외/기본값 경로로 수렴
+    실패 동작: 토큰 없음·무효·버전 불일치는 AUTH_401_UNAUTHORIZED, 서버 설정 오류와 DB 미준비는 503
+    갱신일: 2026-12-25
     """
-    credentialsException = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-
     # 테스트용 인증 비활성화는 TEST/CI에서만 허용한다.
     if not AuthConfig.tokenEnable:
         if AuthConfig.runtime not in AUTH_TEST_RUNTIMES:
             logger.error("AuthConfig token authentication disabled outside TEST/CI")
-            raise HTTPException(status_code=500, detail="server misconfigured")
+            raise ServiceError("AUTH_503_RUNTIME_CONFIG")
         tokenData = TokenData(username="anonymous")
         bindAuthUsernameToRequestState(request, tokenData.username)
         return tokenData
 
     if not token:
-        raise credentialsException
+        raise ServiceError("AUTH_401_UNAUTHORIZED")
 
+    secret = AuthConfig.secretKey
+    if not secret or (AuthConfig.strictSecretValidation and not isStrongAuthSecret(secret)):
+        logger.error("AuthConfig.secretKey is missing or too weak")
+        raise ServiceError("AUTH_503_RUNTIME_CONFIG")
     try:
-
-        # SECRET_KEY가 None일 수 있다는 Pylance 경고를 없애기 위해 런타임 가드를 추가한다.
-        secret = AuthConfig.secretKey
-        if not secret:
-            logger.error("AuthConfig.secretKey not configured")
-            raise HTTPException(status_code=500)
-        if AuthConfig.strictSecretValidation and not isStrongAuthSecret(secret):
-            logger.error("AuthConfig.secretKey too weak for strict mode")
-            raise HTTPException(status_code=500)
         payload = decodeAuthToken(token, expectedTokenType="access")
-        username = payload["sub"]
-        currentAuthVersion = await readCurrentAuthVersion(username)
-        if currentAuthVersion is None or currentAuthVersion != payload["authVersion"]:
-            raise JWTError("auth version mismatch")
-        tokenData = TokenData(username=username)
-    except JWTError as e:
-        logger.debug("JWT verification rejected: %s", type(e).__name__)
-        raise credentialsException
+    except JWTError as error:
+        logger.debug("JWT verification rejected: %s", type(error).__name__)
+        raise ServiceError("AUTH_401_UNAUTHORIZED") from error
+    if await readCurrentAuthVersion(payload["sub"]) != payload["authVersion"]:
+        logger.debug("JWT auth version rejected")
+        raise ServiceError("AUTH_401_UNAUTHORIZED")
 
+    tokenData = TokenData(username=payload["sub"])
     bindAuthUsernameToRequestState(request, tokenData.username)
     return tokenData

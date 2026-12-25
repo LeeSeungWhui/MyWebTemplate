@@ -19,6 +19,7 @@ from contextlib import asynccontextmanager, contextmanager
 from typing import Any
 import contextvars
 
+from asyncpg import PostgresError
 from sqlalchemy import event, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import DBAPIError, TimeoutError as PoolTimeoutError
@@ -30,17 +31,37 @@ from lib.ServiceError import ServiceError
 from lib.SqlLoader import parseSqlFile, scanSqlQueries
 
 
+# SQLSTATE 08(연결), 53(접속 한도 등 자원 부족), 57(종료·statement timeout)은 쿼리 결함이 아니라 서버 상태다.
+UNAVAILABLE_SQLSTATE_CLASSES = ("08", "53", "57")
+
+
 @contextmanager
 def mapUnavailableDatabase() -> Generator[None]:
-    """Translate driver and pool connection failures without recoding ordinary SQL errors."""
+    """Translate connection, resource and shutdown failures without recoding ordinary SQL errors."""
     try:
         yield
     except (PoolTimeoutError, OSError) as error:
-        raise ServiceError("DB_NOT_READY") from error
+        raise ServiceError("DB_503_NOT_READY") from error
     except DBAPIError as error:
-        if error.connection_invalidated:
-            raise ServiceError("DB_NOT_READY") from error
+        sqlState = getattr(error.orig, "sqlstate", None) or ""
+        if error.connection_invalidated or sqlState.startswith(UNAVAILABLE_SQLSTATE_CLASSES):
+            raise ServiceError("DB_503_NOT_READY") from error
+        dropRowValues(error)
         raise
+
+
+def dropRowValues(error: BaseException | None) -> None:
+    """
+    설명: PostgreSQL DETAIL을 예외 사슬에서 제거. 실패한 행의 이메일·비밀번호 해시가 traceback 로그에 남지 않게 한다
+    처리 규칙: SQLSTATE와 제약 조건 이름은 보존
+    갱신일: 2026-12-25
+    """
+    while error is not None:
+        if error.args and isinstance(error.args[0], str):
+            error.args = (error.args[0].partition("\nDETAIL:")[0], *error.args[1:])
+        if isinstance(error, PostgresError):
+            vars(error).pop("detail", None)
+        error = error.__cause__
 
 
 def isUniqueViolationError(error: BaseException | None) -> bool:
@@ -253,7 +274,7 @@ def requireManager() -> DatabaseManager:
     """설명: 기본 저장소 미준비 시 공통 503 오류 반환. 갱신일: 2026-12-13"""
     manager = getManager()
     if manager is None:
-        raise ServiceError("DB_NOT_READY")
+        raise ServiceError("DB_503_NOT_READY")
     return manager
 
 
@@ -815,7 +836,7 @@ class DatabaseManager:
     def requireEngine(self) -> AsyncEngine:
         """Map use before or after lifespan to the standard not-ready error."""
         if self.engine is None:
-            raise ServiceError("DB_NOT_READY")
+            raise ServiceError("DB_503_NOT_READY")
         return self.engine
 
     def transaction(self, *, isolation: str | None = None):

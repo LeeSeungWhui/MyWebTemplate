@@ -2,9 +2,9 @@
 
 import argparse
 import re
-from collections.abc import Mapping
 from configparser import ConfigParser
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -12,7 +12,6 @@ import uvicorn
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
@@ -22,29 +21,18 @@ from lib.Config import configureAuth, getConfig, getDatabasePoolSettings, getDat
 from lib.JsonPayloadRoute import InvalidJsonBody, JsonPayloadRoute, checkKeys, readFlag, readJsonObject, readText
 from lib.Logger import logger
 from lib.Middleware import resolveRequestId
-from lib.RateLimit import finalizeRateLimitReservation, reserveRateLimit
+from lib.RateLimit import reserveRateLimit
 from lib.RefreshGraceCache import RefreshGraceStore
 from lib.RequestContext import resetRequestId, setRequestId
-from lib.RequestTrust import LOOPBACK_PEERS, peerIp, requireHopKeyring, resolveRequestClientIp
-from lib.Response import errorResponse, successResponse
+from lib.RequestTrust import LOOPBACK_PEERS, consumeHopNonce, peerIp, requireHopKeyring, verifyRequestHop
+from lib.Response import successResponse
 from lib.RuntimeState import RuntimeStateConfigurationError
-from lib.ServiceError import ServiceError, buildMappedErrorResponse
+from lib.ServiceError import INTERNAL_ERROR_CODE, ServiceError, buildServiceErrorResponse, httpErrorCode
 from service import AuthService
 
 LOOPBACK_HOST = "127.0.0.1"
 PRIVATE_PREFIX = "/internal/bff-session"
 SID_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
-PRIVATE_STATUS_CODES = {404: "HTTP_404_NOT_FOUND", 405: "HTTP_405_METHOD_NOT_ALLOWED", 500: "HTTP_500_INTERNAL"}
-PRIVATE_STATUS_MESSAGES = {
-    400: "요청이 올바르지 않습니다",
-    404: "요청한 리소스를 찾을 수 없습니다",
-    405: "허용되지 않은 요청 방식입니다",
-    413: "요청 본문이 너무 큽니다",
-    422: "잘못된 입력입니다",
-    500: "서버 오류가 발생했습니다",
-    503: "서비스를 일시적으로 사용할 수 없습니다",
-}
-DEFAULT_PRIVATE_MESSAGE = "요청을 처리할 수 없습니다"
 
 
 def validateSessionConfiguration(config: ConfigParser) -> tuple[str, str, SessionKeys] | None:
@@ -89,26 +77,6 @@ async def lifespan(application: FastAPI):
         await DB.dbManagers.close()
 
 
-def privateError(status: int, code: str, message: str, *, headers: Mapping[str, str] | None = None) -> JSONResponse:
-    """Return the standard error envelope without credentials or validation input."""
-    return JSONResponse(status_code=status, content=errorResponse(message=message, code=code), headers=headers)
-
-
-def privateStatusDefaults(status: int) -> tuple[str, str]:
-    """Resolve the controlled private code and message for an HTTP status."""
-    return (
-        PRIVATE_STATUS_CODES.get(status, f"HTTP_{status}"),
-        PRIVATE_STATUS_MESSAGES.get(status, DEFAULT_PRIVATE_MESSAGE),
-    )
-
-
-def unauthorized() -> JSONResponse:
-    """Converge invalid credentials, expired sessions and revoked SIDs."""
-    return privateError(
-        401, "AUTH_401_INVALID", "인증 정보 또는 세션이 올바르지 않습니다", headers={"WWW-Authenticate": "Bearer"},
-    )
-
-
 class SessionPayloadRoute(JsonPayloadRoute):
     """Format body validation errors even when JSON decoding fails."""
 
@@ -132,19 +100,17 @@ async def enforcePrivateHop(request: Request, call_next: RequestResponseEndpoint
         if (privateRequest or path == "/readyz") and getattr(request.app.state, "runtimeConfigInvalid", False):
             raise ServiceError("AUTH_503_RUNTIME_CONFIG")
         if privateRequest:
-            request.state.trustedClientIp = await resolveRequestClientIp(request, aud="bff-session")
+            hop = verifyRequestHop(request, aud="bff-session", nowDt=datetime.now(timezone.utc))
+            await consumeHopNonce(hop)
+            request.state.trustedClientIp = hop.clientIp
         response = await call_next(request)
-    except ServiceError as exc:
-        if exc.code == "DB_NOT_READY":
-            exc = ServiceError("AUTH_503_DB_NOT_READY")
-        response = buildMappedErrorResponse(exc, includeNoStore=True) or privateError(500, "HTTP_500_INTERNAL", "서버 오류가 발생했습니다")
+    except ServiceError as error:
+        response = buildServiceErrorResponse(request, error)
     except RuntimeStateConfigurationError:
-        response = privateError(503, "AUTH_503_RUNTIME_CONFIG", "서버 설정이 올바르지 않습니다")
-    except SQLAlchemyError:
-        response = privateError(503, "AUTH_503_DB_NOT_READY", "데이터베이스가 준비되지 않았습니다")
-    except Exception as exc:
-        logger.error("private session request failed: requestId=%s error=%s", requestId, type(exc).__name__)
-        response = privateError(500, "HTTP_500_INTERNAL", "서버 오류가 발생했습니다")
+        response = buildServiceErrorResponse(request, ServiceError("AUTH_503_RUNTIME_CONFIG"))
+    except Exception as error:
+        logger.error("private session request failed: requestId=%s error=%s", requestId, type(error).__name__)
+        response = buildServiceErrorResponse(request, ServiceError(INTERNAL_ERROR_CODE))
     finally:
         resetRequestId(context)
     response.headers["Cache-Control"] = "no-store"
@@ -152,17 +118,22 @@ async def enforcePrivateHop(request: Request, call_next: RequestResponseEndpoint
     return response
 
 
+@app.exception_handler(ServiceError)
+async def serviceExceptionHandler(request: Request, exc: ServiceError) -> JSONResponse:
+    """Return a registered error raised by a route or its service."""
+    return buildServiceErrorResponse(request, exc)
+
+
 @app.exception_handler(HTTPException)
 async def protocolError(request: Request, exc: HTTPException) -> JSONResponse:
     """Retain HTTP protocol headers without returning framework error bodies."""
-    code, message = privateStatusDefaults(exc.status_code)
-    return privateError(exc.status_code, code, message, headers=exc.headers)
+    return buildServiceErrorResponse(request, ServiceError(httpErrorCode(exc.status_code), headers=exc.headers))
 
 
 @app.exception_handler(RequestValidationError)
 async def privateValidationError(request: Request, exc: RequestValidationError) -> JSONResponse:
     """Keep private validation failures on the shared safe envelope."""
-    return privateError(422, "AUTH_422_INVALID_INPUT", "잘못된 입력입니다")
+    return buildServiceErrorResponse(request, ServiceError(SessionPayloadRoute.bodyErrorCode))
 
 
 async def readSid(request: Request) -> str:
@@ -186,25 +157,15 @@ async def login(request: Request):
         "password": readText(payload["password"], minLength=8, maxLength=4096),
     }
     username = AuthService.normalizeLoginUsername(credentials["username"])
-    limited, reservation = await reserveRateLimit(request, username, namespace="auth.login")
-    if limited is not None:
-        return limited
-    keep = False
-    try:
-        user, userId = await AuthService.authenticateUser(credentials)
-        if user is None or userId is None:
-            keep = True
-            AuthService.auditLog("auth.login", username, False, {"reason": "invalid_credentials"})
-            return unauthorized()
+    async with reserveRateLimit(request, username, "auth.login", keepCodeList=("AUTH_401_INVALID",)):
+        userId, authVersion = await AuthService.authenticateUser(credentials)
         store: BffSessionStore = request.app.state.sessionStore
-        session = await store.create(userId, AuthService.normalizeAuthVersion(user.get("authVersion")), rememberMe)
+        session = await store.create(userId, authVersion, rememberMe)
         if session is None:
-            return unauthorized()
-        sid, expiresIn = session
-        AuthService.auditLog("auth.login", userId, True, {"remember": rememberMe})
-        return successResponse(result={"sid": sid, "expiresIn": expiresIn})
-    finally:
-        await finalizeRateLimitReservation(reservation, keep=keep)
+            raise ServiceError("AUTH_401_SESSION_INVALID")
+    sid, expiresIn = session
+    AuthService.auditLog("auth.login", userId, True, {"remember": rememberMe})
+    return successResponse(result={"sid": sid, "expiresIn": expiresIn})
 
 
 @router.post("/authorize")
@@ -214,7 +175,7 @@ async def authorize(request: Request):
     store: BffSessionStore = request.app.state.sessionStore
     result = await store.authorize(sid)
     if result is None:
-        return unauthorized()
+        raise ServiceError("AUTH_401_SESSION_INVALID")
     accessToken, expiresIn = result
     return successResponse(result={"accessToken": accessToken, "tokenType": "bearer", "expiresIn": expiresIn})
 
@@ -234,7 +195,7 @@ async def revokeAll(request: Request) -> Response:
     sid = await readSid(request)
     store: BffSessionStore = request.app.state.sessionStore
     if not await store.revokeAll(sid):
-        return unauthorized()
+        raise ServiceError("AUTH_401_SESSION_INVALID")
     return Response(status_code=204)
 
 

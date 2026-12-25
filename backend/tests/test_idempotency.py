@@ -84,16 +84,16 @@ def test_postgres_journal_completion_failure_rolls_back_signup(monkeypatch):
 
             async def failCompletion(query, values=None):
                 if query == "idempotency.completeEntry":
-                    raise ServiceError("DB_NOT_READY")
+                    raise ServiceError("DB_503_NOT_READY")
                 return await execute(query, values)
 
             payload = {"email": "journal-rollback@example.test", "name": "Rollback", "password": "test-only-password"}
             with monkeypatch.context() as patch:
                 patch.setattr(manager, "executeQuery", failCompletion)
-                assert await AuthService.signup(payload, "journal-rollback") == (None, "AUTH_503_DB_NOT_READY")
+                with pytest.raises(ServiceError, match="DB_503_NOT_READY"):
+                    await AuthService.signup(payload, "journal-rollback")
             assert await manager.fetchOneQuery("auth.userByUsername", {"u": payload["email"]}) is None
             assert await manager.fetchOne("SELECT COUNT(*) AS count FROM T_REQUEST_IDEMPOTENCY") == {"count": 0}
-            _, error = await AuthService.signup(payload, "journal-rollback")
-            assert error is None
+            assert (await AuthService.signup(payload, "journal-rollback"))["userId"] == payload["email"]
 
     asyncio.run(verify())

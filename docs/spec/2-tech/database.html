@@ -236,7 +236,7 @@
               <tr>
                 <td>마이그레이션 실행</td>
                 <td>CI는 <code>reset_test_schema</code> → <code>alembic upgrade head</code> → <code>alembic check</code> → 시드. 배포·PROD migrator는 <code>reset_test_schema</code>를 실행하지 않고 <code>alembic upgrade head</code> → <code>alembic check</code> → 시드만 수행한다. 앱 시작 시 마이그레이션/DDL 없음.</td>
-                <td><code>deploy/systemd/mywebtemplate-migrator.service:12-14</code>; <code>server.py:132-210</code></td>
+                <td><code>deploy/systemd/mywebtemplate-migrator.service:12-14</code>; <code>server.py:86-164</code></td>
               </tr>
               <tr>
                 <td>대상 가드</td>

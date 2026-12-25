@@ -79,7 +79,7 @@ def test_missing_state_key_distinguishes_readyz_and_auth_from_database_failure(m
             assert (await client.get("/readyz")).status_code == 200
             await manager.disconnect()
             unavailable = await client.post(LOGIN, json=payload)
-            assert unavailable.status_code == 503 and unavailable.json()["code"] == "AUTH_503_DB_NOT_READY"
+            assert unavailable.status_code == 503 and unavailable.json()["code"] == "DB_503_NOT_READY"
 
     asyncio.run(verify())
 

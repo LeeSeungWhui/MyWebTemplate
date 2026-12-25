@@ -85,7 +85,7 @@
 ├─ router/             HTTP 경로 · 인증 · 입력 · 응답 봉투
 ├─ service/            업무 규칙 · 소유자 조건 · 트랜잭션
 ├─ query/              이름 붙은 SQL (.sql 7개 · 쿼리 62개)
-├─ lib/                공통 모듈 23개
+├─ lib/                공통 모듈 24개 (OriginPolicy 포함)
 ├─ internal/           BFF 전용 세션 리스너 (별도 프로세스)
 ├─ db/                 metadata · 대상 DB 보호 · 테스트 초기화
 ├─ alembic/versions/   스키마 변경 이력 (0001~0004)
@@ -124,7 +124,7 @@
               </tr>
               <tr>
                 <td><code>lib/</code></td>
-                <td>DB·인증·보안·로깅 등 공통 모듈 23개</td>
+                <td>DB·인증·보안·로깅 등 공통 모듈 24개</td>
                 <td><code>lib</code></td>
                 <td><code>service</code>·<code>router</code>·<code>internal</code> import</td>
               </tr>
@@ -145,6 +145,9 @@
         </div>
         <div class="callout info">
           <strong>V2-030 적용 완료:</strong> <code>router</code>가 <code>lib/JsonPayloadRoute.py</code>의 <code>readJsonObject</code>·<code>checkKeys</code>·<code>readText</code>/<code>readNumber</code>/<code>readFlag</code>/<code>readTextList</code>/<code>readOptional</code>로 입력을 검사하고 <code>service → query</code>를 거친 명시적 dict를 공통 봉투로 반환한다. <code>backend/dto/</code>는 제거됐다(구현 검증·리뷰 PASS, 전체 QA PASS (2026-12-23)). 상세: <a href="../1-plan/v2-030.html">V2-030</a> · <a href="./decisions.html#dto-removal">DTO 제거 결정</a>.
+        </div>
+        <div class="callout info">
+          <strong>V2-032 U3 적용 완료:</strong> <code>lib/OriginPolicy.py</code>가 <code>[CORS]</code> origin 정책과 Web <code>Origin</code>/<code>Referer</code> 검증을 단독 소유하고, <code>lib/ServiceError.py</code>·<code>lib/I18n.py</code>·<code>server.py</code>가 단일 오류 레지스트리·ko/en 카탈로그·안전 응답 빌더를 이룬다. <code>lib/RateLimit.py</code>는 예약·환급(<code>keepCodeList</code>)을 분리하고 <code>lib/RequestTrust.py</code>는 검증(<code>verifyRequestHop</code>)과 nonce 소비(<code>consumeHopNonce</code>)를 분리한다.
         </div>
         <ul>
           <li>세션·레이트리밋·멱등성처럼 상태를 다루는 <code>lib</code> 모듈도 이름 붙은 쿼리를 실행한다.</li>
