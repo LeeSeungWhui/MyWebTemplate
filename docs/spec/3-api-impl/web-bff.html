@@ -109,7 +109,7 @@
         <article class="info-box web-op" id="op-web-complete-reset" data-op="COMPLETE_RESET">
           <h3><span class="method-badge post">POST</span> <code>COMPLETE_RESET</code> — <code>POST /api/bff/api/v1/auth/password-reset/complete</code></h3>
           <table><tbody>
-            <tr><th>contract</th><td>input: <code>token</code> + <code>newPassword</code>; accept: <code>completed === true</code>.</td></tr>
+            <tr><th>contract</th><td>input: <code>parseReset</code>가 폼 값 <code>newPassword</code>와 링크 저장소의 <code>resetToken</code>을 본문 <code>{token, newPassword}</code>로 합친다; accept: <code>completed === true</code>.</td></tr>
             <tr><th>upstream</th><td><a href="./auth.html#ep-auth-reset-complete">ep-auth-reset-complete</a> (<code>POST /api/v1/auth/password-reset/complete</code>).</td></tr>
             <tr><th>request</th><td>JSON; exact Origin; Idempotency-Key 미전달. 클라이언트는 <code>#token=</code>에서만 읽은 토큰을 즉시 URL에서 제거하고 제출한다.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-02-auth.html">SCR-05 비밀번호 재설정 구현</a> · <a href="../4-screen/scr-02-auth.html#scr-05">4-screen SCR-05</a>. App 대응: <a href="./app-client.html#op-app-reset-complete">3 Registration.reset</a>.</td></tr>
@@ -212,7 +212,7 @@
             <tr><th>upstream</th><td><a href="./task.html#ep-task-delete">ep-task-delete</a> (<code>POST /api/v1/task/{taskId}/delete</code>).</td></tr>
             <tr><th>request</th><td>빈 본문 + exact Origin. BFF는 본문이 있으면 업스트림 전 415. Idempotency-Key 미전달.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-04-tasks.html">SCR-07 업무 삭제 구현</a> · <a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07</a>. App 대응: <a href="./app-client.html#op-app-delete">13 Session.remove</a> → <a href="../4-screen/app.html#scr-25">SCR-25</a>.</td></tr>
-            <tr><th>edge</th><td>Web 목록은 삭제 성공 후 열린 상세를 닫고, 초점이 유실된 경우에만 ‘업무 추가’ 버튼(<code>newTaskButtonRef</code>)으로 복원한다. 현재 페이지가 비면 마지막 유효 페이지로 한 번 replace한다. App은 상세를 닫고 목록을 갱신한다. 실패는 중앙 알람이 서버 메시지로 알린다. 404(<code>TASK_404_NOT_FOUND</code>, “업무를 찾을 수 없습니다”)이면 해당 행도 제거하고 재조회한다.</td></tr>
+            <tr><th>edge</th><td>Web 목록은 삭제 성공 후 열린 상세를 닫고, 초점이 유실된 경우에만 ‘업무 추가’ 버튼(<code>newTaskButtonRef</code>)으로 복원한다. 현재 페이지가 범위를 벗어나면 마지막 유효 페이지로 replace한다. App은 상세를 닫고 목록을 갱신한다. 실패는 중앙 알람이 서버 메시지로 알린다. 404(<code>TASK_404_NOT_FOUND</code>, “업무를 찾을 수 없습니다”)이면 해당 행도 제거하고 재조회한다.</td></tr>
           </tbody></table>
         </article>
       </section>

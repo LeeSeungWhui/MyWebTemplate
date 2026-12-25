@@ -2,7 +2,7 @@
 /**
  * 파일명: tests/api/apiFacade.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 세 가지 API 파사드와 중앙 오류·알림·요청 격리 계약 검증
  */
 
@@ -33,7 +33,7 @@ import {
   UPDATE_TASK,
 } from '../../src/features/tasks/taskOperations.ts';
 import { type ApiRouteContext, sendRequest } from '../../src/lib/api/client.ts';
-import { extractApiError } from '../../src/lib/api/extractApiError.ts';
+import { type ApiErrorInfo, extractApiError } from '../../src/lib/api/extractApiError.ts';
 import { queryKey } from '../../src/lib/api/queryKey.ts';
 
 import { NotificationHost } from '../../src/lib/ui/NotificationHost.tsx';
@@ -197,6 +197,69 @@ test('useGet injects the router client and applies enabled and select overrides'
   expect(context.apiClient).toHaveBeenCalledOnce();
   expect(container.textContent).toBe('4');
   expect(didSelect).toBe(true);
+});
+
+/** 실패 통지 하네스 계약 */
+interface FailureHarnessProps {
+  /** 실패를 받을 함수 */
+  onFailure: (issue: ApiErrorInfo) => void;
+}
+
+/** 조회 실패 통지 하네스 */
+const FailureHarness = ({ onFailure }: FailureHarnessProps) => {
+  Api.useGet(GET_TASK, { path: { taskId: 1 } }, { inlineError: true, onFailure });
+  return null;
+};
+
+test('useGet reports each failed request once and stays silent on success and cancellation', async () => {
+  const context = createRouteContext();
+  const taskKey = queryKey(GET_TASK, { path: { taskId: 1 } });
+  const missing = { status: false, code: 'TASK_404_NOT_FOUND', message: '업무가 없습니다.' };
+  const task = {
+    taskId: 1,
+    taskNm: '업무',
+    taskDesc: '',
+    taskSt: 'ready',
+    taskAmt: '0',
+    tagJson: [],
+    insertDt: '2026-12-24T14:30:00.000+00:00',
+    updateDt: '2026-12-24T14:30:00.000+00:00',
+  };
+  const transport = vi.fn(async (request: Request): Promise<Response> => {
+    request.signal.throwIfAborted();
+    return Response.json(missing, { status: 404 });
+  });
+  context.apiClient = transport;
+  const onFailure = vi.fn<(issue: ApiErrorInfo) => void>();
+  const refetch = () => act(() => context.queryClient.refetchQueries({ queryKey: taskKey, exact: true }));
+  renderHarness(<FailureHarness onFailure={onFailure} />, context);
+  await act(() => vi.waitFor(() => expect(context.queryClient.getQueryState(taskKey)?.status).toBe('error')));
+  expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ code: 'TASK_404_NOT_FOUND', message: '업무가 없습니다.', isCanceled: false }),
+  );
+  // Rendering the same failure again is not another failure.
+  renderHarness(<FailureHarness onFailure={onFailure} />, context);
+  expect(onFailure).toHaveBeenCalledTimes(1);
+  await refetch();
+  expect(onFailure).toHaveBeenCalledTimes(2);
+
+  transport.mockResolvedValueOnce(Response.json({ status: true, message: '', result: task }));
+  await refetch();
+  expect(context.queryClient.getQueryState(taskKey)?.status).toBe('success');
+  expect(onFailure).toHaveBeenCalledTimes(2);
+
+  transport.mockImplementationOnce(
+    (request) =>
+      new Promise((_, reject) => {
+        request.signal.addEventListener('abort', () => reject(request.signal.reason));
+      }),
+  );
+  const pending = refetch();
+  await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(4));
+  await act(() => context.queryClient.cancelQueries({ queryKey: taskKey, exact: true }));
+  await pending;
+  expect(onFailure).toHaveBeenCalledTimes(2);
+  expect(context.notificationStore.getState().notificationList).toHaveLength(0);
 });
 
 test('usePost injects the client after caller fields, invalidates once and emits one success toast', async () => {
@@ -659,7 +722,7 @@ const WriteHarness = ({
       </button>
       <button
         type="button"
-        onClick={() => expose(() => complete.mutateAsync({ body: { token: 'reset', newPassword: 'password2' } }))}
+        onClick={() => expose(() => complete.mutateAsync({ body: { newPassword: 'password2' }, resetToken: 'reset' }))}
       >
         재설정
       </button>

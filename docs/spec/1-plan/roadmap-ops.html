@@ -111,8 +111,8 @@
               </tr>
               <tr>
                 <td><strong>V2-033</strong></td>
-                <td><strong>U5 완료 · U6–U10 대기</strong> (기준 HEAD <code>3be92f2</code>, 2026-12-25). U1에서 호스트 규칙 허용 3종, import 확장자 필수화, <code>srvx</code> 제거, G-ART 복구와 CI 작업, 커버리지·접근성·라우트 JS 예산을 반영했다. U2에서 금액을 BE·Web·App 모두 10진수 문자열로 바꾸고, 바뀐 항목만 수정하며, 비밀번호를 8–256자로 통일했다. U3에서 오류를 중앙 알람 기본으로 한 곳에만 알리고 서버 문구와 요청 ID를 보존한다. U4에서 파사드를 <code>src/api/</code>로 옮겨 의존 방향을 한쪽으로 고정하고, 작업 상수 하나에서 BFF 허용 경로를 도출한다. U5에서 BFF 안전 오류를 한 모듈로 모으고 공개 API 호출에 10초 제한(504)을 두었으며, 설정에 모든 기기 로그아웃을 추가하고 <code>?token=</code>·<code>next</code> 호환과 거짓 메일 문구를 지웠다. Stage 1 기획·화면설계 승인 뒤 F1–F12의 데이터·오류·레이어·화면·증명 도구 계약과 게이트를 고정했다. 2026-12-25 프론트엔드 전면 감사(P0 2 · P1 20 · P2 19그룹) 해소: 금액 10진수 문자열 통일(BE·Web·App), 바뀐 항목만 부분 수정, 설정 보안 탭 ‘모든 기기 로그아웃’(<code>REVOKE_ALL</code>) 추가, 중앙 알람 복원·레이어 정상화·BFF 통합·공용 폼 순환 제거·<code>srvx</code> 삭제·RC-08 완화·G-ART 복구.</td>
-                <td>U1–U5 호스팅 CI 대기(푸시 후 확인). U2–U5는 라이브 미적용이며 <a href="#ops-deploy-rules">24시간 원장 소진</a> 뒤 Backend·Web·App을 함께 배포한다. U6–U10 구현과 전체 QA <code>NOT_RUN</code>. 순서와 게이트는 <a href="./v2-033.html#roadmap">V2-033 로드맵</a></td>
+                <td><strong>U6 완료 · U7–U10 대기</strong> (기준 HEAD <code>3be92f2</code>, 2026-12-25). U1에서 호스트 규칙 허용 3종, import 확장자 필수화, <code>srvx</code> 제거, G-ART 복구와 CI 작업, 커버리지·접근성·라우트 JS 예산을 반영했다. U2에서 금액을 BE·Web·App 모두 10진수 문자열로 바꾸고, 바뀐 항목만 수정하며, 비밀번호를 8–256자로 통일했다. U3에서 오류를 중앙 알람 기본으로 한 곳에만 알리고 서버 문구와 요청 ID를 보존한다. U4에서 파사드를 <code>src/api/</code>로 옮겨 의존 방향을 한쪽으로 고정하고, 작업 상수 하나에서 BFF 허용 경로를 도출한다. U5에서 BFF 안전 오류를 한 모듈로 모으고 공개 API 호출에 10초 제한(504)을 두었으며, 설정에 모든 기기 로그아웃을 추가하고 <code>?token=</code>·<code>next</code> 호환과 거짓 메일 문구를 지웠다. U6에서 업무 화면을 나누고, 뒤로가기와 필터를 맞추며, 범위를 벗어난 쪽은 로더가 옮긴다. Stage 1 기획·화면설계 승인 뒤 F1–F12의 데이터·오류·레이어·화면·증명 도구 계약과 게이트를 고정했다. 2026-12-25 프론트엔드 전면 감사(P0 2 · P1 20 · P2 19그룹) 해소: 금액 10진수 문자열 통일(BE·Web·App), 바뀐 항목만 부분 수정, 설정 보안 탭 ‘모든 기기 로그아웃’(<code>REVOKE_ALL</code>) 추가, 중앙 알람 복원·레이어 정상화·BFF 통합·공용 폼 순환 제거·<code>srvx</code> 삭제·RC-08 완화·G-ART 복구.</td>
+                <td>U1–U6 호스팅 CI 대기(푸시 후 확인). U2–U6은 라이브 미적용이며 <a href="#ops-deploy-rules">24시간 원장 소진</a> 뒤 Backend·Web·App을 함께 배포한다. U7–U10 구현과 전체 QA <code>NOT_RUN</code>. 순서와 게이트는 <a href="./v2-033.html#roadmap">V2-033 로드맵</a></td>
               </tr>
             </tbody>
           </table>
@@ -151,9 +151,9 @@
                 <td><strong>U0–U11 완료 · 수용 검증 PASS · 네이티브 <code>:0</code> Chrome QA PASS · 라이브 컷오버 완료 (2026-12-25)</strong> · 전체 QA PASS(U10) · G-ART 실패(V2-033 U1에서 복구). <a href="./v2-032.html">전체 계약</a></td>
               </tr>
               <tr>
-                <td><strong>V2-033</strong> (U5 완료)<br/>프론트엔드 전면 정상화</td>
+                <td><strong>V2-033</strong> (U6 완료)<br/>프론트엔드 전면 정상화</td>
                 <td>U1 증명 도구 → U2 금액·부분 수정·비밀번호 → U3 오류 표시 → U4 레이어·작업 등록 → U5 BFF·전체 로그아웃 → U6 업무 화면 → U7 공용 UI → U8 잔여 정리 → U9 호스트 검출기 → U10 전체 수용. RC-08 완화 같은 허용 변경은 U1에서 호스트에 먼저, 새 차단 검출기는 제품이 깨끗해진 U9에 넣는다.</td>
-                <td><strong>U0–U5 완료 · U6–U10 미구현 · 전체 QA <code>NOT_RUN</code></strong>. 결과는 <a href="./v2-033.html#u1-evidence">U1 기록</a> · <a href="./v2-033.html#u2-evidence">U2 기록</a> · <a href="./v2-033.html#u3-evidence">U3 기록</a> · <a href="./v2-033.html#u4-evidence">U4 기록</a> · <a href="./v2-033.html#u5-evidence">U5 기록</a>, 호스팅 CI는 대기(푸시 후 확인). <a href="./v2-033.html">전체 계약</a> · <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a>. U2는 라이브 반영 때 <a href="#ops-deploy-rules">24시간 원장 소진 조건</a>을 따른다.</td>
+                <td><strong>U0–U6 완료 · U7–U10 미구현 · 전체 QA <code>NOT_RUN</code></strong>. 결과는 <a href="./v2-033.html#u1-evidence">U1 기록</a> · <a href="./v2-033.html#u2-evidence">U2 기록</a> · <a href="./v2-033.html#u3-evidence">U3 기록</a> · <a href="./v2-033.html#u4-evidence">U4 기록</a> · <a href="./v2-033.html#u5-evidence">U5 기록</a> · <a href="./v2-033.html#u6-evidence">U6 기록</a>, 호스팅 CI는 대기(푸시 후 확인). <a href="./v2-033.html">전체 계약</a> · <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a>. U2는 라이브 반영 때 <a href="#ops-deploy-rules">24시간 원장 소진 조건</a>을 따른다.</td>
               </tr>
             </tbody>
           </table>

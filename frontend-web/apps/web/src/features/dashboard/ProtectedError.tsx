@@ -1,7 +1,7 @@
 /**
  * 파일명: src/features/dashboard/ProtectedError.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 보호 화면의 로더 오류 표시와 재조회 경계
  */
 
@@ -44,6 +44,8 @@ const ProtectedError = ({ error, standalone = false }: ProtectedErrorProps): JSX
    */
   const handleRetry = async (): Promise<void> => {
     setIsRetrying(true);
+    // 방문했던 화면까지 무효로 표시되면 돌아갈 때 대기 화면이 먼저 보이므로 기록을 비운다.
+    router.clearCache();
     await router.invalidate();
     setIsRetrying(false);
   };

@@ -144,7 +144,7 @@
             <h3>영역별 동작 설명</h3>
             <ol class="behavior-list">
               <li><strong>토큰 추출·소거</strong> — <code>#token=</code> 조각에서만 읽고 <code>history.replaceState</code>로 URL에서 토큰을 제거한다. 이 경로는 <code>Referrer-Policy: no-referrer</code>로 응답한다. 토큰이 없으면 폼 대신 “유효한 재설정 링크가 필요합니다.”와 “새 링크 요청”(<code>/forgot-password</code>), “로그인으로 이동”(<code>/login</code>)을 표시한다.</li>
-              <li><strong>새 비밀번호 폼 (<code>reset-password-form</code>)</strong> — 제목 “비밀번호 재설정”, 부제 “재설정 링크로 새 비밀번호를 설정하세요.”, 숨김 토큰 + “새 비밀번호” 입력, 제출 버튼 “비밀번호 변경”(처리 중 “변경 중…”). <code>resetValidation</code>: 토큰 최소 1자, 새 비밀번호 <strong>8~256자</strong>.</li>
+              <li><strong>새 비밀번호 폼 (<code>reset-password-form</code>)</strong> — 제목 “비밀번호 재설정”, 부제 “재설정 링크로 새 비밀번호를 설정하세요.”, “새 비밀번호” 입력, 제출 버튼 “비밀번호 변경”(처리 중 “변경 중…”). <code>resetValidation</code>: 새 비밀번호 <strong>8~256자</strong>. 토큰은 입력란에 두지 않고 제출할 때만 본문에 넣는다.</li>
               <li><strong>만료·기사용 처리</strong> — 서버 <code>400 AUTH_400_RESET_INVALID_OR_EXPIRED</code> 수신 시 토큰을 폐기하고 서버 문구 “비밀번호 재설정 링크가 올바르지 않거나 만료되었습니다”와 재요청·로그인 링크를 표시한다(<a href="../1-plan/v2-033.html#open-decisions">OD-3 채택</a>).</li>
               <li><strong>성공 상태</strong> — “비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.”를 표시한다. 서버는 같은 트랜잭션에서 <code>auth_version_cnt</code> 증가와 모든 웹 세션 삭제를 수행한다. 재설정 완료에는 레이트리밋이 없다.</li>
             </ol>

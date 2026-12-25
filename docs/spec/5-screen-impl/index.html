@@ -49,7 +49,7 @@
             <thead><tr><th class="col-s">페이지</th><th>대상</th><th class="col-l">요약</th></tr></thead>
             <tbody>
               <tr><td><a href="./scr-01-landing.html">scr-01-landing.html</a></td><td>root + SCR-01 <code>/</code></td><td>테마 초기화, <code>GET_SESSION</code>, <code>LOGOUT</code>, <code>ThemeToggle</code>, <code>identityChanges</code>.</td></tr>
-              <tr><td><a href="./scr-02-auth.html">scr-02-auth.html</a></td><td>SCR-02~05 + 보호 셸 가드</td><td>LOGIN·SIGNUP·REQUEST_RESET·COMPLETE_RESET, <code>returnTo</code>, <code>consumeResetLink</code>, 폼 검증/포커스.</td></tr>
+              <tr><td><a href="./scr-02-auth.html">scr-02-auth.html</a></td><td>SCR-02~05 + 보호 셸 가드</td><td>LOGIN·SIGNUP·REQUEST_RESET·COMPLETE_RESET, <code>returnTo</code>, <code>createResetLinkStore</code>, 폼 검증/포커스.</td></tr>
               <tr><td><a href="./scr-03-dashboard.html">scr-03-dashboard.html</a></td><td>SCR-06 <code>/dashboard</code></td><td>GET_STATS + LIST_TASKS 병렬 로드, 요약 <code>&lt;dl&gt;</code>, ProtectedError/Pending, 캐시 무효화.</td></tr>
               <tr><td><a href="./scr-04-tasks.html">scr-04-tasks.html</a></td><td>SCR-07 <code>/dashboard/tasks</code></td><td>검색/필터/페이지, GET_TASK, CREATE/UPDATE/DELETE, V2-028 파서 3파일, 초안·포커스·무효화.</td></tr>
               <tr><td><a href="./scr-05-settings.html">scr-05-settings.html</a></td><td>SCR-08 <code>/dashboard/settings</code></td><td>탭 정규화, GET_PROFILE, UPDATE_PROFILE, CHANGE_PASSWORD, REVOKE_ALL, 폼 3종, 성공/실패·로그아웃.</td></tr>
@@ -73,7 +73,7 @@
               <tr><td>SCR-02</td><td>–</td><td>–</td><td>LOGIN</td><td><code>loginValidation</code></td></tr>
               <tr><td>SCR-03</td><td>–</td><td>–</td><td>SIGNUP + key</td><td><code>signupValidation</code></td></tr>
               <tr><td>SCR-04</td><td>–</td><td>–</td><td>REQUEST_RESET</td><td><code>requestValidation</code></td></tr>
-              <tr><td>SCR-05</td><td>–</td><td>–</td><td>COMPLETE_RESET</td><td><code>resetValidation</code>; <code>consumeResetLink</code></td></tr>
+              <tr><td>SCR-05</td><td>–</td><td>–</td><td>COMPLETE_RESET</td><td><code>resetValidation</code>; <code>createResetLinkStore</code></td></tr>
               <tr><td>protected shell</td><td>GET_SESSION fresh</td><td>–</td><td>LOGOUT</td><td>–</td></tr>
               <tr><td>SCR-06</td><td>GET_STATS, LIST_TASKS</td><td>GET_STATS, LIST_TASKS</td><td>–</td><td>–</td></tr>
               <tr><td>SCR-07</td><td>LIST_TASKS</td><td>LIST_TASKS, GET_TASK</td><td>CREATE (+key), UPDATE, DELETE</td><td><code>taskFilterValidation</code>, <code>taskValidation</code></td></tr>

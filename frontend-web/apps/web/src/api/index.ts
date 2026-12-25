@@ -1,7 +1,7 @@
 /**
  * 파일명: src/api/index.ts
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 등록한 업무의 입력과 응답을 연결하는 세 가지 API 파사드
  */
 
@@ -52,7 +52,7 @@ import {
 } from '../features/tasks/taskOperations.ts';
 import { acceptEmpty } from '../lib/api/acceptEmpty.ts';
 import { type ApiRouteContext, type HttpReply, type RequestParts, sendRequest } from '../lib/api/client.ts';
-import { extractApiError } from '../lib/api/extractApiError.ts';
+import { type ApiErrorInfo, extractApiError } from '../lib/api/extractApiError.ts';
 import { parseEmpty, type ReservedOptions } from '../lib/api/parseEmpty.ts';
 import { queryKey } from '../lib/api/queryKey.ts';
 import { buildTarget } from './buildTarget.ts';
@@ -75,6 +75,8 @@ interface QueryOverrides<TQueryFnData, TSelected> extends ReservedOptions {
   select?: (queryData: TQueryFnData) => TSelected;
   /** 중앙 알람 대신 통신 실패까지 화면이 직접 표시할지 여부 */
   inlineError?: boolean;
+  /** 이 훅이 보낸 조회가 실패할 때마다 한 번, 오류 상태가 화면에 반영되기 전에 호출. 취소는 제외 */
+  onFailure?: (issue: ApiErrorInfo) => void;
 }
 
 /** 뮤테이션 허용 옵션 */
@@ -204,6 +206,7 @@ const useApiRouteContext = (): ApiRouteContext => {
  * @param operation - 등록된 조회 작업
  * @param request - 조회 입력
  * @param inlineError - 중앙 알람 생략 여부
+ * @param onFailure - 취소가 아닌 실패를 받을 화면 처리
  * @returns 공통 조회 설정
  * @throws 미등록 작업·입력 오류
  */
@@ -212,6 +215,7 @@ const getQueryOptions = <TOperation extends ReadOperation['operation']>(
   operation: TOperation,
   request: Contract<TOperation>['input'],
   inlineError: boolean,
+  onFailure?: (issue: ApiErrorInfo) => void,
 ): UseQueryOptions<Contract<TOperation>['data'], unknown> => {
   const policy = getPolicy(operation, 'GET');
   const requestParts = policy.input(request);
@@ -225,8 +229,14 @@ const getQueryOptions = <TOperation extends ReadOperation['operation']>(
   const fetchOperation = async (queryContext: QueryFunctionContext): Promise<Contract<TOperation>['data']> => {
     const requestSignal = AbortSignal.any([queryContext.signal, context.identityChanges.getSignal()]);
     const targetPath = buildTarget(operation, requestParts);
-    const reply = await sendRequest(context, { method: 'GET', path: targetPath }, requestParts, requestSignal);
-    return policy.accept(reply, requestParts);
+    try {
+      const reply = await sendRequest(context, { method: 'GET', path: targetPath }, requestParts, requestSignal);
+      return policy.accept(reply, requestParts);
+    } catch (error) {
+      const issue = extractApiError(error);
+      if (!issue.isCanceled) onFailure?.(issue);
+      throw error;
+    }
   };
   return { queryKey: queryKey(operation, requestParts), meta: { inlineError }, queryFn: fetchOperation };
 };
@@ -267,7 +277,7 @@ const loadData = async <
 /**
  * @description 현재 라우터의 승인된 조회와 표시용 선택자 연결
  * @param operation - 조회 작업
- * @param requestArgs - 조회 입력과 활성 여부·선택자·오류 표시 위치
+ * @param requestArgs - 조회 입력과 활성 여부·선택자·오류 표시 위치·실패 처리
  * @returns 비서스펜스 조회 상태
  * @throws 미등록 작업·입력 오류
  */
@@ -294,6 +304,7 @@ const useGet = <
     operation,
     request ?? ({} as Contract<TOperation>['input']),
     overrides?.inlineError ?? false,
+    overrides?.onFailure,
   );
   return useQuery<Contract<TOperation>['data'], unknown, TSelected>({
     ...queryOptions,

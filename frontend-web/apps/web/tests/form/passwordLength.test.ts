@@ -1,7 +1,7 @@
 /**
  * 파일명: tests/form/passwordLength.test.ts
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 로그인·가입·재설정·변경이 같은 비밀번호 길이를 쓰는지 검증
  */
 
@@ -15,7 +15,7 @@ import { passwordValidation } from '../../src/features/settings/passwordValidati
 const checkers = {
   login: (password: string) => loginValidation.safeParse({ username: 'a@b.co', password, rememberMe: false }),
   signup: (password: string) => signupValidation.safeParse({ userNm: '이름', emailTxt: 'a@b.co', password }),
-  reset: (newPassword: string) => resetValidation.safeParse({ token: 'token', newPassword }),
+  reset: (newPassword: string) => resetValidation.safeParse({ newPassword }),
   change: (newPassword: string) =>
     passwordValidation.safeParse({ currentPassword: 'old', newPassword, confirmation: newPassword }),
 };

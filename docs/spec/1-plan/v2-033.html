@@ -16,7 +16,7 @@
         <div>
           <h1>V2-033 · 프론트엔드 전면 정상화</h1>
           <p class="page-sub">
-            Stage 1 기획·화면설계 승인 · U0 계약 동결 · <strong>U1 증명 도구 · U2 금액·부분 수정·비밀번호 · U3 오류 표시 · U4 레이어·작업 등록 · U5 BFF 오류·모든 기기 로그아웃 완료</strong> · 기준 HEAD <code>3be92f2</code> (2026-12-25)<br/>
+            Stage 1 기획·화면설계 승인 · U0 계약 동결 · <strong>U1 증명 도구 · U2 금액·부분 수정·비밀번호 · U3 오류 표시 · U4 레이어·작업 등록 · U5 BFF 오류·모든 기기 로그아웃 · U6 업무 화면·effect 제거 완료</strong> · 기준 HEAD <code>3be92f2</code> (2026-12-25)<br/>
             연결: <a href="../2-tech/decisions.html#v2-033">결정 F1–F12</a> ·
             <a href="../4-screen/scr-02-auth.html">SCR-02~05 인증</a> ·
             <a href="../4-screen/scr-03-dashboard.html">SCR-06 대시보드</a> ·
@@ -28,7 +28,7 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="review">U5 완료 · U6–U10 대기</span>
+        <span class="status-badge" data-status="review">U6 완료 · U7–U10 대기</span>
       </div>
 
       <section class="spec-section" id="goal">
@@ -37,7 +37,7 @@
           <strong>목표:</strong> 2026-12-25 프론트엔드 감사에서 확인한 <code>P0 2건 · P1 20건 · P2 19그룹</code>을 U0–U10으로 해소한다. 금액이 조용히 0으로 저장되는 문제, 고치지 않은 항목까지 덮어쓰는 수정, 화면마다 갈라진 오류 표시, <code>lib</code>와 <code>features</code>의 상호 참조, 실행되지 않던 산출물 검사(<code>G-ART</code>)가 핵심이다.
         </div>
         <div class="callout warn">
-          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. 현재 U5까지 반영했다. 결과는 <a href="#u1-evidence">13절(U1)</a>, <a href="#u2-evidence">14절(U2)</a>, <a href="#u3-evidence">15절(U3)</a>, <a href="#u4-evidence">16절(U4)</a>, <a href="#u5-evidence">17절(U5)</a>에 있다.
+          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. 현재 U6까지 반영했다. 결과는 <a href="#u1-evidence">13절(U1)</a>, <a href="#u2-evidence">14절(U2)</a>, <a href="#u3-evidence">15절(U3)</a>, <a href="#u4-evidence">16절(U4)</a>, <a href="#u5-evidence">17절(U5)</a>, <a href="#u6-evidence">18절(U6)</a>에 있다.
         </div>
         <div class="table-wrap">
           <table>
@@ -275,7 +275,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
       </section>
 
       <section class="spec-section" id="tasks-view">
-        <h2><span class="sec-num">6</span> F10 화면 · 공용 UI 구조 계약 (U6 · U7)</h2>
+        <h2><span class="sec-num">6</span> F10 화면 · 공용 UI 구조 계약 (U6 완료 · U7)</h2>
         <div class="table-wrap">
           <table>
             <thead>
@@ -402,7 +402,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td><a href="../4-screen/scr-02-auth.html#scr-04">SCR-04 비밀번호 찾기</a></td><td>“샘플 환경에서는 실제 메일을 발송하지 않습니다.” 고정 노출</td><td>고정 문구 제거. 공통 성공 안내만 유지(<strong>U5 완료</strong>)</td></tr>
               <tr><td><a href="../4-screen/scr-02-auth.html#scr-05">SCR-05 비밀번호 재설정</a></td><td><code>#token=</code>과 <code>?token=</code>, 만료 안내는 프론트 문구</td><td><code>#token=</code> 단독(<strong>U5 완료</strong>), 만료 안내는 서버 문구(<strong>U3 완료</strong>)</td></tr>
               <tr><td><a href="../4-screen/scr-03-dashboard.html#scr-06">SCR-06 대시보드</a></td><td>로더 오류를 가짜 조회 키에 저장, 다시 시도는 전체 새로고침</td><td>라우트 오류 화면으로 통일, 다시 시도는 라우터 재조회, 서버 문구·코드·요청 ID 표시(<strong>U3 완료</strong>)</td></tr>
-              <tr><td><a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07 업무</a></td><td>오타 금액이 0으로 저장, 수정 시 4개 항목 덮어쓰기, 뒤로가기 후 옛 필터, 삭제 실패 <code>info</code> 톤</td><td>금액 오류 안내와 바뀐 항목만 저장(<strong>U2 완료</strong>), 삭제 실패 <code>error</code> 톤(<strong>U3 완료</strong>), 뒤로가기와 필터 일치</td></tr>
+              <tr><td><a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07 업무</a></td><td>오타 금액이 0으로 저장, 수정 시 4개 항목 덮어쓰기, 뒤로가기 후 옛 필터, 삭제 실패 <code>info</code> 톤</td><td>금액 오류 안내와 바뀐 항목만 저장(<strong>U2 완료</strong>), 삭제 실패 <code>error</code> 톤(<strong>U3 완료</strong>), 뒤로가기와 필터 일치(<strong>U6 완료</strong>)</td></tr>
               <tr><td><a href="../4-screen/scr-05-settings.html#scr-08">SCR-08 설정</a></td><td>비밀번호 상한 없음, 비밀번호 오류는 프론트 문구, 전체 로그아웃 화면 없음</td><td>비밀번호 8–256자(<strong>U2 완료</strong>), 비밀번호 오류는 서버 문구(<strong>U3 완료</strong>), “모든 기기 로그아웃” 추가(<strong>U5 완료</strong>)</td></tr>
               <tr><td><a href="../4-screen/app.html#scr-25">SCR-25 App 편집기</a></td><td>금액을 숫자로 변환, 수정 시 전체 전송</td><td>10진수 문자열, 바뀐 항목만 전송(<strong>U2 완료</strong>)</td></tr>
             </tbody>
@@ -452,7 +452,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr id="u3"><td><strong>U3</strong> (완료)</td><td>오류 표시 통일(F8)과 <code>ProtectedError</code> 재시도. <code>RC-20</code> 호스트 허용을 먼저 반영한다.</td><td>G-HOST, G-RULE, G-WEB, G-ART, G-SPEC. 알람 0번·1번 표, 편집창 안 통신 실패, SSR 503 문서. <a href="#u3-evidence">결과</a></td></tr>
               <tr id="u4"><td><strong>U4</strong> (완료)</td><td>레이어와 작업 등록(F9). 파일 이동과 <code>scope.json</code>·프로필 경로·sha를 한 커밋으로 바꾼다. 동작 변경은 없다.</td><td>G-RULE, G-WEB, G-COL, G-MAN, G-ART, G-SPEC. <code>lib → features</code> 0, 모든 작업이 BFF 표와 등록 표에 한 번씩. <a href="#u4-evidence">결과</a></td></tr>
               <tr id="u5"><td><strong>U5</strong> (완료)</td><td>BFF 안전 오류 통합·504, <code>?token=</code>·<code>next</code>·허위 문구 제거, 모든 기기 로그아웃(F4). App 재설정 링크 포함.</td><td>G-RULE, G-WEB, G-APP, G-ART, G-SPEC. 응답 지연·본문 중단·깨진 JSON·3xx, 두 브라우저의 전체 로그아웃. <a href="#u5-evidence">결과</a></td></tr>
-              <tr id="u6"><td><strong>U6</strong></td><td>업무 화면 분해와 effect 제거(F10 화면).</td><td>G-RULE, G-WEB, G-COL, G-ART, G-SPEC. 뒤로가기·앞으로가기, 마지막 행 삭제, 범위 밖 URL, 404 네 경로</td></tr>
+              <tr id="u6"><td><strong>U6</strong> (완료)</td><td>업무 화면 분해와 effect 제거(F10 화면).</td><td>G-RULE, G-WEB, G-COL, G-ART, G-SPEC. 뒤로가기·앞으로가기, 마지막 행 삭제, 범위 밖 URL, 404 네 경로. <a href="#u6-evidence">결과</a></td></tr>
               <tr id="u7"><td><strong>U7</strong></td><td>공용 UI 순환 해제·중복 제거·시험 이동(F10 UI).</td><td>G-RULE, G-UI(시험 포함), G-WEB, G-SHOW, G-SPEC. 순환 0, 두 앱 Compiler 신원 유지</td></tr>
               <tr id="u8"><td><strong>U8</strong></td><td>P2 일괄 정리(F11 나머지, <code>type</code> 별칭 적용).</td><td>G-RULE, G-WEB, G-UI, G-SHOW, G-APP, G-MAN, G-CLI, G-SPEC. functions·branches 70 이상</td></tr>
               <tr id="u9"><td><strong>U9</strong></td><td>호스트 차단 검출기 5종과 프로필 선택 키.</td><td>G-HOST, G-RULE, G-SPEC. <code>3be92f2</code>에서 각각 실패, U8 결과에서 0건</td></tr>
@@ -483,7 +483,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>P1 · U4</td><td><code>access</code>를 빠뜨리거나 잘못 적으면 보호 작업이 공개로 전달된다.</td><td>세 값의 유니온으로 타입을 고정하고 BFF는 <code>'public'</code>만 인증 없이 보낸다. Web 작업 16개의 판정 표를 현행과 시험으로 비교한다.</td></tr>
               <tr><td>P1 · U5</td><td>요청이 취소된 경우와 시간 초과를 섞으면 신원 전환 중 거짓 504 알람이 뜬다.</td><td>오류 이름이 <code>TimeoutError</code>일 때만 504다.</td></tr>
               <tr><td>P1 · U6</td><td>필터 값으로 <code>key</code>를 바로 만들면 검색 직후 초점과 입력 중인 한글 초안이 사라진다.</td><td>스스로 적용한 값은 제외한다.</td></tr>
-              <tr><td>P1 · U1–U8</td><td><code>/dashboard/tasks</code>는 예산까지 약 10KB, <code>/component</code>는 약 5KB만 남았다.</td><td>유닛마다 라우트 예산을 확인한다. 한도를 올리지 않는다.</td></tr>
+              <tr><td>P1 · U1–U8</td><td><code>/dashboard/tasks</code>는 예산까지 약 7KB(U6 기준), <code>/component</code>는 약 5KB만 남았다.</td><td>유닛마다 라우트 예산을 확인한다. 한도를 올리지 않는다.</td></tr>
               <tr><td>P2 · U1</td><td>이름을 바꾸거나 옮긴 시험은 <code>check_manual_api.py</code>의 필수 목록과 어긋난다.</td><td>목록·그 단위 시험·workflow를 함께 바꾼다.</td></tr>
               <tr><td>P2 · U4–U8</td><td>새 파일 이름에 <code>sdk</code>·<code>gen</code>·<code>generated</code> 조각이 있으면 G-MAN이 폐기물로 본다.</td><td>쓰지 않는다.</td></tr>
               <tr><td>P2 · U7</td><td>시험을 옮기면 Core 커버리지가 내려간다.</td><td>같은 커밋에서 공용 UI 커버리지를 별도로 차단한다.</td></tr>
@@ -629,6 +629,28 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>남는 한계</td><td>504를 받은 쓰기는 저장 여부를 알 수 없다. SSR 로더가 504를 받으면 502와 같이 문서는 500이고 라우트 오류 화면이 뜬다. 또한 전체 로그아웃·비밀번호 변경 요청 중 다른 설정 탭으로 이동해 화면이 언마운트되면 인라인 오류는 보이지 않는다.</td><td>자동 재시도 0건. <code>/</code>를 제외한 문서는 BFF가 503을 돌려준 경우에만 503이 된다.</td></tr>
               <tr><td>시험 · 예산</td><td>실제 연결 시험 <code>bffTimeout.test.ts</code>를 추가하고 작업별 오류 표시 표에 <code>REVOKE_ALL</code>을 넣었다.</td><td>Core 496·Showcase 105·App 40 통과, Compiler 8·9 뷰, App 3플랫폼 export. Core 시험의 커버리지(공용 UI 포함) lines 93.2 / statements 90.7 / functions 91.9 / branches 85.3. G-ART 8개 모드 통과, 접근성 화면 상태 106개(확인창 4개 추가) 위반 0. 최대 라우트 JS Core <code>/dashboard/tasks</code> 191,339, Showcase <code>/component</code> 194,595바이트</td></tr>
               <tr><td>남은 확인</td><td>호스팅 CI, 라이브 반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 함께), <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-04·07·08</a>, App 실기기</td><td>대기 · <code>NOT_RUN</code> · <code>BLOCKED</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="u6-evidence">
+        <h2><span class="sec-num">18</span> U6 결과 (2026-12-26)</h2>
+        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 운영 서비스·DB에는 접속하지 않았고 라이브에는 아직 적용하지 않았다. Backend·App·Showcase·공용 UI와 컬럼 검사기는 바꾸지 않았다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">항목</th><th class="col-l">바뀐 것</th><th>확인</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>화면 분해</td><td><code>tasks/-view.tsx</code> 582줄을 231줄로 줄이고 필터·목록·행·대화상자 네 파일로 나눴다. 화면은 조회·삭제 요청, 필터 폼을 새로 여는 시점, 열린 대화상자, 안내 문구를 소유한다.</td><td>Compiler 8개 뷰의 신원이 같고 컴파일 오류와 건너뛴 컴포넌트가 없다. 컬럼 검사 파일과 <code>column_identity_sha256</code>은 바꾸지 않고 통과했다.</td></tr>
+              <tr><td>뒤로가기·앞으로가기</td><td><code>useFilterForm.ts</code>가 렌더 중 URL 필터를 직전 값과 비교한다. 스스로 적용한 필터는 이동이 끝날 때까지 기억해 제외한다. 적용하지 않은 초안은 뒤로가기·앞으로가기나 메뉴 링크로 적용 조건이 바뀌면 사라지고, 쪽만 바뀌면 남는다.</td><td>실제 라우터 시험과 G-ART: 뒤로·앞으로 이동마다 검색어·상태·쪽 크기가 URL과 같다. Enter로 검색하면 초점이 입력에 남고 이어서 한글을 조합할 수 있다. 응답 전에 뒤로가기로 검색이나 초기화를 취소해도 입력이 URL과 같다.</td></tr>
+              <tr><td>쪽 범위 복구</td><td>로더가 새로 받은 건수로 판정해 옮긴다. 캐시에 남은 쪽이 범위를 벗어났거나 같은 조건을 나중에 받은 목록과 건수가 다르면 지우고 다시 조회한다. 1초 안에 끝나면 앞의 목록과 초점이 그대로 남는다. 열린 화면의 복구는 effect 대신 <code>&lt;Navigate replace&gt;</code>가 맡는다.</td><td>G-ART: <code>?page=99</code>에 서버가 307로 응답하고 검색어·쪽 크기를 유지한다. 마지막 쪽의 유일한 업무를 지우면 앞쪽으로 옮기고 초점은 “업무 추가”에 있다. 라우터 시험: 방문 기록은 늘지 않고, 다른 기기에서 목록이 줄거나 늘어도 옛 건수로 옮기거나 표시하지 않는다.</td></tr>
+              <tr><td>삭제된 업무 404</td><td><code>useGet</code>의 <code>onFailure</code>가 상세와 수정 화면의 effect를 대신한다.</td><td>삭제·상세 펼치기·수정 불러오기·수정 저장 네 경로에서 행을 빼고 <code>error</code> 톤으로 한 번 알린다. 다시 렌더링하거나 요청을 취소하면 호출하지 않는다.</td></tr>
+              <tr><td>재설정 링크</td><td><code>createResetLinkStore.ts</code>가 <code>#token=</code>을 한 번 꺼내 주소에서 지운다. 토큰은 폼 값에서 빠졌고 제출 본문에만 들어간다.</td><td>서버 렌더는 확인 전 상태다. StrictMode에서도 한 번만 꺼낸다. 토큰이 문서에 남지 않으며, 만료 링크는 서버 문구만 표시한다.</td></tr>
+              <tr><td>effect</td><td>쪽 이동, 404 통지 두 곳, 재설정 토큰 읽기에 쓰던 effect 4개와 <code>queueMicrotask</code> 우회를 없앴다.</td><td>Core Web에 남은 effect 3개는 다른 탭의 신원 변경 구독, 열린 모바일 메뉴의 화면 크기·이동 구독, 삭제 후 초점 복구다.</td></tr>
+              <tr><td>시험 · 예산</td><td>실제 라우터 시험 <code>tasksNavigation.test.tsx</code>와 <code>useFilterForm.test.tsx</code>를 추가하고 G-ART 업무 흐름을 넓혔다.</td><td>Core 525·Showcase 105 통과, Compiler 8·9 뷰. Core 시험의 커버리지(공용 UI 포함) lines 93.5 / statements 91.0 / functions 92.3 / branches 85.3. G-ART 8개 모드 통과, 접근성 화면 상태 106개 위반 0. 최대 라우트 JS Core <code>/dashboard/tasks</code> 192,614, Showcase <code>/component</code> 194,595바이트</td></tr>
+              <tr><td>남은 확인</td><td>호스팅 CI, 라이브 반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 함께), <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a>, App 실기기</td><td>대기 · <code>NOT_RUN</code> · <code>BLOCKED</code></td></tr>
             </tbody>
           </table>
         </div>

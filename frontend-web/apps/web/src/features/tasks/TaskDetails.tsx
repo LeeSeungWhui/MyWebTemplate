@@ -1,17 +1,16 @@
 /**
  * 파일명: src/features/tasks/TaskDetails.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 실재 업무 ID별 보호 상세 조회
  */
 
 import { Button } from '@myweb/ui/Button';
 import { Skeleton } from '@myweb/ui/Skeleton';
-import { type JSX, useEffect } from 'react';
+import type { JSX } from 'react';
 import * as Api from '../../api/index.ts';
 import { GET_TASK } from '../../features/tasks/taskOperations.ts';
 import { describeApiError } from '../../lib/api/describeApiError.ts';
-import { extractApiError } from '../../lib/api/extractApiError.ts';
 import { formatDecimal } from '../../lib/formatDecimal.ts';
 import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 
@@ -35,7 +34,18 @@ const TaskDetails = ({ taskId, isEditing, onMissing }: TaskDetailsProps): JSX.El
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const detailQuery = Api.useGet(GET_TASK, { path: { taskId } }, { enabled: taskId > 0, inlineError: true });
+  const detailQuery = Api.useGet(
+    GET_TASK,
+    { path: { taskId } },
+    {
+      enabled: taskId > 0,
+      inlineError: true,
+      onFailure: (issue) => {
+        // 펼치는 사이 삭제된 업무는 다시 시도할 수 없으므로 행을 제외한다.
+        if (issue.code === 'TASK_404_NOT_FOUND') onMissing(taskId, describeApiError(issue));
+      },
+    },
+  );
   const detailItem = detailQuery.data?.result;
 
   /* 3. UI·폼 ====================================================================================================================== */
@@ -53,12 +63,6 @@ const TaskDetails = ({ taskId, isEditing, onMissing }: TaskDetailsProps): JSX.El
   };
 
   /* 6. useEffect ================================================================================================================== */
-  /** @description 상세 조회 중 삭제된 업무를 목록에서 제외하고 서버 안내 유지 */
-  useEffect(() => {
-    if (!detailQuery.isError) return;
-    if (extractApiError(detailQuery.error).code === 'TASK_404_NOT_FOUND')
-      onMissing(taskId, describeApiError(detailQuery.error));
-  }, [taskId, detailQuery.error, detailQuery.isError, onMissing]);
 
   /* 7. 렌더링 ===================================================================================================================== */
   return (

@@ -2,7 +2,7 @@
 /**
  * 파일명: tests/form/loginForm.test.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: Core 로그인 화면의 검증·자격 전달·세션 이동 회귀 검증
  */
 
@@ -10,6 +10,7 @@ import { ValidationHost } from '@myweb/ui/form/ValidationHost';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest';
 import type { ApiRouteContext } from '../../src/lib/api/client.ts';
 import { NotificationHost } from '../../src/lib/ui/NotificationHost.tsx';
@@ -125,6 +126,53 @@ test('StrictMode consumes the reset link once and clears it after submission', a
     expect(container.querySelector('#reset-password')).toBeNull();
     expect(container.textContent).toContain('비밀번호를 변경했습니다.');
     expect(container.textContent).not.toContain('유효한 재설정 링크');
+  } finally {
+    window.history.replaceState(null, '', previousUrl);
+  }
+});
+
+test('the server neither reads the reset link nor judges it, and a link without a token opens no form', () => {
+  const { context } = createLoginContext();
+  const previousUrl = window.location.href;
+  const page = (
+    <QueryClientProvider client={context.queryClient}>
+      <ResetPasswordView context={context} />
+    </QueryClientProvider>
+  );
+  try {
+    window.history.replaceState(null, '', '/reset-password#token=mailed');
+    const html = renderToString(page);
+    expect(html).toContain('비밀번호 재설정');
+    expect(html).not.toContain('유효한 재설정 링크가 필요합니다.');
+    expect(html).not.toContain('reset-password-form');
+    expect(window.location.hash).toBe('#token=mailed');
+
+    window.history.replaceState(null, '', '/reset-password#token=');
+    act(() => root.render(page));
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('유효한 재설정 링크가 필요합니다.');
+    expect(container.querySelector('#reset-password-form')).toBeNull();
+    expect(window.location.hash).toBe('');
+  } finally {
+    window.history.replaceState(null, '', previousUrl);
+  }
+});
+
+test('the reset token never enters the document or the form values', async () => {
+  const { context } = createLoginContext();
+  const previousUrl = window.location.href;
+  const token = 'B'.repeat(43);
+  try {
+    window.history.replaceState(null, '', `/reset-password#token=${token}`);
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={context.queryClient}>
+          <ResetPasswordView context={context} />
+        </QueryClientProvider>,
+      ),
+    );
+    const form = findNode<HTMLFormElement>('#reset-password-form');
+    expect([...form.elements].filter((control) => control instanceof HTMLInputElement)).toHaveLength(1);
+    expect(document.documentElement.outerHTML).not.toContain(token);
   } finally {
     window.history.replaceState(null, '', previousUrl);
   }

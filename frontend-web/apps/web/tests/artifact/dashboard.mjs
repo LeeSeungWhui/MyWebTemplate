@@ -1,11 +1,11 @@
 /**
  * 파일명: tests/artifact/dashboard.mjs
  * 작성자: LSH
- * 갱신일: 2026-12-25
+ * 갱신일: 2026-12-26
  * 설명: 실제 TLS Nitro 아티팩트의 대시보드·업무·설정 Go 스모크
  */
 
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
   ArtifactFailure,
@@ -120,6 +120,38 @@ async function dismissOverlay(page, overlay, opener) {
   await page.keyboard.press('Escape');
   await overlay.waitFor({ state: 'detached' });
   check(await hasFocus(opener), 'native Escape restores opener focus');
+}
+
+/** @description 범위를 벗어난 주소와 마지막 쪽의 유일한 업무 삭제가 필터를 유지한 채 남은 마지막 쪽으로 이동 */
+async function verifyLastPage(tls, page, cookie, opener) {
+  const label = `쪽 이동 ${randomUUID().slice(0, 8)}`;
+  for (const taskNm of [`${label} 첫째`, `${label} 둘째`]) {
+    const added = await api(tls, taskApi, cookie, 'POST', { taskNm, taskSt: 'ready' });
+    check(added.status === 201, `last page fixture task is created (HTTP ${added.status})`);
+    await added.body?.cancel();
+  }
+  const listPath = `${tasksPath}?${new URLSearchParams({ q: label, pageSize: '1' })}`;
+  const direct = await api(tls, `${listPath}&page=99`, cookie);
+  const moved = new URL(direct.headers.get('location') ?? '/', webOrigin);
+  await direct.body?.cancel();
+  check(
+    direct.status === 307 &&
+      moved.pathname === tasksPath &&
+      moved.searchParams.get('page') === '2' &&
+      moved.searchParams.get('q') === label &&
+      moved.searchParams.get('pageSize') === '1',
+    `a direct address past the last page is redirected by the server (HTTP ${direct.status})`,
+  );
+  await page.goto(`${webOrigin}${listPath}&page=99`);
+  await page.getByText('2 / 2 페이지', { exact: true }).waitFor();
+  await page.getByRole('button', { name: `${label} 첫째 삭제`, exact: true }).click();
+  await page.getByRole('button', { name: '업무 삭제 확인' }).click();
+  await page.waitForURL((url) => url.searchParams.get('page') === '1');
+  await page.getByRole('button', { name: `${label} 둘째`, exact: true }).waitFor();
+  check(
+    new URL(page.url()).searchParams.get('q') === label && (await hasFocus(opener)),
+    'deleting the only task of the last page keeps the filter and moves focus to the add button',
+  );
 }
 
 /** @description 실재 업무의 작성·조회·변경·B 계정 차단·재조회·삭제 */
@@ -249,10 +281,27 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
   const restored = await secondPage;
   await restored.goto(page.url());
   await restored.getByText('2 / 2 페이지', { exact: true }).waitFor();
-  await verifyComposition(context, page, page.getByLabel('업무 검색'));
-  await page.getByLabel('상태 필터').selectOption('ready');
-  await page.getByRole('button', { name: '필터 적용' }).click();
+  const keyword = page.getByLabel('업무 검색');
+  const status = page.getByLabel('상태 필터');
+  await verifyComposition(context, page, keyword);
+  await status.selectOption('ready');
+  await keyword.press('Enter');
   await page.waitForURL((url) => url.searchParams.get('q') === '한글' && url.searchParams.get('taskSt') === 'ready');
+  const applied = page.getByText('검색어: 한글', { exact: true });
+  await applied.waitFor();
+  check(await hasFocus(keyword), 'applying the own search keeps focus in its input');
+  await keyword.press('ControlOrMeta+a');
+  await verifyComposition(context, page, keyword, '이어서 입력', false);
+  check((await keyword.inputValue()) === '이어서 입력', 'the next composition starts in the same input');
+  await page.goBack();
+  await applied.waitFor({ state: 'detached' });
+  check((await keyword.inputValue()) === '' && (await status.inputValue()) === '', 'Back restores the applied filters');
+  await page.goForward();
+  await applied.waitFor();
+  check(
+    (await keyword.inputValue()) === '한글' && (await status.inputValue()) === 'ready',
+    'Forward restores the applied filters',
+  );
   await restored.goto(page.url());
   await page.reload();
   check(
@@ -261,6 +310,7 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
     'new tab and reload restore URL filters',
   );
   await restored.close();
+  await verifyLastPage(tls, page, cookieA, opener);
   return {
     created: 201,
     duplicateCreateBlocked: true,
@@ -272,6 +322,8 @@ async function verifyTasks(tls, context, page, cookieA, cookieB) {
     ime: true,
     paginationRestored: true,
     filtersRestored: true,
+    historyFilters: true,
+    lastPageRecovered: true,
     nativeEscape: ['Modal', 'Confirm', 'Toast'],
     focusRestored: 3,
   };
