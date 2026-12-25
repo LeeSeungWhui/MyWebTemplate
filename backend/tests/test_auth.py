@@ -9,6 +9,7 @@ import os
 import sys
 import uuid
 import asyncio
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from lib.Auth import verifyPassword
@@ -266,8 +267,8 @@ def testPasswordResetCompletionInvalidatesSessionsAndPreventsReuse(monkeypatch):
         ).status_code == 400
         executePg(
             pgTestSettings,
-            "UPDATE T_PASSWORD_RESET_TOKEN SET EXPIRES_AT_MS = $1 WHERE TOKEN_HASH = $2",
-            0,
+            "UPDATE T_PASSWORD_RESET_TOKEN SET EXPIRE_DT = $1 WHERE TOKEN_HASH_ID = $2",
+            datetime.fromtimestamp(0, timezone.utc),
             AuthService.hashPasswordResetToken(expiredToken),
         )
         assert client.post(
@@ -281,7 +282,7 @@ def testPasswordResetCompletionInvalidatesSessionsAndPreventsReuse(monkeypatch):
         rawToken = captured[2][1]
         storedHash = fetchValPg(
             pgTestSettings,
-            "SELECT TOKEN_HASH FROM T_PASSWORD_RESET_TOKEN WHERE USER_ID = $1 AND USED_AT_MS IS NULL",
+            "SELECT TOKEN_HASH_ID FROM T_PASSWORD_RESET_TOKEN WHERE USER_ID = $1 AND USE_DT IS NULL",
             "demo@demo.demo",
         )
         assert storedHash == AuthService.hashPasswordResetToken(rawToken)
@@ -344,24 +345,24 @@ def testPasswordChangePostgresEndToEndPreservesOtherUser(monkeypatch):
         capturedResetTokens[recipient] = rawToken
         return True
 
-    def snapshotUserAndReset(userId, tokenHash):
+    def snapshotUserAndReset(userId, tokenHashId):
         row = fetchRowPg(
             pgTestSettings,
             """
             SELECT U.USER_PW AS "USER_PW"
                  , U.AUTH_VERSION AS "AUTH_VERSION"
-                 , R.TOKEN_HASH AS "TOKEN_HASH"
-                 , R.CREATED_AT_MS AS "CREATED_AT_MS"
-                 , R.EXPIRES_AT_MS AS "EXPIRES_AT_MS"
-                 , R.USED_AT_MS AS "USED_AT_MS"
+                 , R.TOKEN_HASH_ID AS "TOKEN_HASH_ID"
+                 , R.INSERT_DT AS "INSERT_DT"
+                 , R.EXPIRE_DT AS "EXPIRE_DT"
+                 , R.USE_DT AS "USE_DT"
               FROM T_USER U
               JOIN T_PASSWORD_RESET_TOKEN R
                 ON R.USER_ID = U.USER_ID
-               AND R.TOKEN_HASH = $2
+               AND R.TOKEN_HASH_ID = $2
              WHERE U.USER_ID = $1
             """,
             userId,
-            tokenHash,
+            tokenHashId,
         )
         assert row is not None
         return dict(row)
@@ -414,8 +415,8 @@ def testPasswordChangePostgresEndToEndPreservesOtherUser(monkeypatch):
             controlResetHash = AuthService.hashPasswordResetToken(controlRawResetToken)
             targetBefore = snapshotUserAndReset(targetEmail, targetResetHash)
             controlBefore = snapshotUserAndReset(controlEmail, controlResetHash)
-            assert targetBefore["USED_AT_MS"] is None
-            assert controlBefore["USED_AT_MS"] is None
+            assert targetBefore["USE_DT"] is None
+            assert controlBefore["USE_DT"] is None
 
             wrongCurrentResponse = client.post(
                 "/api/v1/auth/password-change",
@@ -469,10 +470,10 @@ def testPasswordChangePostgresEndToEndPreservesOtherUser(monkeypatch):
             assert targetAfter["USER_PW"].startswith("$argon2id$")
             assert asyncio.run(verifyPassword(targetNewPassword, targetAfter["USER_PW"]))
             assert targetAfter["AUTH_VERSION"] == targetBefore["AUTH_VERSION"] + 1
-            assert targetAfter["TOKEN_HASH"] == targetBefore["TOKEN_HASH"]
-            assert targetAfter["CREATED_AT_MS"] == targetBefore["CREATED_AT_MS"]
-            assert targetAfter["EXPIRES_AT_MS"] == targetBefore["EXPIRES_AT_MS"]
-            assert targetAfter["USED_AT_MS"] is not None
+            assert targetAfter["TOKEN_HASH_ID"] == targetBefore["TOKEN_HASH_ID"]
+            assert targetAfter["INSERT_DT"] == targetBefore["INSERT_DT"]
+            assert targetAfter["EXPIRE_DT"] == targetBefore["EXPIRE_DT"]
+            assert targetAfter["USE_DT"] is not None
             assert controlAfter == controlBefore
 
             assert client.get(
@@ -510,7 +511,7 @@ def testPasswordChangePostgresEndToEndPreservesOtherUser(monkeypatch):
     finally:
         for refreshJti in refreshRotationJtis:
             executePg(pgTestSettings, "DELETE FROM T_REFRESH_GRACE WHERE TOKEN_JTI_ID = $1", refreshJti)
-            executePg(pgTestSettings, "DELETE FROM T_TOKEN WHERE TOKEN_JTI = $1", refreshJti)
+            executePg(pgTestSettings, "DELETE FROM T_TOKEN_REVOCATION WHERE TOKEN_JTI_ID = $1", refreshJti)
         executePg(
             pgTestSettings,
             "DELETE FROM T_PASSWORD_RESET_TOKEN WHERE USER_ID IN ($1, $2)",
@@ -569,7 +570,7 @@ def testRateLimiterLimitEnvFallback(monkeypatch):
     assert parseRateLimitLimit() == 5
 
 
-@pytest.mark.parametrize("failedQuery", ["auth.deleteExpiredTokenState", "auth.claimRefresh"])
+@pytest.mark.parametrize("failedQuery", ["auth.deleteExpiredTokenRevocations", "auth.claimRefresh"])
 def testRefreshReturns503WhenTokenStateQueryFails(monkeypatch, failedQuery):
     from server import app
     from lib import Database as DB
@@ -579,7 +580,7 @@ def testRefreshReturns503WhenTokenStateQueryFails(monkeypatch, failedQuery):
         assert login.status_code == 200
         manager = DB.getManager()
         assert manager is not None
-        method = "executeQuery" if failedQuery == "auth.deleteExpiredTokenState" else "fetchOneQuery"
+        method = "executeQuery" if failedQuery == "auth.deleteExpiredTokenRevocations" else "fetchOneQuery"
         call = getattr(manager, method)
 
         async def injectFailure(queryName, values=None):
@@ -598,7 +599,7 @@ def testRefreshUsesMigratedTokenStateTable():
     from server import app
 
     assert pgTestSettings is not None
-    assert fetchValPg(pgTestSettings, "SELECT to_regclass('public.t_token')") is not None
+    assert fetchValPg(pgTestSettings, "SELECT to_regclass('public.t_token_revocation')") is not None
 
     with TestClient(app) as client:
         loginResponse = client.post(
@@ -659,8 +660,8 @@ def testRefreshTokenReuseGraceWindow(monkeypatch):
     from lib.Auth import AuthConfig
     from service import AuthService
 
-    now = {"ms": AuthService.readCurrentEpochMs()}
-    monkeypatch.setattr(AuthService, "readCurrentEpochMs", lambda: now["ms"])
+    now = AuthService.readCurrentDt()
+    monkeypatch.setattr(AuthService, "readCurrentDt", lambda: now)
 
     with TestClient(app) as client:
         monkeypatch.setattr(AuthConfig, "refreshGraceMs", 500)
@@ -677,12 +678,12 @@ def testRefreshTokenReuseGraceWindow(monkeypatch):
         assert refreshResponse1.status_code == 200
         tokensAfterRefresh = refreshResponse1.json()["result"]
 
-        now["ms"] += 100
+        now += timedelta(milliseconds=100)
         refreshResponse2 = client.post("/api/v1/auth/app/refresh", json=replayBody)
         assert refreshResponse2.status_code == 200
         assert refreshResponse2.json()["result"] == tokensAfterRefresh
 
-        now["ms"] += 1000
+        now += timedelta(milliseconds=1000)
         response3 = client.post("/api/v1/auth/app/refresh", json=replayBody)
         assert response3.status_code == 401
         assert response3.headers.get("WWW-Authenticate") == "Bearer"

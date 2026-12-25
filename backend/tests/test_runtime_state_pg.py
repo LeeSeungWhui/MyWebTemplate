@@ -11,6 +11,7 @@ import sys
 import time
 import uuid
 from contextlib import ExitStack, contextmanager
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -175,7 +176,7 @@ def test_concurrent_refresh_replays_one_rotation_and_logout_is_idempotent(monkey
             assert [response.status_code for response in responses] == [200, 200]
             same = responses[0].json()["result"] == responses[1].json()["result"]
             assert same
-            assert await manager.fetchOne("SELECT COUNT(*) AS n, COUNT(TOKEN_PAYLOAD_JSON) AS payloads FROM T_TOKEN") == {"n": 1, "payloads": 0}
+            assert await manager.fetchOne("SELECT COUNT(*) AS n FROM T_TOKEN_REVOCATION") == {"n": 1}
             assert await manager.fetchOne("SELECT COUNT(*) AS n FROM T_REFRESH_GRACE") == {"n": 1}
             grace = await manager.fetchOne('SELECT ISSUE_DT AS "issueDt" FROM T_REFRESH_GRACE')
             assert grace is not None and grace["issueDt"].utcoffset().total_seconds() == 0
@@ -185,7 +186,7 @@ def test_concurrent_refresh_replays_one_rotation_and_logout_is_idempotent(monkey
             assert [response.status_code for response in revoked] == [204, 204]
             assert (await client.post(path, json=payload)).status_code == 401
             assert await manager.fetchOne("SELECT COUNT(*) AS n FROM T_REFRESH_GRACE") == {"n": 0}
-            assert await manager.fetchOne("SELECT COUNT(*) AS n, COUNT(TOKEN_PAYLOAD_JSON) AS payloads FROM T_TOKEN") == {"n": 1, "payloads": 0}
+            assert await manager.fetchOne("SELECT COUNT(*) AS n FROM T_TOKEN_REVOCATION") == {"n": 1}
             with pytest.raises(ServiceError, match="AUTH_401_REFRESH_INVALID"):
                 await AuthService.refresh(original)
 
@@ -204,16 +205,16 @@ def test_refresh_grace_has_global_cap_and_exact_expiry(monkeypatch):
             assert manager is not None
             monkeypatch.setattr(AuthConfig, "refreshGraceMs", 100)
             monkeypatch.setattr(RefreshGraceStore, "MAX_REFRESH_GRACE_ENTRIES", 2)
-            now = AuthService.readCurrentEpochMs()
-            monkeypatch.setattr(AuthService, "readCurrentEpochMs", lambda: now)
+            now = AuthService.readCurrentDt()
+            monkeypatch.setattr(AuthService, "readCurrentDt", lambda: now)
             tokens = [createRefreshToken({"sub": "demo@demo.demo"}).accessToken for _ in range(3)]
             for token in tokens:
                 await AuthService.refresh(token)
-                now += 1
+                now += timedelta(milliseconds=1)
             assert await manager.fetchOne("SELECT COUNT(*) AS n FROM T_REFRESH_GRACE") == {"n": 2}
             with pytest.raises(ServiceError, match="AUTH_401_REFRESH_INVALID"):
                 await AuthService.refresh(tokens[0])
-            now += 98
+            now += timedelta(milliseconds=98)
             with pytest.raises(ServiceError, match="AUTH_401_REFRESH_INVALID"):
                 await AuthService.refresh(tokens[1])
             await AuthService.refresh(tokens[2])

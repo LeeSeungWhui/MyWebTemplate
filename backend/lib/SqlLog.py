@@ -14,7 +14,7 @@ from lib.Logger import logger
 from lib.SqlLexer import SQL_NUMERIC_LITERAL_PATTERN, scanSqlSegments
 
 SENSITIVE_SQL_PARAM_NAME_PATTERN = re.compile(
-    r"(pass(word)?|pwd|secret|token|refresh|access|auth|cookie|session|ciphertext|csrf|email|eml|phone|mobile|tel|ssn|rrn|card|account|acct|bank)",
+    r"(pass(word)?|pwd|secret|token|refresh|access|auth|cookie|session|ciphertext|csrf|email|eml|client_?ip|response|idempotency|phone|mobile|tel|ssn|rrn|card|account|acct|bank)",
     re.IGNORECASE,
 )
 EMAIL_LITERAL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")

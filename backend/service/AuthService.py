@@ -12,8 +12,7 @@ import hashlib
 import json
 import re
 import secrets
-from datetime import datetime, timezone
-from math import isfinite
+from datetime import datetime, timedelta, timezone
 
 from lib.Auth import (
     AuthConfig,
@@ -38,22 +37,14 @@ from lib.ServiceError import ServiceError
 from lib.Transaction import transaction
 from service.BffSessionService import BFF_FAMILY_CLAIM, rejectBffRefresh, revokeUserSessions
 
-# 리프레시 토큰 상태 타입
-TOKEN_STATE_REVOKED = "revoked"
-
 PASSWORD_MIN_LENGTH = 8
-PASSWORD_RESET_TOKEN_TTL_MS = 30 * 60 * 1000
+PASSWORD_RESET_TOKEN_TTL = timedelta(minutes=30)
 PASSWORD_RESET_TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 
 
-def readCurrentEpochMs() -> int:
-    """
-    설명: 인증 감사/토큰 TTL 계산에 공통으로 쓰는 UTC epoch(ms) 생성 헬퍼
-    처리 규칙: 시스템 현재 시각을 timezone.utc 기준으로 계산
-    반환값: 밀리초 단위 Unix epoch 정수
-    갱신일: 2026-02-24
-    """
-    return int(datetime.now(timezone.utc).timestamp() * 1000)
+def readCurrentDt() -> datetime:
+    """설명: 토큰 만료와 감사 로그가 함께 쓰는 현재 UTC 시각. 갱신일: 2026-12-25"""
+    return datetime.now(timezone.utc)
 
 
 def auditLog(event: str, username: str | None, success: bool, meta: dict[str, Any] | None = None) -> None:
@@ -65,7 +56,7 @@ def auditLog(event: str, username: str | None, success: bool, meta: dict[str, An
     try:
         maskedUsername = maskUserIdentifierForLog(username)
         auditEntry: dict[str, Any] = {
-            "ts": readCurrentEpochMs(),
+            "ts": int(readCurrentDt().timestamp() * 1000),
             "event": event,
             "success": bool(success),
             "requestId": getRequestId(),
@@ -84,17 +75,9 @@ def auditLog(event: str, username: str | None, success: bool, meta: dict[str, An
             pass
 
 
-def extractExpiryMs(payload: dict[str, Any], nowMs: int) -> int:
-    """
-    설명: JWT payload의 exp를 ms로 변환. 없으면 refreshExpire 설정으로 추정
-    반환값: 밀리초 단위 만료 시각(expMs)
-    갱신일: 2026-01-18
-    """
-    exp = payload.get("exp")
-    if isinstance(exp, (int, float)) and not isinstance(exp, bool):
-        if not isinstance(exp, float) or isfinite(exp * 1000):
-            return int(exp * 1000)
-    return nowMs + AuthConfig.refreshTokenExpireMinutes * 60 * 1000
+def readTokenExpireDt(payload: dict[str, Any]) -> datetime:
+    """설명: 검증을 마친 JWT payload의 exp를 UTC 시각으로 변환. 갱신일: 2026-12-25"""
+    return datetime.fromtimestamp(payload["exp"], timezone.utc)
 
 
 def normalizeLoginUsername(rawValue: Any) -> str | None:
@@ -142,9 +125,9 @@ def hashPasswordResetToken(rawToken: str) -> str:
 @transaction()
 async def createPasswordResetTokenInTransaction(
     email: str,
-    tokenHash: str,
-    createdAtMs: int,
-    expiresAtMs: int,
+    tokenHashId: str,
+    insertDt: datetime,
+    expireDt: datetime,
 ) -> str | None:
     db = DB.requireManager()
     user = await db.fetchOneQuery("auth.userForPasswordReset", {"email": email})
@@ -158,15 +141,15 @@ async def createPasswordResetTokenInTransaction(
         return None
     await db.executeQuery(
         "auth.supersedePasswordResetTokens",
-        {"userId": userId, "usedAtMs": createdAtMs},
+        {"userId": userId, "useDt": insertDt},
     )
     await db.executeQuery(
         "auth.insertPasswordResetToken",
         {
-            "tokenHash": tokenHash,
+            "tokenHashId": tokenHashId,
             "userId": userId,
-            "createdAtMs": createdAtMs,
-            "expiresAtMs": expiresAtMs,
+            "insertDt": insertDt,
+            "expireDt": expireDt,
         },
     )
     return recipient.strip().lower()
@@ -178,14 +161,14 @@ def deliverPasswordResetMail(recipient: str, rawToken: str) -> bool:
 
 async def processPasswordResetRequest(email: str) -> None:
     rawToken = secrets.token_urlsafe(32)
-    tokenHash = hashPasswordResetToken(rawToken)
-    nowMs = readCurrentEpochMs()
+    tokenHashId = hashPasswordResetToken(rawToken)
+    nowDt = readCurrentDt()
     try:
         recipient = await createPasswordResetTokenInTransaction(
             email,
-            tokenHash,
-            nowMs,
-            nowMs + PASSWORD_RESET_TOKEN_TTL_MS,
+            tokenHashId,
+            nowDt,
+            nowDt + PASSWORD_RESET_TOKEN_TTL,
         )
         if not recipient:
             auditLog(
@@ -255,7 +238,7 @@ async def changePasswordInTransaction(
     userId: str,
     currentPassword: str,
     newPassword: str,
-    usedAtMs: int,
+    useDt: datetime,
 ) -> bool:
     """
     설명: 현재 사용자 row를 잠근 뒤 비밀번호 검증, hash/auth-version 갱신, reset token 대체를 원자 처리
@@ -276,7 +259,7 @@ async def changePasswordInTransaction(
         raise RuntimeError("locked user row was not updated")
     await db.executeQuery(
         "auth.supersedePasswordResetTokens",
-        {"userId": userId, "usedAtMs": usedAtMs},
+        {"userId": userId, "useDt": useDt},
     )
     await revokeUserSessions(db, userId, "PASSWORD_CHANGE")
     return True
@@ -306,7 +289,7 @@ async def changePassword(userId: str | None, payload: dict) -> dict:
         raise ServiceError("AUTH_422_INVALID_INPUT")
 
     canonicalUserId = userId.strip()
-    changed = await changePasswordInTransaction(canonicalUserId, currentPassword, newPassword, readCurrentEpochMs())
+    changed = await changePasswordInTransaction(canonicalUserId, currentPassword, newPassword, readCurrentDt())
     if not changed:
         auditLog("auth.password_change", canonicalUserId, False, {"reason": "current_password_invalid"})
         raise ServiceError("AUTH_400_CURRENT_PASSWORD_INVALID")
@@ -315,11 +298,11 @@ async def changePassword(userId: str | None, payload: dict) -> dict:
 
 
 @transaction()
-async def completePasswordResetInTransaction(tokenHash: str, newPassword: str, nowMs: int) -> bool:
+async def completePasswordResetInTransaction(tokenHashId: str, newPassword: str, nowDt: datetime) -> bool:
     db = DB.requireManager()
     owner = await db.fetchOneQuery(
         "auth.passwordResetTokenOwner",
-        {"tokenHash": tokenHash, "nowMs": nowMs},
+        {"tokenHashId": tokenHashId, "nowDt": nowDt},
     )
     if not owner:
         return False
@@ -332,7 +315,7 @@ async def completePasswordResetInTransaction(tokenHash: str, newPassword: str, n
         return False
     consumed = await db.fetchOneQuery(
         "auth.consumePasswordResetToken",
-        {"tokenHash": tokenHash, "usedAtMs": nowMs},
+        {"tokenHashId": tokenHashId, "useDt": nowDt},
     )
     if not consumed:
         return False
@@ -365,7 +348,7 @@ async def completePasswordReset(payload: dict) -> dict:
     ):
         raise ServiceError("AUTH_422_INVALID_INPUT")
 
-    if not await completePasswordResetInTransaction(hashPasswordResetToken(rawToken), newPassword, readCurrentEpochMs()):
+    if not await completePasswordResetInTransaction(hashPasswordResetToken(rawToken), newPassword, readCurrentDt()):
         raise ServiceError("AUTH_400_RESET_INVALID_OR_EXPIRED")
     auditLog("auth.password_reset.complete", None, True, {"completed": True})
     return {"completed": True}
@@ -538,25 +521,22 @@ async def rotateRefreshInTransaction(payload: dict[str, Any]) -> tuple[dict, boo
     if await readCurrentAuthVersion(username) != authVersion:
         auditLog("auth.refresh", username, False, {"reason": "auth_version_mismatch"})
         raise ServiceError("AUTH_401_REFRESH_INVALID")
-    nowMs = readCurrentEpochMs()
-    expiry = extractExpiryMs(payload, nowMs)
-    if expiry <= nowMs:
+    nowDt = readCurrentDt()
+    expireDt = readTokenExpireDt(payload)
+    if expireDt <= nowDt:
         raise ServiceError("AUTH_401_REFRESH_INVALID")
-    await manager.executeQuery("auth.deleteExpiredTokenState", {"nowMs": nowMs})
-    claimed = await manager.fetchOneQuery(
-        "auth.claimRefresh", {"stateType": TOKEN_STATE_REVOKED, "tokenJti": jti, "expiresAtMs": expiry},
-    )
+    await manager.executeQuery("auth.deleteExpiredTokenRevocations", {"nowDt": nowDt})
+    claimed = await manager.fetchOneQuery("auth.claimRefresh", {"tokenJtiId": jti, "expireDt": expireDt})
     if claimed is None:
         replay = None
         if AuthConfig.refreshGraceMs > 0:
-            replay = await graceStore.read(jti, datetime.fromtimestamp(readCurrentEpochMs() / 1000, timezone.utc))
+            replay = await graceStore.read(jti, readCurrentDt())
         if replay is None:
             auditLog("auth.refresh", username, False, {"reason": "reused_token"})
             raise ServiceError("AUTH_401_REFRESH_INVALID")
     else:
-        nowDt = datetime.fromtimestamp(nowMs / 1000, timezone.utc)
         replay = RefreshReplay.create(nowDt)
-        await graceStore.save(jti, replay, nowDt, datetime.fromtimestamp(expiry / 1000, timezone.utc))
+        await graceStore.save(jti, replay, nowDt, expireDt)
     return issueTokens(username, bool(payload.get("remember")), authVersion, replay=replay), claimed is None
 
 
@@ -576,9 +556,8 @@ async def revokeRefreshInTransaction(payload: dict[str, Any]) -> None:
     """설명: 폐기 기록을 남기고 재시도용 발급 정보를 함께 제거. 갱신일: 2026-12-25"""
     manager = DB.requireManager()
     await manager.executeQuery("auth.revokeRefresh", {
-        "stateType": TOKEN_STATE_REVOKED,
-        "tokenJti": payload["jti"],
-        "expiresAtMs": extractExpiryMs(payload, readCurrentEpochMs()),
+        "tokenJtiId": payload["jti"],
+        "expireDt": readTokenExpireDt(payload),
     })
     await RefreshGraceStore(manager).discard(payload["jti"])
 

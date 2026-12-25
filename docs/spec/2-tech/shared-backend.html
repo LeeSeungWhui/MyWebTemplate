@@ -67,7 +67,7 @@
               </tr>
               <tr id="mod-json-payload-route">
                 <td><code>JsonPayloadRoute</code> <span class="tag shared">shared</span><br/>class <code>InvalidJsonBody</code> :25, <code>readJsonObject(request, *, allowEmpty)</code> :58, <code>checkKeys(payload, *, required, optional)</code> :91, <code>readText</code> :97, <code>readNumber</code> :109, <code>readFlag</code> :116, <code>readTextList</code> :123, <code>readOptional</code> :130, <code>requireEmptyRequest(request)</code> :136, class <code>JsonPayloadRoute</code> :145</td>
-                <td>JSON 본문을 한 번 읽어 1 MiB 초과 시 413, strict UTF-8·중복 키·NaN/Infinity·<code>1e999</code>·고립 surrogate를 422 도메인 오류로 변환(입력 에코 금지). 라우터별 키·타입 검사 보조, <code>allowEmpty=True</code>는 App logout 전용, 본문 있는 삭제는 415.</td>
+                <td>JSON 본문을 한 번 읽어 1 MiB 초과 시 413, strict UTF-8·중복 키·NaN/Infinity·<code>1e999</code>·NUL·고립 surrogate를 422 도메인 오류로 변환(입력 에코 금지). 라우터별 키·타입 검사 보조, <code>allowEmpty=True</code>는 App logout 전용, 본문 있는 삭제는 415.</td>
                 <td><code>AuthRouter</code>, <code>DashboardRouter</code>, <code>ProfileRouter</code>, <code>BffSessionServer</code></td>
                 <td>본문 형식·스키마 위반은 도메인 422; 1,048,576바이트 초과는 413 <code>HTTP_413</code>; 본문 있는 삭제는 415. 공용 입력 경계 적용은 <a href="../1-plan/v2-030.html#input">V2-030 §3</a>.</td>
               </tr>
@@ -81,7 +81,7 @@
                 <td><code>Masking</code> <span class="tag shared">shared</span><br/><code>maskUserIdentifierForLog(identifier)</code> :9</td>
                 <td>로그용 사용자 식별자(이메일/ID) 마스킹. 의도적으로 다중 <code>@</code> 입력도 마스킹한다.</td>
                 <td><code>AuthService</code>, <code>Middleware</code>, <code>UserAccessLog</code></td>
-                <td>마스킹 결과만 로그에 쓴다. <code>t_user_log</code>의 원본 user_id/client_ip와 구분한다.</td>
+                <td>마스킹 결과만 로그에 쓴다. <code>t_user_log</code>의 원본 user_id/client_ip_txt와 구분한다.</td>
               </tr>
               <tr id="mod-middleware">
                 <td><code>Middleware</code> <span class="tag shared">shared</span><br/>class <code>SecurityHeadersMiddleware</code> :254, class <code>RequestLogMiddleware</code> :265, <code>resolveRequestId(raw)</code> :53, <code>scheduleUserAccessLog(...)</code> :88, <code>drainUserAccessLogTasks(timeout=5.0)</code> :126, <code>maskClientIpForLog</code> :219, <code>applyDefaultSecurityHeaders</code> :241</td>
@@ -211,7 +211,7 @@
               <tr id="sym-read-json-object">
                 <td><code>readJsonObject</code></td>
                 <td><code>async readJsonObject(request, *, allowEmpty=False) → dict</code> — <code>backend/lib/JsonPayloadRoute.py:58</code></td>
-                <td>본문을 한 번 읽어 strict UTF-8·중복 키·NaN/Infinity·<code>1e999</code>·고립 surrogate를 거절한다. 1 MiB 초과 시 413 <code>HTTP_413</code>, 형식 오류는 <code>InvalidJsonBody</code> → 도메인 422. <a href="../1-plan/v2-030.html#input">V2-030 §3</a>.</td>
+                <td>본문을 한 번 읽어 strict UTF-8·중복 키·NaN/Infinity·<code>1e999</code>·NUL(U+0000)·고립 surrogate를 거절한다. NUL은 PostgreSQL <code>TEXT</code>에 저장할 수 없다. 1 MiB 초과 시 413 <code>HTTP_413</code>, 형식 오류는 <code>InvalidJsonBody</code> → 도메인 422. <a href="../1-plan/v2-030.html#input">V2-030 §3</a>.</td>
               </tr>
             </tbody>
           </table>

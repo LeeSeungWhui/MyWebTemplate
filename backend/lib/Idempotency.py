@@ -4,8 +4,8 @@ import hashlib
 import hmac
 import json
 import re
-import time
 from collections.abc import Awaitable, Callable
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from lib import Database as DB
@@ -13,7 +13,7 @@ from lib.RuntimeState import RuntimeStateConfigurationError, requireRuntimeState
 from lib.ServiceError import ServiceError
 from lib.Transaction import transaction
 
-IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000
+IDEMPOTENCY_TTL = timedelta(hours=24)
 IDEMPOTENCY_KEY_PATTERN = re.compile(r"[A-Za-z0-9._:-]{8,120}")
 
 
@@ -63,11 +63,11 @@ async def runIdempotentWrite(
     except RuntimeStateConfigurationError as error:
         raise ServiceError("IDEMPOTENCY_503_RUNTIME_CONFIG") from error
     digest = buildIdempotencyPayloadDigest(scopeId, payload, secret=secret if sensitive else None)
-    nowMs = time.time_ns() // 1_000_000
-    await manager.executeQuery("idempotency.deleteExpired", {"nowMs": nowMs})
+    nowDt = datetime.now(timezone.utc)
+    await manager.executeQuery("idempotency.deleteExpired", {"nowDt": nowDt})
     entry = {
-        "scopeType": scopeId, "idempotencyKey": idempotencyKey,
-        "payloadDigest": digest, "expiresAtMs": nowMs + IDEMPOTENCY_TTL_MS,
+        "scopeId": scopeId, "idempotencyId": idempotencyKey,
+        "payloadDigestTxt": digest, "expireDt": nowDt + IDEMPOTENCY_TTL,
     }
     return await _claimAndWrite(entry, write, accept)
 
@@ -92,12 +92,12 @@ async def _claimAndWrite(
     갱신일: 2026-12-25
     """
     manager = DB.requireManager()
-    keyParams = {"scopeType": entry["scopeType"], "idempotencyKey": entry["idempotencyKey"]}
+    keyParams = {"scopeId": entry["scopeId"], "idempotencyId": entry["idempotencyId"]}
     if await manager.fetchOneQuery("idempotency.claimEntry", entry) is None:
         stored = await manager.fetchOneQuery("idempotency.getEntry", keyParams)
-        if stored is not None and stored["payloadDigest"] != entry["payloadDigest"]:
+        if stored is not None and stored["payloadDigestTxt"] != entry["payloadDigestTxt"]:
             raise ServiceError("IDEMPOTENCY_409_PAYLOAD_MISMATCH")
-        if stored is None or stored["statusCd"] != "done" or stored["responseJson"] is None:
+        if stored is None or stored["requestSt"] != "done" or stored["responseJson"] is None:
             raise ServiceError("IDEMPOTENCY_409_IN_PROGRESS")
         result = json.loads(stored["responseJson"])
         accept(result)

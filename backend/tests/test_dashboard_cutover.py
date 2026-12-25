@@ -4,7 +4,7 @@ import asyncio
 import json
 from contextlib import asynccontextmanager
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -37,7 +37,7 @@ class DashboardStore:
         self.events = []
         self.binds = {}
         self.commitError = None
-        self.nowMs = 1000
+        self.nowDt = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
         self.owner = SimpleNamespace(username="A")
         self.activeTask = None
         self.lock = asyncio.Lock()
@@ -91,15 +91,15 @@ class DashboardStore:
     async def fetchOneQuery(self, query, binds):
         if query.startswith("idempotency."):
             assert self.activeTask is asyncio.current_task()
-            key = binds["scopeType"], binds["idempotencyKey"]
+            key = binds["scopeId"], binds["idempotencyId"]
             if query == "idempotency.getEntry":
                 return self.entries.get(key)
             assert query == "idempotency.claimEntry"
             if key in self.entries:
                 return None
-            self.entries[key] = {"statusCd": "pending", "responseJson": None,
-                                 "payloadDigest": binds["payloadDigest"], "expiresAtMs": binds["expiresAtMs"]}
-            return {"statusCd": "pending"}
+            self.entries[key] = {"requestSt": "pending", "responseJson": None,
+                                 "payloadDigestTxt": binds["payloadDigestTxt"], "expireDt": binds["expireDt"]}
+            return {"requestSt": "pending"}
         self.binds[query] = binds
         if query == "dashboard.listCount":
             return {"totalCount": sum(owner == binds["userId"] for owner, _ in self.rows.values())}
@@ -132,13 +132,13 @@ class DashboardStore:
     async def executeQuery(self, query, binds):
         if query == "idempotency.deleteExpired":
             assert self.activeTask is not asyncio.current_task()
-            self.entries = {k: v for k, v in self.entries.items() if v["expiresAtMs"] > binds["nowMs"]}
+            self.entries = {k: v for k, v in self.entries.items() if v["expireDt"] > binds["nowDt"]}
             self.events.append("cleanup")
             return
         assert self.activeTask is asyncio.current_task()
         assert query == "idempotency.completeEntry"
-        entry = self.entries[binds["scopeType"], binds["idempotencyKey"]]
-        entry.update(statusCd="done", responseJson=binds["responseJson"])
+        entry = self.entries[binds["scopeId"], binds["idempotencyId"]]
+        entry.update(requestSt="done", responseJson=binds["responseJson"])
 
 
 @pytest.fixture
@@ -147,7 +147,7 @@ def store(monkeypatch):
 
     db = DashboardStore()
     monkeypatch.setattr(DB, "getManager", lambda: db)
-    monkeypatch.setattr(Idempotency, "time", SimpleNamespace(time_ns=lambda: db.nowMs * 1_000_000))
+    monkeypatch.setattr(Idempotency, "datetime", SimpleNamespace(now=lambda _zone: db.nowDt))
     monkeypatch.setitem(app.dependency_overrides, getCurrentUser, lambda: db.owner)
     return db
 
@@ -415,7 +415,7 @@ def testInvalidRowsRollBackBeforeAnyResponseAndAllowRetry(client, store, monkeyp
     begin = ["begin"]
     if operation in ("keyed", "replay"):
         # Housekeeping commits separately; a later rollback must not resurrect unrelated expired entries.
-        store.entries["other", "expired"] = {"expiresAtMs": store.nowMs}
+        store.entries["other", "expired"] = {"expireDt": store.nowDt}
         begin = ["cleanup", "begin"]
     fetch = store.fetchOneQuery
 
@@ -554,15 +554,15 @@ def testDuplicateSubmissionsWaitForTheSameWinner(store):
 
 @pytest.mark.parametrize("delta", [-1, 0, 1])
 def testExpiryBoundaryAndPendingJournal(client, store, delta):
-    now = store.nowMs
+    now = store.nowDt
     first = assertEnvelope(writeRequest(client, "keyed"), 201)
     entry = next(iter(store.entries.values()))
-    assert entry["expiresAtMs"] == now + 24 * 60 * 60 * 1000
-    entry["statusCd"] = "pending"
+    assert entry["expireDt"] == now + timedelta(hours=24)
+    entry["requestSt"] = "pending"
     assertEnvelope(writeRequest(client, "keyed"), 409, "IDEMPOTENCY_409_IN_PROGRESS")
     assert store.inserts == 1
-    next(iter(store.entries.values()))["statusCd"] = "done"
-    store.nowMs = entry["expiresAtMs"] + delta
+    next(iter(store.entries.values()))["requestSt"] = "done"
+    store.nowDt = entry["expireDt"] + timedelta(milliseconds=delta)
     result = assertEnvelope(writeRequest(client, "keyed"), 201)
     if delta < 0:
         assert result == first and store.inserts == 1
@@ -577,9 +577,9 @@ def testPriorContractCannotReplayAcrossExpiry(client, store, delta):
     (scope, _), entry = next(iter(store.entries.items()))
     previous = {"title": CREATE["dataNm"], "description": "", "status": "ready", "amount": 0.0,
                 "tags": "[]", "userId": "A"}
-    entry["payloadDigest"] = Idempotency.buildIdempotencyPayloadDigest(scope, previous)
+    entry["payloadDigestTxt"] = Idempotency.buildIdempotencyPayloadDigest(scope, previous)
     entry["responseJson"] = json.dumps({"id": 1, "title": CREATE["dataNm"], "status": "ready"})
-    store.nowMs = entry["expiresAtMs"] + delta
+    store.nowDt = entry["expireDt"] + timedelta(milliseconds=delta)
     response = writeRequest(client, "keyed")
     if delta < 0:
         assertEnvelope(response, 409, "IDEMPOTENCY_409_PAYLOAD_MISMATCH")

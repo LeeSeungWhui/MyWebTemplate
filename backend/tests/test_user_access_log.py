@@ -125,11 +125,11 @@ def testUserAccessLogPersistsBaseRowBeforeLocationEnrichment(monkeypatch, ipGeoL
     insertValues = events[0][1]
     updateValues = events[2][1]
     assert insertValues["ipLocTxt"] is None
-    assert insertValues["ipLocSrc"] is None
+    assert insertValues["ipLocSrcCd"] is None
     assert updateValues == {
         "logId": insertValues["logId"],
         "ipLocTxt": "US / California",
-        "ipLocSrc": "IP_GEO_REMOTE",
+        "ipLocSrcCd": "IP_GEO_REMOTE",
     }
 
 

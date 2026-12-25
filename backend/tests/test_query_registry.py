@@ -172,6 +172,22 @@ def testSqlRenderedLiteralMasksSensitiveParams():
     assert rendered.count("'***'") >= 3
 
 
+@pytest.mark.parametrize(("queryName", "sensitiveBinds"), [
+    ("auth.insertPasswordResetToken", {"tokenHashId"}),
+    ("auth.consumePasswordResetToken", {"tokenHashId"}),
+    ("auth.claimRefresh", {"tokenJtiId"}),
+    ("auth.revokeRefresh", {"tokenJtiId"}),
+    ("idempotency.claimEntry", {"idempotencyId"}),
+    ("idempotency.completeEntry", {"idempotencyId", "responseJson"}),
+    ("common.userAccessLogInsert", {"clientIpTxt"}),
+])
+def testRuntimeLedgerBindsStayMaskedWhenLiteralsAreRevealed(queryName, sensitiveBinds):
+    sql = scanSqlQueries(str(Path(__file__).resolve().parents[1] / "query"))[0][queryName]
+    rendered = renderQueryForLog(sql, {name: f"plain-{name}" for name in sensitiveBinds}, True)
+    assert rendered.count("'***'") == len(sensitiveBinds)
+    assert "plain-" not in rendered
+
+
 def testSqlRenderedLiteralMasksSensitiveNestedPayload():
     rendered = renderQueryForLog(
         "SELECT :payload AS payload",

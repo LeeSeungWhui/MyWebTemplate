@@ -399,8 +399,8 @@ def testAmbiguousJsonStopsBeforeService(api, monkeypatch, op):
     key = next(iter(op.body))
     duplicate = text[:-1] + f", {json.dumps(key)}: {json.dumps(op.body[key])}" + "}"
     contents = [duplicate.encode(), text.encode("utf-16"), text.encode("utf-32"), b"\xef\xbb\xbf" + text.encode()]
-    if name := next((key for key, kind in op.fields.items() if kind == "text"), None):
-        contents.append(json.dumps({**op.body, name: "\ud800"}).encode())
+    contents += [json.dumps({**op.body, key: value}).encode()
+                 for key, kind in op.fields.items() if kind == "text" for value in ("\ud800", "valid\x00text")]
     for content in contents:
         assertRejected(api.post(op.path, content=content, headers=JSON), op.code)
     assert not mock.await_count
@@ -410,6 +410,10 @@ def testAmbiguousJsonStopsBeforeService(api, monkeypatch, op):
 def testAppTokenRejectsInvalidJsonNumbersAndSurrogates(api, value):
     response = api.post("/api/v1/auth/app/refresh", content=f'{{"refreshToken":{value}}}'.encode(), headers=JSON)
     assertRejected(response, AUTH)
+
+
+def testDashboardSearchRejectsNulBeforeQuery(api):
+    assertRejected(api.get("/api/v1/dashboard", params={"q": "업무\x00"}), DASH)
 
 
 def testPrivateListenerRejectsLargeAndAmbiguousBodies(privateApi):

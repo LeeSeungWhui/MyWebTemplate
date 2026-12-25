@@ -8,7 +8,6 @@ from sqlalchemy import (
     CHAR,
     Column,
     DateTime,
-    ForeignKey,
     Index,
     Integer,
     MetaData,
@@ -44,16 +43,17 @@ userLog = Table(
     Column("log_id", Text, primary_key=True),
     Column("user_id", Text, nullable=False),
     Column("req_id", Text),
-    Column("req_mthd", Text, nullable=False),
-    Column("req_path", Text, nullable=False),
+    Column("req_method_cd", Text, nullable=False),
+    Column("req_path_txt", Text, nullable=False),
     Column("res_cd", Integer, nullable=False),
-    Column("latency_ms", Integer, nullable=False),
+    Column("latency_ms_cnt", Integer, nullable=False),
     Column("sql_cnt", Integer, nullable=False, server_default=text("0")),
-    Column("client_ip", Text),
+    Column("client_ip_txt", Text),
     Column("ip_loc_txt", Text),
-    Column("ip_loc_src", Text),
-    Column("reg_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
+    Column("ip_loc_src_cd", Text),
+    Column("insert_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
+Index("ix_user_log_user_id_insert_dt", userLog.c.user_id, userLog.c.insert_dt)
 
 dashboardData = Table(
     "t_data",
@@ -68,50 +68,45 @@ dashboardData = Table(
     Column("reg_dt", DateTime, server_default=func.current_timestamp()),
 )
 
-token = Table(
-    "t_token",
+tokenRevocation = Table(
+    "t_token_revocation",
     metadata,
-    Column("state_tp", String(32), primary_key=True),
-    Column("token_jti", String(191), primary_key=True),
-    Column("expires_at_ms", BigInteger, nullable=False),
-    Column("token_payload_json", Text),
+    Column("token_jti_id", String(191), primary_key=True),
+    Column("expire_dt", DateTime(timezone=True), nullable=False),
+    Column("insert_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
+Index("ix_token_revocation_expire_dt", tokenRevocation.c.expire_dt)
 
 requestIdempotency = Table(
     "t_request_idempotency",
     metadata,
-    Column("scope_tp", Text, primary_key=True),
-    Column("idempotency_key", Text, primary_key=True),
-    Column("status_cd", Text, nullable=False),
-    Column("payload_digest", Text, nullable=False),
+    Column("scope_id", Text, primary_key=True),
+    Column("idempotency_id", Text, primary_key=True),
+    Column("request_st", Text, nullable=False),
+    Column("payload_digest_txt", Text, nullable=False),
     Column("response_json", Text),
-    Column("expires_at_ms", BigInteger, nullable=False),
-    Column("reg_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
-    Column("upd_dt", DateTime, nullable=False, server_default=func.current_timestamp()),
+    Column("expire_dt", DateTime(timezone=True), nullable=False),
+    Column("insert_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("update_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
+Index("ix_request_idempotency_expire_dt", requestIdempotency.c.expire_dt)
 
 passwordResetToken = Table(
     "t_password_reset_token",
     metadata,
-    Column("token_hash", CHAR(64), primary_key=True),
-    Column(
-        "user_id",
-        Text,
-        ForeignKey("t_user.user_id", ondelete="CASCADE"),
-        nullable=False,
-    ),
-    Column("created_at_ms", BigInteger, nullable=False),
-    Column("expires_at_ms", BigInteger, nullable=False),
-    Column("used_at_ms", BigInteger),
+    Column("token_hash_id", CHAR(64), primary_key=True),
+    Column("user_id", Text, nullable=False),
+    Column("insert_dt", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("expire_dt", DateTime(timezone=True), nullable=False),
+    Column("use_dt", DateTime(timezone=True)),
 )
+Index("ix_password_reset_token_expire_dt", passwordResetToken.c.expire_dt)
 Index(
-    "ux_password_reset_active_user",
+    "ux_password_reset_token_user_id",
     passwordResetToken.c.user_id,
     unique=True,
-    postgresql_where=passwordResetToken.c.used_at_ms.is_(None),
+    postgresql_where=passwordResetToken.c.use_dt.is_(None),
 )
-Index("ix_password_reset_expires", passwordResetToken.c.expires_at_ms)
-
 
 hopNonce = Table(
     "t_hop_nonce",

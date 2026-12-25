@@ -27,6 +27,7 @@ from lib.Auth import (
 from service import AuthService
 
 
+NOW_DT = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
 STRONG_SECRET = "Auth-Core-Strong-Secret-For-Tests-2026!".ljust(64, "A")
 
 
@@ -320,8 +321,8 @@ def testPasswordResetBackgroundProcessorHashesAndThreadsDelivery(monkeypatch):
     threadCalls = []
     auditCalls = []
 
-    async def fakeCreate(email, tokenHash, createdAtMs, expiresAtMs):
-        captured.append((email, tokenHash, createdAtMs, expiresAtMs))
+    async def fakeCreate(email, tokenHashId, insertDt, expireDt):
+        captured.append((email, tokenHashId, insertDt, expireDt))
         return email
 
     def fakeDelivery(recipient, rawToken):
@@ -335,7 +336,7 @@ def testPasswordResetBackgroundProcessorHashesAndThreadsDelivery(monkeypatch):
     monkeypatch.setattr(AuthService, "createPasswordResetTokenInTransaction", fakeCreate)
     monkeypatch.setattr(AuthService, "deliverPasswordResetMail", fakeDelivery)
     monkeypatch.setattr(AuthService.asyncio, "to_thread", fakeToThread)
-    monkeypatch.setattr(AuthService, "readCurrentEpochMs", lambda: 1_000)
+    monkeypatch.setattr(AuthService, "readCurrentDt", lambda: NOW_DT)
     monkeypatch.setattr(
         AuthService,
         "auditLog",
@@ -348,7 +349,7 @@ def testPasswordResetBackgroundProcessorHashesAndThreadsDelivery(monkeypatch):
     rawToken = captured[1][1]
     assert len(rawToken) == 43
     assert captured[0][1] == hashlib.sha256(rawToken.encode()).hexdigest()
-    assert captured[0][3] - captured[0][2] == AuthService.PASSWORD_RESET_TOKEN_TTL_MS
+    assert captured[0][3] - captured[0][2] == AuthService.PASSWORD_RESET_TOKEN_TTL
     assert len(threadCalls) == 1
     assert auditCalls[-1] == (
         "auth.password_reset.delivery",
@@ -362,12 +363,12 @@ def testPasswordResetCompleteValidationAndOneTimeResult(monkeypatch):
     rawToken = "A" * 43
     seen = []
 
-    async def fakeComplete(tokenHash, newPassword, nowMs):
-        seen.append((tokenHash, newPassword, nowMs))
+    async def fakeComplete(tokenHashId, newPassword, nowDt):
+        seen.append((tokenHashId, newPassword, nowDt))
         return len(seen) == 1
 
     monkeypatch.setattr(AuthService, "completePasswordResetInTransaction", fakeComplete)
-    monkeypatch.setattr(AuthService, "readCurrentEpochMs", lambda: 2_000)
+    monkeypatch.setattr(AuthService, "readCurrentDt", lambda: NOW_DT)
     first = asyncio.run(
         AuthService.completePasswordReset({"token": rawToken, "newPassword": "newpassword123"})
     )
@@ -502,7 +503,7 @@ def testPasswordChangeUpdatesVersionAndRevokesResetTokensAndSessions(monkeypatch
             self.calls.append(queryName)
             assert values["userId"] == "user@example.com"
             if queryName == "auth.supersedePasswordResetTokens":
-                assert values["usedAtMs"] == 2_000
+                assert values["useDt"] == NOW_DT
             if queryName == "bffSession.recordRevocation":
                 assert values["scopeCd"] == "USER" and values["reasonCd"] == "PASSWORD_CHANGE"
 
@@ -514,7 +515,7 @@ def testPasswordChangeUpdatesVersionAndRevokesResetTokensAndSessions(monkeypatch
             "user@example.com",
             "current-password",
             "new-password-123",
-            2_000,
+            NOW_DT,
         )
     )
 
@@ -582,7 +583,7 @@ def testPasswordChangeSupersedeFailureRollsBackPasswordAndAuthVersion(monkeypatc
         async def executeQuery(self, queryName, values):
             self.calls.append(queryName)
             assert queryName == "auth.supersedePasswordResetTokens"
-            self.resetTokenUsedAt = values["usedAtMs"]
+            self.resetTokenUsedAt = values["useDt"]
             raise RuntimeError("reset token supersession failed")
 
     manager = FakeManager()
@@ -595,7 +596,7 @@ def testPasswordChangeSupersedeFailureRollsBackPasswordAndAuthVersion(monkeypatc
                 "user@example.com",
                 "current-password",
                 "new-password-123",
-                3_000,
+                NOW_DT,
             )
         )
 
@@ -827,8 +828,8 @@ def testPasswordResetConcurrentRequestsLeaveOnlyLatestTokenActive(monkeypatch):
                 self.active = None
                 return True
             if queryName == "auth.insertPasswordResetToken":
-                assert len(values["tokenHash"]) == 64
-                self.active = values["tokenHash"]
+                assert len(values["tokenHashId"]) == 64
+                self.active = values["tokenHashId"]
                 return True
             raise AssertionError(queryName)
 
@@ -837,10 +838,10 @@ def testPasswordResetConcurrentRequestsLeaveOnlyLatestTokenActive(monkeypatch):
         monkeypatch.setattr(AuthService.DB, "primaryManager", manager)
         results = await asyncio.gather(
             AuthService.createPasswordResetTokenInTransaction(
-                "user@example.com", "a" * 64, 1000, 2000
+                "user@example.com", "a" * 64, NOW_DT, NOW_DT + timedelta(minutes=30)
             ),
             AuthService.createPasswordResetTokenInTransaction(
-                "user@example.com", "b" * 64, 1001, 2001
+                "user@example.com", "b" * 64, NOW_DT, NOW_DT + timedelta(minutes=30)
             ),
         )
         return manager, results
@@ -883,13 +884,13 @@ def testPasswordResetRequestAndCompletionRaceFinishesWithoutDeadlock(monkeypatch
             if queryName == "auth.userForPasswordReset":
                 return {"userId": values["email"], "userEml": values["email"]}
             if queryName == "auth.passwordResetTokenOwner":
-                if values["tokenHash"] == self.active and not self.used:
+                if values["tokenHashId"] == self.active and not self.used:
                     return {"userId": "user@example.com"}
                 return None
             if queryName == "auth.userForPasswordResetById":
                 return {"userId": values["userId"]}
             if queryName == "auth.consumePasswordResetToken":
-                if values["tokenHash"] != self.active or self.used:
+                if values["tokenHashId"] != self.active or self.used:
                     return None
                 self.used = True
                 return {"userId": "user@example.com"}
@@ -903,7 +904,7 @@ def testPasswordResetRequestAndCompletionRaceFinishesWithoutDeadlock(monkeypatch
                 self.used = True
                 return True
             if queryName == "auth.insertPasswordResetToken":
-                self.active = values["tokenHash"]
+                self.active = values["tokenHashId"]
                 self.used = False
                 return True
             if queryName in {"bffSession.deleteUserSessions", "bffSession.recordRevocation"}:
@@ -916,10 +917,10 @@ def testPasswordResetRequestAndCompletionRaceFinishesWithoutDeadlock(monkeypatch
         results = await asyncio.wait_for(
             asyncio.gather(
                 AuthService.completePasswordResetInTransaction(
-                    oldHash, "newpassword123", 1000
+                    oldHash, "newpassword123", NOW_DT
                 ),
                 AuthService.createPasswordResetTokenInTransaction(
-                    "user@example.com", newHash, 1001, 2001
+                    "user@example.com", newHash, NOW_DT, NOW_DT + timedelta(minutes=30)
                 ),
             ),
             timeout=1,
@@ -1033,7 +1034,7 @@ def testPasswordResetBackgroundAuditCoversDisabledAndFailureWithoutToken(monkeyp
     auditCalls = []
     logCalls = []
 
-    async def fakeCreate(email, tokenHash, createdAtMs, expiresAtMs):
+    async def fakeCreate(email, tokenHashId, insertDt, expireDt):
         return email
 
     async def disabledToThread(_function, *_args):

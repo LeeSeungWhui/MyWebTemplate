@@ -60,6 +60,28 @@ def testRuntimeStateCatalogUsesOnlyCanonicalColumnsTypesAndExpiryIndexes():
             "expire_dt": datetimeType,
             "insert_dt": datetimeType,
         },
+        "t_token_revocation": {
+            "token_jti_id": ("character varying", "NO", 191),
+            "expire_dt": datetimeType,
+            "insert_dt": datetimeType,
+        },
+        "t_password_reset_token": {
+            "token_hash_id": ("character", "NO", 64),
+            "user_id": ("text", "NO", None),
+            "insert_dt": datetimeType,
+            "expire_dt": datetimeType,
+            "use_dt": ("timestamp with time zone", "YES", None),
+        },
+        "t_request_idempotency": {
+            "scope_id": ("text", "NO", None),
+            "idempotency_id": ("text", "NO", None),
+            "request_st": ("text", "NO", None),
+            "payload_digest_txt": ("text", "NO", None),
+            "response_json": ("text", "YES", None),
+            "expire_dt": datetimeType,
+            "insert_dt": datetimeType,
+            "update_dt": datetimeType,
+        },
     }
 
     async def verify():
@@ -87,7 +109,10 @@ def testRuntimeStateCatalogUsesOnlyCanonicalColumnsTypesAndExpiryIndexes():
                 ("t_bff_session", "session_id"),
                 ("t_bff_session_revocation", "scope_cd"), ("t_bff_session_revocation", "target_id"),
                 ("t_hop_nonce", "key_id"), ("t_hop_nonce", "nonce_id"),
+                ("t_password_reset_token", "token_hash_id"),
                 ("t_rate_limit", "bucket_id"), ("t_refresh_grace", "token_jti_id"),
+                ("t_request_idempotency", "scope_id"), ("t_request_idempotency", "idempotency_id"),
+                ("t_token_revocation", "token_jti_id"),
             ]
             indexes = await conn.fetch("""
                 SELECT TABLENAME, INDEXNAME, INDEXDEF FROM PG_INDEXES
@@ -97,25 +122,27 @@ def testRuntimeStateCatalogUsesOnlyCanonicalColumnsTypesAndExpiryIndexes():
                 table: name for table, name, definition in indexes if definition.endswith("(expire_dt)")
             }
             assert expirationIndexes == {table: f"ix_{table[2:]}_expire_dt" for table in expected}
-            assert {name for table, name, _ in indexes if table.startswith("t_bff_session")} == {
-                "t_bff_session_pkey", "t_bff_session_revocation_pkey", "ix_bff_session_user_id",
-                "ix_bff_session_family_id", "ix_bff_session_expire_dt", "ix_bff_session_revocation_expire_dt",
+            assert {name for table, name, _ in indexes} == {
+                *(f"{table}_pkey" for table in expected), *expirationIndexes.values(),
+                "ix_bff_session_user_id", "ix_bff_session_family_id", "ux_password_reset_token_user_id",
             }
             defaults = await conn.fetch("""
                 SELECT TABLE_NAME, COLUMN_NAME, COLUMN_DEFAULT
                   FROM INFORMATION_SCHEMA.COLUMNS
-                 WHERE TABLE_SCHEMA = 'public' AND TABLE_NAME LIKE 't_bff_session%' AND COLUMN_DEFAULT IS NOT NULL
-            """)
+                 WHERE TABLE_SCHEMA = 'public' AND TABLE_NAME = ANY($1::TEXT[]) AND COLUMN_DEFAULT IS NOT NULL
+            """, list(expected))
             assert {tuple(row) for row in defaults} == {
                 ("t_bff_session", "insert_dt", "now()"), ("t_bff_session", "update_dt", "now()"),
-                ("t_bff_session_revocation", "insert_dt", "now()"),
+                ("t_bff_session_revocation", "insert_dt", "now()"), ("t_token_revocation", "insert_dt", "now()"),
+                ("t_password_reset_token", "insert_dt", "now()"),
+                ("t_request_idempotency", "insert_dt", "now()"), ("t_request_idempotency", "update_dt", "now()"),
             }
             assert not await conn.fetchval("""
                 SELECT EXISTS (
                     SELECT 1 FROM PG_CONSTRAINT
-                     WHERE CONTYPE = 'f' AND CONRELID IN ('t_bff_session'::REGCLASS, 't_bff_session_revocation'::REGCLASS)
+                     WHERE CONTYPE = 'f' AND CONRELID = ANY($1::TEXT[]::REGCLASS[])
                 )
-            """)
+            """, list(expected))
 
     asyncio.run(verify())
 
@@ -190,11 +217,8 @@ def testAppRoleCannotRunDdlAndCanUseEveryMigratedTableAndSequence():
                  WHERE X.INDRELID = 'public.t_password_reset_token'::REGCLASS
             """)
             indexByName = {row["relname"]: row for row in indexes}
-            assert "ix_password_reset_expires" in indexByName
-            active = indexByName["ux_password_reset_active_user"]
-            assert (
-                active["indisunique"] and active["predicate"] == "(used_at_ms IS NULL)"
-            )
+            active = indexByName["ux_password_reset_token_user_id"]
+            assert active["indisunique"] and active["predicate"] == "(use_dt IS NULL)"
             defaults = await appConnection.fetchrow(
                 """
                 INSERT INTO T_USER (USER_ID, USER_PW)

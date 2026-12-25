@@ -16,7 +16,7 @@
         <div>
           <h1>V2-032 · 백엔드 전면 정상화</h1>
           <p class="page-sub">
-            단위 U5 (구조·SQLite 제거) · 상태 <strong>U5 구현·격리 PG17 검증 완료 · 호스팅 CI 대기 (2026-12-25)</strong> · 기준 HEAD <code>da7fd1e</code><br/>
+            단위 U6 (런타임 원장) · 상태 <strong>U6 구현·격리 PG17 검증 완료 · 호스팅 CI 대기 (2026-12-25)</strong> · 기준 HEAD <code>2eb0c5e</code><br/>
             연결: <a href="../2-tech/decisions.html#v2-032">결정 D1–D13</a> ·
             <a href="../2-tech/database.html">DB/ERD 현행</a> ·
             <a href="../2-tech/shared-backend.html">공통 함수</a> ·
@@ -29,16 +29,16 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="draft">U5 구현·격리 PG17 검증</span>
+        <span class="status-badge" data-status="draft">U6 구현·격리 PG17 검증</span>
       </div>
 
       <section class="spec-section" id="goal">
         <h2><span class="sec-num">1</span> 목표 · 배경 · 범위</h2>
         <div class="callout info">
-          <strong>목표 (U5 구조·SQLite 제거 반영 · U6 이후 미착수):</strong> V2-032는 2026-12-24 감사에서 확인된 백엔드의 남은 구조·스키마·API·스타일 잔여물을 “무잔여(zero-remnant)”로 정상화하는 계약이다. 이 페이지는 U0 계약 동결, U1 게이트 도구, U2 공개 API 18개·<code>0004</code>, U3 단일 <code>ServiceError</code>·<code>OriginPolicy</code>·레이트리밋 환급·인증 버전 503·Hop 분리, U4 단일 <code>@transaction()</code>, U5 <code>lib</code>·<code>internal</code> 재배치와 SQLite 제거 반영을 기록한다. U6–U11은 구현 착수 전이며 각 유닛의 승인·게이트·독립 리뷰를 통과한 뒤에만 반영한다.
+          <strong>목표 (U6 런타임 원장 반영 · U7 이후 미착수):</strong> V2-032는 2026-12-24 감사에서 확인된 백엔드의 남은 구조·스키마·API·스타일 잔여물을 “무잔여(zero-remnant)”로 정상화하는 계약이다. 이 페이지는 U0 계약 동결, U1 게이트 도구, U2 공개 API 18개·<code>0004</code>, U3 단일 <code>ServiceError</code>·<code>OriginPolicy</code>·레이트리밋 환급·인증 버전 503·Hop 분리, U4 단일 <code>@transaction()</code>, U5 <code>lib</code>·<code>internal</code> 재배치와 SQLite 제거, U6 <code>0005_runtime_ledgers</code> 반영을 기록한다. U7–U11은 구현 착수 전이며 각 유닛의 승인·게이트·독립 리뷰를 통과한 뒤에만 반영한다.
         </div>
         <div class="callout warn">
-          <strong>U5 반영 현황과 목표의 구분:</strong> U2에서 공개 작업을 18개로 줄이고 Sample/Transaction API·데모 테이블 5개·프로덕션 플래그·<code>gunicorn</code>을 제거했으며 <code>0004_drop_demo_tables</code>를 반영했다. U3에서 단일 <code>ServiceError</code> 레지스트리·ko/en 카탈로그·단일 응답 빌더(D5), <code>lib/OriginPolicy.py</code>(D6), 레이트리밋 reserve/refund(<code>keepCodeList</code>), 인증 버전 DB 조회 실패 503, Hop <code>verifyRequestHop</code>/<code>consumeHopNonce</code> 분리와 private authorize/revoke-all 401 <code>AUTH_401_SESSION_INVALID</code>를 반영했다. U4에서 서비스 <code>@transaction()</code>(D3), 커밋 전 출력 검사와 멱등 재생 <code>accept()</code>(D4)를 반영했다. U5에서 SQLite 지원(D7)·타입 기준선·다중 DB 등록부·미사용 헬퍼를 제거하고, <code>RETURNING</code> 전체 행(D4)과 모듈 분할을 반영했다. 아직 <code>T_DATA</code> 중심 업무 축(<code>dataNo</code>·<code>dataNm</code>·<code>dataDesc</code>·<code>statCd</code>·<code>amt</code>·<code>tagJson</code>·<code>regDt</code>), 구 런타임 원장 스키마(<code>T_TOKEN</code>·<code>T_REQUEST_IDEMPOTENCY</code> 등)는 유지한다. 이 페이지의 Before → After 스키마·18개 경로·삭제 목록·오류 코드·파일명은 <strong>V2-032 목표 계약</strong>이며 U6 이후 항목은 아직 구현되지 않았다.
+          <strong>U6 반영 현황과 목표의 구분:</strong> U2에서 공개 작업을 18개로 줄이고 Sample/Transaction API·데모 테이블 5개·프로덕션 플래그·<code>gunicorn</code>을 제거했으며 <code>0004_drop_demo_tables</code>를 반영했다. U3에서 단일 <code>ServiceError</code> 레지스트리·ko/en 카탈로그·단일 응답 빌더(D5), <code>lib/OriginPolicy.py</code>(D6), 레이트리밋 reserve/refund(<code>keepCodeList</code>), 인증 버전 DB 조회 실패 503, Hop <code>verifyRequestHop</code>/<code>consumeHopNonce</code> 분리와 private authorize/revoke-all 401 <code>AUTH_401_SESSION_INVALID</code>를 반영했다. U4에서 서비스 <code>@transaction()</code>(D3), 커밋 전 출력 검사와 멱등 재생 <code>accept()</code>(D4)를 반영했다. U5에서 SQLite 지원(D7)·타입 기준선·다중 DB 등록부·미사용 헬퍼를 제거하고, <code>RETURNING</code> 전체 행(D4)과 모듈 분할을 반영했다. U6에서 런타임 원장 4개의 이름과 시각 타입을 <code>0005_runtime_ledgers</code>로 정리했다. 아직 <code>T_DATA</code> 중심 업무 축(<code>dataNo</code>·<code>dataNm</code>·<code>dataDesc</code>·<code>statCd</code>·<code>amt</code>·<code>tagJson</code>·<code>regDt</code>)과 <code>T_USER</code> 스키마는 유지한다. 이 페이지의 Before → After 스키마·18개 경로·삭제 목록·오류 코드·파일명은 <strong>V2-032 목표 계약</strong>이며 U7 이후 항목은 아직 구현되지 않았다.
         </div>
         <div class="table-wrap">
           <table>
@@ -49,8 +49,8 @@
               <tr><td>공개 API 수</td><td>감사 시점 공개 작업 40개(테스트 설정). U2에서 데모·실험·레거시·별칭을 제거했다.</td><td>공개 작업 <strong>18개</strong>(U2 완료). 별칭·410·기능 플래그 없음. 사설 BFF 세션 4경로와 리스너 헬스 2는 유지.</td></tr>
               <tr><td>트랜잭션·출력 검증</td><td>감사 시점 커밋과 응답 직렬화의 책임이 여러 곳에 흩어지고 <code>Savepoint</code>·DB 이름 인자·재시도·다중 DB 경로가 남아 있었다. U4에서 단일 <code>@transaction()</code>으로 전환했다.</td><td>서비스의 <code>@transaction()</code>만 트랜잭션을 열고, 커밋 전에 서비스 내부에서 엄격한 출력 검증을 마친다. 라우터는 커밋 후 JSON 원시값(primitive)으로 봉투를 만든다.</td></tr>
               <tr><td>오류·Origin·정책</td><td>감사 시점 업무 오류가 tuple·<code>RuntimeError</code>·<code>None</code>·수동 응답 블록으로 분산되고, Origin 검사가 <code>frontendHost</code>·localhost 별칭과 쿠키 레거시 허용을 포함했다. U3에서 단일 <code>ServiceError</code>·<code>OriginPolicy</code>로 전환했다.</td><td>단일 <code>ServiceError</code> 레지스트리·ko/en 카탈로그·응답 빌더. <code>lib/OriginPolicy.py</code> 하나가 엄격한 <code>[CORS] allow_origins</code>와 정규식만 소유한다(U3 완료).</td></tr>
-              <tr><td>DB 명명 정합</td><td><code>T_DATA</code>·<code>DATA_NO</code>·<code>STATE_TP</code>·<code>SCOPE_TP</code>·<code>EXPIRES_AT_MS</code>처럼 <code>db-naming-rule-preset</code>의 접미사 어휘와 다른 이름이 남아 있다.</td><td><code>T_TASK</code>·<code>TASK_ID</code>·<code>TASK_ST</code>·<code>REQUEST_ST</code>·<code>EXPIRE_DT</code> 등 100% 정합. <code>UPDATE_DT</code>는 엔진 릴리스(U1) 후 적용.</td></tr>
-              <tr><td>DB 스키마·마이그레이션</td><td>정체성·감사 컬럼과 BOOLEAN/INT 플래그, epoch ms 저장, 데모 테이블 5개, <code>T_TOKEN</code>에 불필요한 payload·state 컬럼이 남아 있다.</td><td><code>T_TASK</code>·<code>T_USER_LOG</code> 개명·정렬, <code>T_USER</code> PK·BOOLEAN 정리, <code>T_TOKEN_REVOCATION</code>·<code>T_PASSWORD_RESET_TOKEN</code> 개명, 데모 테이블 삭제.</td></tr>
+              <tr><td>DB 명명 정합</td><td><code>T_DATA</code>·<code>DATA_NO</code>·<code>USER_EML</code>처럼 <code>db-naming-rule-preset</code>의 접미사 어휘와 다른 이름이 남아 있다. 런타임 원장 4개는 U6에서 정리했다.</td><td><code>T_TASK</code>·<code>TASK_ID</code>·<code>TASK_ST</code>·<code>REQUEST_ST</code>·<code>EXPIRE_DT</code> 등 100% 정합. <code>UPDATE_DT</code>는 엔진 릴리스(U1) 후 적용.</td></tr>
+              <tr><td>DB 스키마·마이그레이션</td><td>정체성·감사 컬럼과 BOOLEAN/INT 플래그가 남아 있다. epoch ms 저장과 <code>T_TOKEN</code>의 불필요한 payload·state 컬럼은 U6에서, 데모 테이블 5개는 U2에서 정리했다.</td><td><code>T_TASK</code>·<code>T_USER_LOG</code> 개명·정렬, <code>T_USER</code> PK·BOOLEAN 정리, <code>T_TOKEN_REVOCATION</code>·<code>T_PASSWORD_RESET_TOKEN</code> 개명, 데모 테이블 삭제.</td></tr>
               <tr><td>SQLite</td><td><code>db/{metadata,target}.py</code>, <code>Database.py</code>, <code>DashboardService</code>, <code>0001</code>, <code>aiosqlite</code>, <code>test_async_database_sqlite.py</code>에 지원 코드가 남아 있었다. U5에서 모두 제거했다.</td><td>SQLite 지원 전면 제거. 테스트는 PostgreSQL 또는 순수 가짜 객체만 사용한다.</td></tr>
               <tr><td>타입 기준선·스타일</td><td><code>ty-baseline.json</code>이 <code>ty check</code> 오류를 가렸고(U5에서 삭제·오류 0), 영어·무설명·뭉개진 한국어 docstring과 snake_case 테스트가 남아 있다.</td><td><code>ty-baseline.json</code> 삭제·오류 0, Hwi 한국어 헤더·docstring·SQL 배치·<code>test</code>+camelCase 100%.</td></tr>
             </tbody>
@@ -101,7 +101,7 @@
               <tr id="d5"><td><code>D5</code></td><td><code>ServiceError(code)</code>가 유일한 업무 오류다(U3 완료). 레지스트리·ko/en 카탈로그·응답 빌더는 하나씩이며 레지스트리 키가 응답 코드이므로 <code>responseCode</code> 필드를 없앤다.</td></tr>
               <tr id="d6"><td><code>D6</code></td><td><code>lib/OriginPolicy.py</code>가 유일한 Origin 소유자다(U3 완료). 엄격한 <code>[CORS] allow_origins</code>와 정규식만 쓰고 <code>frontendHost</code> 병합·localhost 별칭을 두지 않는다.</td></tr>
               <tr id="d7"><td><code>D7</code></td><td>SQLite 지원을 전면 제거한다(U5 완료). 테스트는 PostgreSQL 또는 순수 가짜 객체만 쓴다.</td></tr>
-              <tr id="d8"><td><code>D8</code></td><td>라이브 DB가 있으므로 전방 마이그레이션 <code>0004</code>–<code>0007</code>을 먼저 적용한다. 라이브가 최신에 도달한 뒤에만 하나의 baseline으로 squash한다.</td></tr>
+              <tr id="d8"><td><code>D8</code></td><td>라이브 DB가 있으므로 전방 마이그레이션 <code>0004</code>–<code>0007</code>을 먼저 적용한다(<code>0004</code> U2·<code>0005</code> U6 완료). 라이브가 최신에 도달한 뒤에만 하나의 baseline으로 squash한다.</td></tr>
               <tr id="d9"><td><code>D9</code></td><td>영속 테이블에 <code>INSERT_DT</code>, 갱신되는 행에만 <code>UPDATE_DT</code>를 둔다. 임시 저장소는 실제로 쓰는 시각만 유지한다.</td></tr>
               <tr id="d10"><td><code>D10</code></td><td><code>lib/JsonPayloadRoute.py</code>는 모듈 이름을 유지한다. 컬럼 검사기가 <code>readJsonObject</code>/<code>checkKeys</code>를 정확히 그 경로로 해석한다.</td></tr>
               <tr id="d11"><td><code>D11</code></td><td>인증 프로토콜 이름을 유지한다: <code>username</code>, <code>password</code>, <code>rememberMe</code>, 재설정 <code>email</code>, <code>/auth/me.username</code>, JWT <code>authVersion</code>, <code>Idempotency-Key</code>. <code>FASTAPI-BE-038</code> 경계로 스펙에 기록한다.</td></tr>
@@ -115,7 +115,7 @@
       <section class="spec-section" id="schema">
         <h2><span class="sec-num">3</span> 목표 스키마 Before → After</h2>
         <div class="callout warn">
-          <strong>목표 계약:</strong> 아래 표는 <code>0004</code>–<code>0007</code> 적용 후 형상이다. 현행 HEAD 스키마와 다르며 U0에서는 아직 반영하지 않는다. 마이그레이션 순서는 <code>0004_drop_demo_tables</code> → <code>0005_runtime_ledgers</code> → <code>0006_user_axis</code> → <code>0007_task_axis</code>다.
+          <strong>목표 계약:</strong> 아래 표는 <code>0004</code>–<code>0007</code> 적용 후 형상이다. <code>0004</code>(U2)와 <code>0005</code>(U6)는 반영했고 <code>T_USER</code>·<code>T_TASK</code> 표는 아직 목표다. 마이그레이션 순서는 <code>0004_drop_demo_tables</code> → <code>0005_runtime_ledgers</code> → <code>0006_user_axis</code> → <code>0007_task_axis</code>다.
         </div>
 
         <h3 id="schema-task"><code>T_DATA</code> → <code>T_TASK</code> (index <code>ix_task_user_id_insert_dt</code>)</h3>
@@ -192,7 +192,7 @@
             </tbody>
           </table>
         </div>
-        <p class="muted">P0: <code>T_TOKEN</code>의 폐기 행을 <code>0005</code>에서 <code>INSERT … SELECT</code>(<code>TO_TIMESTAMP(x/1000.0)</code>)로 반드시 복사한다. 누락하면 이미 폐기한 리프레시 토큰이 되살아난다.</p>
+        <p class="muted">P0: <code>T_TOKEN</code>의 폐기 행을 <code>0005</code>에서 <code>INSERT … SELECT</code>(<code>TO_TIMESTAMP(x/1000.0)</code>)로 반드시 복사한다. 누락하면 이미 폐기한 리프레시 토큰이 되살아난다. 이전 기본키가 (<code>STATE_TP</code>, <code>TOKEN_JTI</code>)였으므로 같은 jti가 여러 행이면 가장 늦은 만료로 한 행을 남긴다. <code>INSERT_DT</code>는 이관 시각이다.</p>
 
         <h3 id="schema-idem"><code>T_REQUEST_IDEMPOTENCY</code> (PK <code>SCOPE_ID</code>, <code>IDEMPOTENCY_ID</code>)</h3>
         <div class="table-wrap">
@@ -359,7 +359,7 @@
       <section class="spec-section" id="roadmap">
         <h2><span class="sec-num">6</span> 단계 로드맵 U0–U11</h2>
         <div class="callout warn">
-          <strong>진행 상태:</strong> U0–U5 완료. U6–U11은 구현 착수 전이며, 제품 업무 스키마(<code>T_DATA</code> 등)와 Web/App 화면 코드는 유지한다. U5는 SQLite·다중 DB·타입 기준선을 제거하고 <code>lib</code>·<code>internal</code>을 재배치했으며, 격리 PG17 검증을 완료했고 G-ART·호스팅 CI는 메인 후속이다. 각 유닛은 spec 갱신 → 코드 → 게이트 → 독립 <code>reviewer</code> → 한국어 커밋 순서를 따른다. <strong>U0–U10은 각 유닛 완료 시점에 CI green을 유지</strong>하고, <strong>U11(라이브 컷오버·squash)은 별도 승인</strong>이 있어야 실행한다.
+          <strong>진행 상태:</strong> U0–U6 완료. U7–U11은 구현 착수 전이며, 제품 업무 스키마(<code>T_DATA</code> 등)와 Web/App 화면 코드는 유지한다. U5는 SQLite·다중 DB·타입 기준선을 제거하고 <code>lib</code>·<code>internal</code>을 재배치했고, U6은 런타임 원장 4개를 <code>0005_runtime_ledgers</code>로 정리했다. 격리 PG17 검증을 완료했으며 G-ART·호스팅 CI는 메인 후속이다. 각 유닛은 spec 갱신 → 코드 → 게이트 → 독립 <code>reviewer</code> → 한국어 커밋 순서를 따른다. <strong>U0–U10은 각 유닛 완료 시점에 CI green을 유지</strong>하고, <strong>U11(라이브 컷오버·squash)은 별도 승인</strong>이 있어야 실행한다.
         </div>
         <h3 id="gate-aliases">게이트 별칭 · 공통 실행 규칙</h3>
         <p class="muted">모든 명령은 저장소 루트에서 <code>source ./env.sh &amp;&amp; export TMPDIR=$HOME/.cache</code> 후 실행한다. <code>RG=/home/hwi/.omp/agent/skills/hwi-rule-gate/scripts/rule_gate.py</code>.</p>
@@ -396,7 +396,7 @@
               <tr><td><strong>U3</strong> (완료)</td><td>단일 오류·Origin 규칙: <code>ServiceError</code> 레지스트리(31코드)·ko/en 카탈로그·단일 응답 빌더, 레이트리밋 reserve/refund(<code>keepCodeList</code>, <code>SQLAlchemyError</code> 포함), 인증 버전 DB 조회 실패 503, <code>lib/OriginPolicy.py</code>(와일드카드 기동 거부), Hop <code>verifyRequestHop</code>/<code>consumeHopNonce</code> 분리, private authorize/revoke-all 401 <code>AUTH_401_SESSION_INVALID</code>, App refresh/logout 422 규칙. 실측: G-RULE <code>--changed</code>/<code>--all</code>/프리셋+<code>--column-identity</code> 0 error·0 warning, G-COL self-test·<code>--all</code> pass(39파일), G-MAN pass·8 tests, G-CLI 30 tests, G-LINT ruff/ty pass, G-BE0 <strong>918 passed·90 skipped</strong>, 격리 PG17 <strong>1,008 passed·0 skipped</strong>, G-WEB UI quality exit 0·Web 350 tests·Showcase 105 tests, G-APP lint/typecheck pass·35 tests, G-SPEC dry-run pass. G-ART·호스팅 CI는 후속 확인. 게이트: G-RULE, G-LINT, G-BE0, G-DB, G-WEB, G-ART, G-APP, G-SPEC.</td></tr>
               <tr><td><strong>U4</strong> (완료)</td><td>단일 트랜잭션 규칙: 서비스 <code>@transaction()</code>·<code>runIdempotentWrite</code>(<code>accept()</code>는 신규·재생 결과 모두 트랜잭션 내부 실행), DB 이름 문자열·다중 DB·재시도·<code>timeoutMs</code>·<code>Savepoint</code>·<code>runInTransaction</code>·<code>transactionDefault</code>·<code>dashboardWriteScope</code>/<code>WriteScope</code>/<code>dashboardScope</code> 제거, <code>transactionScope</code>를 <code>DatabaseManager.transaction</code>으로 흡수. <code>RETURNING</code> 전체 행과 <code>dashboard.sql</code> 정리는 U5 authority 재고정으로 이관. 실측: G-BE0 <code>896 passed·91 skipped</code>, 격리 PG17 <code>987 passed·0 skipped</code>, G-RULE·G-COL 0 error·0 warning, hosted CI는 푸시 후 확인. 게이트: G-RULE, G-COL, G-LINT, G-BE0, G-DB, G-MAN, G-SPEC.</td></tr>
               <tr><td><strong>U5</strong> (완료)</td><td><code>lib/</code>·<code>internal/</code> 재배치, SQLite 전면 제거, <code>RETURNING</code> 전체 행 전환·<code>dashboard.sql</code> 정리·authority/scope/profile sha 재고정(D4 완료), <code>ty</code> 기준선 0: <code>Database.py</code> 분할(<code>SqlLexer</code>·<code>SqlLog</code>·<code>QueryRegistry</code>·<code>QueryWatcher</code>), <code>lib/Auth.py</code>, <code>configureLogger()</code>, <code>BffSessionService.py</code>, <code>RefreshGraceStore.py</code>, <code>internal/BffSessionServer.py</code>, <code>aiosqlite</code>·SQLite 경로·<code>ty-baseline.json</code> 삭제. systemd·artifact 동기. 다중 DB 등록부·<code>[DATABASE] name</code>·<code>/readyz</code> <code>dbTargets</code>·<code>Casing.py</code>·미사용 헬퍼 제거. 실측: G-BE0 <code>855 passed·91 skipped</code>, 격리 PG17 <code>946 passed·0 skipped</code>, <code>ty</code> 진단 0(기준선 없음), G-RULE·G-COL 0 error·0 warning, <code>systemd-analyze verify</code> 통과. 게이트: G-RULE, G-COL, G-LINT, G-BE0, G-DB, G-CLI, G-ART, G-SPEC(<code>systemd-analyze verify</code> 포함). CI green(5a/5b 분리 가능).</td></tr>
-              <tr><td><strong>U6</strong></td><td><code>0005_runtime_ledgers</code>(백엔드 전용): <code>T_TOKEN_REVOCATION</code>·<code>T_PASSWORD_RESET_TOKEN</code> 생성·<code>INSERT … SELECT</code>·구 테이블 삭제(폐기 행 복사 필수), <code>T_REQUEST_IDEMPOTENCY</code> 재생성, <code>T_USER_LOG</code> 제자리 변경. <code>0003</code>→head 시험. 게이트: G-RULE, G-COL, G-LINT, G-BE0, G-DB, G-ART, G-SPEC. CI green.</td></tr>
+              <tr><td><strong>U6</strong> (완료)</td><td><code>0005_runtime_ledgers</code>(백엔드 전용): <code>T_TOKEN_REVOCATION</code>·<code>T_PASSWORD_RESET_TOKEN</code> 생성·<code>INSERT … SELECT</code>·구 테이블 삭제(폐기 행 복사 필수), <code>T_REQUEST_IDEMPOTENCY</code> 재생성, <code>T_USER_LOG</code> 제자리 변경. <code>0003</code>→head 시험. 원장 bind 이름의 로그 마스킹과 NUL 입력 422를 함께 반영했다. 실측: G-BE0 <code>863 passed·93 skipped</code>, 격리 PG17 <code>956 passed·0 skipped</code>, <code>alembic check</code> 차이 0, <code>ty</code> 진단 0, G-RULE·G-COL 0 error·0 warning. G-ART와 호스팅 CI는 후속 확인. 게이트: G-RULE, G-COL, G-LINT, G-BE0, G-DB, G-ART, G-SPEC. CI green.</td></tr>
               <tr><td><strong>U7</strong></td><td><code>0006_user_axis</code> — 백엔드·Web·App 원자적 단일 커밋: <code>T_USER</code> BOOLEAN·PK·컬럼 변경, user 축 소비자·SQL·시드·정리 스크립트·스펙. 게이트: G-RULE, G-COL, G-MAN, G-LINT, G-BE0, G-DB, G-CLI, G-WEB, G-ART, G-APP, G-SPEC(G-HOST 제외). CI green(단일 커밋).</td></tr>
               <tr><td><strong>U8</strong></td><td><code>0007_task_axis</code> — DB·SQL·API·Web·App·검사기 원자적 단일 커밋: <code>T_TASK</code> 생성·명시 id 이관·<code>SETVAL</code>·<code>T_DATA</code> 삭제, <code>DashboardRouter/Service</code>→<code>Task</code>, <code>dashboard.sql</code>→<code>task.sql</code>, <code>check_manual_api.py</code>·<code>scope.json</code>·authority·hop 벡터·INI·스펙 rename/relink. 게이트: G-RULE, G-COL, G-MAN, G-LINT, G-BE0, G-DB, G-CLI, G-WEB, G-ART, G-APP, G-SPEC(G-HOST 제외). CI green(단일 커밋).</td></tr>
               <tr><td><strong>U9</strong></td><td>Hwi 스타일·무잔여: 한국어 헤더·docstring, SQL 배치, snake_case 테스트 49개 rename, 잔여물 grep 게이트(허용 목록: <code>alembic/versions</code>, 아카이브 문서, 역사 계획 페이지).<pre><code>git grep -nE 'T_DATA|DATA_NO|dataNo|dataNm|statCd|regDt|DASH_|SAMPLE_4|TX_4|USER_EML|userEml|NOTIFY_EMAIL|EXPIRES_AT_MS|STATE_TP|SCOPE_TP|aiosqlite|gunicorn|session_router|BffSessionStore|/api/v1/dashboard|ty-baseline'</code></pre>게이트: G-RULE, G-COL, G-LINT, G-BE0, G-DB, G-MAN, G-SPEC. CI green.</td></tr>

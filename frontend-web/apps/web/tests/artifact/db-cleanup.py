@@ -7,7 +7,7 @@ import json
 import os
 import re
 import sys
-import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import asyncpg
@@ -15,7 +15,7 @@ import asyncpg
 TARGET = "mywebtemplate_test"
 EMPTY_STORES = (
     "t_bff_session", "t_bff_session_revocation", "t_hop_nonce", "t_rate_limit", "t_refresh_grace",
-    "t_request_idempotency", "t_token", "t_password_reset_token",
+    "t_request_idempotency", "t_token_revocation", "t_password_reset_token",
 )
 ACCOUNT = re.compile(r"v2-009-[0-9a-f]{24}-[abc]@example\.invalid")
 
@@ -65,13 +65,13 @@ async def run(operation):
             account, token, expired = json.load(sys.stdin)
             if not ACCOUNT.fullmatch(account) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
                 raise ValueError("invalid reset fixture")
-            now = time.time_ns() // 1_000_000
+            now = datetime.now(timezone.utc)
             async with connection.transaction():
                 await connection.execute("DELETE FROM T_PASSWORD_RESET_TOKEN WHERE USER_ID = $1", account)
                 await connection.execute(
-                    "INSERT INTO T_PASSWORD_RESET_TOKEN (TOKEN_HASH, USER_ID, CREATED_AT_MS, EXPIRES_AT_MS) VALUES ($1, $2, $3, $4)",
-                    hashlib.sha256(token.encode()).hexdigest(), account, now - 60_000,
-                    now + (-1_000 if expired else 300_000),
+                    "INSERT INTO T_PASSWORD_RESET_TOKEN (TOKEN_HASH_ID, USER_ID, INSERT_DT, EXPIRE_DT) VALUES ($1, $2, $3, $4)",
+                    hashlib.sha256(token.encode()).hexdigest(), account, now - timedelta(minutes=1),
+                    now + (timedelta(seconds=-1) if expired else timedelta(minutes=5)),
                 )
             print("{}")
             return
@@ -83,7 +83,7 @@ async def run(operation):
                 """SELECT AUTH_VERSION AS version, USER_PW LIKE '$argon2id$%' AS "isArgon2id",
                           (SELECT count(*) FROM T_BFF_SESSION WHERE USER_ID = $1) AS sessions,
                           (SELECT count(*) FROM T_PASSWORD_RESET_TOKEN
-                            WHERE USER_ID = $1 AND USED_AT_MS IS NULL) AS "activeResets",
+                            WHERE USER_ID = $1 AND USE_DT IS NULL) AS "activeResets",
                           (SELECT REASON_CD FROM T_BFF_SESSION_REVOCATION
                             WHERE USER_ID = $1 AND SCOPE_CD = 'USER') AS reason
                      FROM T_USER WHERE USER_ID = $1""",

@@ -19,7 +19,7 @@ from starlette.requests import ClientDisconnect
 from lib.ServiceError import ServiceError
 
 MAX_BODY_BYTES = 1_048_576
-LONE_SURROGATE_PATTERN = re.compile("[\ud800-\udfff]")
+UNSTORABLE_TEXT_PATTERN = re.compile("[\x00\ud800-\udfff]")
 
 
 class InvalidJsonBody(Exception):
@@ -95,12 +95,12 @@ def checkKeys(payload: dict[str, Any], *, required: tuple[str, ...], optional: t
 
 
 def readText(value: object, *, minLength: int = 0, maxLength: int | None = None) -> str:
-    """설명: 문자열과 코드포인트 길이를 검사하고 고립 surrogate를 거절. 갱신일: 2026-12-22"""
+    """설명: 문자열과 코드포인트 길이를 검사하고 PostgreSQL이 저장할 수 없는 NUL과 고립 surrogate를 거절. 갱신일: 2026-12-25"""
     if (
         not isinstance(value, str)
         or len(value) < minLength
         or (maxLength is not None and len(value) > maxLength)
-        or LONE_SURROGATE_PATTERN.search(value)
+        or UNSTORABLE_TEXT_PATTERN.search(value)
     ):
         raise InvalidJsonBody
     return value

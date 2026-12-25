@@ -15,7 +15,7 @@
       <div class="page-head">
         <div>
           <h1>DB / ERD 명세</h1>
-          <p class="page-sub">PostgreSQL 17 단일 스토어. Alembic 4개 리비전의 11개 테이블 + <code>alembic_version</code>, 물리 컬럼명·타입·NULL·키·인덱스, 59개 명명 SQL 쿼리, 역할·가드·무-DDL 경계.</p>
+          <p class="page-sub">PostgreSQL 17 단일 스토어. Alembic 5개 리비전의 11개 테이블 + <code>alembic_version</code>, 물리 컬럼명·타입·NULL·키·인덱스, 59개 명명 SQL 쿼리, 역할·가드·무-DDL 경계.</p>
         </div>
         <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
@@ -25,7 +25,7 @@
         <div class="grid-3">
           <div class="info-box">
             <h3><code>0001_v2_initial</code> · 6 테이블</h3>
-            <p><code>t_data</code>, <code>t_user</code>, <code>t_token</code>, <code>t_password_reset_token</code>, <code>t_request_idempotency</code>, <code>t_user_log</code>. U2의 <code>0004</code>에서 데모 5개 테이블을 삭제한다.</p>
+            <p><code>t_data</code>, <code>t_user</code>, <code>t_token</code>(<code>0005</code>에서 <code>t_token_revocation</code>으로 교체), <code>t_password_reset_token</code>, <code>t_request_idempotency</code>, <code>t_user_log</code>. U2의 <code>0004</code>에서 데모 5개 테이블을 삭제한다.</p>
           </div>
           <div class="info-box">
             <h3><code>0002_runtime_state_store</code> · 3 테이블</h3>
@@ -38,6 +38,10 @@
           <div class="info-box">
             <h3><code>0004_drop_demo_tables</code> · 0 테이블</h3>
             <p>데모 테이블 <code>t_sample_task</code>, <code>t_sample_admin_user</code>, <code>t_sample_form_submit</code>, <code>t_sample_config</code>, <code>t_test_transaction</code>을 삭제한다. <code>downgrade()</code>는 <code>NotImplementedError</code>로 거부한다.</p>
+          </div>
+          <div class="info-box">
+            <h3><code>0005_runtime_ledgers</code> · 원장 4개 정리</h3>
+            <p><code>t_token</code> → <code>t_token_revocation</code>과 <code>t_password_reset_token</code>은 모든 행을 <code>INSERT … SELECT</code>로 옮긴다. <code>t_request_idempotency</code>는 비우고 다시 만들고, <code>t_user_log</code>는 제자리에서 바꾼다. epoch ms는 <code>TO_TIMESTAMP(x/1000.0)</code>, 시간대 없는 <code>reg_dt</code>는 DB <code>TimeZone</code>으로 해석한다. <code>downgrade()</code>는 거부한다.</p>
           </div>
         </div>
         <p class="muted">타입 표기: <code>bigserial</code>은 PostgreSQL <code>BigInteger</code> PK, <code>ts</code>는 <code>timestamp without time zone</code>, <code>tstz</code>는 <code>timestamptz</code>, <code>CT</code>는 <code>CURRENT_TIMESTAMP</code>, <code>NN</code>은 <code>NOT NULL</code>이다. 전체 테이블에 <strong>CHECK 제약은 없다</strong>.</p>
@@ -53,14 +57,14 @@
                 <td>PK <code>data_no</code>. <strong><code>user_id</code> 인덱스 없음</strong>. FK/CHECK 없음.</td>
               </tr>
               <tr id="tbl-t-request-idempotency">
-                <td><code>t_request_idempotency</code><br/><span class="muted">0001</span></td>
-                <td><code>scope_tp</code> text NN; <code>idempotency_key</code> text NN; <code>status_cd</code> text NN; <code>payload_digest</code> text NN; <code>response_json</code> text NULL; <code>expires_at_ms</code> bigint NN; <code>reg_dt</code> ts NN CT; <code>upd_dt</code> ts NN CT</td>
-                <td>PK (<code>scope_tp</code>, <code>idempotency_key</code>). TTL 24시간(<code>expires_at_ms</code>). 체크 제약 없음.</td>
+                <td><code>t_request_idempotency</code><br/><span class="muted">0001 → 0005</span></td>
+                <td><code>scope_id</code> text NN; <code>idempotency_id</code> text NN; <code>request_st</code> text NN; <code>payload_digest_txt</code> text NN; <code>response_json</code> text NULL; <code>expire_dt</code> tstz NN; <code>insert_dt</code> tstz NN <code>now()</code>; <code>update_dt</code> tstz NN <code>now()</code></td>
+                <td>PK (<code>scope_id</code>, <code>idempotency_id</code>); <code>ix_request_idempotency_expire_dt</code>(<code>expire_dt</code>). TTL 24시간. 체크 제약 없음.</td>
               </tr>
-              <tr id="tbl-t-token">
-                <td><code>t_token</code><br/><span class="muted">0001</span></td>
-                <td><code>state_tp</code> varchar(32) NN; <code>token_jti</code> varchar(191) NN; <code>expires_at_ms</code> bigint NN; <code>token_payload_json</code> text NULL</td>
-                <td>PK (<code>state_tp</code>, <code>token_jti</code>). App refresh jti 단일 소비 원장.</td>
+              <tr id="tbl-t-token-revocation">
+                <td><code>t_token_revocation</code><br/><span class="muted">0005</span></td>
+                <td><code>token_jti_id</code> varchar(191) NN; <code>expire_dt</code> tstz NN; <code>insert_dt</code> tstz NN <code>now()</code></td>
+                <td>PK <code>token_jti_id</code>; <code>ix_token_revocation_expire_dt</code>(<code>expire_dt</code>). App refresh jti 단일 소비·폐기 원장. 행이 있으면 폐기된 jti다.</td>
               </tr>
               <tr id="tbl-t-user">
                 <td><code>t_user</code><br/><span class="muted">0001</span></td>
@@ -68,14 +72,14 @@
                 <td>PK <code>user_no</code>; UNIQUE <code>user_id</code>. <code>auth_version</code>는 세션 무효화 버전.</td>
               </tr>
               <tr id="tbl-t-user-log">
-                <td><code>t_user_log</code><br/><span class="muted">0001</span></td>
-                <td><code>log_id</code> text NN; <code>user_id</code> text NN; <code>req_id</code> text NULL; <code>req_mthd</code> text NN; <code>req_path</code> text NN; <code>res_cd</code> int NN; <code>latency_ms</code> int NN; <code>sql_cnt</code> int NN 0; <code>client_ip</code> text NULL; <code>ip_loc_txt</code> text NULL; <code>ip_loc_src</code> text NULL; <code>reg_dt</code> ts NN CT</td>
-                <td>PK <code>log_id</code>. <code>user_id</code> FK 없음. 로그에 원본 user_id·client_ip가 들어간다(마스킹된 앱 로그와 구분).</td>
+                <td><code>t_user_log</code><br/><span class="muted">0001 → 0005</span></td>
+                <td><code>log_id</code> text NN; <code>user_id</code> text NN; <code>req_id</code> text NULL; <code>req_method_cd</code> text NN; <code>req_path_txt</code> text NN; <code>res_cd</code> int NN; <code>latency_ms_cnt</code> int NN; <code>sql_cnt</code> int NN 0; <code>client_ip_txt</code> text NULL; <code>ip_loc_txt</code> text NULL; <code>ip_loc_src_cd</code> text NULL; <code>insert_dt</code> tstz NN <code>now()</code></td>
+                <td>PK <code>log_id</code>; <code>ix_user_log_user_id_insert_dt</code>(<code>user_id</code>, <code>insert_dt</code>). <code>user_id</code> FK 없음. 로그에 원본 user_id·client_ip_txt가 들어간다(마스킹된 앱 로그와 구분).</td>
               </tr>
               <tr id="tbl-t-password-reset-token">
-                <td><code>t_password_reset_token</code><br/><span class="muted">0001</span></td>
-                <td><code>token_hash</code> char(64) NN; <code>user_id</code> text NN; <code>created_at_ms</code> bigint NN; <code>expires_at_ms</code> bigint NN; <code>used_at_ms</code> bigint NULL</td>
-                <td>PK <code>token_hash</code>; <strong>유일한 물리 FK</strong> <code>user_id</code> → <code>t_user.user_id</code> <code>ON DELETE CASCADE</code>; <code>ix_password_reset_expires</code>(<code>expires_at_ms</code>); 부분 UNIQUE <code>ux_password_reset_active_user</code>(<code>user_id</code>) <code>WHERE used_at_ms IS NULL</code>.</td>
+                <td><code>t_password_reset_token</code><br/><span class="muted">0001 → 0005</span></td>
+                <td><code>token_hash_id</code> char(64) NN; <code>user_id</code> text NN; <code>insert_dt</code> tstz NN <code>now()</code>; <code>expire_dt</code> tstz NN; <code>use_dt</code> tstz NULL</td>
+                <td>PK <code>token_hash_id</code>; <code>ix_password_reset_token_expire_dt</code>(<code>expire_dt</code>); 부분 UNIQUE <code>ux_password_reset_token_user_id</code>(<code>user_id</code>) <code>WHERE use_dt IS NULL</code>. <code>t_user</code> FK는 <code>0005</code>에서 삭제했다.</td>
               </tr>
               <tr id="tbl-t-hop-nonce">
                 <td><code>t_hop_nonce</code><br/><span class="muted">0002</span></td>
@@ -115,7 +119,7 @@
       <section class="spec-section" id="erd-relations">
         <h2><span class="sec-num">2</span> 관계(ERD)와 인덱스 주의점</h2>
         <div class="callout warn">
-          <strong>물리 FK는 정확히 1개뿐이다.</strong> <code>t_password_reset_token.user_id → t_user.user_id</code> (<code>ON DELETE CASCADE</code>). 나머지 관계는 애플리케이션이 <code>user_id</code> 문자열로 조인/조건화하는 <strong>논리 링크</strong>이며 DB FK가 아니다.
+          <strong>물리 FK는 없다.</strong> 하나뿐이던 <code>t_password_reset_token.user_id</code> FK는 <code>0005</code>에서 삭제했다(<code>DB-NAME-008</code>). 모든 관계는 애플리케이션이 <code>user_id</code> 문자열로 조인/조건화하는 <strong>논리 링크</strong>다.
         </div>
         <div class="table-wrap">
           <table>
@@ -123,18 +127,18 @@
               <tr><th class="col-s">출발 → 도착</th><th class="col-l">종류 · 카디널리티</th><th>비고</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>t_password_reset_token.user_id</code> → <code>t_user.user_id</code></td><td>물리 FK, N:1, <code>ON DELETE CASCADE</code></td><td>DB가 참조 무결성과 사용자 삭제 시 토큰 정리를 보장하는 유일한 관계. 부분 UNIQUE로 활성 토큰 1개 제한.</td></tr>
+              <tr><td><code>t_password_reset_token.user_id</code> → <code>t_user.user_id</code></td><td>논리 링크, N:1</td><td>부분 UNIQUE로 활성 토큰 1개 제한. 토큰을 쓸 때 사용자 행을 먼저 잠그고, 사용자가 없으면 무효 토큰으로 응답한다. 사용자 행을 지워도 토큰 행은 남으므로 지우는 쪽이 함께 정리한다.</td></tr>
               <tr><td><code>t_data.user_id</code></td><td>논리 링크, N:1 → <code>t_user.user_id</code></td><td><strong>인덱스 없음</strong>. 목록/통계는 <code>WHERE user_id = :userId</code>로 전체 스캔 가능. 사용자 삭제 기능과 FK 정리 없음.</td></tr>
               <tr><td><code>t_bff_session.user_id</code></td><td>논리 링크, N:1 → <code>t_user.user_id</code></td><td>물리 FK 없음. <code>ix_bff_session_user_id</code>·<code>family_id</code>·<code>expire_dt</code> 인덱스만 있다.</td></tr>
-              <tr><td><code>t_user_log.user_id</code></td><td>논리 링크, N:1 → <code>t_user.user_id</code></td><td>FK·인덱스 없음. 감사 로그이며 purge 기능이 없다(운영 리스크 참고).</td></tr>
+              <tr><td><code>t_user_log.user_id</code></td><td>논리 링크, N:1 → <code>t_user.user_id</code></td><td>FK 없음. <code>ix_user_log_user_id_insert_dt</code>. 감사 로그이며 purge 기능이 없다(운영 리스크 참고).</td></tr>
               <tr><td><code>t_bff_session_revocation.user_id</code></td><td>선택적 논리 링크, NULL 허용</td><td>전역/패밀리/세션/리프레시 폐기 원장의 사용자 식별자. FK 없음.</td></tr>
               <tr><td><code>t_rate_limit.bucket_id</code></td><td>해시 태그 키(물리 사용자 FK 아님)</td><td><code>IP</code>·계정을 HMAC 태그로만 저장한다. 원문 IP/계정 저장 없음.</td></tr>
-              <tr><td><code>t_token</code>, <code>t_refresh_grace</code>, <code>t_hop_nonce</code>, <code>t_user_log</code></td><td>독립 또는 애플리케이션 결합</td><td>FK 없음. <code>t_token</code>은 <code>state_tp + token_jti</code>로 jti를 소비하고, refresh/authorize가 <code>t_user.auth_version</code>과 조합해 판정한다.</td></tr>
+              <tr><td><code>t_token_revocation</code>, <code>t_refresh_grace</code>, <code>t_hop_nonce</code>, <code>t_user_log</code></td><td>독립 또는 애플리케이션 결합</td><td>FK 없음. <code>t_token_revocation</code>은 <code>token_jti_id</code> 기본키로 jti를 한 번만 소비하고, refresh/authorize가 <code>t_user.auth_version</code>과 조합해 판정한다.</td></tr>
             </tbody>
           </table>
         </div>
         <ul>
-          <li><strong>CHECK 제약 없음:</strong> 상태 코드·enum·금액 범위·정수 범위는 라우터 입력 경계·서비스가 검증한다. DB는 타입·PK·UNIQUE·FK·인덱스만 보장한다.</li>
+          <li><strong>CHECK 제약 없음:</strong> 상태 코드·enum·금액 범위·정수 범위는 라우터 입력 경계·서비스가 검증한다. DB는 타입·PK·UNIQUE·인덱스만 보장한다.</li>
           <li><strong>갱신 정책:</strong> V2-031 B의 <code>T_ASSET</code>은 이 기준선 외의 계획된 사본 실험이므로 현재 제품 스키마(11개 테이블)에 포함하지 않는다. 새 revision은 컬럼을 추가할 때 기존 행을 재작성하지 않는 nullable 컬럼으로 설계한다.</li>
           <li><strong>SQL 로깅:</strong> <code>DatabaseManager</code>는 named bind를 검증하고 민감 리터럴을 마스킹한다. 인라인 리터럴과 바인드 혼용은 거부된다.</li>
         </ul>
@@ -157,13 +161,13 @@
               <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.insertUser</code> :37</td><td>사용자 생성.</td></tr>
               <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.supersedePasswordResetTokens</code> :52</td><td>사용자의 열린 토큰을 사용됨 처리.</td></tr>
               <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.insertPasswordResetToken</code> :58</td><td>토큰 해시와 만료 저장.</td></tr>
-              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.consumePasswordResetToken</code> :73</td><td>1회성 클레임, 소유자 반환.</td></tr>
-              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.passwordResetTokenOwner</code> :81</td><td>활성 토큰의 소유자.</td></tr>
-              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.updatePasswordAndAuthVersion</code> :88</td><td>새 해시 갱신, <code>auth_version + 1</code>.</td></tr>
-              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.updateUserSeed</code> :95</td><td>시드 전용 사용자 갱신.</td></tr>
-              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.deleteExpiredTokenState</code> :103</td><td>만료된 <code>t_token</code> 정리.</td></tr>
-              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.claimRefresh</code> :107</td><td>refresh jti 1회 클레임.</td></tr>
-              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.revokeRefresh</code> :113</td><td>폐기된 jti upsert.</td></tr>
+              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.consumePasswordResetToken</code> :71</td><td>1회성 클레임, 소유자 반환.</td></tr>
+              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.passwordResetTokenOwner</code> :79</td><td>활성 토큰의 소유자.</td></tr>
+              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.updatePasswordAndAuthVersion</code> :86</td><td>새 해시 갱신, <code>auth_version + 1</code>.</td></tr>
+              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.updateUserSeed</code> :93</td><td>시드 전용 사용자 갱신.</td></tr>
+              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.deleteExpiredTokenRevocations</code> :101</td><td>만료된 <code>t_token_revocation</code> 정리.</td></tr>
+              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.claimRefresh</code> :105</td><td>refresh jti 1회 클레임.</td></tr>
+              <tr class="sql-query" data-file="auth"><td>auth.sql</td><td><code>auth.revokeRefresh</code> :116</td><td>폐기된 jti upsert.</td></tr>
 
               <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.lockUser</code> :1</td><td>사용자 잠금, <code>auth_version</code> 읽기.</td></tr>
               <tr class="sql-query" data-file="bffSession"><td>bffSession.sql</td><td><code>bffSession.lockSessionUser</code> :7</td><td>세션 소유자 먼저 잠금.</td></tr>
@@ -210,8 +214,8 @@
               <tr class="sql-query" data-file="profile"><td>profile.sql</td><td><code>profile.updateNotify</code> :18</td><td>알림 플래그 갱신.</td></tr>
               <tr class="sql-query" data-file="idempotency"><td>idempotency.sql</td><td><code>idempotency.deleteExpired</code> :1</td><td>만료 행 정리.</td></tr>
               <tr class="sql-query" data-file="idempotency"><td>idempotency.sql</td><td><code>idempotency.getEntry</code> :6</td><td>원장 행 읽기.</td></tr>
-              <tr class="sql-query" data-file="idempotency"><td>idempotency.sql</td><td><code>idempotency.claimEntry</code> :15</td><td><code>pending</code> 1회 삽입.</td></tr>
-              <tr class="sql-query" data-file="idempotency"><td>idempotency.sql</td><td><code>idempotency.completeEntry</code> :21</td><td><code>done</code>로 표시하고 응답 저장.</td></tr>
+              <tr class="sql-query" data-file="idempotency"><td>idempotency.sql</td><td><code>idempotency.claimEntry</code> :14</td><td><code>pending</code> 1회 삽입.</td></tr>
+              <tr class="sql-query" data-file="idempotency"><td>idempotency.sql</td><td><code>idempotency.completeEntry</code> :31</td><td><code>done</code>로 표시하고 응답 저장.</td></tr>
             </tbody>
           </table>
         </div>

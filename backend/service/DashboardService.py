@@ -83,11 +83,14 @@ def normalizeStatus(statusValue: Optional[str]) -> str:
 
 def normalizeKeyword(keyword: Optional[str]) -> str:
     """
-    설명: 검색 키워드 문자열의 공백 정리를 담당하는 정규화 유틸
-    반환값: 좌우 공백이 제거된 검색어 문자열
-    갱신일: 2026-02-22
+    설명: 검색어의 좌우 공백을 제거. PostgreSQL이 비교할 수 없는 NUL은 조회 전에 거절
+    실패 동작: NUL이 있으면 DASH_422_INVALID_INPUT
+    갱신일: 2026-12-25
     """
-    return str(keyword or "").strip()
+    candidate = str(keyword or "").strip()
+    if "\x00" in candidate:
+        raise ServiceError("DASH_422_INVALID_INPUT")
+    return candidate
 
 
 def parseTagList(rawTags: Any) -> List[str]:

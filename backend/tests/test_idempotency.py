@@ -64,7 +64,7 @@ def test_postgres_concurrent_signup_replays_one_committed_write(monkeypatch):
             assert manager is not None
             assert await manager.fetchOne("SELECT COUNT(*) AS count FROM T_USER WHERE USER_ID = :id", {"id": payload["email"]}) == {"count": 1}
             state = await manager.fetchOne(
-                "SELECT COUNT(*) AS count FROM T_REQUEST_IDEMPOTENCY WHERE STATUS_CD = :status", {"status": "done"},
+                "SELECT COUNT(*) AS count FROM T_REQUEST_IDEMPOTENCY WHERE REQUEST_ST = :status", {"status": "done"},
             )
             assert state == {"count": 1}
 

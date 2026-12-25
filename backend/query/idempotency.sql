@@ -1,27 +1,37 @@
 -- name: idempotency.deleteExpired
 DELETE
   FROM T_REQUEST_IDEMPOTENCY
- WHERE EXPIRES_AT_MS <= :nowMs;
+ WHERE EXPIRE_DT <= :nowDt;
 
 -- name: idempotency.getEntry
-SELECT STATUS_CD AS "statusCd"
-     , PAYLOAD_DIGEST AS "payloadDigest"
+SELECT REQUEST_ST AS "requestSt"
+     , PAYLOAD_DIGEST_TXT AS "payloadDigestTxt"
      , RESPONSE_JSON AS "responseJson"
   FROM T_REQUEST_IDEMPOTENCY
- WHERE SCOPE_TP = :scopeType
-   AND IDEMPOTENCY_KEY = :idempotencyKey
- LIMIT 1;
+ WHERE SCOPE_ID = :scopeId
+   AND IDEMPOTENCY_ID = :idempotencyId;
 
 -- name: idempotency.claimEntry
-INSERT INTO T_REQUEST_IDEMPOTENCY (SCOPE_TP, IDEMPOTENCY_KEY, STATUS_CD, PAYLOAD_DIGEST, EXPIRES_AT_MS)
-VALUES (:scopeType, :idempotencyKey, 'pending', :payloadDigest, :expiresAtMs)
-ON CONFLICT (SCOPE_TP, IDEMPOTENCY_KEY) DO NOTHING
-RETURNING STATUS_CD;
+INSERT INTO T_REQUEST_IDEMPOTENCY
+     ( SCOPE_ID
+     , IDEMPOTENCY_ID
+     , REQUEST_ST
+     , PAYLOAD_DIGEST_TXT
+     , EXPIRE_DT
+     )
+VALUES ( :scopeId
+       , :idempotencyId
+       , 'pending'
+       , :payloadDigestTxt
+       , :expireDt
+       )
+ON CONFLICT (SCOPE_ID, IDEMPOTENCY_ID) DO NOTHING
+RETURNING REQUEST_ST AS "requestSt";
 
 -- name: idempotency.completeEntry
 UPDATE T_REQUEST_IDEMPOTENCY
-   SET STATUS_CD = 'done'
+   SET REQUEST_ST = 'done'
      , RESPONSE_JSON = :responseJson
-     , UPD_DT = CURRENT_TIMESTAMP
- WHERE SCOPE_TP = :scopeType
-   AND IDEMPOTENCY_KEY = :idempotencyKey;
+     , UPDATE_DT = CURRENT_TIMESTAMP
+ WHERE SCOPE_ID = :scopeId
+   AND IDEMPOTENCY_ID = :idempotencyId;

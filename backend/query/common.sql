@@ -11,31 +11,31 @@ INSERT INTO T_USER_LOG (
     LOG_ID
   , USER_ID
   , REQ_ID
-  , REQ_MTHD
-  , REQ_PATH
+  , REQ_METHOD_CD
+  , REQ_PATH_TXT
   , RES_CD
-  , LATENCY_MS
+  , LATENCY_MS_CNT
   , SQL_CNT
-  , CLIENT_IP
+  , CLIENT_IP_TXT
   , IP_LOC_TXT
-  , IP_LOC_SRC
+  , IP_LOC_SRC_CD
 )
 VALUES (
     :logId
   , :userId
   , :reqId
-  , :reqMthd
-  , :reqPath
+  , :reqMethodCd
+  , :reqPathTxt
   , :resCd
-  , :latencyMs
+  , :latencyMsCnt
   , :sqlCnt
-  , :clientIp
+  , :clientIpTxt
   , :ipLocTxt
-  , :ipLocSrc
+  , :ipLocSrcCd
 );
 
 -- name: common.userAccessLogLocationUpdate
 UPDATE T_USER_LOG
    SET IP_LOC_TXT = :ipLocTxt
-     , IP_LOC_SRC = :ipLocSrc
+     , IP_LOC_SRC_CD = :ipLocSrcCd
  WHERE LOG_ID = :logId;

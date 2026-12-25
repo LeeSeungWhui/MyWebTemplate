@@ -102,11 +102,11 @@ def testUserAccessLogPersistsToDb():
     row = fetchRowPg(
         pgTestSettings,
         """
-        SELECT USER_ID, REQ_PATH, RES_CD
+        SELECT USER_ID, REQ_PATH_TXT, RES_CD
           FROM T_USER_LOG
          WHERE USER_ID = $1
-           AND REQ_PATH = $2
-         ORDER BY REG_DT DESC
+           AND REQ_PATH_TXT = $2
+         ORDER BY INSERT_DT DESC
          LIMIT 1
         """,
         "demo@demo.demo",
@@ -145,11 +145,11 @@ def testUserAccessLogIgnoresForwardedIpWhenProxyHeadersUntrusted(monkeypatch):
     row = fetchRowPg(
         pgTestSettings,
         """
-        SELECT CLIENT_IP
+        SELECT CLIENT_IP_TXT
           FROM T_USER_LOG
          WHERE USER_ID = $1
-           AND REQ_PATH = $2
-         ORDER BY REG_DT DESC
+           AND REQ_PATH_TXT = $2
+         ORDER BY INSERT_DT DESC
          LIMIT 1
         """,
         "demo@demo.demo",
@@ -186,12 +186,12 @@ def testUserAccessLogStoresIpLocationForPrivateRange(monkeypatch):
     row = fetchRowPg(
         pgTestSettings,
         """
-        SELECT CLIENT_IP, IP_LOC_TXT, IP_LOC_SRC
+        SELECT CLIENT_IP_TXT, IP_LOC_TXT, IP_LOC_SRC_CD
           FROM T_USER_LOG
          WHERE USER_ID = $1
-           AND REQ_PATH = $2
-           AND CLIENT_IP = $3
-         ORDER BY REG_DT DESC
+           AND REQ_PATH_TXT = $2
+           AND CLIENT_IP_TXT = $3
+         ORDER BY INSERT_DT DESC
          LIMIT 1
         """,
         "demo@demo.demo",

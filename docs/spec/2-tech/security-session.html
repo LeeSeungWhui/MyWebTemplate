@@ -46,7 +46,7 @@
               <tr>
                 <td>갱신·회전</td>
                 <td>요청마다 BFF가 <code>authorize</code>(내부 4002) 호출. 남은 수명 ≤30초일 때 세션 행 잠금 + generation 조건으로 1회 회전. <strong>재생 유예 없음.</strong> 이미 회전된 refresh 재사용은 같은 패밀리 세션 전체 삭제 + <code>FAMILY</code> 폐기 원장 7일.</td>
-                <td>클라이언트가 401 시 single-flight refresh 1회, 그 뒤 1회 재시도. 서버는 rotate jti를 <code>t_token</code>에서 1회 소비하고 10초 유예(하드 상한 30초, 행 상한 5,000) 동안 같은 refresh에 같은 응답을 반환. 유예 후 재사용은 401뿐(패밀리 소거 없음).</td>
+                <td>클라이언트가 401 시 single-flight refresh 1회, 그 뒤 1회 재시도. 서버는 rotate jti를 <code>t_token_revocation</code>에서 1회 소비하고 10초 유예(하드 상한 30초, 행 상한 5,000) 동안 같은 refresh에 같은 응답을 반환. 유예 후 재사용은 401뿐(패밀리 소거 없음).</td>
               </tr>
               <tr>
                 <td>경로·요청 정책</td>
@@ -125,7 +125,7 @@
               </tr>
               <tr>
                 <td>멱등성 원장</td>
-                <td><code>t_request_idempotency</code> PK(<code>scope_tp</code>, <code>idempotency_key</code>), <code>payload_digest</code> HMAC/SHA-256, <code>response_json</code>, <code>expires_at_ms</code> 24시간. 범위: <code>auth.signup</code>, <code>dashboard.create.{userId}</code>. 키 <code>[A-Za-z0-9._:-]{8,120}</code>. 커밋 전에 새 결과와 재생 결과를 모두 검사하고, 커밋이 끝난 뒤 전송.</td>
+                <td><code>t_request_idempotency</code> PK(<code>scope_id</code>, <code>idempotency_id</code>), <code>payload_digest_txt</code> HMAC/SHA-256, <code>response_json</code>, <code>expire_dt</code> 24시간. 범위: <code>auth.signup</code>, <code>dashboard.create.{userId}</code>. 키 <code>[A-Za-z0-9._:-]{8,120}</code>. 커밋 전에 새 결과와 재생 결과를 모두 검사하고, 커밋이 끝난 뒤 전송.</td>
                 <td>잘못된 키 422; 처리중 409; payload 불일치 409; 설정오류 503. 실패 시 업무+새 원장 롤백, commit 결과 불명 시 원장 확인 후 재저장 금지.</td>
               </tr>
               <tr>
@@ -135,7 +135,7 @@
               </tr>
               <tr>
                 <td>App token 소비</td>
-                <td><code>t_token(state_tp, token_jti, expires_at_ms)</code>에서 refresh jti를 1회 claim. <code>auth.deleteExpiredTokenState</code>는 만료 토큰만 정리.</td>
+                <td><code>t_token_revocation(token_jti_id, expire_dt, insert_dt)</code>에서 refresh jti를 1회 claim. <code>auth.deleteExpiredTokenRevocations</code>는 만료 토큰만 정리. <code>0005</code>는 기존 폐기 행을 모두 옮기므로 이미 폐기한 토큰은 업그레이드 뒤에도 401이다.</td>
                 <td>이미 사용된 refresh는 유예 내 같은 응답, 이후 401. logout은 <code>auth.revokeRefresh</code>로 폐기한다.</td>
               </tr>
               <tr>

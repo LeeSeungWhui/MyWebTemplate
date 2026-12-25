@@ -200,8 +200,8 @@ def testPasswordChangeRejectsOriginMediaMalformedAndUnknownFieldsBeforeService(m
 
 
 def testPasswordResetMailFailureDoesNotChangePublicRequestResponse(monkeypatch):
-    async def createToken(email, tokenHash, createdAtMs, expiresAtMs):
-        assert len(tokenHash) == 64
+    async def createToken(email, tokenHashId, insertDt, expireDt):
+        assert len(tokenHashId) == 64
         return email
 
     def failDelivery(_recipient, _rawToken):

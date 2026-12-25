@@ -51,39 +51,37 @@ VALUES ( :userId
 
 -- name: auth.supersedePasswordResetTokens
 UPDATE T_PASSWORD_RESET_TOKEN
-   SET USED_AT_MS = :usedAtMs
+   SET USE_DT = :useDt
  WHERE USER_ID = :userId
-   AND USED_AT_MS IS NULL;
+   AND USE_DT IS NULL;
 
 -- name: auth.insertPasswordResetToken
 INSERT INTO T_PASSWORD_RESET_TOKEN
-     ( TOKEN_HASH
+     ( TOKEN_HASH_ID
      , USER_ID
-     , CREATED_AT_MS
-     , EXPIRES_AT_MS
-     , USED_AT_MS
+     , INSERT_DT
+     , EXPIRE_DT
      )
-VALUES ( :tokenHash
+VALUES ( :tokenHashId
        , :userId
-       , :createdAtMs
-       , :expiresAtMs
-       , NULL
+       , :insertDt
+       , :expireDt
        );
 
 -- name: auth.consumePasswordResetToken
 UPDATE T_PASSWORD_RESET_TOKEN
-   SET USED_AT_MS = :usedAtMs
- WHERE TOKEN_HASH = :tokenHash
-   AND USED_AT_MS IS NULL
-   AND EXPIRES_AT_MS > :usedAtMs
+   SET USE_DT = :useDt
+ WHERE TOKEN_HASH_ID = :tokenHashId
+   AND USE_DT IS NULL
+   AND EXPIRE_DT > :useDt
 RETURNING USER_ID AS "userId";
 
 -- name: auth.passwordResetTokenOwner
 SELECT USER_ID AS "userId"
   FROM T_PASSWORD_RESET_TOKEN
- WHERE TOKEN_HASH = :tokenHash
-   AND USED_AT_MS IS NULL
-   AND EXPIRES_AT_MS > :nowMs;
+ WHERE TOKEN_HASH_ID = :tokenHashId
+   AND USE_DT IS NULL
+   AND EXPIRE_DT > :nowDt;
 
 -- name: auth.updatePasswordAndAuthVersion
 UPDATE T_USER
@@ -100,19 +98,28 @@ UPDATE T_USER
      , ROLE_CD = :roleCd
  WHERE USER_ID = :userId;
 
--- name: auth.deleteExpiredTokenState
-DELETE FROM T_TOKEN
- WHERE EXPIRES_AT_MS <= :nowMs;
+-- name: auth.deleteExpiredTokenRevocations
+DELETE FROM T_TOKEN_REVOCATION
+ WHERE EXPIRE_DT <= :nowDt;
 
 -- name: auth.claimRefresh
-INSERT INTO T_TOKEN (STATE_TP, TOKEN_JTI, EXPIRES_AT_MS, TOKEN_PAYLOAD_JSON)
-VALUES (:stateType, :tokenJti, :expiresAtMs, NULL)
-ON CONFLICT (STATE_TP, TOKEN_JTI) DO NOTHING
-RETURNING TOKEN_JTI;
+INSERT INTO T_TOKEN_REVOCATION
+     ( TOKEN_JTI_ID
+     , EXPIRE_DT
+     )
+VALUES ( :tokenJtiId
+       , :expireDt
+       )
+ON CONFLICT (TOKEN_JTI_ID) DO NOTHING
+RETURNING TOKEN_JTI_ID AS "tokenJtiId";
 
 -- name: auth.revokeRefresh
-INSERT INTO T_TOKEN (STATE_TP, TOKEN_JTI, EXPIRES_AT_MS, TOKEN_PAYLOAD_JSON)
-VALUES (:stateType, :tokenJti, :expiresAtMs, NULL)
-ON CONFLICT (STATE_TP, TOKEN_JTI) DO UPDATE
-  SET EXPIRES_AT_MS = GREATEST(T_TOKEN.EXPIRES_AT_MS, EXCLUDED.EXPIRES_AT_MS)
-    , TOKEN_PAYLOAD_JSON = NULL;
+INSERT INTO T_TOKEN_REVOCATION
+     ( TOKEN_JTI_ID
+     , EXPIRE_DT
+     )
+VALUES ( :tokenJtiId
+       , :expireDt
+       )
+ON CONFLICT (TOKEN_JTI_ID) DO UPDATE
+   SET EXPIRE_DT = GREATEST(T_TOKEN_REVOCATION.EXPIRE_DT, EXCLUDED.EXPIRE_DT);

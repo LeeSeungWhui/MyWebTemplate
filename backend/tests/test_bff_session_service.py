@@ -12,7 +12,7 @@ import time
 import uuid
 from configparser import ConfigParser
 from contextlib import ExitStack, contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -486,14 +486,14 @@ def testLoopbackListenersUseEncryptedSessionsAndOnePgRotation(monkeypatch):
                     await controlDb.execute("SELECT PG_ADVISORY_XACT_LOCK(2074196001)")
                     one = requests.create_task(http.post(webUrl + "/api/v1/auth/app/refresh", json=appRefresh))
                     two = requests.create_task(http.post(webWorkerUrl + "/api/v1/auth/app/refresh", json=appRefresh))
-                    await waitForLocks(inspect, "PG_ADVISORY_XACT_LOCK", "INSERT INTO T_TOKEN")
+                    await waitForLocks(inspect, "PG_ADVISORY_XACT_LOCK", "INSERT INTO T_TOKEN_REVOCATION")
             for response in (one.result(), two.result()):
                 expect(response, 200)
             for tokenName in ("accessToken", "refreshToken"):
                 if not secrets.compare_digest(one.result().json()["result"][tokenName], two.result().json()["result"][tokenName]):
                     pytest.fail("App workers returned different rotated credentials")
             assert await inspect.fetchval("SELECT COUNT(*) FROM T_REFRESH_GRACE") == 1
-            assert await inspect.fetchval("SELECT COUNT(*) FROM T_TOKEN") == 1
+            assert await inspect.fetchval("SELECT COUNT(*) FROM T_TOKEN_REVOCATION") == 1
             nextRefresh = one.result().json()["result"]["refreshToken"]
             assert (await http.post(webUrl + "/api/v1/auth/app/logout", json={"refreshToken": nextRefresh})).status_code == 204
             expect(await http.post(webWorkerUrl + "/api/v1/auth/app/refresh", json={"refreshToken": nextRefresh}), 401)
@@ -536,11 +536,11 @@ def testLoopbackListenersUseEncryptedSessionsAndOnePgRotation(monkeypatch):
             from hashlib import sha256
 
             resetToken = secrets.token_urlsafe(32)
-            nowMs = int(datetime.now(timezone.utc).timestamp() * 1000)
+            nowDt = datetime.now(timezone.utc)
             await controlDb.execute("""
-                INSERT INTO T_PASSWORD_RESET_TOKEN (TOKEN_HASH, USER_ID, CREATED_AT_MS, EXPIRES_AT_MS)
+                INSERT INTO T_PASSWORD_RESET_TOKEN (TOKEN_HASH_ID, USER_ID, INSERT_DT, EXPIRE_DT)
                 VALUES ($1, $2, $3, $4)
-            """, sha256(resetToken.encode()).hexdigest(), DEMO["username"], nowMs, nowMs + 300_000)
+            """, sha256(resetToken.encode()).hexdigest(), DEMO["username"], nowDt, nowDt + timedelta(minutes=5))
             reset = await http.post(webUrl + "/api/v1/auth/password-reset/complete", json={
                 "token": resetToken, "newPassword": "password-after-reset",
             })

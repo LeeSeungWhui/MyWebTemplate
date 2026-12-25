@@ -394,14 +394,14 @@ async def writeUserAccessLog(
         "logId": uuid.uuid4().hex,
         "userId": userId,
         "reqId": (requestId or "").strip() or None,
-        "reqMthd": (method or "").strip() or "UNKNOWN",
-        "reqPath": (path or "").strip() or "/",
+        "reqMethodCd": (method or "").strip() or "UNKNOWN",
+        "reqPathTxt": (path or "").strip() or "/",
         "resCd": int(statusCode),
-        "latencyMs": max(0, int(latencyMs)),
+        "latencyMsCnt": max(0, int(latencyMs)),
         "sqlCnt": max(0, int(sqlCount)),
-        "clientIp": (clientIp or "").strip() or None,
+        "clientIpTxt": (clientIp or "").strip() or None,
         "ipLocTxt": None,
-        "ipLocSrc": None,
+        "ipLocSrcCd": None,
     }
     try:
         await db.executeQuery("common.userAccessLogInsert", bindValues)
@@ -419,7 +419,7 @@ async def writeUserAccessLog(
         )
         return
 
-    ipLocTxt, ipLocSrc = await ipGeoLookup.resolveIpLocation(bindValues["clientIp"], requestId=bindValues["reqId"])
+    ipLocTxt, ipLocSrc = await ipGeoLookup.resolveIpLocation(bindValues["clientIpTxt"], requestId=bindValues["reqId"])
     if ipLocTxt is None and ipLocSrc is None:
         return
     try:
@@ -428,7 +428,7 @@ async def writeUserAccessLog(
             {
                 "logId": bindValues["logId"],
                 "ipLocTxt": ipLocTxt,
-                "ipLocSrc": ipLocSrc,
+                "ipLocSrcCd": ipLocSrc,
             },
         )
     except Exception as e:
