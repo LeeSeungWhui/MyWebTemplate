@@ -7,8 +7,8 @@
 
 import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
-import type * as Api from '../../lib/api';
-import { notificationSchema } from './notificationSchema';
+import type * as Api from '../../lib/api/index.ts';
+import { notificationSchema } from './notificationSchema.ts';
 
 const NOTIFICATION_FORM_ID = 'notification-settings-form';
 

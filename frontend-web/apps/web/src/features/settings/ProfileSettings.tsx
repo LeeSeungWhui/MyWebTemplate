@@ -9,13 +9,13 @@ import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
 import type { JSX } from 'react';
 import { useState } from 'react';
-import { GET_PROFILE, UPDATE_PROFILE } from '../../features/settings/profileOperations';
-import * as Api from '../../lib/api';
-import { extractApiError } from '../../lib/api/extractApiError';
-import { queryKey } from '../../lib/api/queryKey';
+import { GET_PROFILE, UPDATE_PROFILE } from '../../features/settings/profileOperations.ts';
+import { extractApiError } from '../../lib/api/extractApiError.ts';
+import * as Api from '../../lib/api/index.ts';
+import { queryKey } from '../../lib/api/queryKey.ts';
 
-import { NotificationsForm } from './NotificationsForm';
-import { ProfileForm } from './ProfileForm';
+import { NotificationsForm } from './NotificationsForm.tsx';
+import { ProfileForm } from './ProfileForm.tsx';
 
 /** 프로필 설정 화면 계약 */
 interface ProfileSettingsProps {

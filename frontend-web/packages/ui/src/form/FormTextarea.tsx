@@ -6,11 +6,11 @@
  */
 
 import type { JSX, Ref } from 'react';
-import { Textarea } from '../components/Textarea';
-import { validationDescriptionContext } from '../components/validationDescriptionContext';
-import { firstFieldError } from './firstFieldError';
-import { useFieldContext } from './useAppForm';
-import { useValidationDescription } from './useValidationDescription';
+import { Textarea } from '../components/Textarea.tsx';
+import { validationDescriptionContext } from '../components/validationDescriptionContext.ts';
+import { firstFieldError } from './firstFieldError.ts';
+import { useFieldContext } from './useAppForm.ts';
+import { useValidationDescription } from './useValidationDescription.ts';
 
 /** 여러 줄 입력 어댑터 계약 */
 interface FormTextareaProps {

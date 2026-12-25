@@ -7,11 +7,11 @@
 
 import '@tanstack/react-start/server-only';
 
-import { readObject } from '../lib/api/readObject';
-import { zod } from '../lib/schema';
-import { createHopHeaders } from './hopSignature.server';
-import { logBffFailure } from './logger.server';
-import { BFF_SESSION_STORE_ORIGIN } from './originPolicy.server';
+import { readObject } from '../lib/api/readObject.ts';
+import { zod } from '../lib/schema.ts';
+import { createHopHeaders } from './hopSignature.server.ts';
+import { logBffFailure } from './logger.server.ts';
+import { BFF_SESSION_STORE_ORIGIN } from './originPolicy.server.ts';
 
 const SID_NAME = '__Host-sid';
 const SID_ATTRIBUTES = 'Path=/; Secure; HttpOnly; SameSite=Lax';

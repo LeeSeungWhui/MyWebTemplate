@@ -11,11 +11,11 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest';
-import type { ApiRouteContext } from '../../src/lib/api/client';
-import { NotificationHost } from '../../src/lib/ui/NotificationHost';
-import { getRouter } from '../../src/router';
-import { LoginView } from '../../src/routes/login/-view';
-import { ResetPasswordView } from '../../src/routes/reset-password/-view';
+import type { ApiRouteContext } from '../../src/lib/api/client.ts';
+import { NotificationHost } from '../../src/lib/ui/NotificationHost.tsx';
+import { getRouter } from '../../src/router.tsx';
+import { LoginView } from '../../src/routes/login/-view.tsx';
+import { ResetPasswordView } from '../../src/routes/reset-password/-view.tsx';
 
 const routerState = vi.hoisted(() => ({ context: undefined as unknown }));
 const transport = vi.fn<typeof fetch>();

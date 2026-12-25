@@ -7,10 +7,10 @@
 
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { ProtectedError } from '../../../../features/dashboard/ProtectedError';
-import { ProtectedPending } from '../../../../features/dashboard/ProtectedPending';
-import { loadSettings, settingsSearchSchema } from './-loader';
-import { SettingsView } from './-view';
+import { ProtectedError } from '../../../../features/dashboard/ProtectedError.tsx';
+import { ProtectedPending } from '../../../../features/dashboard/ProtectedPending.tsx';
+import { loadSettings, settingsSearchSchema } from './-loader.ts';
+import { SettingsView } from './-view.tsx';
 
 /**
  * @description 정규화된 탭과 클라이언트 안전 조회 문맥 전달

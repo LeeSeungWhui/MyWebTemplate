@@ -16,7 +16,7 @@ import {
   useId,
   useRef,
 } from 'react';
-import { Icon } from './Icon';
+import { Icon } from './Icon.tsx';
 
 /** 드로어 방향 계약 */
 interface DrawerSide {

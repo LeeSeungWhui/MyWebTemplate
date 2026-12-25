@@ -8,7 +8,7 @@
 import { fieldDescription } from '@myweb/ui/fieldDescription';
 import { validationDescriptionContext } from '@myweb/ui/form';
 import { type JSX, type Ref, useContext } from 'react';
-import { RadioButton } from './controls/RadioButton';
+import { RadioButton } from './controls/RadioButton.tsx';
 
 /** 라디오 선택지 계약 */
 interface RadioOption {

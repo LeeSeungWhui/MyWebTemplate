@@ -11,7 +11,7 @@ import { useIsMutating } from '@tanstack/react-query';
 import { createContext, type JSX, useContext } from 'react';
 import { useStore } from 'zustand';
 import type { StoreApi } from 'zustand/vanilla';
-import type { NotificationState } from './notificationStore';
+import type { NotificationState } from './notificationStore.ts';
 
 const TOAST_POSITIONS = ['bottom-right', 'top-right', 'bottom-left', 'top-left'] as const;
 

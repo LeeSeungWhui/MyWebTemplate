@@ -6,7 +6,7 @@
  */
 
 import type { JSX } from 'react';
-import { Tooltip } from '../../components/Tooltip';
+import { Tooltip } from '../../components/Tooltip.tsx';
 
 /**
  * @description 호버와 키보드 포커스에서 보조 설명을 표시하는 예제

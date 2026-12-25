@@ -9,11 +9,11 @@ import { Alert } from '@myweb/ui/Alert';
 import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Link } from '@tanstack/react-router';
 import { type JSX, useRef, useState } from 'react';
-import { AuthScreen } from '../../features/auth/AuthScreen';
-import { REQUEST_RESET } from '../../features/auth/authOperations';
-import { requestValidation } from '../../features/auth/requestValidation';
-import * as Api from '../../lib/api';
-import { extractApiError } from '../../lib/api/extractApiError';
+import { AuthScreen } from '../../features/auth/AuthScreen.tsx';
+import { REQUEST_RESET } from '../../features/auth/authOperations.ts';
+import { requestValidation } from '../../features/auth/requestValidation.ts';
+import { extractApiError } from '../../lib/api/extractApiError.ts';
+import * as Api from '../../lib/api/index.ts';
 
 const FORGOT_FORM_ID = 'forgot-password-form';
 

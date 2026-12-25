@@ -5,7 +5,7 @@
  * 설명: 알림 선호 저장 검증 계약
  */
 
-import { zod } from '../../lib/schema';
+import { zod } from '../../lib/schema.ts';
 
 const notificationSchema = zod.object({
   emailNotifyYn: zod.boolean(),

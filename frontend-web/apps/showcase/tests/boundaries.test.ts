@@ -6,10 +6,10 @@
  */
 
 import { beforeEach, expect, test, vi } from 'vitest';
-import { project } from '../../../project';
-import { resolveShowcaseOrigin as resolveOrigin } from '../src/lib/showcaseOrigins';
-import { setSecurityHeaders } from '../src/server/securityHeaders.server';
-import { parseTheme } from '../src/server/theme.server';
+import { project } from '../../../project.ts';
+import { resolveShowcaseOrigin as resolveOrigin } from '../src/lib/showcaseOrigins.ts';
+import { setSecurityHeaders } from '../src/server/securityHeaders.server.ts';
+import { parseTheme } from '../src/server/theme.server.ts';
 
 const LOCAL_SHOWCASE = project.local.showcase;
 const LIVE_SHOWCASE = project.live.showcase;

@@ -6,7 +6,7 @@
  */
 
 import { type JSX, useState } from 'react';
-import { CheckButton } from '../../components/CheckButton';
+import { CheckButton } from '../../components/CheckButton.tsx';
 
 /**
  * @description 다시 누르면 해제되며 사각 표시와 aria-pressed로 상태를 전달

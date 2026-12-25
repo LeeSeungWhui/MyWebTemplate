@@ -6,7 +6,7 @@
  */
 
 import type { JSX } from 'react';
-import { Input, type InputProps } from './Input';
+import { Input, type InputProps } from './Input.tsx';
 
 /** 숫자 입력 계약 */
 interface NumberInputProps extends InputProps {

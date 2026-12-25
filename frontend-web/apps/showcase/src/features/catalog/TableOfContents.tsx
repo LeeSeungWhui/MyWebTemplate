@@ -6,7 +6,7 @@
  */
 
 import { type JSX, type MouseEvent, useEffect, useState } from 'react';
-import { catalogEntryList } from './catalogEntries';
+import { catalogEntryList } from './catalogEntries.ts';
 
 /** 목차 계약 */
 interface TableOfContentsProps {

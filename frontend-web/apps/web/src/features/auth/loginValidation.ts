@@ -5,8 +5,8 @@
  * 설명: 로그인 자격 입력 검사
  */
 
-import { zod } from '../../lib/schema';
-import { emailField } from './emailField';
+import { zod } from '../../lib/schema.ts';
+import { emailField } from './emailField.ts';
 
 const loginValidation = zod.object({
   username: emailField,

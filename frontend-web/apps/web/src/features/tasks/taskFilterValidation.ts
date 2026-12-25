@@ -5,9 +5,9 @@
  * 설명: 업무 검색 입력 검사
  */
 
-import { zod } from '../../lib/schema';
-import { taskKeywordSchema } from './taskKeywordSchema';
-import { taskStatusSchema } from './taskStatusSchema';
+import { zod } from '../../lib/schema.ts';
+import { taskKeywordSchema } from './taskKeywordSchema.ts';
+import { taskStatusSchema } from './taskStatusSchema.ts';
 
 const taskFilterValidation = zod.object({
   keyword: taskKeywordSchema,

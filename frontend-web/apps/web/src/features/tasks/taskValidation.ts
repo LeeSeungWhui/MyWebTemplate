@@ -5,8 +5,8 @@
  * 설명: 업무 편집 입력과 금액 변환
  */
 
-import { zod } from '../../lib/schema';
-import { taskStatusSchema } from './taskStatusSchema';
+import { zod } from '../../lib/schema.ts';
+import { taskStatusSchema } from './taskStatusSchema.ts';
 
 const taskValidation = zod.object({
   taskNm: zod.string().trim().min(1, '제목을 입력해 주세요.').max(200, '제목은 200자까지 입력할 수 있습니다.'),

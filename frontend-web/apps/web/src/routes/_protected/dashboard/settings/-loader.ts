@@ -5,10 +5,10 @@
  * 설명: 설정 탭 검색 계약과 프로필 Query 사전 조회
  */
 
-import { GET_PROFILE } from '../../../../features/settings/profileOperations';
-import * as Api from '../../../../lib/api';
-import type { ApiRouteContext } from '../../../../lib/api/client';
-import { zod } from '../../../../lib/schema';
+import { GET_PROFILE } from '../../../../features/settings/profileOperations.ts';
+import type { ApiRouteContext } from '../../../../lib/api/client.ts';
+import * as Api from '../../../../lib/api/index.ts';
+import { zod } from '../../../../lib/schema.ts';
 
 const settingsSearchSchema = zod.object({
   tab: zod.enum(['profile', 'notifications', 'security']).optional().catch('profile'),

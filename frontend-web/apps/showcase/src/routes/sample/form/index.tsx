@@ -6,7 +6,7 @@
  */
 
 import { createFileRoute } from '@tanstack/react-router';
-import { loadForm } from './-loader';
-import { FormView } from './-view';
+import { loadForm } from './-loader.ts';
+import { FormView } from './-view.tsx';
 
 export const Route = createFileRoute('/sample/form/')({ loader: loadForm, component: FormView });

@@ -8,7 +8,7 @@
 import { surfaceClassName } from '@myweb/ui/surfaceClassName';
 import { Link } from '@tanstack/react-router';
 import { type JSX, useId } from 'react';
-import type { DemoLinkItem } from '../fixtures/overview';
+import type { DemoLinkItem } from '../fixtures/overview.ts';
 
 /** 데모 탐색 목록 계약 */
 interface DemoLinksProps {

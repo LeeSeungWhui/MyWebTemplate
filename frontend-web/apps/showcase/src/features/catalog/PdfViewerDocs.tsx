@@ -6,9 +6,9 @@
  */
 
 import { type JSX, useState } from 'react';
-import { CheckButton } from '../../components/CheckButton';
-import { PdfViewer } from '../../components/PdfViewer';
-import { samplePdfBytes } from '../../fixtures/samplePdf';
+import { CheckButton } from '../../components/CheckButton.tsx';
+import { PdfViewer } from '../../components/PdfViewer.tsx';
+import { samplePdfBytes } from '../../fixtures/samplePdf.ts';
 
 /**
  * @description 로컬 PDF 페이지·확대·샘플 누락과 워커 해제를 살펴보는 예제

@@ -6,7 +6,7 @@
  */
 
 import { type JSX, type ReactNode, useContext } from 'react';
-import { validationDescriptionContext } from './validationDescriptionContext';
+import { validationDescriptionContext } from './validationDescriptionContext.ts';
 
 /** 입력 레이블·오류 표시 계약 */
 interface FieldFrameProps {

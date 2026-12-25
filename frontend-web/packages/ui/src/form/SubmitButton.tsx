@@ -7,8 +7,8 @@
 
 import { useSelector } from '@tanstack/react-form';
 import type { JSX } from 'react';
-import { Button } from '../components/Button';
-import { useFormContext } from './useAppForm';
+import { Button } from '../components/Button.tsx';
+import { useFormContext } from './useAppForm.ts';
 
 /** 제출 버튼 계약 */
 interface SubmitButtonProps {

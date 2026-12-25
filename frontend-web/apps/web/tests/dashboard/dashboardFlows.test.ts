@@ -7,16 +7,16 @@
 
 import { QueryClient } from '@tanstack/react-query';
 import { expect, test } from 'vitest';
-import type { ProtectedIssue } from '../../src/features/dashboard/projectProtectedIssue';
-import { dashboardIssueKeyList } from '../../src/features/dashboard/protectedIssueKey';
-import type { TaskStats } from '../../src/features/tasks/acceptStats';
-import type { TaskList } from '../../src/features/tasks/acceptTasks';
-import { GET_STATS, LIST_TASKS } from '../../src/features/tasks/taskOperations';
-import type { ApiRouteContext } from '../../src/lib/api/client';
-import { queryKey } from '../../src/lib/api/queryKey';
-import { createIdentityChanges } from '../../src/lib/auth/session';
-import { createNotificationStore } from '../../src/lib/ui/notificationStore';
-import { loadDashboard } from '../../src/routes/_protected/dashboard/-loader';
+import type { ProtectedIssue } from '../../src/features/dashboard/projectProtectedIssue.ts';
+import { dashboardIssueKeyList } from '../../src/features/dashboard/protectedIssueKey.ts';
+import type { TaskStats } from '../../src/features/tasks/acceptStats.ts';
+import type { TaskList } from '../../src/features/tasks/acceptTasks.ts';
+import { GET_STATS, LIST_TASKS } from '../../src/features/tasks/taskOperations.ts';
+import type { ApiRouteContext } from '../../src/lib/api/client.ts';
+import { queryKey } from '../../src/lib/api/queryKey.ts';
+import { createIdentityChanges } from '../../src/lib/auth/session.ts';
+import { createNotificationStore } from '../../src/lib/ui/notificationStore.ts';
+import { loadDashboard } from '../../src/routes/_protected/dashboard/-loader.ts';
 
 const REQUEST_ID = '2e4a7d7e-0f0b-4a5e-9b7c-8d9e0f1a2b3c';
 const statsPayload: TaskStats = {

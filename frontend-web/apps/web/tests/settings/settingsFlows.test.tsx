@@ -11,15 +11,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest';
-import type { Profile } from '../../src/features/settings/acceptProfile';
-import { PasswordSettings } from '../../src/features/settings/PasswordSettings';
-import { ProfileSettings } from '../../src/features/settings/ProfileSettings';
-import { GET_PROFILE } from '../../src/features/settings/profileOperations';
-import type { ApiRouteContext } from '../../src/lib/api/client';
-import { queryKey } from '../../src/lib/api/queryKey';
-import type { IdentityChanges } from '../../src/lib/auth/session';
-import { createNotificationStore } from '../../src/lib/ui/notificationStore';
-import { loadSettings } from '../../src/routes/_protected/dashboard/settings/-loader';
+import type { Profile } from '../../src/features/settings/acceptProfile.ts';
+import { PasswordSettings } from '../../src/features/settings/PasswordSettings.tsx';
+import { ProfileSettings } from '../../src/features/settings/ProfileSettings.tsx';
+import { GET_PROFILE } from '../../src/features/settings/profileOperations.ts';
+import type { ApiRouteContext } from '../../src/lib/api/client.ts';
+import { queryKey } from '../../src/lib/api/queryKey.ts';
+import type { IdentityChanges } from '../../src/lib/auth/session.ts';
+import { createNotificationStore } from '../../src/lib/ui/notificationStore.ts';
+import { loadSettings } from '../../src/routes/_protected/dashboard/settings/-loader.ts';
 
 const routerState = vi.hoisted(() => ({ context: undefined as unknown }));
 

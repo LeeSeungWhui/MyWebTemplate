@@ -9,17 +9,17 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { getCookie } from '@tanstack/react-start/server';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { project, validateProject } from '../../../project';
-import { GET_SESSION } from '../src/features/auth/authOperations';
-import { GET_PROFILE } from '../src/features/settings/profileOperations';
-import type { TaskList } from '../src/features/tasks/acceptTasks';
-import { GET_STATS, LIST_TASKS } from '../src/features/tasks/taskOperations';
-import type { ApiRouteContext } from '../src/lib/api/client';
-import { queryKey } from '../src/lib/api/queryKey';
+import { project, validateProject } from '../../../project.ts';
+import { GET_SESSION } from '../src/features/auth/authOperations.ts';
+import { GET_PROFILE } from '../src/features/settings/profileOperations.ts';
+import type { TaskList } from '../src/features/tasks/acceptTasks.ts';
+import { GET_STATS, LIST_TASKS } from '../src/features/tasks/taskOperations.ts';
+import type { ApiRouteContext } from '../src/lib/api/client.ts';
+import { queryKey } from '../src/lib/api/queryKey.ts';
 
-import { sanitizeInternalPath } from '../src/lib/reservedRoutes';
-import { resolveShowcaseUrl } from '../src/lib/showcaseUrl';
-import { getRouter } from '../src/router';
+import { sanitizeInternalPath } from '../src/lib/reservedRoutes.ts';
+import { resolveShowcaseUrl } from '../src/lib/showcaseUrl.ts';
+import { getRouter } from '../src/router.tsx';
 
 vi.mock(import('@tanstack/react-start'), async (importOriginal) => ({
   ...(await importOriginal()),

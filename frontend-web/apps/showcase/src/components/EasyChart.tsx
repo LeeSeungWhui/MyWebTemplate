@@ -9,7 +9,7 @@ import { Button } from '@myweb/ui/Button';
 import { surfaceClassName } from '@myweb/ui/surfaceClassName';
 import { type JSX, useEffect, useEffectEvent, useId, useRef } from 'react';
 import { useImmer } from 'use-immer';
-import { type ChartSeriesItem, getChartScale } from './chartScale';
+import { type ChartSeriesItem, getChartScale } from './chartScale.ts';
 
 /** 차트 계약 */
 interface EasyChartProps {

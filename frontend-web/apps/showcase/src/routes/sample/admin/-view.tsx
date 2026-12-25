@@ -9,10 +9,10 @@ import { Button } from '@myweb/ui/Button';
 import { Drawer } from '@myweb/ui/Drawer';
 import type { JSX, ReactNode } from 'react';
 import { useImmer } from 'use-immer';
-import { CheckButton } from '../../../components/CheckButton';
-import { DemoPage } from '../../../components/DemoPage';
-import { EasyTable, type TableColumn } from '../../../components/EasyTable';
-import { type Member, workItemFixtureObj } from '../../../fixtures/workItems';
+import { CheckButton } from '../../../components/CheckButton.tsx';
+import { DemoPage } from '../../../components/DemoPage.tsx';
+import { EasyTable, type TableColumn } from '../../../components/EasyTable.tsx';
+import { type Member, workItemFixtureObj } from '../../../fixtures/workItems.ts';
 
 /** 구성원 표 행 계약 */
 interface MemberRow {

@@ -5,8 +5,8 @@
  * 설명: URL과 필터 폼에서 Python str.strip()과 같은 범위의 공백만 제거
  */
 
-import { zod } from '../../lib/schema';
-import { trimTaskSearch } from './trimTaskSearch';
+import { zod } from '../../lib/schema.ts';
+import { trimTaskSearch } from './trimTaskSearch.ts';
 
 const taskKeywordSchema = zod
   .string()

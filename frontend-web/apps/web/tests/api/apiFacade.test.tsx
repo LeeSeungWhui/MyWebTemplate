@@ -19,9 +19,9 @@ import {
   REQUEST_RESET,
   REVOKE_ALL,
   SIGNUP,
-} from '../../src/features/auth/authOperations';
-import { dashboardIssueKeyList } from '../../src/features/dashboard/protectedIssueKey';
-import { GET_PROFILE, UPDATE_PROFILE } from '../../src/features/settings/profileOperations';
+} from '../../src/features/auth/authOperations.ts';
+import { dashboardIssueKeyList } from '../../src/features/dashboard/protectedIssueKey.ts';
+import { GET_PROFILE, UPDATE_PROFILE } from '../../src/features/settings/profileOperations.ts';
 import {
   CREATE_TASK,
   DELETE_TASK,
@@ -29,17 +29,17 @@ import {
   GET_TASK,
   LIST_TASKS,
   UPDATE_TASK,
-} from '../../src/features/tasks/taskOperations';
-import type { PostOptions } from '../../src/lib/api';
-import * as Api from '../../src/lib/api';
-import { type ApiRouteContext, sendRequest } from '../../src/lib/api/client';
-import { extractApiError } from '../../src/lib/api/extractApiError';
-import { queryKey } from '../../src/lib/api/queryKey';
+} from '../../src/features/tasks/taskOperations.ts';
+import { type ApiRouteContext, sendRequest } from '../../src/lib/api/client.ts';
+import { extractApiError } from '../../src/lib/api/extractApiError.ts';
+import type { PostOptions } from '../../src/lib/api/index.ts';
+import * as Api from '../../src/lib/api/index.ts';
+import { queryKey } from '../../src/lib/api/queryKey.ts';
 
-import { NotificationHost } from '../../src/lib/ui/NotificationHost';
+import { NotificationHost } from '../../src/lib/ui/NotificationHost.tsx';
 
-import { getRouter } from '../../src/router';
-import { loadDashboard } from '../../src/routes/_protected/dashboard/-loader';
+import { getRouter } from '../../src/router.tsx';
+import { loadDashboard } from '../../src/routes/_protected/dashboard/-loader.ts';
 
 const routerState = vi.hoisted(() => ({ context: undefined as unknown }));
 

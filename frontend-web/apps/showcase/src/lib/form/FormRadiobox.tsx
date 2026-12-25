@@ -12,7 +12,7 @@ import {
   validationDescriptionContext,
 } from '@myweb/ui/form';
 import type { JSX, Ref } from 'react';
-import { Radiobox } from '../../components/Radiobox';
+import { Radiobox } from '../../components/Radiobox.tsx';
 
 /** 라디오 항목 계약 */
 interface FormRadioboxOption {

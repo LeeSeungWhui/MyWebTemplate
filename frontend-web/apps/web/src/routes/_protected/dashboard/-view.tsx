@@ -13,11 +13,11 @@ import { Skeleton } from '@myweb/ui/Skeleton';
 import { surfaceClassName } from '@myweb/ui/surfaceClassName';
 import { Link } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { taskAmountFormat } from '../../../features/tasks/taskAmountFormat';
-import { GET_STATS, LIST_TASKS } from '../../../features/tasks/taskOperations';
-import { taskStatusLabelMap } from '../../../features/tasks/taskStatusLabelMap';
-import { taskStatusToneMap } from '../../../features/tasks/taskStatusToneMap';
-import * as Api from '../../../lib/api';
+import { taskAmountFormat } from '../../../features/tasks/taskAmountFormat.ts';
+import { GET_STATS, LIST_TASKS } from '../../../features/tasks/taskOperations.ts';
+import { taskStatusLabelMap } from '../../../features/tasks/taskStatusLabelMap.ts';
+import { taskStatusToneMap } from '../../../features/tasks/taskStatusToneMap.ts';
+import * as Api from '../../../lib/api/index.ts';
 
 /**
  * @description 사용자 소유 업무의 지표와 최신 항목 표시

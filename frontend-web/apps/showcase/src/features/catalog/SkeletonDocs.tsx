@@ -7,7 +7,7 @@
 
 import { Skeleton } from '@myweb/ui/Skeleton';
 import { type JSX, useState } from 'react';
-import { CheckButton } from '../../components/CheckButton';
+import { CheckButton } from '../../components/CheckButton.tsx';
 
 /**
  * @description 콘텐츠가 도착하기 전과 후의 자리 표시 전환 예제

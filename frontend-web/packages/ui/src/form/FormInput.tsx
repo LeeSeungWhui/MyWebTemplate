@@ -6,11 +6,11 @@
  */
 
 import type { JSX, Ref } from 'react';
-import { Input } from '../components/Input';
-import { validationDescriptionContext } from '../components/validationDescriptionContext';
-import { firstFieldError } from './firstFieldError';
-import { useFieldContext } from './useAppForm';
-import { useValidationDescription } from './useValidationDescription';
+import { Input } from '../components/Input.tsx';
+import { validationDescriptionContext } from '../components/validationDescriptionContext.ts';
+import { firstFieldError } from './firstFieldError.ts';
+import { useFieldContext } from './useAppForm.ts';
+import { useValidationDescription } from './useValidationDescription.ts';
 
 /** 문자열 입력 어댑터 계약 */
 interface FormInputProps {

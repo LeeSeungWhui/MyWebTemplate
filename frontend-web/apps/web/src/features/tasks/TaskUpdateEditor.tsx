@@ -10,10 +10,10 @@ import { Button } from '@myweb/ui/Button';
 import { Modal } from '@myweb/ui/Modal';
 import { Skeleton } from '@myweb/ui/Skeleton';
 import { type JSX, useEffect } from 'react';
-import { GET_TASK } from '../../features/tasks/taskOperations';
-import * as Api from '../../lib/api';
-import { extractApiError } from '../../lib/api/extractApiError';
-import { TaskEditor } from './TaskEditor';
+import { GET_TASK } from '../../features/tasks/taskOperations.ts';
+import { extractApiError } from '../../lib/api/extractApiError.ts';
+import * as Api from '../../lib/api/index.ts';
+import { TaskEditor } from './TaskEditor.tsx';
 
 /** 업무 수정 대화상자 계약 */
 interface TaskUpdateEditorProps {

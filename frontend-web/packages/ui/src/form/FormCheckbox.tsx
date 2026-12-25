@@ -6,11 +6,11 @@
  */
 
 import type { JSX, Ref } from 'react';
-import { Checkbox } from '../components/Checkbox';
-import { fieldDescription } from '../components/fieldDescription';
-import { firstFieldError } from './firstFieldError';
-import { useFieldContext } from './useAppForm';
-import { useValidationDescription } from './useValidationDescription';
+import { Checkbox } from '../components/Checkbox.tsx';
+import { fieldDescription } from '../components/fieldDescription.ts';
+import { firstFieldError } from './firstFieldError.ts';
+import { useFieldContext } from './useAppForm.ts';
+import { useValidationDescription } from './useValidationDescription.ts';
 
 /** 불리언 체크박스 어댑터 계약 */
 interface FormCheckboxProps {

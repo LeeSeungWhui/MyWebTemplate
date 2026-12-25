@@ -12,7 +12,7 @@ import type { SelectOption } from '@myweb/ui/Select';
 import { act, createRef, type JSX, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { zod } from '../../src/lib/schema';
+import { zod } from '../../src/lib/schema.ts';
 
 const adapterSchema = zod.object({
   nickname: zod.string().min(1, '이름을 입력해 주세요.'),

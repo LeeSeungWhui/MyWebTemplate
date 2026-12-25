@@ -7,8 +7,8 @@
 
 import { createFileRoute } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { loadSignup } from './-loader';
-import { SignupView } from './-view';
+import { loadSignup } from './-loader.ts';
+import { SignupView } from './-view.tsx';
 
 /**
  * @description 회원가입 화면 요소 반환

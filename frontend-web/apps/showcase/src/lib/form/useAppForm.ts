@@ -6,12 +6,12 @@
  */
 
 import { extendForm } from '@myweb/ui/form';
-import { FormCheckButton } from './FormCheckButton';
-import { FormCombobox } from './FormCombobox';
-import { FormDateInput } from './FormDateInput';
-import { FormEasyEditor } from './FormEasyEditor';
-import { FormRadiobox } from './FormRadiobox';
-import { FormTimeInput } from './FormTimeInput';
+import { FormCheckButton } from './FormCheckButton.tsx';
+import { FormCombobox } from './FormCombobox.tsx';
+import { FormDateInput } from './FormDateInput.tsx';
+import { FormEasyEditor } from './FormEasyEditor.tsx';
+import { FormRadiobox } from './FormRadiobox.tsx';
+import { FormTimeInput } from './FormTimeInput.tsx';
 
 const formExtension = extendForm({
   fieldComponents: {

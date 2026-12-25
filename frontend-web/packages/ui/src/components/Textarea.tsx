@@ -6,8 +6,8 @@
  */
 
 import type { JSX, Ref, TextareaHTMLAttributes } from 'react';
-import { FieldFrame } from './FieldFrame';
-import { fieldDescription } from './fieldDescription';
+import { FieldFrame } from './FieldFrame.tsx';
+import { fieldDescription } from './fieldDescription.ts';
 
 /** 여러 줄 입력 계약 */
 interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {

@@ -9,10 +9,10 @@ import type { QueryClient } from '@tanstack/react-query';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { appendResponseHeader, getRequest, setResponseStatus } from '@tanstack/react-start/server';
 import type { StoreApi } from 'zustand/vanilla';
-import { forwardBff } from '../../server/bffTransport.server';
-import type { IdentityChanges } from '../auth/session';
-import type { NotificationState } from '../ui/notificationStore';
-import type { QueryArguments } from './queryKey';
+import { forwardBff } from '../../server/bffTransport.server.ts';
+import type { IdentityChanges } from '../auth/session.ts';
+import type { NotificationState } from '../ui/notificationStore.ts';
+import type { QueryArguments } from './queryKey.ts';
 
 /** 라우터 공용 API 문맥 */
 interface ApiRouteContext {

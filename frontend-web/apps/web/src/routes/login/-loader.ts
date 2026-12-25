@@ -5,7 +5,7 @@
  * 설명: 조회가 필요 없는 로그인과 내부 복귀 검색 계약
  */
 
-import { zod } from '../../lib/schema';
+import { zod } from '../../lib/schema.ts';
 
 const loginSearchSchema = zod.object({
   returnTo: zod.string().optional().catch(undefined),

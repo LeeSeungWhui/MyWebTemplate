@@ -9,7 +9,7 @@ import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
 import { Link } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { projectProtectedIssue } from './projectProtectedIssue';
+import { projectProtectedIssue } from './projectProtectedIssue.ts';
 
 /** 보호 오류 화면 계약 */
 interface ProtectedErrorProps {

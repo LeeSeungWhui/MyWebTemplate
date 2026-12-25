@@ -6,7 +6,7 @@
  */
 
 import { type JSX, type ReactNode, useId } from 'react';
-import { surfaceClassName } from './surfaceClassName';
+import { surfaceClassName } from './surfaceClassName.ts';
 
 /** 카드 표시 계약 */
 interface CardProps {

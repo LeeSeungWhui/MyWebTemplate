@@ -6,9 +6,9 @@
  */
 
 import { type RefObject, useContext, useRef } from 'react';
-import { canFocusField } from './canFocusField';
-import { focusInvalidField } from './focusInvalidField';
-import { validationContext } from './validationContext';
+import { canFocusField } from './canFocusField.ts';
+import { focusInvalidField } from './focusInvalidField.ts';
+import { validationContext } from './validationContext.ts';
 
 /** 화면에서 순서대로 호출하는 입력 오류 안내 */
 interface ValidateField {

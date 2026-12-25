@@ -7,10 +7,10 @@
 
 import { createFileRoute } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { ProtectedError } from '../../../../features/dashboard/ProtectedError';
-import { ProtectedPending } from '../../../../features/dashboard/ProtectedPending';
-import { loadTasks, taskSearchSchema } from './-loader';
-import { TasksView } from './-view';
+import { ProtectedError } from '../../../../features/dashboard/ProtectedError.tsx';
+import { ProtectedPending } from '../../../../features/dashboard/ProtectedPending.tsx';
+import { loadTasks, taskSearchSchema } from './-loader.ts';
+import { TasksView } from './-view.tsx';
 
 /**
  * @description 적용된 URL 검색, 조회 문맥, 필터 이동 콜백 전달

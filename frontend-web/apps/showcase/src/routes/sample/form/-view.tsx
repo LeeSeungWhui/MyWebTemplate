@@ -8,10 +8,10 @@
 import { Alert } from '@myweb/ui/Alert';
 import { firstFieldError, focusInvalidField, submitAppForm, useValidation } from '@myweb/ui/form';
 import { type JSX, useRef, useState } from 'react';
-import { DemoPage } from '../../../components/DemoPage';
-import { formValidation } from '../../../features/sample/formValidation';
-import { showcaseFixtureObj } from '../../../fixtures/overview';
-import { useAppForm } from '../../../lib/form/useAppForm';
+import { DemoPage } from '../../../components/DemoPage.tsx';
+import { formValidation } from '../../../features/sample/formValidation.ts';
+import { showcaseFixtureObj } from '../../../fixtures/overview.ts';
+import { useAppForm } from '../../../lib/form/useAppForm.ts';
 
 const SAMPLE_FORM_ID = 'sample-form';
 

@@ -7,9 +7,9 @@
 
 import { createFileRoute } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { sanitizeInternalPath } from '../../lib/reservedRoutes';
-import { loadLogin, loginSearchSchema } from './-loader';
-import { LoginView } from './-view';
+import { sanitizeInternalPath } from '../../lib/reservedRoutes.ts';
+import { loadLogin, loginSearchSchema } from './-loader.ts';
+import { LoginView } from './-view.tsx';
 
 /**
  * @description 검색 복귀 위치와 라우터 소유 API 문맥 전달

@@ -6,8 +6,8 @@
  */
 
 import { type JSX, useState } from 'react';
-import { Combobox } from '../../components/Combobox';
-import { showcaseFixtureObj } from '../../fixtures/overview';
+import { Combobox } from '../../components/Combobox.tsx';
+import { showcaseFixtureObj } from '../../fixtures/overview.ts';
 
 /**
  * @description 팀 이름 검색과 한글 입력 및 키보드 옵션 선택 예제

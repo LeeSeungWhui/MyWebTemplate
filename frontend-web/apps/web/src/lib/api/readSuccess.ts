@@ -5,8 +5,8 @@
  * 설명: HTTP 상태와 공개 성공 봉투의 최소 검사
  */
 
-import type { HttpReply } from './client';
-import { type JsonObject, readObject } from './readObject';
+import type { HttpReply } from './client.ts';
+import { type JsonObject, readObject } from './readObject.ts';
 
 /** 화면에 넘길 성공값 */
 interface Success<T> {

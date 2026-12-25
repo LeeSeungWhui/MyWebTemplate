@@ -5,8 +5,8 @@
  * 설명: 업무 신청 폼의 팀·일정·메모 입력 검사
  */
 
-import { showcaseFixtureObj } from '../../fixtures/overview';
-import { zod } from '../../lib/schema';
+import { showcaseFixtureObj } from '../../fixtures/overview.ts';
+import { zod } from '../../lib/schema.ts';
 
 const formValidation = zod.object({
   team: zod.enum(showcaseFixtureObj.channelOptionList, { error: '목록에서 팀을 선택해 주세요.' }),

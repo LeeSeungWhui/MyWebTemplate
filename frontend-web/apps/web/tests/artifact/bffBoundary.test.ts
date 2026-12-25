@@ -6,11 +6,11 @@
  */
 
 import { beforeEach, expect, test, vi } from 'vitest';
-import { rawTargetRejection } from '../../src/lib/api/rawTargetRejection';
+import { rawTargetRejection } from '../../src/lib/api/rawTargetRejection.ts';
 
-import { forwardBff } from '../../src/server/bffTransport.server';
-import { canonicalClientIp, resolveClientIp } from '../../src/server/hopSignature.server';
-import { isBffOriginAllowed, readHopKey, resolveBffTarget } from '../../src/server/originPolicy.server';
+import { forwardBff } from '../../src/server/bffTransport.server.ts';
+import { canonicalClientIp, resolveClientIp } from '../../src/server/hopSignature.server.ts';
+import { isBffOriginAllowed, readHopKey, resolveBffTarget } from '../../src/server/originPolicy.server.ts';
 
 vi.mock('@tanstack/react-start/server', () => ({ getRequestIP: () => '127.0.0.1' }));
 

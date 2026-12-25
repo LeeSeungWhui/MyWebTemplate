@@ -9,8 +9,8 @@ import { buttonClassName } from '@myweb/ui/buttonClassName';
 import { surfaceClassName } from '@myweb/ui/surfaceClassName';
 import { Link } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { DemoPage } from '../../components/DemoPage';
-import { showcaseFixtureObj } from '../../fixtures/overview';
+import { DemoPage } from '../../components/DemoPage.tsx';
+import { showcaseFixtureObj } from '../../fixtures/overview.ts';
 
 /**
  * @description 포트폴리오 정적 데모 및 상호작용 화면

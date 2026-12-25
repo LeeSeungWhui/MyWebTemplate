@@ -8,7 +8,7 @@
 import { fieldDescription } from '@myweb/ui/fieldDescription';
 import { firstFieldError, useFieldContext, useValidationDescription } from '@myweb/ui/form';
 import type { JSX, Ref } from 'react';
-import { CheckButton } from '../../components/CheckButton';
+import { CheckButton } from '../../components/CheckButton.tsx';
 
 /** 눌림 상태 버튼 어댑터 계약 */
 interface FormCheckButtonProps {

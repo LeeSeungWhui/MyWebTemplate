@@ -5,8 +5,8 @@
  * 설명: 화면에서 사용하는 업무 값 판정과 허용 속성 투영
  */
 
-import { readObject } from '../../lib/api/readObject';
-import type { TaskStatusLabelMap } from './taskStatusLabelMap';
+import { readObject } from '../../lib/api/readObject.ts';
+import type { TaskStatusLabelMap } from './taskStatusLabelMap.ts';
 
 /** 화면과 편집기가 공유하는 업무 한 건 */
 interface Task {

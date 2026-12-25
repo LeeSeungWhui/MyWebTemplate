@@ -6,8 +6,8 @@
  */
 
 import { type JSX, useState } from 'react';
-import { EasyEditor } from '../../components/EasyEditor';
-import { showcaseFixtureObj } from '../../fixtures/overview';
+import { EasyEditor } from '../../components/EasyEditor.tsx';
+import { showcaseFixtureObj } from '../../fixtures/overview.ts';
 
 /**
  * @description 제어 입력과 서식 미리보기·실행취소·초기화를 검사하는 예제

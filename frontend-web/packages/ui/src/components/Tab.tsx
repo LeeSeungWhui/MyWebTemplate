@@ -6,7 +6,7 @@
  */
 
 import { type JSX, type KeyboardEvent, type ReactNode, useId, useState } from 'react';
-import { tabClassName } from './tabClassName';
+import { tabClassName } from './tabClassName.ts';
 
 /** 탭 하나의 표시 계약 */
 interface TabItem {

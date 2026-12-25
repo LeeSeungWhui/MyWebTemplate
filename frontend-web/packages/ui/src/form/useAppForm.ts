@@ -6,19 +6,19 @@
  */
 
 import { type AnyFormApi, createFormHook, createFormHookContexts } from '@tanstack/react-form';
-import { validationDescriptionContext } from '../components/validationDescriptionContext';
-import { FormCheckbox } from './FormCheckbox';
-import { FormInput } from './FormInput';
-import { FormNumberInput } from './FormNumberInput';
-import { FormSelect } from './FormSelect';
-import { FormSwitch } from './FormSwitch';
-import { FormTextarea } from './FormTextarea';
-import { firstFieldError } from './firstFieldError';
-import { focusInvalidField } from './focusInvalidField';
-import { getFieldError } from './getFieldError';
-import { SubmitButton } from './SubmitButton';
-import { useValidation } from './useValidation';
-import { useValidationDescription } from './useValidationDescription';
+import { validationDescriptionContext } from '../components/validationDescriptionContext.ts';
+import { FormCheckbox } from './FormCheckbox.tsx';
+import { FormInput } from './FormInput.tsx';
+import { FormNumberInput } from './FormNumberInput.tsx';
+import { FormSelect } from './FormSelect.tsx';
+import { FormSwitch } from './FormSwitch.tsx';
+import { FormTextarea } from './FormTextarea.tsx';
+import { firstFieldError } from './firstFieldError.ts';
+import { focusInvalidField } from './focusInvalidField.ts';
+import { getFieldError } from './getFieldError.ts';
+import { SubmitButton } from './SubmitButton.tsx';
+import { useValidation } from './useValidation.ts';
+import { useValidationDescription } from './useValidationDescription.ts';
 
 const formFactoryContexts = createFormHookContexts();
 const formHookFactory = createFormHook({

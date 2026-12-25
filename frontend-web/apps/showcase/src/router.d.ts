@@ -5,7 +5,7 @@
  * 설명: 생성 Showcase 라우터 타입 등록
  */
 
-import type { ShowcaseRouter } from './router';
+import type { ShowcaseRouter } from './router.tsx';
 
 declare module '@tanstack/react-router' {
   interface Register {

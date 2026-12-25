@@ -6,9 +6,9 @@
  */
 
 import { type JSX, useState } from 'react';
-import { CheckButton } from '../../components/CheckButton';
-import { EasyTable, type TableColumn } from '../../components/EasyTable';
-import { showcaseFixtureObj, type TeamSummaryRow } from '../../fixtures/overview';
+import { CheckButton } from '../../components/CheckButton.tsx';
+import { EasyTable, type TableColumn } from '../../components/EasyTable.tsx';
+import { showcaseFixtureObj, type TeamSummaryRow } from '../../fixtures/overview.ts';
 
 const TABLE_COLUMN_LIST: readonly TableColumn<TeamSummaryRow>[] = [
   {

@@ -5,8 +5,8 @@
  * 설명: 설정 화면과 SSR에 전달할 프로필 속성 판정
  */
 
-import type { HttpReply } from '../../lib/api/client';
-import { readSuccess, type Success } from '../../lib/api/readSuccess';
+import type { HttpReply } from '../../lib/api/client.ts';
+import { readSuccess, type Success } from '../../lib/api/readSuccess.ts';
 
 /** 설정 화면의 프로필과 알림 선택 */
 interface Profile

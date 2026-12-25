@@ -7,8 +7,8 @@
 
 import { createFileRoute } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { loadForgotPassword } from './-loader';
-import { ForgotPasswordView } from './-view';
+import { loadForgotPassword } from './-loader.ts';
+import { ForgotPasswordView } from './-view.tsx';
 
 /**
  * @description 비밀번호 재설정 요청 화면 요소 반환

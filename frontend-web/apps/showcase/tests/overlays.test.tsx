@@ -30,10 +30,10 @@ import { Toast } from '@myweb/ui/Toast';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { CheckButton } from '../src/components/CheckButton';
-import { Combobox } from '../src/components/Combobox';
-import { Tooltip } from '../src/components/Tooltip';
-import { AdminView } from '../src/routes/sample/admin/-view';
+import { CheckButton } from '../src/components/CheckButton.tsx';
+import { Combobox } from '../src/components/Combobox.tsx';
+import { Tooltip } from '../src/components/Tooltip.tsx';
+import { AdminView } from '../src/routes/sample/admin/-view.tsx';
 
 let container: HTMLDivElement;
 let root: Root;

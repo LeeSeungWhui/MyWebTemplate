@@ -6,7 +6,7 @@
  */
 
 import { createFileRoute } from '@tanstack/react-router';
-import { loadHome } from './-loader';
-import { HomeView } from './-view';
+import { loadHome } from './-loader.ts';
+import { HomeView } from './-view.tsx';
 
 export const Route = createFileRoute('/')({ loader: loadHome, component: HomeView });

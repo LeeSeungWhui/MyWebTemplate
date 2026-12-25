@@ -5,7 +5,7 @@
  * 설명: 이번 제출에서 한 필드가 받은 첫 오류 문구 조회
  */
 
-import { firstFieldError } from './firstFieldError';
+import { firstFieldError } from './firstFieldError.ts';
 
 /** 필드 이름을 폼 값의 키로 제한한 검증 메타 조회 */
 interface FieldMetaReader<TField extends string> {

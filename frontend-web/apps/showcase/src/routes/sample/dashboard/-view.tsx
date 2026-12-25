@@ -7,10 +7,10 @@
 
 import { Stat } from '@myweb/ui/Stat';
 import type { JSX } from 'react';
-import { DemoPage } from '../../../components/DemoPage';
-import { EasyChart } from '../../../components/EasyChart';
-import { EasyTable, type TableColumn } from '../../../components/EasyTable';
-import { showcaseFixtureObj, type TeamSummaryRow } from '../../../fixtures/overview';
+import { DemoPage } from '../../../components/DemoPage.tsx';
+import { EasyChart } from '../../../components/EasyChart.tsx';
+import { EasyTable, type TableColumn } from '../../../components/EasyTable.tsx';
+import { showcaseFixtureObj, type TeamSummaryRow } from '../../../fixtures/overview.ts';
 
 const SIGNED_NUMBER = new Intl.NumberFormat('ko-KR', { signDisplay: 'exceptZero' });
 const TEAM_COLUMN_LIST: readonly TableColumn<TeamSummaryRow>[] = [

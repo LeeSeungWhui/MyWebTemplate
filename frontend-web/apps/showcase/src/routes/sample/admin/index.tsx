@@ -6,7 +6,7 @@
  */
 
 import { createFileRoute } from '@tanstack/react-router';
-import { loadAdmin } from './-loader';
-import { AdminView } from './-view';
+import { loadAdmin } from './-loader.ts';
+import { AdminView } from './-view.tsx';
 
 export const Route = createFileRoute('/sample/admin/')({ loader: loadAdmin, component: AdminView });

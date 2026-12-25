@@ -7,8 +7,8 @@
 
 import { expect, test } from 'vitest';
 import { vectors } from '../../../../../docs/contracts/hop-signature-v1-vectors.json';
-import { canonicalHop, signHop } from '../../src/server/hopSignature.server';
-import { readHopKey } from '../../src/server/originPolicy.server';
+import { canonicalHop, signHop } from '../../src/server/hopSignature.server.ts';
+import { readHopKey } from '../../src/server/originPolicy.server.ts';
 
 const keySet = JSON.stringify(Object.fromEntries(vectors.map(({ kid, secretBase64url }) => [kid, secretBase64url])));
 

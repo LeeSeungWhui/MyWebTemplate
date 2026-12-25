@@ -5,7 +5,7 @@
  * 설명: 비밀번호 변경·일치 여부 검사
  */
 
-import { zod } from '../../lib/schema';
+import { zod } from '../../lib/schema.ts';
 
 const passwordValidation = zod
   .object({

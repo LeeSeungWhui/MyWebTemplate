@@ -6,8 +6,8 @@
  */
 
 import { type CompositionEvent, type InputHTMLAttributes, type JSX, type KeyboardEvent, type Ref, useRef } from 'react';
-import { FieldFrame } from './FieldFrame';
-import { fieldDescription } from './fieldDescription';
+import { FieldFrame } from './FieldFrame.tsx';
+import { fieldDescription } from './fieldDescription.ts';
 
 const IME_ENTER_FOLLOWUP_MS = 80;
 

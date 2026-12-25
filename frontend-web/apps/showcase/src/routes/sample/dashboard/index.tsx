@@ -6,8 +6,8 @@
  */
 
 import { createFileRoute } from '@tanstack/react-router';
-import { loadDashboard } from './-loader';
-import { DashboardView } from './-view';
+import { loadDashboard } from './-loader.ts';
+import { DashboardView } from './-view.tsx';
 
 export const Route = createFileRoute('/sample/dashboard/')({
   loader: loadDashboard,

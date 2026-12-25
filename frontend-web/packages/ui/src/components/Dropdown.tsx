@@ -6,7 +6,7 @@
  */
 
 import { type JSX, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
-import { Button } from './Button';
+import { Button } from './Button.tsx';
 
 /** 메뉴 동작 계약 */
 interface MenuItem {

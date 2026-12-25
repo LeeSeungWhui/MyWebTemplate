@@ -11,10 +11,10 @@ import { Button } from '@myweb/ui/Button';
 import { buttonClassName } from '@myweb/ui/buttonClassName';
 import { Link } from '@tanstack/react-router';
 import { type JSX, useState } from 'react';
-import { GET_SESSION, LOGOUT } from '../features/auth/authOperations';
-import * as Api from '../lib/api';
-import type { ApiRouteContext } from '../lib/api/client';
-import { extractApiError } from '../lib/api/extractApiError';
+import { GET_SESSION, LOGOUT } from '../features/auth/authOperations.ts';
+import type { ApiRouteContext } from '../lib/api/client.ts';
+import { extractApiError } from '../lib/api/extractApiError.ts';
+import * as Api from '../lib/api/index.ts';
 
 /** 공개 홈 화면 계약 */
 interface HomeViewProps {

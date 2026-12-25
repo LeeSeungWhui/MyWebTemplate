@@ -6,12 +6,12 @@
  */
 
 import type { JSX } from 'react';
-import { CatalogHero } from '../../features/catalog/CatalogHero';
-import { catalogEntryList } from '../../features/catalog/catalogEntries';
-import { DocSection } from '../../features/catalog/DocSection';
-import { MobileTableOfContents } from '../../features/catalog/MobileTableOfContents';
-import { TableOfContents } from '../../features/catalog/TableOfContents';
-import { TopButton } from '../../features/catalog/TopButton';
+import { CatalogHero } from '../../features/catalog/CatalogHero.tsx';
+import { catalogEntryList } from '../../features/catalog/catalogEntries.ts';
+import { DocSection } from '../../features/catalog/DocSection.tsx';
+import { MobileTableOfContents } from '../../features/catalog/MobileTableOfContents.tsx';
+import { TableOfContents } from '../../features/catalog/TableOfContents.tsx';
+import { TopButton } from '../../features/catalog/TopButton.tsx';
 
 /**
  * @description v1 순서의 목차와 33개 v2 문서·라이브 예제 조합

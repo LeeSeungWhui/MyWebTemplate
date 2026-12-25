@@ -11,9 +11,9 @@ import { ThemeToggle } from '@myweb/ui/ThemeToggle';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createRootRouteWithContext, HeadContent, Link, Scripts } from '@tanstack/react-router';
 import { type JSX, type ReactNode, useEffect, useState } from 'react';
-import type { ApiRouteContext } from '../lib/api/client';
-import { applyTheme, readInitialTheme, type ThemeValue } from '../lib/theme';
-import { NotificationHost } from '../lib/ui/NotificationHost';
+import type { ApiRouteContext } from '../lib/api/client.ts';
+import { applyTheme, readInitialTheme, type ThemeValue } from '../lib/theme.ts';
+import { NotificationHost } from '../lib/ui/NotificationHost.tsx';
 import appStylesUrl from '../styles/app.css?url';
 
 /** 문서 셸 계약 */

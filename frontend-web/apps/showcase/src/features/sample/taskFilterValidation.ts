@@ -5,7 +5,7 @@
  * 설명: 예제 업무 검색 조건 검사
  */
 
-import { zod } from '../../lib/schema';
+import { zod } from '../../lib/schema.ts';
 
 const taskFilterValidation = zod.object({
   keyword: zod.catch(zod.string().check(zod.maxLength(100)), ''),

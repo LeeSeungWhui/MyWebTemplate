@@ -6,8 +6,8 @@
  */
 
 import type { SelectOption } from '@myweb/ui/Select';
-import { taskStatusLabelMap } from './taskStatusLabelMap';
-import { taskStatusSchema } from './taskStatusSchema';
+import { taskStatusLabelMap } from './taskStatusLabelMap.ts';
+import { taskStatusSchema } from './taskStatusSchema.ts';
 
 const taskStatusOptionList: SelectOption[] = taskStatusSchema.options.map((statusValue) => ({
   value: statusValue,

@@ -5,7 +5,7 @@
  * 설명: 절대 Request URL에서 디코딩하지 않은 원본 요청 대상 추출
  */
 
-import { readOriginPath } from './readOriginPath';
+import { readOriginPath } from './readOriginPath.ts';
 
 /**
  * @description 절대 Request URL에서 디코딩하지 않고 origin-form 추출

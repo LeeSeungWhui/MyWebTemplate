@@ -8,8 +8,8 @@
 import '@tanstack/react-start/server-only';
 
 import { definePlugin } from 'nitro';
-import { isServerFunctionPath } from '../lib/reservedRoutes';
-import './origin.server';
+import { isServerFunctionPath } from '../lib/reservedRoutes.ts';
+import './origin.server.ts';
 
 const nitroBoundaryPlugin = definePlugin((nitroApp) => {
   const serveInbound = nitroApp.fetch.bind(nitroApp);

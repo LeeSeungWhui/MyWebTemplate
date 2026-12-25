@@ -10,8 +10,8 @@ import { firstFieldError, focusInvalidField, submitAppForm, useValidation } from
 import type { JSX } from 'react';
 import { useRef } from 'react';
 import { useImmer } from 'use-immer';
-import { useAppForm } from '../../lib/form/useAppForm';
-import { taskValidation } from './taskValidation';
+import { useAppForm } from '../../lib/form/useAppForm.ts';
+import { taskValidation } from './taskValidation.ts';
 
 const TASK_FORM_ID = 'doc-task-form';
 

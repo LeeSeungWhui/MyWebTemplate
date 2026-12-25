@@ -10,7 +10,7 @@ import { Select } from '@myweb/ui/Select';
 import { Toast } from '@myweb/ui/Toast';
 import type { JSX } from 'react';
 import { useImmer } from 'use-immer';
-import { demoToastMessage } from './catalogCopy';
+import { demoToastMessage } from './catalogCopy.ts';
 
 /** 토스트 위치 계약 */
 interface ToastPositionName {

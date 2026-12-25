@@ -11,9 +11,9 @@ import { fieldDescription } from '@myweb/ui/fieldDescription';
 import { surfaceClassName } from '@myweb/ui/surfaceClassName';
 import { type JSX, type Ref, useId, useRef } from 'react';
 import { useImmer } from 'use-immer';
-import { formatInlineText } from '../lib/inlineFormat';
-import { EditorTextarea } from './controls/EditorTextarea';
-import { parsePreviewLines } from './previewLines';
+import { formatInlineText } from '../lib/inlineFormat.tsx';
+import { EditorTextarea } from './controls/EditorTextarea.tsx';
+import { parsePreviewLines } from './previewLines.ts';
 
 /** 편집기 계약 */
 interface EasyEditorProps {

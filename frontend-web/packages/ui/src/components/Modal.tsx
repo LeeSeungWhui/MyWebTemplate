@@ -6,7 +6,7 @@
  */
 
 import type { JSX } from 'react';
-import { type DialogBaseProps, DialogSurface } from './DialogSurface';
+import { type DialogBaseProps, DialogSurface } from './DialogSurface.tsx';
 
 /** 모달 표시 계약 */
 interface ModalProps extends DialogBaseProps {}

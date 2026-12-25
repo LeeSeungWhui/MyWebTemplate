@@ -5,11 +5,11 @@
  * 설명: 조회·복원·무효화가 공유하는 순수 조회 키
  */
 
-import type { GET_SESSION } from '../../features/auth/authOperations';
-import type { GET_PROFILE } from '../../features/settings/profileOperations';
-import { readTaskPath, type TaskPath } from '../../features/tasks/readTaskPath';
-import { readTaskQuery, type TaskQuery } from '../../features/tasks/readTaskQuery';
-import { type GET_STATS, GET_TASK, LIST_TASKS } from '../../features/tasks/taskOperations';
+import type { GET_SESSION } from '../../features/auth/authOperations.ts';
+import type { GET_PROFILE } from '../../features/settings/profileOperations.ts';
+import { readTaskPath, type TaskPath } from '../../features/tasks/readTaskPath.ts';
+import { readTaskQuery, type TaskQuery } from '../../features/tasks/readTaskQuery.ts';
+import { type GET_STATS, GET_TASK, LIST_TASKS } from '../../features/tasks/taskOperations.ts';
 
 /** 승인된 조회 작업 */
 interface ReadOperation {

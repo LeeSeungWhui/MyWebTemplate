@@ -7,8 +7,8 @@
 
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
-import { resolvePublicOrigin } from './lib/api/resolvePublicOrigin';
-import { setSecurityHeaders } from './server/securityHeaders.server';
+import { resolvePublicOrigin } from './lib/api/resolvePublicOrigin.ts';
+import { setSecurityHeaders } from './server/securityHeaders.server.ts';
 
 const SERVER_FUNCTION_PREFIX = '/_serverFn';
 const PUBLIC_ORIGIN = resolvePublicOrigin(

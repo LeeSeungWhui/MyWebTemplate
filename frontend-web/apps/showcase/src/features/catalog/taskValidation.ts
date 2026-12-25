@@ -5,7 +5,7 @@
  * 설명: 목록 폼 예제의 업무 이름 검사
  */
 
-import { zod } from '../../lib/schema';
+import { zod } from '../../lib/schema.ts';
 
 const taskValidation = zod.object({
   title: zod

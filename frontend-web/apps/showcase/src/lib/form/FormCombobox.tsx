@@ -12,7 +12,7 @@ import {
   validationDescriptionContext,
 } from '@myweb/ui/form';
 import type { JSX, Ref } from 'react';
-import { Combobox } from '../../components/Combobox';
+import { Combobox } from '../../components/Combobox.tsx';
 
 /** 콤보박스 어댑터 계약 */
 interface FormComboboxProps {

@@ -7,7 +7,7 @@
 
 import { createRouter, type Router, type RouterHistory } from '@tanstack/react-router';
 import { getGlobalStartContext } from '@tanstack/react-start';
-import { routeTree } from './routeTree.gen';
+import { routeTree } from './routeTree.gen.ts';
 
 /** Showcase 생성 라우터 계약 */
 interface ShowcaseRouter extends Router<typeof routeTree, 'never', false, RouterHistory> {}

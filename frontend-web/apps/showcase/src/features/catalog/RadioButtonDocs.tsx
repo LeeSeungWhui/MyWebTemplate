@@ -6,7 +6,7 @@
  */
 
 import { type JSX, useState } from 'react';
-import { RadioButton } from '../../components/controls/RadioButton';
+import { RadioButton } from '../../components/controls/RadioButton.tsx';
 
 /** 알림 채널 계약 */
 interface ChannelOption {

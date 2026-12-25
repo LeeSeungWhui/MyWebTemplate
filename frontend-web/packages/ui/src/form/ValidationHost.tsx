@@ -6,8 +6,8 @@
  */
 
 import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react';
-import { AlertDialog } from '../components/AlertDialog';
-import { validationContext } from './validationContext';
+import { AlertDialog } from '../components/AlertDialog.tsx';
+import { validationContext } from './validationContext.ts';
 
 /** 입력 오류 대화상자를 공유할 문서 */
 interface ValidationHostProps {

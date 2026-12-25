@@ -6,7 +6,7 @@
  */
 
 import type { JSX } from 'react';
-import { type DialogBaseProps, DialogSurface, type DrawerSide } from './DialogSurface';
+import { type DialogBaseProps, DialogSurface, type DrawerSide } from './DialogSurface.tsx';
 
 /** 드로어 표시 계약 */
 interface DrawerProps extends DialogBaseProps {

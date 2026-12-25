@@ -9,11 +9,11 @@ import { Alert } from '@myweb/ui/Alert';
 import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Link } from '@tanstack/react-router';
 import { type JSX, useRef, useState } from 'react';
-import { AuthScreen } from '../../features/auth/AuthScreen';
-import { SIGNUP } from '../../features/auth/authOperations';
-import { signupValidation } from '../../features/auth/signupValidation';
-import * as Api from '../../lib/api';
-import { extractApiError } from '../../lib/api/extractApiError';
+import { AuthScreen } from '../../features/auth/AuthScreen.tsx';
+import { SIGNUP } from '../../features/auth/authOperations.ts';
+import { signupValidation } from '../../features/auth/signupValidation.ts';
+import { extractApiError } from '../../lib/api/extractApiError.ts';
+import * as Api from '../../lib/api/index.ts';
 
 const SIGNUP_FORM_ID = 'signup-form';
 

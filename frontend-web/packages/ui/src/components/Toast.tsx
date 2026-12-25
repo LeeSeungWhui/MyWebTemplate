@@ -6,8 +6,8 @@
  */
 
 import { type JSX, type RefObject, useEffect, useEffectEvent, useRef } from 'react';
-import { Icon } from './Icon';
-import { OverlayIcon, type OverlayTone } from './OverlayIcon';
+import { Icon } from './Icon.tsx';
+import { OverlayIcon, type OverlayTone } from './OverlayIcon.tsx';
 
 const positionClassMap: {
   inline: string;

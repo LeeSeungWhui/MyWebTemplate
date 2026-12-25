@@ -5,7 +5,7 @@
  * 설명: 예제 업무의 제목·상태 검사
  */
 
-import { zod } from '../../lib/schema';
+import { zod } from '../../lib/schema.ts';
 
 const taskEditorValidation = zod.object({
   id: zod.string(),

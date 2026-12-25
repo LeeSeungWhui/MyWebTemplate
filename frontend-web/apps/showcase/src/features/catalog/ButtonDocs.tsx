@@ -7,7 +7,7 @@
 
 import { Button } from '@myweb/ui/Button';
 import { type JSX, useState } from 'react';
-import { CheckButton } from '../../components/CheckButton';
+import { CheckButton } from '../../components/CheckButton.tsx';
 
 /**
  * @description 기본·보조·위험 동작의 크기와 처리 중 비활성 상태 비교

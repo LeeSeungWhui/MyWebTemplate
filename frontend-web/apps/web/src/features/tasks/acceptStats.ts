@@ -5,10 +5,10 @@
  * 설명: 업무 통계와 상태별 수치의 허용값 판정
  */
 
-import type { HttpReply } from '../../lib/api/client';
-import { readObject } from '../../lib/api/readObject';
-import { readSuccess, type Success } from '../../lib/api/readSuccess';
-import type { Task } from './readTask';
+import type { HttpReply } from '../../lib/api/client.ts';
+import { readObject } from '../../lib/api/readObject.ts';
+import { readSuccess, type Success } from '../../lib/api/readSuccess.ts';
+import type { Task } from './readTask.ts';
 
 /** 대시보드의 업무 통계 */
 interface TaskStats

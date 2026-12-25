@@ -6,7 +6,7 @@
  * 등록(parseCreate)은 제목·상태가 필수이고 재시도 키를 받는다. 수정(parseUpdate)은 업무 번호와 변경 항목만 받는다.
  */
 
-import type { Task } from './readTask';
+import type { Task } from './readTask.ts';
 
 /** 업무 편집에서 입력 가능한 값 */
 interface TaskEdit {

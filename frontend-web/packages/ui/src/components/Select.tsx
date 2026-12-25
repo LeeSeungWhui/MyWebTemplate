@@ -6,8 +6,8 @@
  */
 
 import type { JSX, Ref, SelectHTMLAttributes } from 'react';
-import { FieldFrame } from './FieldFrame';
-import { fieldDescription } from './fieldDescription';
+import { FieldFrame } from './FieldFrame.tsx';
+import { fieldDescription } from './fieldDescription.ts';
 
 /** 선택 항목 계약 */
 interface SelectOption {

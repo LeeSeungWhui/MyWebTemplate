@@ -12,7 +12,7 @@ import {
   validationDescriptionContext,
 } from '@myweb/ui/form';
 import type { JSX, Ref } from 'react';
-import { EasyEditor } from '../../components/EasyEditor';
+import { EasyEditor } from '../../components/EasyEditor.tsx';
 
 /** 편집기 어댑터 계약 */
 interface FormEasyEditorProps {

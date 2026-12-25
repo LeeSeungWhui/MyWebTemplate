@@ -5,11 +5,11 @@
  * 설명: 공개 홈과 보호 셸에서 공유하는 회원 표시 캐시
  */
 
-import { GET_SESSION } from '../features/auth/authOperations';
-import * as Api from '../lib/api';
-import type { ApiRouteContext } from '../lib/api/client';
-import { extractApiError } from '../lib/api/extractApiError';
-import { queryKey } from '../lib/api/queryKey';
+import { GET_SESSION } from '../features/auth/authOperations.ts';
+import type { ApiRouteContext } from '../lib/api/client.ts';
+import { extractApiError } from '../lib/api/extractApiError.ts';
+import * as Api from '../lib/api/index.ts';
+import { queryKey } from '../lib/api/queryKey.ts';
 
 /**
  * @description 홈·보호 셸 진입 시 회원 표시만 적재하고 확인 불가는 별도로 구분

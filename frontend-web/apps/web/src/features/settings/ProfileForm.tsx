@@ -8,8 +8,8 @@
 import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
 import { useRef } from 'react';
-import type * as Api from '../../lib/api';
-import { profileSchema } from './profileSchema';
+import type * as Api from '../../lib/api/index.ts';
+import { profileSchema } from './profileSchema.ts';
 
 const PROFILE_FORM_ID = 'profile-settings-form';
 

@@ -6,7 +6,7 @@
  */
 
 import type { RefObject } from 'react';
-import { canFocusField } from './canFocusField';
+import { canFocusField } from './canFocusField.ts';
 
 /**
  * @description 렌더링과 모달 닫기 뒤 동일한 폼의 오류 필드로 초점 이동

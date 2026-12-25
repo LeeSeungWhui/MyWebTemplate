@@ -12,7 +12,7 @@ import {
   validationDescriptionContext,
 } from '@myweb/ui/form';
 import type { JSX, Ref } from 'react';
-import { DateInput } from '../../components/DateInput';
+import { DateInput } from '../../components/DateInput.tsx';
 
 /** 날짜 입력 어댑터 계약 */
 interface FormDateInputProps {

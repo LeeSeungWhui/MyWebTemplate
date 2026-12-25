@@ -5,7 +5,7 @@
  * 설명: 인증 화면 공통 비밀번호 입력 스키마
  */
 
-import { zod } from '../../lib/schema';
+import { zod } from '../../lib/schema.ts';
 
 const passwordField = zod
   .string()

@@ -7,7 +7,7 @@
 
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { getCookie } from '@tanstack/react-start/server';
-import { parseTheme } from '../server/theme.server';
+import { parseTheme } from '../server/theme.server.ts';
 
 /** 지원 테마 값 */
 interface ThemeValue {

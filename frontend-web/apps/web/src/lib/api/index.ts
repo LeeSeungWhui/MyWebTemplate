@@ -18,20 +18,20 @@ import {
   REQUEST_RESET,
   REVOKE_ALL,
   SIGNUP,
-} from '../../features/auth/authOperations';
-import type { loginValidation } from '../../features/auth/loginValidation';
-import type { requestValidation } from '../../features/auth/requestValidation';
-import type { resetValidation } from '../../features/auth/resetValidation';
-import type { signupValidation } from '../../features/auth/signupValidation';
-import { acceptProfile } from '../../features/settings/acceptProfile';
-import { GET_PROFILE, UPDATE_PROFILE } from '../../features/settings/profileOperations';
-import { acceptStats } from '../../features/tasks/acceptStats';
-import { acceptTasks } from '../../features/tasks/acceptTasks';
-import { parseCreate } from '../../features/tasks/parseCreate';
-import { parseUpdate } from '../../features/tasks/parseUpdate';
-import { readTask, type Task } from '../../features/tasks/readTask';
-import { readTaskPath, type TaskPath } from '../../features/tasks/readTaskPath';
-import type { TaskQuery } from '../../features/tasks/readTaskQuery';
+} from '../../features/auth/authOperations.ts';
+import type { loginValidation } from '../../features/auth/loginValidation.ts';
+import type { requestValidation } from '../../features/auth/requestValidation.ts';
+import type { resetValidation } from '../../features/auth/resetValidation.ts';
+import type { signupValidation } from '../../features/auth/signupValidation.ts';
+import { acceptProfile } from '../../features/settings/acceptProfile.ts';
+import { GET_PROFILE, UPDATE_PROFILE } from '../../features/settings/profileOperations.ts';
+import { acceptStats } from '../../features/tasks/acceptStats.ts';
+import { acceptTasks } from '../../features/tasks/acceptTasks.ts';
+import { parseCreate } from '../../features/tasks/parseCreate.ts';
+import { parseUpdate } from '../../features/tasks/parseUpdate.ts';
+import { readTask, type Task } from '../../features/tasks/readTask.ts';
+import { readTaskPath, type TaskPath } from '../../features/tasks/readTaskPath.ts';
+import type { TaskQuery } from '../../features/tasks/readTaskQuery.ts';
 import {
   CREATE_TASK,
   DELETE_TASK,
@@ -39,12 +39,12 @@ import {
   GET_TASK,
   LIST_TASKS,
   UPDATE_TASK,
-} from '../../features/tasks/taskOperations';
-import type { zod } from '../schema';
-import { type ApiRouteContext, type HttpReply, type RequestParts, sendRequest } from './client';
-import { queryKey, type ReadOperation } from './queryKey';
-import { readObject } from './readObject';
-import { readSuccess, type Success } from './readSuccess';
+} from '../../features/tasks/taskOperations.ts';
+import type { zod } from '../schema.ts';
+import { type ApiRouteContext, type HttpReply, type RequestParts, sendRequest } from './client.ts';
+import { queryKey, type ReadOperation } from './queryKey.ts';
+import { readObject } from './readObject.ts';
+import { readSuccess, type Success } from './readSuccess.ts';
 
 /** 전송 설정과 쿼리 실행 권한은 파사드에서만 소유 */
 interface ReservedOptions {

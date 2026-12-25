@@ -9,11 +9,11 @@ import { Alert } from '@myweb/ui/Alert';
 import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
 import { useRef, useState } from 'react';
-import { CHANGE_PASSWORD } from '../../features/auth/authOperations';
-import * as Api from '../../lib/api';
-import type { ApiRouteContext } from '../../lib/api/client';
-import { extractApiError } from '../../lib/api/extractApiError';
-import { passwordValidation } from './passwordValidation';
+import { CHANGE_PASSWORD } from '../../features/auth/authOperations.ts';
+import type { ApiRouteContext } from '../../lib/api/client.ts';
+import { extractApiError } from '../../lib/api/extractApiError.ts';
+import * as Api from '../../lib/api/index.ts';
+import { passwordValidation } from './passwordValidation.ts';
 
 const PASSWORD_FORM_ID = 'password-change-form';
 

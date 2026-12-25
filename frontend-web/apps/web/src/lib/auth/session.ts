@@ -7,7 +7,7 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import type { StoreApi } from 'zustand/vanilla';
-import type { NotificationState } from '../ui/notificationStore';
+import type { NotificationState } from '../ui/notificationStore.ts';
 
 const AUTH_CHANNEL = 'myweb:identity';
 

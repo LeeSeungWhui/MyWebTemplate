@@ -8,7 +8,7 @@
 import '@tanstack/react-start/server-only';
 import { randomBytes } from 'node:crypto';
 import { setResponseHeaders } from '@tanstack/react-start/server';
-import { SHOWCASE_ORIGIN } from './origin.server';
+import { SHOWCASE_ORIGIN } from './origin.server.ts';
 
 /**
  * @description 현재 응답에만 적용할 CSP nonce와 보안 헤더

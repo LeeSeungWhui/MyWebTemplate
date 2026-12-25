@@ -5,12 +5,12 @@
  * 설명: 대시보드 요약과 최근 업무의 병렬 사전 적재 계약
  */
 
-import { projectProtectedIssue } from '../../../features/dashboard/projectProtectedIssue';
-import { dashboardIssueKeyList } from '../../../features/dashboard/protectedIssueKey';
-import { GET_STATS, LIST_TASKS } from '../../../features/tasks/taskOperations';
-import * as Api from '../../../lib/api';
-import type { ApiRouteContext } from '../../../lib/api/client';
-import { extractApiError } from '../../../lib/api/extractApiError';
+import { projectProtectedIssue } from '../../../features/dashboard/projectProtectedIssue.ts';
+import { dashboardIssueKeyList } from '../../../features/dashboard/protectedIssueKey.ts';
+import { GET_STATS, LIST_TASKS } from '../../../features/tasks/taskOperations.ts';
+import type { ApiRouteContext } from '../../../lib/api/client.ts';
+import { extractApiError } from '../../../lib/api/extractApiError.ts';
+import * as Api from '../../../lib/api/index.ts';
 
 /**
  * @description 요약 수치를 라우터 요청 캐시에 적재

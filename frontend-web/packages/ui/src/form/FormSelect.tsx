@@ -6,11 +6,11 @@
  */
 
 import type { JSX, Ref } from 'react';
-import { Select, type SelectOption } from '../components/Select';
-import { validationDescriptionContext } from '../components/validationDescriptionContext';
-import { firstFieldError } from './firstFieldError';
-import { useFieldContext } from './useAppForm';
-import { useValidationDescription } from './useValidationDescription';
+import { Select, type SelectOption } from '../components/Select.tsx';
+import { validationDescriptionContext } from '../components/validationDescriptionContext.ts';
+import { firstFieldError } from './firstFieldError.ts';
+import { useFieldContext } from './useAppForm.ts';
+import { useValidationDescription } from './useValidationDescription.ts';
 
 /** 단일 선택 어댑터 계약 */
 interface FormSelectProps {

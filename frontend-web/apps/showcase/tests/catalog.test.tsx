@@ -10,11 +10,11 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
-import { EasyChart } from '../src/components/EasyChart';
-import { AppFormDocs } from '../src/features/catalog/AppFormDocs';
-import { CodeBlock } from '../src/features/catalog/CodeBlock';
-import { TableOfContents } from '../src/features/catalog/TableOfContents';
-import { CatalogView } from '../src/routes/component/-view';
+import { EasyChart } from '../src/components/EasyChart.tsx';
+import { AppFormDocs } from '../src/features/catalog/AppFormDocs.tsx';
+import { CodeBlock } from '../src/features/catalog/CodeBlock.tsx';
+import { TableOfContents } from '../src/features/catalog/TableOfContents.tsx';
+import { CatalogView } from '../src/routes/component/-view.tsx';
 
 const sectionIds = [
   'dataclass',

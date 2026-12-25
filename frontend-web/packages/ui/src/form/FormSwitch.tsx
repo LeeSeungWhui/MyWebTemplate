@@ -6,11 +6,11 @@
  */
 
 import type { JSX, Ref } from 'react';
-import { fieldDescription } from '../components/fieldDescription';
-import { Switch } from '../components/Switch';
-import { firstFieldError } from './firstFieldError';
-import { useFieldContext } from './useAppForm';
-import { useValidationDescription } from './useValidationDescription';
+import { fieldDescription } from '../components/fieldDescription.ts';
+import { Switch } from '../components/Switch.tsx';
+import { firstFieldError } from './firstFieldError.ts';
+import { useFieldContext } from './useAppForm.ts';
+import { useValidationDescription } from './useValidationDescription.ts';
 
 /** 불리언 스위치 어댑터 계약 */
 interface FormSwitchProps {

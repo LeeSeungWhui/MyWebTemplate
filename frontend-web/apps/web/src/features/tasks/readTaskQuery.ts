@@ -5,8 +5,8 @@
  * 설명: 업무 목록 URL과 캐시 키에 공통으로 쓰는 검색 조건
  */
 
-import { readObject } from '../../lib/api/readObject';
-import { trimTaskSearch } from './trimTaskSearch';
+import { readObject } from '../../lib/api/readObject.ts';
+import { trimTaskSearch } from './trimTaskSearch.ts';
 
 /** 검색·페이지 이동·정렬에 허용한 값 */
 interface TaskQuery {

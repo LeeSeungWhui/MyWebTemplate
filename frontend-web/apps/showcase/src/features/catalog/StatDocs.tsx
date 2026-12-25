@@ -7,7 +7,7 @@
 
 import { Stat } from '@myweb/ui/Stat';
 import { type JSX, useState } from 'react';
-import { CheckButton } from '../../components/CheckButton';
+import { CheckButton } from '../../components/CheckButton.tsx';
 
 /**
  * @description 요약 기간에 따라 숫자와 보조 설명을 바꾸는 통계 예제

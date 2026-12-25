@@ -6,8 +6,8 @@
  */
 
 import type { JSX } from 'react';
-import { EasyChart } from '../../components/EasyChart';
-import { showcaseFixtureObj } from '../../fixtures/overview';
+import { EasyChart } from '../../components/EasyChart.tsx';
+import { showcaseFixtureObj } from '../../fixtures/overview.ts';
 
 /**
  * @description 기간과 계열의 값을 키보드·포인터로 탐색하는 Canvas 막대 차트 예제

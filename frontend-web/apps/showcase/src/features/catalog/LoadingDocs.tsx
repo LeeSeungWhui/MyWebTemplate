@@ -7,7 +7,7 @@
 
 import { Loading } from '@myweb/ui/Loading';
 import { type JSX, useState } from 'react';
-import { CheckButton } from '../../components/CheckButton';
+import { CheckButton } from '../../components/CheckButton.tsx';
 
 /**
  * @description 로딩 표시의 노출과 해제를 직접 전환하는 예제

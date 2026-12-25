@@ -7,7 +7,7 @@
 
 import '@tanstack/react-start/server-only';
 
-import type { ThemeValue } from '../lib/theme';
+import type { ThemeValue } from '../lib/theme.ts';
 
 /**
  * @description 정확히 일치하는 테마만 수용하고 미설정·오염값은 CSS에 위임

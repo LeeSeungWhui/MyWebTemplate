@@ -6,8 +6,8 @@
  */
 
 import { createFileRoute } from '@tanstack/react-router';
-import { loadCatalog } from './-loader';
-import { CatalogView } from './-view';
+import { loadCatalog } from './-loader.ts';
+import { CatalogView } from './-view.tsx';
 
 export const Route = createFileRoute('/component/')({
   loader: loadCatalog,

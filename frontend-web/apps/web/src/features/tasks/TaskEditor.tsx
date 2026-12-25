@@ -12,14 +12,14 @@ import { Modal } from '@myweb/ui/Modal';
 import { useQueryClient } from '@tanstack/react-query';
 import type { JSX } from 'react';
 import { useRef, useState } from 'react';
-import { CREATE_TASK, GET_TASK, UPDATE_TASK } from '../../features/tasks/taskOperations';
-import * as Api from '../../lib/api';
-import { extractApiError } from '../../lib/api/extractApiError';
-import { queryKey } from '../../lib/api/queryKey';
-import type { Task } from './readTask';
-import { taskStatusOptionList } from './taskStatusOptionList';
-import type { TaskInput } from './taskValidation';
-import { taskValidation } from './taskValidation';
+import { CREATE_TASK, GET_TASK, UPDATE_TASK } from '../../features/tasks/taskOperations.ts';
+import { extractApiError } from '../../lib/api/extractApiError.ts';
+import * as Api from '../../lib/api/index.ts';
+import { queryKey } from '../../lib/api/queryKey.ts';
+import type { Task } from './readTask.ts';
+import { taskStatusOptionList } from './taskStatusOptionList.ts';
+import type { TaskInput } from './taskValidation.ts';
+import { taskValidation } from './taskValidation.ts';
 
 const TASK_EDITOR_FORM_ID = 'task-editor-form';
 

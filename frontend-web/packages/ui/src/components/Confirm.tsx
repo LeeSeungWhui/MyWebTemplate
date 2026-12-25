@@ -6,9 +6,9 @@
  */
 
 import { type JSX, useId } from 'react';
-import { Button } from './Button';
-import { DialogSurface } from './DialogSurface';
-import { OverlayIcon, type OverlayTone } from './OverlayIcon';
+import { Button } from './Button.tsx';
+import { DialogSurface } from './DialogSurface.tsx';
+import { OverlayIcon, type OverlayTone } from './OverlayIcon.tsx';
 
 /** 확인 대화상자 계약 */
 interface ConfirmProps {

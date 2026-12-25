@@ -6,8 +6,8 @@
  */
 
 import { createFileRoute } from '@tanstack/react-router';
-import { crudSearch, loadCrud } from './-loader';
-import { CrudView } from './-view';
+import { crudSearch, loadCrud } from './-loader.ts';
+import { CrudView } from './-view.tsx';
 
 export const Route = createFileRoute('/sample/crud/')({
   validateSearch: crudSearch,

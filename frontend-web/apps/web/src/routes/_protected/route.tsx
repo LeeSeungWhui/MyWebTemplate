@@ -10,13 +10,13 @@ import { Button } from '@myweb/ui/Button';
 import { Drawer } from '@myweb/ui/Drawer';
 import { createFileRoute, Link, Outlet, redirect, useRouter } from '@tanstack/react-router';
 import { type JSX, useEffect, useRef, useState } from 'react';
-import { GET_SESSION, LOGOUT } from '../../features/auth/authOperations';
-import { ProtectedError } from '../../features/dashboard/ProtectedError';
-import * as Api from '../../lib/api';
-import { extractApiError } from '../../lib/api/extractApiError';
-import { queryKey } from '../../lib/api/queryKey';
-import { sanitizeInternalPath } from '../../lib/reservedRoutes';
-import { loadMembership } from '../-loader';
+import { GET_SESSION, LOGOUT } from '../../features/auth/authOperations.ts';
+import { ProtectedError } from '../../features/dashboard/ProtectedError.tsx';
+import { extractApiError } from '../../lib/api/extractApiError.ts';
+import * as Api from '../../lib/api/index.ts';
+import { queryKey } from '../../lib/api/queryKey.ts';
+import { sanitizeInternalPath } from '../../lib/reservedRoutes.ts';
+import { loadMembership } from '../-loader.ts';
 
 const NAV_ITEM_LIST = [
   { to: '/dashboard', label: '대시보드' },

@@ -5,7 +5,7 @@
  * 설명: 생성 라우터와 뮤테이션 메타 타입 등록
  */
 
-import type { MyWebRouter } from './router';
+import type { MyWebRouter } from './router.tsx';
 
 declare module '@tanstack/react-router' {
   interface Register {

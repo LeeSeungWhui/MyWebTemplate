@@ -6,8 +6,8 @@
  */
 
 import { createFileRoute } from '@tanstack/react-router';
-import { loadPortfolio } from './-loader';
-import { PortfolioView } from './-view';
+import { loadPortfolio } from './-loader.ts';
+import { PortfolioView } from './-view.tsx';
 
 export const Route = createFileRoute('/portfolio/')({
   loader: loadPortfolio,

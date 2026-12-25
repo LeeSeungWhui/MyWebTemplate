@@ -10,9 +10,9 @@ import { focusInvalidField } from '@myweb/ui/form';
 import { act, createRef, type JSX } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { showcaseFixtureObj } from '../src/fixtures/overview';
-import { useAppForm } from '../src/lib/form/useAppForm';
-import { zod } from '../src/lib/schema';
+import { showcaseFixtureObj } from '../src/fixtures/overview.ts';
+import { useAppForm } from '../src/lib/form/useAppForm.ts';
+import { zod } from '../src/lib/schema.ts';
 
 const adapterSchema = zod.object({
   team: zod.enum(showcaseFixtureObj.channelOptionList, { error: '목록에서 팀을 선택해 주세요.' }),

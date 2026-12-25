@@ -9,7 +9,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { PdfViewer } from '../src/components/PdfViewer';
+import { PdfViewer } from '../src/components/PdfViewer.tsx';
 
 const pdfMocks = vi.hoisted(() => ({
   workerDestroy: vi.fn(),

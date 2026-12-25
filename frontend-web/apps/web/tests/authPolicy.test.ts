@@ -6,9 +6,9 @@
  */
 
 import { expect, test, vi } from 'vitest';
-import { consumeResetLink } from '../src/features/auth/resetLink';
-import { sanitizeInternalPath } from '../src/lib/reservedRoutes';
-import { parseTheme } from '../src/server/theme.server';
+import { consumeResetLink } from '../src/features/auth/resetLink.ts';
+import { sanitizeInternalPath } from '../src/lib/reservedRoutes.ts';
+import { parseTheme } from '../src/server/theme.server.ts';
 
 test.each([
   'https://other.invalid/',

@@ -6,7 +6,7 @@
  */
 
 import type { ComponentType, JSX } from 'react';
-import { CodeBlock } from './CodeBlock';
+import { CodeBlock } from './CodeBlock.tsx';
 
 /** 카탈로그 Props 항목 계약 */
 interface CatalogPropEntry {

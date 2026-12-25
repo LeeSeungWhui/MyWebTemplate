@@ -6,7 +6,7 @@
  */
 
 import { createFileRoute } from '@tanstack/react-router';
-import { loadSample } from './-loader';
-import { SampleView } from './-view';
+import { loadSample } from './-loader.ts';
+import { SampleView } from './-view.tsx';
 
 export const Route = createFileRoute('/sample/')({ loader: loadSample, component: SampleView });

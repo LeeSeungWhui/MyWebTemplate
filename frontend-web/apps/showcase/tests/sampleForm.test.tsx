@@ -10,7 +10,7 @@ import { ValidationHost } from '@myweb/ui/form/ValidationHost';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { FormView } from '../src/routes/sample/form/-view';
+import { FormView } from '../src/routes/sample/form/-view.tsx';
 
 let container: HTMLDivElement;
 let root: Root;

@@ -5,7 +5,7 @@
  * 설명: 인증 화면 공통 이메일 입력 스키마
  */
 
-import { zod } from '../../lib/schema';
+import { zod } from '../../lib/schema.ts';
 
 const emailField = zod
   .string()

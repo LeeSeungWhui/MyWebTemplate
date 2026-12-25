@@ -36,13 +36,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { TaskDetails } from '../src/features/tasks/TaskDetails';
-import { GET_TASK } from '../src/features/tasks/taskOperations';
-import type { ApiRouteContext } from '../src/lib/api/client';
-import * as ApiClient from '../src/lib/api/client';
-import { queryKey } from '../src/lib/api/queryKey';
-import { createIdentityChanges } from '../src/lib/auth/session';
-import { createNotificationStore } from '../src/lib/ui/notificationStore';
+import { TaskDetails } from '../src/features/tasks/TaskDetails.tsx';
+import { GET_TASK } from '../src/features/tasks/taskOperations.ts';
+import type { ApiRouteContext } from '../src/lib/api/client.ts';
+import * as ApiClient from '../src/lib/api/client.ts';
+import { queryKey } from '../src/lib/api/queryKey.ts';
+import { createIdentityChanges } from '../src/lib/auth/session.ts';
+import { createNotificationStore } from '../src/lib/ui/notificationStore.ts';
 
 const routerState = vi.hoisted(() => ({ context: undefined as unknown }));
 

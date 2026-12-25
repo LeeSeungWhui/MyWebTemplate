@@ -6,7 +6,7 @@
  */
 
 import type { JSX } from 'react';
-import { Button } from './Button';
+import { Button } from './Button.tsx';
 
 const choiceList: { value?: 'light' | 'dark'; label: string }[] = [
   { value: undefined, label: '자동' },

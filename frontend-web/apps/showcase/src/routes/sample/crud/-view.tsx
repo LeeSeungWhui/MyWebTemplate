@@ -17,12 +17,12 @@ import { getRouteApi } from '@tanstack/react-router';
 import type { JSX } from 'react';
 import { useRef, useState } from 'react';
 import { useImmer } from 'use-immer';
-import { DemoPage } from '../../../components/DemoPage';
-import { EasyTable, type TableColumn } from '../../../components/EasyTable';
-import { taskEditorValidation } from '../../../features/sample/taskEditorValidation';
-import { taskFilterValidation } from '../../../features/sample/taskFilterValidation';
-import { type WorkItem, workItemFixtureObj } from '../../../fixtures/workItems';
-import { useAppForm } from '../../../lib/form/useAppForm';
+import { DemoPage } from '../../../components/DemoPage.tsx';
+import { EasyTable, type TableColumn } from '../../../components/EasyTable.tsx';
+import { taskEditorValidation } from '../../../features/sample/taskEditorValidation.ts';
+import { taskFilterValidation } from '../../../features/sample/taskFilterValidation.ts';
+import { type WorkItem, workItemFixtureObj } from '../../../fixtures/workItems.ts';
+import { useAppForm } from '../../../lib/form/useAppForm.ts';
 
 const PAGE_SIZE = 3;
 const TASK_EDITOR_FORM_ID = 'task-editor-form';

@@ -10,7 +10,7 @@ import { SkipToContent } from '@myweb/ui/SkipToContent';
 import { ThemeToggle } from '@myweb/ui/ThemeToggle';
 import { createRootRoute, HeadContent, Link, Scripts } from '@tanstack/react-router';
 import { type JSX, type ReactNode, useState } from 'react';
-import { applyTheme, readInitialTheme, type ThemeName } from '../lib/theme';
+import { applyTheme, readInitialTheme, type ThemeName } from '../lib/theme.ts';
 import appStylesUrl from '../styles/app.css?url';
 
 /** 문서 셸 계약 */

@@ -10,8 +10,8 @@ import { getCookie } from '@tanstack/react-start/server';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { project } from '../../../project';
-import { routeTree } from '../src/routeTree.gen';
+import { project } from '../../../project.ts';
+import { routeTree } from '../src/routeTree.gen.ts';
 
 vi.mock('../src/styles/app.css?url', () => ({ default: '/assets/test.css' }));
 vi.mock(import('@tanstack/react-start/server'), () => ({ getCookie: vi.fn() }));

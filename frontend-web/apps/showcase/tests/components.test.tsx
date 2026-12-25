@@ -7,19 +7,19 @@
 
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
-import { CheckButton } from '../src/components/CheckButton';
-import { Combobox } from '../src/components/Combobox';
-import { getChartScale } from '../src/components/chartScale';
-import { RadioButton } from '../src/components/controls/RadioButton';
-import { DateInput } from '../src/components/DateInput';
-import { EasyChart } from '../src/components/EasyChart';
-import { EasyEditor } from '../src/components/EasyEditor';
-import { EasyTable } from '../src/components/EasyTable';
-import { PdfViewer } from '../src/components/PdfViewer';
-import { Radiobox } from '../src/components/Radiobox';
-import { TimeInput } from '../src/components/TimeInput';
-import { Tooltip } from '../src/components/Tooltip';
-import { samplePdfBytes } from '../src/fixtures/samplePdf';
+import { CheckButton } from '../src/components/CheckButton.tsx';
+import { Combobox } from '../src/components/Combobox.tsx';
+import { getChartScale } from '../src/components/chartScale.ts';
+import { RadioButton } from '../src/components/controls/RadioButton.tsx';
+import { DateInput } from '../src/components/DateInput.tsx';
+import { EasyChart } from '../src/components/EasyChart.tsx';
+import { EasyEditor } from '../src/components/EasyEditor.tsx';
+import { EasyTable } from '../src/components/EasyTable.tsx';
+import { PdfViewer } from '../src/components/PdfViewer.tsx';
+import { Radiobox } from '../src/components/Radiobox.tsx';
+import { TimeInput } from '../src/components/TimeInput.tsx';
+import { Tooltip } from '../src/components/Tooltip.tsx';
+import { samplePdfBytes } from '../src/fixtures/samplePdf.ts';
 
 const onChange = vi.fn();
 

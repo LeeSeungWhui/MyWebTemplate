@@ -6,8 +6,8 @@
  */
 
 import { type JSX, useState } from 'react';
-import { Radiobox } from '../../components/Radiobox';
-import { showcaseFixtureObj } from '../../fixtures/overview';
+import { Radiobox } from '../../components/Radiobox.tsx';
+import { showcaseFixtureObj } from '../../fixtures/overview.ts';
 
 /**
  * @description 연결된 라디오 그룹에서 키보드로 우선순위 하나를 선택하는 예제

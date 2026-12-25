@@ -5,9 +5,9 @@
  * 설명: 업무 쓰기 이후 목록·요약·상세 조회 동기화
  */
 
-import { GET_STATS, GET_TASK, LIST_TASKS } from '../../features/tasks/taskOperations';
-import type { ApiRouteContext } from '../../lib/api/client';
-import { queryKey } from '../../lib/api/queryKey';
+import { GET_STATS, GET_TASK, LIST_TASKS } from '../../features/tasks/taskOperations.ts';
+import type { ApiRouteContext } from '../../lib/api/client.ts';
+import { queryKey } from '../../lib/api/queryKey.ts';
 
 /**
  * @description 모든 필터 목록과 통계, 변경된 ID의 상세 쿼리만 무효화

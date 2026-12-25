@@ -7,12 +7,12 @@
 
 import { createFileRoute } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { ProtectedError } from '../../../features/dashboard/ProtectedError';
-import { ProtectedPending } from '../../../features/dashboard/ProtectedPending';
-import type { ProtectedIssue } from '../../../features/dashboard/projectProtectedIssue';
-import { dashboardIssueKeyList } from '../../../features/dashboard/protectedIssueKey';
-import { loadDashboard } from './-loader';
-import { DashboardView } from './-view';
+import { ProtectedError } from '../../../features/dashboard/ProtectedError.tsx';
+import { ProtectedPending } from '../../../features/dashboard/ProtectedPending.tsx';
+import type { ProtectedIssue } from '../../../features/dashboard/projectProtectedIssue.ts';
+import { dashboardIssueKeyList } from '../../../features/dashboard/protectedIssueKey.ts';
+import { loadDashboard } from './-loader.ts';
+import { DashboardView } from './-view.tsx';
 
 /**
  * @description 라우트의 요청별 데이터 접근 문맥을 요약 화면에 전달

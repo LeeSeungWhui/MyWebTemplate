@@ -6,7 +6,7 @@
  */
 
 import type { JSX } from 'react';
-import { Button } from './Button';
+import { Button } from './Button.tsx';
 
 /** 페이지 이동 계약 */
 interface PaginationProps {

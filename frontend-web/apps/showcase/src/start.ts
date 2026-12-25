@@ -6,8 +6,8 @@
  */
 
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
-import { isServerFunctionPath } from './lib/reservedRoutes';
-import { setSecurityHeaders } from './server/securityHeaders.server';
+import { isServerFunctionPath } from './lib/reservedRoutes.ts';
+import { setSecurityHeaders } from './server/securityHeaders.server.ts';
 
 const SHOWCASE_ORIGIN = __MYWEB_SHOWCASE_ORIGIN__;
 

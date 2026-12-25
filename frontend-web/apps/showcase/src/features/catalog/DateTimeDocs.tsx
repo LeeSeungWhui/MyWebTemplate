@@ -6,8 +6,8 @@
  */
 
 import { type JSX, useState } from 'react';
-import { DateInput } from '../../components/DateInput';
-import { TimeInput } from '../../components/TimeInput';
+import { DateInput } from '../../components/DateInput.tsx';
+import { TimeInput } from '../../components/TimeInput.tsx';
 
 /**
  * @description 네이티브 날짜·시간 필드를 함께 편집하는 일정 예제

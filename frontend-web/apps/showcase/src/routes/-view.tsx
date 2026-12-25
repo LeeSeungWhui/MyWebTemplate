@@ -7,9 +7,9 @@
 
 import { Link } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { DemoLinks } from '../components/DemoLinks';
-import { DemoPage } from '../components/DemoPage';
-import { showcaseFixtureObj } from '../fixtures/overview';
+import { DemoLinks } from '../components/DemoLinks.tsx';
+import { DemoPage } from '../components/DemoPage.tsx';
+import { showcaseFixtureObj } from '../fixtures/overview.ts';
 
 /**
  * @description 홈 정적 데모 및 상호작용 화면

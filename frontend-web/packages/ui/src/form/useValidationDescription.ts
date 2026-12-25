@@ -7,7 +7,7 @@
 
 import type { AnyFieldApi } from '@tanstack/react-form';
 import { useContext } from 'react';
-import { validationContext } from './validationContext';
+import { validationContext } from './validationContext.ts';
 
 /** 폼 입력의 오류 안내와 포커스 이탈 처리 */
 interface ValidationDescription {

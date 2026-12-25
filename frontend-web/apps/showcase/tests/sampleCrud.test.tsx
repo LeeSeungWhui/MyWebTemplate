@@ -10,8 +10,8 @@ import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/rea
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { crudSearch } from '../src/routes/sample/crud/-loader';
-import { routeTree } from '../src/routeTree.gen';
+import { crudSearch } from '../src/routes/sample/crud/-loader.ts';
+import { routeTree } from '../src/routeTree.gen.ts';
 
 vi.mock('../src/styles/app.css?url', () => ({ default: 'data:text/css,' }));
 vi.mock(import('@tanstack/react-start/server'), () => ({ getCookie: vi.fn() }));

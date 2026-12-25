@@ -6,9 +6,9 @@
  */
 
 import type { JSX } from 'react';
-import { DemoPage } from '../../../components/DemoPage';
-import { PdfViewer } from '../../../components/PdfViewer';
-import { samplePdfBytes } from '../../../fixtures/samplePdf';
+import { DemoPage } from '../../../components/DemoPage.tsx';
+import { PdfViewer } from '../../../components/PdfViewer.tsx';
+import { samplePdfBytes } from '../../../fixtures/samplePdf.ts';
 
 /**
  * @description 샘플 포트폴리오 정적 데모 및 상호작용 화면

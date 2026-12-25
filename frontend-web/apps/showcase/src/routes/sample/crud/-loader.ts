@@ -5,7 +5,7 @@
  * 설명: CRUD 검색 조건 스키마와 무조회 로더
  */
 
-import { zod } from '../../../lib/schema';
+import { zod } from '../../../lib/schema.ts';
 
 const crudSearch = zod.object({
   keyword: zod.catch(zod.optional(zod.string().check(zod.maxLength(100))), undefined),

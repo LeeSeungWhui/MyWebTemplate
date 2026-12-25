@@ -6,7 +6,7 @@
  */
 
 import '@tanstack/react-start/server-only';
-import { resolveShowcaseOrigin } from '../lib/showcaseOrigins';
+import { resolveShowcaseOrigin } from '../lib/showcaseOrigins.ts';
 
 const SHOWCASE_ORIGIN = resolveShowcaseOrigin(process.env.SHOWCASE_ORIGIN, process.env.APP_ENV, {
   local: import.meta.env.VITE_LOCAL_SHOWCASE_ORIGIN,

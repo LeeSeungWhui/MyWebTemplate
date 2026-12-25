@@ -7,8 +7,8 @@
 
 import { createFileRoute } from '@tanstack/react-router';
 import { createMiddleware } from '@tanstack/react-start';
-import { bffError, forwardBff } from '../../server/bffTransport.server';
-import { isBffOriginAllowed } from '../../server/originPolicy.server';
+import { bffError, forwardBff } from '../../server/bffTransport.server.ts';
+import { isBffOriginAllowed } from '../../server/originPolicy.server.ts';
 
 const csrf = createMiddleware().server(({ request, next: nextHandler }) => {
   if (!isBffOriginAllowed(request)) return bffError(403);

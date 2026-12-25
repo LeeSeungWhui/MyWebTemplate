@@ -9,10 +9,10 @@ import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
 import { Skeleton } from '@myweb/ui/Skeleton';
 import { type JSX, useEffect } from 'react';
-import { GET_TASK } from '../../features/tasks/taskOperations';
-import * as Api from '../../lib/api';
-import { extractApiError } from '../../lib/api/extractApiError';
-import { taskAmountFormat } from './taskAmountFormat';
+import { GET_TASK } from '../../features/tasks/taskOperations.ts';
+import { extractApiError } from '../../lib/api/extractApiError.ts';
+import * as Api from '../../lib/api/index.ts';
+import { taskAmountFormat } from './taskAmountFormat.ts';
 
 /** 업무 상세 표시 계약 */
 interface TaskDetailsProps {

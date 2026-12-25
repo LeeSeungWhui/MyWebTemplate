@@ -8,10 +8,17 @@
 import '@tanstack/react-start/server-only';
 
 import { getRequestIP } from '@tanstack/react-start/server';
-import { createHopHeaders, resolveClientIp } from './hopSignature.server';
-import { logBffFailure } from './logger.server';
-import { PASSWORD_CHANGE_PATH, PUBLIC_ORIGIN, resolveBffTarget } from './originPolicy.server';
-import { authorizeSession, expireSid, isSafeMessage, loginSession, readSid, revokeSession } from './sessionAuth.server';
+import { createHopHeaders, resolveClientIp } from './hopSignature.server.ts';
+import { logBffFailure } from './logger.server.ts';
+import { PASSWORD_CHANGE_PATH, PUBLIC_ORIGIN, resolveBffTarget } from './originPolicy.server.ts';
+import {
+  authorizeSession,
+  expireSid,
+  isSafeMessage,
+  loginSession,
+  readSid,
+  revokeSession,
+} from './sessionAuth.server.ts';
 
 const SAFE_ERROR_CODE = /^[A-Z][A-Z0-9_]{2,63}$/;
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

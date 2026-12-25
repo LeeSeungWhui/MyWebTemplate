@@ -7,8 +7,8 @@
 
 import { createFileRoute } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { loadMembership } from './-loader';
-import { HomeView } from './-view';
+import { loadMembership } from './-loader.ts';
+import { HomeView } from './-view.tsx';
 
 /**
  * @description 공개 홈 표제의 뷰 전달

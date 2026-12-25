@@ -6,7 +6,7 @@
  */
 
 import type { ButtonHTMLAttributes, JSX, Ref } from 'react';
-import { buttonClassName } from './buttonClassName';
+import { buttonClassName } from './buttonClassName.ts';
 
 /** 버튼 동작과 표시 계약 */
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

@@ -6,7 +6,7 @@
  */
 
 import type { JSX } from 'react';
-import { Icon } from './Icon';
+import { Icon } from './Icon.tsx';
 
 /** 오버레이 강조 계약 */
 interface OverlayTone {

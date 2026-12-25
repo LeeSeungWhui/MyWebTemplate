@@ -9,9 +9,9 @@ import { surfaceClassName } from '@myweb/ui/surfaceClassName';
 import { tabClassName } from '@myweb/ui/tabClassName';
 import { Link } from '@tanstack/react-router';
 import type { JSX } from 'react';
-import { PasswordSettings } from '../../../../features/settings/PasswordSettings';
-import { ProfileSettings } from '../../../../features/settings/ProfileSettings';
-import type { ApiRouteContext } from '../../../../lib/api/client';
+import { PasswordSettings } from '../../../../features/settings/PasswordSettings.tsx';
+import { ProfileSettings } from '../../../../features/settings/ProfileSettings.tsx';
+import type { ApiRouteContext } from '../../../../lib/api/client.ts';
 
 /** 설정 탭 항목 */
 interface SettingsTabItem {

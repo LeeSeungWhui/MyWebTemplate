@@ -10,7 +10,7 @@ import { Drawer } from '@myweb/ui/Drawer';
 import { Icon } from '@myweb/ui/Icon';
 import { type JSX, type MouseEvent, useEffect } from 'react';
 import { useImmer } from 'use-immer';
-import { TableOfContents } from './TableOfContents';
+import { TableOfContents } from './TableOfContents.tsx';
 
 /** 모바일 목차 상태 계약 */
 interface MobileTocState {
