@@ -2,13 +2,11 @@
  * 파일명: tests/dashboard/dashboardFlows.test.ts
  * 작성자: LSH
  * 갱신일: 2026-12-25
- * 설명: 대시보드 병렬 사전 적재와 안전한 실패 투영 회귀 검증
+ * 설명: 대시보드 병렬 사전 적재와 로더 오류 전파 회귀 검증
  */
 
 import { QueryClient } from '@tanstack/react-query';
 import { expect, test } from 'vitest';
-import type { ProtectedIssue } from '../../src/features/dashboard/projectProtectedIssue.ts';
-import { dashboardIssueKeyList } from '../../src/features/dashboard/protectedIssueKey.ts';
 import type { TaskStats } from '../../src/features/tasks/acceptStats.ts';
 import type { TaskList } from '../../src/features/tasks/acceptTasks.ts';
 import { GET_STATS, LIST_TASKS } from '../../src/features/tasks/taskOperations.ts';
@@ -69,49 +67,28 @@ test('loads stats and the latest five tasks in parallel with one canonical key e
   expect(
     context.queryClient.getQueryData(queryKey(LIST_TASKS, { query: { size: 5, sort: 'insert_dt_desc' } })),
   ).toEqual(listPayload);
-  expect(context.queryClient.getQueryData(dashboardIssueKeyList)).toBeUndefined();
 });
 
-test('projects only a bounded code, UUID and safe Korean backend message on failure', async () => {
+test('throws only the displayable part of a failed response, because the router serializes loader errors', async () => {
   const failurePayload = {
     status: false,
-    code: 'BFF_503',
-    message: '잠시 후 다시 시도해 주세요.',
+    code: 'HTTP_500_INTERNAL',
+    message: '서버 오류가 발생했습니다',
     requestId: REQUEST_ID,
     stack: 'private stack',
     token: 'private-token',
   };
   const fetchImpl = async (): Promise<Response> => {
-    return Response.json(failurePayload, { status: 503 });
+    return Response.json(failurePayload, { status: 500 });
   };
-  const context = createRouteContext(fetchImpl);
-  await loadDashboard({ context });
-  const dashboardIssue = context.queryClient.getQueryData<ProtectedIssue>(dashboardIssueKeyList);
-  expect(dashboardIssue).toEqual({
-    code: 'BFF_503',
+  const failure: unknown = await loadDashboard({ context: createRouteContext(fetchImpl) }).catch(
+    (error: unknown) => error,
+  );
+  expect(failure).toEqual({
+    code: 'HTTP_500_INTERNAL',
+    message: '서버 오류가 발생했습니다',
+    httpStatus: 500,
     requestId: REQUEST_ID,
-    message: '잠시 후 다시 시도해 주세요.',
-  });
-  expect(JSON.stringify(dashboardIssue)).not.toContain('private');
-});
-
-test('drops a backend message with markup or control characters from the safe projection', async () => {
-  const fetchImpl = async (): Promise<Response> => {
-    return Response.json(
-      {
-        status: false,
-        code: 'TASK_500',
-        message: '<script>alert(1)</script>',
-        requestId: 'not-a-uuid',
-      },
-      { status: 500 },
-    );
-  };
-  const context = createRouteContext(fetchImpl);
-  await loadDashboard({ context });
-  expect(context.queryClient.getQueryData(dashboardIssueKeyList)).toEqual({
-    code: undefined,
-    requestId: undefined,
-    message: undefined,
+    isCanceled: false,
   });
 });

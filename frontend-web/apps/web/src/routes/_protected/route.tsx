@@ -1,21 +1,22 @@
 /**
  * 파일명: src/routes/_protected/route.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: 인증된 Core 문서의 요청 시점 검증 및 내부 복귀 경계
  */
 
-import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
 import { Drawer } from '@myweb/ui/Drawer';
 import { createFileRoute, Link, Outlet, redirect, useRouter } from '@tanstack/react-router';
 import { type JSX, useEffect, useRef, useState } from 'react';
 import { GET_SESSION, LOGOUT } from '../../features/auth/authOperations.ts';
 import { ProtectedError } from '../../features/dashboard/ProtectedError.tsx';
+import { describeApiError } from '../../lib/api/describeApiError.ts';
 import { extractApiError } from '../../lib/api/extractApiError.ts';
 import * as Api from '../../lib/api/index.ts';
 import { queryKey } from '../../lib/api/queryKey.ts';
 import { sanitizeInternalPath } from '../../lib/reservedRoutes.ts';
+import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 import { loadMembership } from '../-loader.ts';
 
 const NAV_ITEM_LIST = [
@@ -29,6 +30,8 @@ const navigationIconClassMap = new Map<string, string>([
   ['/dashboard/tasks', 'before:rounded-none before:border-x-0 before:border-y-[0.3125rem] before:border-double'],
   ['/dashboard/settings', 'before:rounded-full before:border-[0.375rem] before:border-double'],
 ]);
+
+const SIDEBAR_MEDIA_QUERY = '(min-width: 48rem)';
 
 /** 보호 경로 전체가 공유하는 탐색과 세션 제어 */
 interface WorkspaceNavigationProps {
@@ -90,7 +93,7 @@ const WorkspaceNavigation = ({
           {isLoggingOut ? '로그아웃 중…' : '로그아웃'}
         </Button>
       </div>
-      {logoutError && <Alert tone="error">{logoutError}</Alert>}
+      <ErrorAlert message={logoutError} />
     </div>
   );
 };
@@ -106,7 +109,8 @@ const ProtectedLayout = (): JSX.Element => {
   /* 2. 서버 데이터 ================================================================================================================ */
   const routeContext = Route.useRouteContext();
   const router = useRouter();
-  const logoutMutation = Api.usePost(LOGOUT, { silentError: true });
+  // 드로어는 최상위 층에 떠서 중앙 알람을 가리므로 메뉴 안에 표시한다.
+  const logoutMutation = Api.usePost(LOGOUT, { inlineError: true });
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [logoutError, setLogoutError] = useState('');
@@ -117,7 +121,7 @@ const ProtectedLayout = (): JSX.Element => {
 
   /* 5. 함수 ======================================================================================================================= */
   /**
-   * @description 세션 폐기 확정 후 모든 탭의 캐시 폐기 및 로그인 이동
+   * @description 세션 폐기 확정 후 모든 탭의 캐시 폐기 및 로그인 이동. 실패하면 닫힌 드로어를 다시 열어 안내
    * @returns 없음
    * @throws 없음
    */
@@ -128,8 +132,8 @@ const ProtectedLayout = (): JSX.Element => {
       routeContext.identityChanges.notify();
       window.location.replace('/login');
     } catch (logoutFailure) {
-      const logoutIssue = extractApiError(logoutFailure);
-      if (!logoutIssue.isTransportError && !logoutIssue.isCanceled) setLogoutError(logoutIssue.message);
+      setLogoutError(describeApiError(logoutFailure));
+      if (!window.matchMedia(SIDEBAR_MEDIA_QUERY).matches) setIsMenuOpen(true);
     }
   };
 
@@ -144,7 +148,7 @@ const ProtectedLayout = (): JSX.Element => {
   /** @description 뒤로 가기와 넓은 화면 전환 시 열린 메뉴 및 포커스 정리 */
   useEffect(() => {
     if (!isMenuOpen) return;
-    const tabletMedia = window.matchMedia('(min-width: 48rem)');
+    const tabletMedia = window.matchMedia(SIDEBAR_MEDIA_QUERY);
 
     /**
      * @description 모바일 실행 버튼이 숨겨지면 현재 데스크톱 메뉴로 포커스 복귀
@@ -157,7 +161,7 @@ const ProtectedLayout = (): JSX.Element => {
       requestAnimationFrame(() => sidebarRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus());
     };
     tabletMedia.addEventListener('change', handleResize);
-    const unsubscribe = router.subscribe('onResolved', () => setIsMenuOpen(false));
+    const unsubscribe = router.subscribe('onBeforeNavigate', () => setIsMenuOpen(false));
     return () => {
       unsubscribe();
       tabletMedia.removeEventListener('change', handleResize);
@@ -237,7 +241,8 @@ export const Route = createFileRoute('/_protected')({
     await loadMembership({ context, requireFresh: true });
     const membershipValue = context.queryClient.getQueryData(queryKey(GET_SESSION));
     if (membershipValue === true) return;
-    if (membershipValue !== false) throw new Error('Session unavailable');
+    // 확인 실패의 원인은 랜딩과 같이 조용히 두고, SSR 문서에 실을 수 있는 통신 실패 안내만 던진다.
+    if (membershipValue !== false) throw extractApiError(undefined);
     context.queryClient.clear();
     context.notificationStore.getState().clearNotifications();
     throw redirect({

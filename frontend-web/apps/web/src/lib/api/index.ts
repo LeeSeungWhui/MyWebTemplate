@@ -42,6 +42,7 @@ import {
 } from '../../features/tasks/taskOperations.ts';
 import type { zod } from '../schema.ts';
 import { type ApiRouteContext, type HttpReply, type RequestParts, sendRequest } from './client.ts';
+import { extractApiError } from './extractApiError.ts';
 import { queryKey, type ReadOperation } from './queryKey.ts';
 import { readObject } from './readObject.ts';
 import { readSuccess, type Success } from './readSuccess.ts';
@@ -80,6 +81,8 @@ interface QueryOverrides<TQueryFnData, TSelected> extends ReservedOptions {
   enabled?: boolean;
   /** 조회 결과 변환 */
   select?: (queryData: TQueryFnData) => TSelected;
+  /** 중앙 알람 대신 통신 실패까지 화면이 직접 표시할지 여부 */
+  inlineError?: boolean;
 }
 
 /** 뮤테이션 허용 옵션 */
@@ -90,8 +93,8 @@ interface PostOptions extends ReservedOptions {
   successMessage?: string;
   /** 동시 로딩 표시 여부 */
   showLoading?: boolean;
-  /** 공통 오류 알람 생략 여부 */
-  silentError?: boolean;
+  /** 중앙 알람 대신 통신 실패까지 화면이 직접 표시할지 여부 */
+  inlineError?: boolean;
 }
 
 /** 공용 뮤테이션 메타 값 */
@@ -100,8 +103,8 @@ interface MutationMetaValue {
   [metaKey: string]: unknown;
   /** 동시 로딩 표시 여부 */
   showLoading: boolean;
-  /** 공통 오류 알람 생략 여부 */
-  silentError: boolean;
+  /** 중앙 알람 생략 여부 */
+  inlineError: boolean;
 }
 
 /** 값이 바뀐 프로필·알림 항목만 저장 */
@@ -399,6 +402,7 @@ const useApiRouteContext = (): ApiRouteContext => {
  * @param context - 현재 라우터 문맥
  * @param operation - 등록된 조회 작업
  * @param request - 조회 입력
+ * @param inlineError - 중앙 알람 생략 여부
  * @returns 공통 조회 설정
  * @throws 미등록 작업·입력 오류
  */
@@ -406,6 +410,7 @@ const getQueryOptions = <TOperation extends ReadOperation['operation']>(
   context: ApiRouteContext,
   operation: TOperation,
   request: Contract<TOperation>['input'],
+  inlineError: boolean,
 ): UseQueryOptions<Contract<TOperation>['data'], unknown> => {
   const policy = getPolicy(operation, 'GET');
   const cacheKey = queryKey(operation, policy.input(request));
@@ -422,16 +427,16 @@ const getQueryOptions = <TOperation extends ReadOperation['operation']>(
     const reply = await sendRequest(context, operation, requestParts, requestSignal);
     return policy.accept(reply, requestParts);
   };
-  return { queryKey: cacheKey, meta: { inlineError: true }, queryFn: fetchOperation };
+  return { queryKey: cacheKey, meta: { inlineError }, queryFn: fetchOperation };
 };
 
 /**
- * @description 로더 전용 조회와 요청별 캐시 적재
+ * @description 로더 전용 조회와 요청별 캐시 적재. 실패는 중앙 알람 없이 라우트 오류 화면이 표시
  * @param context - 현재 라우터 문맥
  * @param operation - 조회 작업
  * @param requestArgs - 해당 작업의 검색 조건 또는 대상 번호
  * @returns 없음
- * @throws 조회 실패 또는 미등록 작업 거절
+ * @throws 조회 실패 시 표시할 값만 담은 오류 계약, 미등록 작업 거절
  */
 const loadData = async <
   TOperation extends ReadOperation['operation'],
@@ -443,18 +448,25 @@ const loadData = async <
     ? [request?: StrictRequest<Contract<TOperation>['input'], TInput>['fields']]
     : [request: StrictRequest<Contract<TOperation>['input'], TInput>['fields']]
 ): Promise<void> => {
-  const queryOptions = getQueryOptions(context, operation, requestArgs[0] ?? ({} as Contract<TOperation>['input']));
-  if (operation === GET_SESSION) {
-    await context.queryClient.fetchQuery({ ...queryOptions, staleTime: 0 });
-    return;
+  const queryOptions = getQueryOptions(
+    context,
+    operation,
+    requestArgs[0] ?? ({} as Contract<TOperation>['input']),
+    true,
+  );
+  try {
+    if (operation === GET_SESSION) await context.queryClient.fetchQuery({ ...queryOptions, staleTime: 0 });
+    else await context.queryClient.ensureQueryData(queryOptions);
+  } catch (error) {
+    // 라우터가 로더 오류를 SSR 문서에 직렬화하므로 원시 오류 대신 화면에 표시할 값만 던진다.
+    throw extractApiError(error);
   }
-  await context.queryClient.ensureQueryData(queryOptions);
 };
 
 /**
  * @description 현재 라우터의 승인된 조회와 표시용 선택자 연결
  * @param operation - 조회 작업
- * @param requestArgs - 조회 입력과 활성 여부·선택자
+ * @param requestArgs - 조회 입력과 활성 여부·선택자·오류 표시 위치
  * @returns 비서스펜스 조회 상태
  * @throws 미등록 작업·입력 오류
  */
@@ -476,7 +488,12 @@ const useGet = <
 ): UseQueryResult<TSelected, unknown> => {
   const context = useApiRouteContext();
   const [request, overrides] = requestArgs;
-  const queryOptions = getQueryOptions(context, operation, request ?? ({} as Contract<TOperation>['input']));
+  const queryOptions = getQueryOptions(
+    context,
+    operation,
+    request ?? ({} as Contract<TOperation>['input']),
+    overrides?.inlineError ?? false,
+  );
   return useQuery<Contract<TOperation>['data'], unknown, TSelected>({
     ...queryOptions,
     enabled: overrides?.enabled,
@@ -487,7 +504,7 @@ const useGet = <
 /**
  * @description 현재 신원에 한정된 쓰기와 무효화·알림 처리
  * @param operation - 등록된 쓰기 작업
- * @param postOptions - 무효화·성공 알림·로딩·오류 알림 선택
+ * @param postOptions - 무효화·성공 알림·로딩·오류 표시 위치 선택
  * @returns 쓰기 명령과 진행 상태
  * @throws 미등록 작업 거절
  */
@@ -497,8 +514,8 @@ const usePost = <TOperation extends (typeof OPERATION_POLICIES)[number]['operati
 ): PostResult<TOperation> => {
   const context = useApiRouteContext();
   const policy = getPolicy(operation, 'POST');
-  const { invalidateKeys, successMessage, showLoading = true, silentError = false } = postOptions ?? {};
-  const mutationMetaObj: MutationMetaValue = { showLoading, silentError };
+  const { invalidateKeys, successMessage, showLoading = true, inlineError = false } = postOptions ?? {};
+  const mutationMetaObj: MutationMetaValue = { showLoading, inlineError };
   // 뮤테이션 캐시에는 자격·본문 대신 호출별 식별자와 해당 신원의 취소 신호만 둔다.
   const pendingRequestsRef = useRef<Map<symbol, RequestParts> | null>(null);
   const mutation = useMutation<Contract<TOperation>['data'], unknown, WriteInvocation>({

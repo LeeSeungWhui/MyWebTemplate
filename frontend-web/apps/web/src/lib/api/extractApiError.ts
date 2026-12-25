@@ -1,8 +1,8 @@
 /**
  * 파일명: src/lib/api/extractApiError.ts
  * 작성자: LSH
- * 갱신일: 2026-12-13
- * 설명: 백엔드 오류 봉투와 통신 실패를 공통 표시 계약으로 투영
+ * 갱신일: 2026-12-25
+ * 설명: 서버 오류 봉투와 봉투가 없는 통신 실패를 공통 표시 계약으로 투영
  */
 
 import { CancelledError } from '@tanstack/react-query';
@@ -16,8 +16,6 @@ const TRANSPORT_CODE = 'API_TRANSPORT';
 interface ApiErrorEnvelope {
   /** BFF 전송 경계가 부착한 HTTP 상태 */
   httpStatus?: unknown;
-  /** 백엔드 봉투 상태 */
-  status?: unknown;
   /** 백엔드 오류 코드 */
   code?: unknown;
   /** 사용자 표시 오류 문구 */
@@ -41,13 +39,11 @@ interface ApiErrorInfo {
   /** 사용자 표시 문구 */
   message: string;
   /** HTTP 상태 */
-  status: number | undefined;
+  httpStatus: number | undefined;
   /** 429 재시도 지연 초 */
   retryAfter: number | undefined;
   /** 요청 추적 식별자 */
   requestId: string | undefined;
-  /** 통신 자체 실패 여부 */
-  isTransportError: boolean;
   /** 취소된 요청 여부 */
   isCanceled: boolean;
 }
@@ -68,7 +64,7 @@ const isCanceledError = (error: unknown): boolean => {
 };
 
 /**
- * @description 통신 실패용 안전한 한국어 표시 계약 생성
+ * @description 서버 문구가 없는 통신 실패용 한국어 표시 계약 생성
  * @param httpStatus - 확인된 HTTP 상태
  * @param requestId - 확인된 요청 식별자
  * @returns 통신 실패 오류 계약
@@ -77,17 +73,16 @@ const isCanceledError = (error: unknown): boolean => {
 const buildTransportError = (httpStatus: number | undefined, requestId: string | undefined): ApiErrorInfo => ({
   code: httpStatus ? `BFF_${httpStatus}` : TRANSPORT_CODE,
   message: httpStatus && httpStatus < 500 ? REQUEST_FAILURE_MESSAGE : TRANSPORT_MESSAGE,
-  status: httpStatus,
+  httpStatus,
   retryAfter: undefined,
   requestId,
-  isTransportError: true,
   isCanceled: false,
 });
 
 /**
- * @description 백엔드 오류 봉투의 코드·문구와 통신 실패를 구분해 투영
- * @param error - BFF 전송 경계 또는 네트워크가 던진 원인 불명 예외
- * @returns 공통 API 오류 표시 계약
+ * @description 서버 봉투의 코드·문구를 그대로 옮기고 봉투가 없는 실패에만 프론트 문구를 사용
+ * @param error - BFF 전송 경계 또는 네트워크가 던진 원인 불명 예외. 이미 투영한 값은 같은 결과를 돌려줌
+ * @returns 직렬화할 수 있는 공통 API 오류 표시 계약
  * @throws 없음
  */
 const extractApiError = (error: unknown): ApiErrorInfo => {
@@ -95,14 +90,14 @@ const extractApiError = (error: unknown): ApiErrorInfo => {
     return {
       code: CANCELED_CODE,
       message: '요청이 취소되었습니다.',
-      status: undefined,
+      httpStatus: undefined,
       retryAfter: undefined,
       requestId: undefined,
-      isTransportError: false,
       isCanceled: true,
     };
   }
-  if (typeof error !== 'object' || error === null) return buildTransportError(undefined, undefined);
+  if (error instanceof Error || typeof error !== 'object' || error === null)
+    return buildTransportError(undefined, undefined);
 
   const envelope = error as ApiErrorEnvelope;
   const httpStatus = typeof envelope.httpStatus === 'number' ? envelope.httpStatus : undefined;
@@ -113,16 +108,15 @@ const extractApiError = (error: unknown): ApiErrorInfo => {
       : undefined;
   const code = typeof envelope.code === 'string' ? envelope.code.trim() : '';
   const message = typeof envelope.message === 'string' ? envelope.message.trim() : '';
-  if (!code || !message || /^BFF_5\d{2}$/.test(code)) return buildTransportError(httpStatus, requestId);
+  if (!code || !message) return buildTransportError(httpStatus, requestId);
 
   return {
     code,
     message,
-    status: httpStatus,
+    httpStatus,
     retryAfter,
     requestId,
-    isTransportError: false,
-    isCanceled: false,
+    isCanceled: code === CANCELED_CODE,
   };
 };
 

@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/reset-password/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: 일회용 비밀번호 재설정과 브라우저 방문 기록 보호
  */
 
@@ -14,11 +14,12 @@ import { COMPLETE_RESET } from '../../features/auth/authOperations.ts';
 import { consumeResetLink } from '../../features/auth/resetLink.ts';
 import { resetValidation } from '../../features/auth/resetValidation.ts';
 import type { ApiRouteContext } from '../../lib/api/client.ts';
+import { describeApiError } from '../../lib/api/describeApiError.ts';
 import { extractApiError } from '../../lib/api/extractApiError.ts';
 import * as Api from '../../lib/api/index.ts';
+import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 
 const RESET_FORM_ID = 'reset-password-form';
-const INVALID_LINK_MESSAGE = '재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.';
 
 /** 재설정 화면 계약 */
 interface ResetPasswordViewProps {
@@ -36,7 +37,7 @@ const ResetPasswordView = ({ context }: ResetPasswordViewProps): JSX.Element => 
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const resetMutation = Api.usePost(COMPLETE_RESET, { silentError: true });
+  const resetMutation = Api.usePost(COMPLETE_RESET, { inlineError: true });
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [submitError, setSubmitError] = useState('');
@@ -65,14 +66,11 @@ const ResetPasswordView = ({ context }: ResetPasswordViewProps): JSX.Element => 
         resetForm.reset();
         context.identityChanges.notify();
       } catch (resetFailure) {
-        const resetIssue = extractApiError(resetFailure);
-        if (resetIssue.code === 'AUTH_400_RESET_INVALID_OR_EXPIRED') {
+        if (extractApiError(resetFailure).code === 'AUTH_400_RESET_INVALID_OR_EXPIRED') {
           setHasResetToken(false);
           resetForm.reset();
-          setSubmitError(INVALID_LINK_MESSAGE);
-          return;
         }
-        if (!resetIssue.isTransportError && !resetIssue.isCanceled) setSubmitError(resetIssue.message);
+        setSubmitError(describeApiError(resetFailure));
       }
     },
   });
@@ -110,7 +108,7 @@ const ResetPasswordView = ({ context }: ResetPasswordViewProps): JSX.Element => 
       }
     >
       {isCompleted && <Alert tone="success">비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.</Alert>}
-      {submitError && <Alert tone="error">{submitError}</Alert>}
+      <ErrorAlert message={submitError} />
       {hasResetToken && (
         <resetForm.AppForm>
           <form

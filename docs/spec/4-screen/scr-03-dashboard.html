@@ -49,12 +49,12 @@
           <div class="screen-behavior">
             <h3>영역별 동작 설명</h3>
             <ol class="behavior-list">
-              <li><strong>공통 작업 공간 셸</strong> — 탐색 메뉴 “대시보드”, “업무”, “설정”과 “로그아웃” 버튼(처리 중 “로그아웃 중…”). 모바일에서는 “메뉴” 버튼으로 <code>Drawer title="작업 공간"</code>을 연다. 셸 가드는 진입 시 신선한 멤버십을 검사해 미인증이면 로그인으로 리다이렉트하고, 멤버십 확인 불가 시 <code>ProtectedError</code>를 렌더한다. 셸 로그아웃 성공 시 <code>/login</code>으로 이동한다.</li>
-              <li><strong>로더 · 새로고침</strong> — 로더는 <code>GET_STATS</code>와 <code>LIST_TASKS {size: 5, sort: 'insert_dt_desc'}</code>를 병렬 실행하고 실패 시 투영된 이슈를 <code>['dashboard-load-issue']</code>에 저장한다. 헤더 제목 “대시보드”와 “새로고침”(진행 중 “새로고침 중…”) 버튼으로 두 쿼리를 최신화한다.</li>
-              <li><strong>로딩 · 오류</strong> — 로딩 문구 “업무 현황을 불러오는 중입니다.”, 실패 시 “업무 현황을 불러오지 못했습니다.” + “다시 시도”. 공통 셸 실패 화면은 “작업 공간을 열 수 없습니다.”, “잠시 후 다시 시도해 주세요.”, “오류 코드: ”, “요청 ID: ”, “다시 시도”, “홈으로 이동”을 표시한다. 로딩 셸은 “작업 공간을 불러오는 중입니다.”를 표시한다.</li>
+              <li><strong>공통 작업 공간 셸</strong> — 탐색 메뉴 “대시보드”, “업무”, “설정”과 “로그아웃” 버튼(처리 중 “로그아웃 중…”). 모바일에서는 “메뉴” 버튼으로 <code>Drawer title="작업 공간"</code>을 연다. 셸 가드는 진입 시 신선한 멤버십을 검사해 미인증이면 로그인으로 리다이렉트하고, 멤버십 확인 불가 시 <code>ProtectedError</code>를 렌더한다. 셸 로그아웃 성공 시 <code>/login</code>으로 이동한다. 실패하면 메뉴 안에 서버 문구를 표시하고, 좁은 화면에서 “메뉴”를 이미 닫았으면 다시 열어 보여 준다.</li>
+              <li><strong>로더 · 새로고침</strong> — 로더는 <code>GET_STATS</code>와 <code>LIST_TASKS {size: 5, sort: 'insert_dt_desc'}</code>를 병렬 실행하고 하나라도 실패하면 공통 셸 실패 화면을 표시한다. 헤더 제목 “대시보드”와 “새로고침”(진행 중 “새로고침 중…”) 버튼으로 두 쿼리를 최신화한다.</li>
+              <li><strong>로딩 · 오류</strong> — 로딩 문구 “업무 현황을 불러오는 중입니다.”, 새로고침 실패 시 이미 받은 내용은 그대로 두고 “업무 현황을 불러오지 못했습니다.” + “다시 시도”를 표시하며 원인은 중앙 알람이 알린다. 공통 셸 실패 화면은 “작업 공간을 열 수 없습니다.”, 서버 문구(세션을 확인하지 못하면 고정 안내), “오류 코드 … · 요청 ID …”(요청 ID가 있을 때), “다시 시도”, “홈으로 이동”을 표시한다. “다시 시도”는 문서를 새로 받지 않고 세션 확인과 현재 화면의 조회를 다시 실행한다. 로딩 셸은 “작업 공간을 불러오는 중입니다.”를 표시한다.</li>
               <li><strong>업무 요약 (<code>&lt;dl aria-label="업무 요약"&gt;</code>)</strong> — 네 항목을 한 목록으로 표시한다: “전체 업무”, “진행 중”, “완료”, “합계 금액”. <code>GET /api/v1/task/stats</code>의 <code>totalCount</code>, <code>totalTaskAmt</code>, <code>taskStSummaryList[{taskSt,taskCnt,taskAmtSum}]</code>에서 계산하며 상태별 카드 반복을 만들지 않는다.</li>
               <li><strong>최근 업무</strong> — 제목 “최근 업무”, 링크 “업무 전체 보기” / “업무 목록으로 이동”(<code>/dashboard/tasks</code>). 최근 5건의 제목·상태·금액(스크린리더용 “금액: ” 접두)을 보여주고 없으면 “등록된 업무가 없습니다.”와 “업무 목록에서 첫 업무를 등록해 보세요.”를 표시한다.</li>
-              <li><strong>상태 복구 · V2-033 변경 계획(승인 · 미구현)</strong> — 이 화면에는 폼·다이얼로그·쓰기 동작이 없다. 현행은 <code>GET_STATS</code>/<code>LIST_TASKS</code>의 401·503 오류를 인라인으로 표시하고 다른 탭의 신원 변경 시 진행 중 쿼리를 취소한다. V2-033에서는 가짜 쿼리 키 <code>['dashboard-load-issue']</code>를 제거하고, <code>ProtectedError</code>의 “다시 시도”를 전체 페이지 새로고침 대신 라우터 무효화 재조회로 바꾼다. 오류 시 서버 오류 문구·코드·<code>requestId</code>를 보존하고 중앙 알람 기본 경로를 따른다.</li>
+              <li><strong>상태 복구</strong> — 이 화면에는 폼·다이얼로그·쓰기 동작이 없다. 화면을 연 뒤의 <code>GET_STATS</code>/<code>LIST_TASKS</code> 오류는 중앙 알람이 한 번 알리고, 다른 탭의 신원 변경 시 진행 중 쿼리를 취소한다. <a href="../1-plan/v2-033.html#alarm">오류 표시 계약</a></li>
             </ol>
           </div>
         </div>

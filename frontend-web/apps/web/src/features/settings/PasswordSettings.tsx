@@ -1,18 +1,19 @@
 /**
  * 파일명: src/features/settings/PasswordSettings.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-22
+ * 갱신일: 2026-12-25
  * 설명: 비밀번호 변경 검증, 제한 안내 및 인증 상태 정리
  */
 
-import { Alert } from '@myweb/ui/Alert';
 import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import type { JSX } from 'react';
 import { useRef, useState } from 'react';
 import { CHANGE_PASSWORD } from '../../features/auth/authOperations.ts';
 import type { ApiRouteContext } from '../../lib/api/client.ts';
+import { describeApiError } from '../../lib/api/describeApiError.ts';
 import { extractApiError } from '../../lib/api/extractApiError.ts';
 import * as Api from '../../lib/api/index.ts';
+import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 import { passwordValidation } from './passwordValidation.ts';
 
 const PASSWORD_FORM_ID = 'password-change-form';
@@ -44,7 +45,7 @@ const PasswordSettings = ({ context }: PasswordSettingsProps): JSX.Element => {
 
   /* 2. 서버 데이터 ================================================================================================================ */
   const changePassword = Api.usePost(CHANGE_PASSWORD, {
-    silentError: true,
+    inlineError: true,
     showLoading: false,
   });
 
@@ -98,15 +99,11 @@ const PasswordSettings = ({ context }: PasswordSettingsProps): JSX.Element => {
     } catch (passwordError) {
       const passwordIssue = extractApiError(passwordError);
       if (passwordIssue.code === 'AUTH_400_CURRENT_PASSWORD_INVALID') {
-        setCurrentPasswordError('현재 비밀번호가 일치하지 않습니다.');
+        setCurrentPasswordError(passwordIssue.message);
         focusInvalidField(PASSWORD_FORM_ID);
         return;
       }
-      if (passwordIssue.status === 429 && passwordIssue.retryAfter !== undefined) {
-        setSubmitErrorMessage(`요청이 너무 많습니다. ${passwordIssue.retryAfter}초 후 다시 시도해 주세요.`);
-        return;
-      }
-      if (!passwordIssue.isTransportError && !passwordIssue.isCanceled) setSubmitErrorMessage(passwordIssue.message);
+      setSubmitErrorMessage(describeApiError(passwordError));
     }
   };
 
@@ -164,7 +161,7 @@ const PasswordSettings = ({ context }: PasswordSettingsProps): JSX.Element => {
             />
           )}
         </passwordForm.AppField>
-        {submitErrorMessage ? <Alert tone="error">{submitErrorMessage}</Alert> : null}
+        <ErrorAlert message={submitErrorMessage} />
         <passwordForm.SubmitButton label="비밀번호 변경" pendingLabel="변경 중…" />
       </form>
     </passwordForm.AppForm>

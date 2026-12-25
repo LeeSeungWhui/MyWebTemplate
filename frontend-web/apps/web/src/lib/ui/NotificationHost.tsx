@@ -1,7 +1,7 @@
 /**
  * 파일명: src/lib/ui/NotificationHost.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: 요청 트리 알림 큐와 동시 뮤테이션 로딩 표시
  */
 
@@ -11,9 +11,9 @@ import { useIsMutating } from '@tanstack/react-query';
 import { createContext, type JSX, useContext } from 'react';
 import { useStore } from 'zustand';
 import type { StoreApi } from 'zustand/vanilla';
+import { describeApiError } from '../api/describeApiError.ts';
 import type { NotificationState } from './notificationStore.ts';
-
-const TOAST_POSITIONS = ['bottom-right', 'top-right', 'bottom-left', 'top-left'] as const;
+import { TOAST_POSITIONS } from './toastPositions.ts';
 
 /** 알림 호스트 계약 */
 interface NotificationHostProps {
@@ -67,7 +67,7 @@ const NotificationViewport = (): JSX.Element => {
       {visibleNotificationList.slice(-TOAST_POSITIONS.length).map((notification, notificationIndex) => (
         <Toast
           key={notification.id}
-          message={notification.message}
+          message={notification.tone === 'error' ? describeApiError(notification) : notification.message}
           tone={notification.tone}
           position={TOAST_POSITIONS[notificationIndex]}
           onClose={() => dismissNotification(notification.id)}

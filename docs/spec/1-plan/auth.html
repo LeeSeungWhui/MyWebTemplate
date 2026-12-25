@@ -99,7 +99,7 @@
               <tr>
                 <td>비밀번호 재설정 화면 토큰 처리</td>
                 <td><code>/reset-password</code>는 <code>#token=</code> 조각을 우선 읽고 <code>?token=</code>을 폴백으로 읽은 뒤 <code>history.replaceState</code>로 URL에서 토큰을 제거한다. 라우트는 <code>Referrer-Policy: no-referrer</code>로 응답한다.</td>
-                <td>토큰 누락 시 “유효한 재설정 링크가 필요합니다.”, 만료·기사용 시 “재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.”와 <code>/forgot-password</code> 링크를 제공한다.</td>
+                <td>토큰 누락 시 “유효한 재설정 링크가 필요합니다.”, 만료·기사용 시 서버 문구 “비밀번호 재설정 링크가 올바르지 않거나 만료되었습니다”와 <code>/forgot-password</code> 링크를 제공한다.</td>
               </tr>
               <tr>
                 <td>공개 경로 폴백</td>

@@ -515,9 +515,9 @@ test.each([429, 503])('keeps the draft and retry key and shows only one failure 
   });
   expect(onSaved).not.toHaveBeenCalled();
   expect(title.value).toBe(taskTitle);
-  const alarms = context.notificationStore.getState().notificationList;
-  expect(alarms).toHaveLength(status === 503 ? 1 : 0);
-  expect(container.textContent?.includes(message)).toBe(status === 429);
+  expect(context.notificationStore.getState().notificationList).toHaveLength(0);
+  const notice = container.querySelector('dialog[open] [role="alert"]')?.textContent;
+  expect(notice).toBe(status === 429 ? `${message}\n5초 후 다시 시도해 주세요.` : message);
   await act(async () => {
     submit.click();
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalledExactlyOnceWith(1, true));
@@ -1107,7 +1107,10 @@ test.each(['inline', 'detail', 'detail refetch', 'update', 'delete'])(
     });
     expect(container.querySelector('dialog[open]')).toBeNull();
     expect(document.activeElement).toBe(findButton((button) => button.id === 'new-task'));
-    expect(container.querySelector('[data-position="inline"] [role="status"]')?.textContent).toBe('업무가 없습니다.');
+    // A failed delete is announced by the central alarm, so the list adds no second notice.
+    expect(container.querySelector('[data-position="inline"] [role="status"]')?.textContent).toBe(
+      operation === 'delete' ? undefined : '업무가 없습니다.',
+    );
     expect(container.textContent).not.toContain(taskTitle);
     expect(container.textContent).not.toContain('등록된 업무가 없습니다.');
     expect(context.queryClient.getQueryData(detailKey)).toBeUndefined();

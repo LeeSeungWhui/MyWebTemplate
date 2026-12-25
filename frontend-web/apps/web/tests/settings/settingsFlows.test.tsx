@@ -254,7 +254,7 @@ test('omits confirmation, focuses the current password on 400 and projects Retry
         {
           status: false,
           code: 'AUTH_400_CURRENT_PASSWORD_INVALID',
-          message: '현재 비밀번호가 일치하지 않습니다.',
+          message: '현재 비밀번호가 올바르지 않습니다',
           requestId: null,
         },
         { status: 400 },
@@ -282,7 +282,7 @@ test('omits confirmation, focuses the current password on 400 and projects Retry
     await vi.waitFor(() => expect(currentInput.getAttribute('aria-invalid')).toBe('true'));
     await vi.waitFor(() => expect(document.activeElement?.id).toBe('current-password'));
   });
-  expect(container.textContent).toContain('현재 비밀번호가 일치하지 않습니다.');
+  expect(container.textContent).toContain('현재 비밀번호가 올바르지 않습니다');
   act(() => findButton((button) => button.textContent === '비밀번호 변경').click());
   await act(async () => {
     await vi.waitFor(() => expect(container.textContent).toContain('7초 후 다시 시도해 주세요.'));

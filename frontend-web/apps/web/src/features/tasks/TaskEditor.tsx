@@ -5,7 +5,6 @@
  * 설명: 업무 생성·수정 폼과 모달 내 저장 상태
  */
 
-import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
 import { focusInvalidField, getFieldError, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Modal } from '@myweb/ui/Modal';
@@ -13,10 +12,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { JSX } from 'react';
 import { useRef, useState } from 'react';
 import { CREATE_TASK, GET_TASK, UPDATE_TASK } from '../../features/tasks/taskOperations.ts';
+import { describeApiError } from '../../lib/api/describeApiError.ts';
 import { extractApiError } from '../../lib/api/extractApiError.ts';
 import * as Api from '../../lib/api/index.ts';
 import { queryKey } from '../../lib/api/queryKey.ts';
 import { parseDecimal } from '../../lib/parseDecimal.ts';
+import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 import type { EditedFields } from './buildTaskChanges.ts';
 import { buildTaskChanges } from './buildTaskChanges.ts';
 import { invalidAmountMessage } from './invalidAmountMessage.ts';
@@ -32,6 +33,8 @@ const TASK_EDITOR_FORM_ID = 'task-editor-form';
 interface TaskEditorProps {
   /** 수정 대상이며 없으면 신규 생성 */
   initial?: Task;
+  /** 이미 받은 값으로 연 뒤 재조회가 실패했을 때의 안내 */
+  loadErrorMessage?: string;
   /** 대화상자 닫기 요청 */
   onClose: () => void;
   /** 접근할 수 없는 대상이 삭제된 경우 목록 갱신 */
@@ -54,17 +57,17 @@ interface IdempotencyAttempt {
  * @returns 입력·오류·처리 중 상태를 포함한 업무 편집 대화상자
  * @throws 없음
  */
-const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): JSX.Element => {
+const TaskEditor = ({ initial, loadErrorMessage = '', onClose, onMissing, onSaved }: TaskEditorProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
   const queryClient = useQueryClient();
   const createTaskMutation = Api.usePost(CREATE_TASK, {
-    silentError: true,
+    inlineError: true,
     showLoading: false,
   });
   const updateTaskMutation = Api.usePost(UPDATE_TASK, {
-    silentError: true,
+    inlineError: true,
     showLoading: false,
   });
 
@@ -129,12 +132,11 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
         if (taskId === undefined) onClose();
         else onSaved(taskId, !initial);
       } catch (saveError) {
-        const saveIssue = extractApiError(saveError);
-        if (initial && onMissing && saveIssue.code === 'TASK_404_NOT_FOUND') {
-          onMissing(initial.taskId, saveIssue.message);
+        if (initial && onMissing && extractApiError(saveError).code === 'TASK_404_NOT_FOUND') {
+          onMissing(initial.taskId, describeApiError(saveError));
           return;
         }
-        if (!saveIssue.isTransportError && !saveIssue.isCanceled) setSaveErrorMessage(saveIssue.message);
+        setSaveErrorMessage(describeApiError(saveError));
       }
     },
   });
@@ -217,7 +219,8 @@ const TaskEditor = ({ initial, onClose, onMissing, onSaved }: TaskEditorProps): 
               </taskForm.AppField>
             </div>
           </div>
-          {saveErrorMessage ? <Alert tone="error">{saveErrorMessage}</Alert> : null}
+          <ErrorAlert message={loadErrorMessage} />
+          <ErrorAlert message={saveErrorMessage} />
           <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line pt-3">
             <Button
               type="button"

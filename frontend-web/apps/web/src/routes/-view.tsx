@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: MyWebTemplate 공개 홈과 기반 구성 소개
  */
 
@@ -10,10 +10,9 @@ import { Badge } from '@myweb/ui/Badge';
 import { Button } from '@myweb/ui/Button';
 import { buttonClassName } from '@myweb/ui/buttonClassName';
 import { Link } from '@tanstack/react-router';
-import { type JSX, useState } from 'react';
+import type { JSX } from 'react';
 import { GET_SESSION, LOGOUT } from '../features/auth/authOperations.ts';
 import type { ApiRouteContext } from '../lib/api/client.ts';
-import { extractApiError } from '../lib/api/extractApiError.ts';
 import * as Api from '../lib/api/index.ts';
 
 /** 공개 홈 화면 계약 */
@@ -33,12 +32,11 @@ const HomeView = ({ context }: HomeViewProps): JSX.Element => {
   const showcaseOrigin = import.meta.env.VITE_SHOWCASE_URL;
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const membershipQuery = Api.useGet(GET_SESSION);
-  const logoutMutation = Api.usePost(LOGOUT, { silentError: true });
+  const membershipQuery = Api.useGet(GET_SESSION, undefined, { inlineError: true });
+  const logoutMutation = Api.usePost(LOGOUT);
   const membershipValue = membershipQuery.isError ? null : membershipQuery.data;
 
   /* 3. UI·폼 ====================================================================================================================== */
-  const [logoutError, setLogoutError] = useState('');
 
   /* 4. 커스텀 훅 ================================================================================================================== */
 
@@ -49,15 +47,14 @@ const HomeView = ({ context }: HomeViewProps): JSX.Element => {
    * @throws 없음
    */
   const handleLogout = async (): Promise<void> => {
-    setLogoutError('');
     try {
       await logoutMutation.mutateAsync({});
-      context.identityChanges.notify();
-      window.location.reload();
-    } catch (logoutFailure) {
-      const logoutIssue = extractApiError(logoutFailure);
-      if (!logoutIssue.isTransportError && !logoutIssue.isCanceled) setLogoutError(logoutIssue.message);
+    } catch {
+      // 실패는 중앙 알람이 알린다.
+      return;
     }
+    context.identityChanges.notify();
+    window.location.reload();
   };
 
   /* 6. useEffect ================================================================================================================== */
@@ -105,7 +102,6 @@ const HomeView = ({ context }: HomeViewProps): JSX.Element => {
               </Button>
             </>
           )}
-          {logoutError && <Alert tone="error">{logoutError}</Alert>}
         </div>
         <div className="grid gap-4 wrap-anywhere break-keep desktop:gap-5">
           <h1 className="text-3xl font-bold tablet:text-4xl desktop:text-display">

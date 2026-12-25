@@ -1,17 +1,14 @@
 /**
  * 파일명: src/router.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-16
+ * 갱신일: 2026-12-25
  * 설명: Start 라우터 생성, 중앙 알림 및 성공한 조회의 선택적 재수화
  */
 
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { createRouter, type Router, type RouterHistory } from '@tanstack/react-router';
 import { getGlobalStartContext } from '@tanstack/react-start';
-import type { StoreApi } from 'zustand/vanilla';
 import { GET_SESSION } from './features/auth/authOperations.ts';
-import { type ProtectedIssue, projectProtectedIssue } from './features/dashboard/projectProtectedIssue.ts';
-import { dashboardIssueKeyList } from './features/dashboard/protectedIssueKey.ts';
 import { acceptProfile, type Profile } from './features/settings/acceptProfile.ts';
 import { GET_PROFILE } from './features/settings/profileOperations.ts';
 import { acceptStats, type TaskStats } from './features/tasks/acceptStats.ts';
@@ -24,7 +21,6 @@ import { queryKey } from './lib/api/queryKey.ts';
 import { readObject } from './lib/api/readObject.ts';
 import { createIdentityChanges } from './lib/auth/session.ts';
 import { readLandingMembership } from './lib/landingMembership.ts';
-import type { NotificationState } from './lib/ui/notificationStore.ts';
 import { createNotificationStore } from './lib/ui/notificationStore.ts';
 import { routeTree } from './routeTree.gen.ts';
 
@@ -47,8 +43,6 @@ interface RouterHydration {
   landingMembership: boolean | null | undefined;
   /** 대시보드 통계 캐시 */
   dashboardStats: TaskStats | undefined;
-  /** 대시보드 오류 캐시 */
-  dashboardIssue: ProtectedIssue | undefined;
   /** 프로필 캐시 */
   profile: Profile | undefined;
 }
@@ -87,17 +81,6 @@ const readListSnapshot = (value: unknown): DashboardListSnapshot | undefined => 
 };
 
 /**
- * @description 요청 트리 알림 스토어에 공통 오류 알람 추가
- * @param notificationStore - 요청 트리 알림 스토어
- * @param message - 사용자 표시 문구
- * @returns 없음
- * @throws 없음
- */
-const notifyApiError = (notificationStore: StoreApi<NotificationState>, message: string): void => {
-  notificationStore.getState().notifyError(message);
-};
-
-/**
  * @description 요청 또는 브라우저 초기화 단위의 라우터 인스턴스 생성
  * @returns 요청별 라우터
  * @throws 없음
@@ -107,17 +90,16 @@ const getRouter = (): MyWebRouter => {
   const queryClient = new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
-        const apiError = extractApiError(error);
-        if (apiError.isCanceled || query.meta?.inlineError === true) return;
-        notifyApiError(notificationStore, apiError.message);
+        const { code, message, requestId, isCanceled } = extractApiError(error);
+        if (isCanceled || query.meta?.inlineError === true) return;
+        notificationStore.getState().notifyError({ code, message, requestId });
       },
     }),
     mutationCache: new MutationCache({
       onError: (error, _variables, _context, mutation) => {
-        const apiError = extractApiError(error);
-        if (apiError.isCanceled) return;
-        if (mutation.options.meta?.silentError === true && !apiError.isTransportError) return;
-        notifyApiError(notificationStore, apiError.message);
+        const { code, message, requestId, isCanceled } = extractApiError(error);
+        if (isCanceled || mutation.options.meta?.inlineError === true) return;
+        notificationStore.getState().notifyError({ code, message, requestId });
       },
     }),
     defaultOptions: {
@@ -157,7 +139,6 @@ const getRouter = (): MyWebRouter => {
         const snapshot = readListSnapshot({ query: listKey?.query, payload: cachedTasks });
         if (snapshot) routeQueryList.push(snapshot);
       }
-      const dashboardIssue = queryClient.getQueryData(dashboardIssueKeyList);
       return {
         routeQueryList,
         landingMembership: readLandingMembership(queryClient, membershipQueryKey),
@@ -165,7 +146,6 @@ const getRouter = (): MyWebRouter => {
           queryClient.getQueryState(statsQueryKey)?.status === 'success'
             ? readSnapshot(queryClient.getQueryData(statsQueryKey), acceptStats)
             : undefined,
-        dashboardIssue: dashboardIssue ? projectProtectedIssue(dashboardIssue) : undefined,
         profile:
           queryClient.getQueryState(profileQueryKey)?.status === 'success'
             ? readSnapshot(queryClient.getQueryData(profileQueryKey), acceptProfile)
@@ -174,15 +154,13 @@ const getRouter = (): MyWebRouter => {
     },
     /** @description 동일한 조회 키로 승인된 값만 새 요청 캐시에 복원 */
     hydrate: (snapshot) => {
-      const { routeQueryList, landingMembership, dashboardStats, dashboardIssue, profile } = snapshot;
+      const { routeQueryList, landingMembership, dashboardStats, profile } = snapshot;
       if (typeof landingMembership === 'boolean' || landingMembership === null)
         queryClient.setQueryData(membershipQueryKey, landingMembership);
       const validStats = readSnapshot(dashboardStats, acceptStats);
       const validProfile = readSnapshot(profile, acceptProfile);
       if (validStats) queryClient.setQueryData(statsQueryKey, validStats);
       if (validProfile) queryClient.setQueryData(profileQueryKey, validProfile);
-      if (dashboardIssue && typeof dashboardIssue === 'object')
-        queryClient.setQueryData(dashboardIssueKeyList, projectProtectedIssue(dashboardIssue));
       if (!Array.isArray(routeQueryList)) return;
       for (const entry of routeQueryList) {
         const listSnapshot = readListSnapshot(entry);

@@ -422,7 +422,7 @@ test.each([
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <TaskDetails taskId={1} onMissing={vi.fn()} />
+      <TaskDetails taskId={1} isEditing={false} onMissing={vi.fn()} />
     </QueryClientProvider>,
   );
   expect(container.textContent).toContain(`금액: ${expected}`);

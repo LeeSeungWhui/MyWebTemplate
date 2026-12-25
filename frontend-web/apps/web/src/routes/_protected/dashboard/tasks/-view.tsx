@@ -59,6 +59,14 @@ interface TaskDialogState {
   taskId?: number;
 }
 
+/** 목록 위에 표시하는 업무 처리 안내 */
+interface TaskNotice {
+  /** 안내 문구 */
+  message: string;
+  /** 안내 톤 */
+  tone: 'info' | 'error';
+}
+
 /** 업무 목록 화면 계약 */
 interface TasksViewProps {
   /** 라우터 요청 문맥 */
@@ -82,10 +90,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
   const taskListQuery = Api.useGet(LIST_TASKS, {
     query: { q: search.q, taskSt: search.taskSt, page: search.page, size: search.pageSize },
   });
-  const deleteTaskMutation = Api.usePost(DELETE_TASK, {
-    silentError: true,
-    showLoading: false,
-  });
+  const deleteTaskMutation = Api.usePost(DELETE_TASK, { showLoading: false });
   const taskListResult = taskListQuery.data?.result;
   const taskItemList = taskListResult?.taskList ?? [];
   const taskMetaObj = taskListResult?.listMetaObj;
@@ -108,7 +113,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
   /* 3. UI·폼 ====================================================================================================================== */
   const [expandedTaskList, updateExpandedTaskList] = useImmer<TaskExpansionItem[]>([]);
   const [taskDialogState, updateTaskDialogState] = useImmer<TaskDialogState>({});
-  const [toastMessage, setToastMessage] = useState<string>();
+  const [taskNotice, setTaskNotice] = useState<TaskNotice>();
   const newTaskButtonRef = useRef<HTMLButtonElement>(null);
   const removedTaskFocusRef = useRef<number | undefined>(undefined);
   const keywordRef = useRef<HTMLInputElement>(null);
@@ -224,23 +229,23 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
    */
   const handleSavedTask = (taskId: number, isNew: boolean): void => {
     handleCloseDialog();
-    setToastMessage(isNew ? '업무를 등록했습니다.' : '업무를 수정했습니다.');
+    setTaskNotice({ message: isNew ? '업무를 등록했습니다.' : '업무를 수정했습니다.', tone: 'info' });
     void refreshTaskQueries(context, taskId);
   };
 
   /**
    * @description 삭제된 행을 모든 목록에서 먼저 제외하고 건수와 페이지는 서버에서 다시 확정
    * @param taskId - 더 이상 접근할 수 없는 업무 식별자
-   * @param message - 삭제 결과 안내
+   * @param notice - 목록 위에 표시할 안내. 중앙 알람이 이미 알렸으면 생략
    * @returns 없음
    * @throws 없음
    */
-  const handleRemovedTask = (taskId: number, message: string): void => {
+  const handleRemovedTask = (taskId: number, notice?: TaskNotice): void => {
     removedTaskFocusRef.current = taskId;
     updateTaskDialogState((dialogDraft) => {
       if (dialogDraft.taskId === taskId) return {};
     });
-    setToastMessage(message);
+    setTaskNotice(notice);
     context.queryClient.setQueriesData<typeof taskListQuery.data>({ queryKey: queryKey(LIST_TASKS) }, (previous) => {
       if (!previous?.result.taskList.some((task) => task.taskId === taskId)) return undefined;
       const taskList = previous.result.taskList.filter((task) => task.taskId !== taskId);
@@ -258,7 +263,18 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
   };
 
   /**
-   * @description 삭제가 확정된 ID 및 목록 조회 무효화
+   * @description 상세·수정 중 이미 삭제된 업무로 확인된 행을 제외하고 서버 안내를 한 번 표시
+   * @param taskId - 더 이상 접근할 수 없는 업무 식별자
+   * @param message - 서버 오류 안내
+   * @returns 없음
+   * @throws 없음
+   */
+  const handleMissingTask = (taskId: number, message: string): void => {
+    handleRemovedTask(taskId, { message, tone: 'error' });
+  };
+
+  /**
+   * @description 삭제가 확정된 행 제외. 실패는 중앙 알람이 알리므로 이전 안내만 지우고 이미 삭제된 업무의 행도 제외
    * @param taskId - 삭제할 업무 식별자
    * @returns 없음
    * @throws 없음
@@ -267,15 +283,11 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
     try {
       await deleteTaskMutation.mutateAsync({ path: { taskId } });
     } catch (deleteError) {
-      const deleteIssue = extractApiError(deleteError);
-      if (deleteIssue.code === 'TASK_404_NOT_FOUND') {
-        handleRemovedTask(taskId, deleteIssue.message);
-        return;
-      }
-      if (!deleteIssue.isTransportError && !deleteIssue.isCanceled) setToastMessage(deleteIssue.message);
+      if (extractApiError(deleteError).code === 'TASK_404_NOT_FOUND') handleRemovedTask(taskId);
+      else setTaskNotice(undefined);
       return;
     }
-    handleRemovedTask(taskId, '업무를 삭제했습니다.');
+    handleRemovedTask(taskId, { message: '업무를 삭제했습니다.', tone: 'info' });
   };
 
   /**
@@ -329,7 +341,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
    * @throws 없음
    */
   const handleCloseToast = (): void => {
-    setToastMessage(undefined);
+    setTaskNotice(undefined);
   };
 
   /* 6. useEffect ================================================================================================================== */
@@ -372,7 +384,13 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
           업무 추가
         </Button>
       </div>
-      <Toast message={toastMessage} returnFocusRef={newTaskButtonRef} position="inline" onClose={handleCloseToast} />
+      <Toast
+        message={taskNotice?.message}
+        tone={taskNotice?.tone}
+        returnFocusRef={newTaskButtonRef}
+        position="inline"
+        onClose={handleCloseToast}
+      />
       <filterForm.AppForm>
         <form
           id={TASK_FILTER_FORM_ID}
@@ -529,7 +547,13 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
                       hidden={!isExpanded}
                       className="col-span-full min-w-0 rounded-md bg-surface-subtle p-4"
                     >
-                      {isExpanded ? <TaskDetails taskId={taskRow.taskId} onMissing={handleRemovedTask} /> : null}
+                      {isExpanded ? (
+                        <TaskDetails
+                          taskId={taskRow.taskId}
+                          isEditing={taskDialogState.kind === 'update' && taskDialogState.taskId === taskRow.taskId}
+                          onMissing={handleMissingTask}
+                        />
+                      ) : null}
                     </div>
                   </li>
                 );
@@ -546,7 +570,7 @@ const TasksView = ({ context, search, onSearch }: TasksViewProps): JSX.Element =
         <TaskUpdateEditor
           taskId={taskDialogState.taskId}
           onClose={handleCloseDialog}
-          onMissing={handleRemovedTask}
+          onMissing={handleMissingTask}
           onSaved={handleSavedTask}
         />
       ) : null}

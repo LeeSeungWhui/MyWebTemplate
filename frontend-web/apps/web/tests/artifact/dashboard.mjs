@@ -71,10 +71,14 @@ function observe(context, diagnostics, consoleKinds) {
       if (message.type() !== 'error') return;
       const location = message.location().url;
       const status = /Failed to load resource: the server responded with a status of (\d+)/.exec(message.text())?.[1];
+      const loaderCode = /\b(?:BFF_500|API_TRANSPORT)\b/.exec(message.text())?.[0];
       if (
         (location.startsWith(webOrigin + changeApi) && ['400', '429'].includes(status)) ||
         (location === `${webOrigin}/dashboard` && ['500', '503'].includes(status))
       ) {
+        diagnostics.expectedHttp += 1;
+      } else if (loaderCode && new URL(page.url()).pathname === '/dashboard') {
+        // React reports every error an error boundary caught, including the loader failures injected here.
         diagnostics.expectedHttp += 1;
       } else {
         diagnostics.consoleErrors += 1;
@@ -360,7 +364,7 @@ async function verifyPasswordChange({ tls, page, client, account, cookie, extraC
   const rejected = await submit(page, save, changeApi, 'POST');
   check(rejected.status() === 400, 'wrong password HTTP 400');
   check(!(await rejected.headersArray()).some(({ name }) => name === 'set-cookie'), '400 keeps SID');
-  await page.getByText('현재 비밀번호가 일치하지 않습니다.', { exact: true }).waitFor();
+  await page.getByText('현재 비밀번호가 올바르지 않습니다', { exact: true }).waitFor();
   await page.waitForFunction(() => document.activeElement?.id === 'current-password');
   check(
     JSON.stringify(before) === JSON.stringify(dbOperation('password-state', [account.username])),
@@ -538,8 +542,22 @@ async function verifyTheme(page, context, browser, cookie) {
   };
 }
 
+/** @description 라우트 오류 화면의 “다시 시도”가 문서를 다시 요청하지 않고 복구하는지 확인 */
+async function retryRoute(page) {
+  let navigations = 0;
+  const countNavigation = (request) => {
+    if (request.isNavigationRequest()) navigations += 1;
+  };
+  check((await page.locator('[data-toast-surface]').count()) === 0, 'route error raises no central alarm');
+  page.on('request', countNavigation);
+  await page.getByRole('button', { name: '다시 시도', exact: true }).click();
+  await page.getByText('전체 업무', { exact: true }).waitFor();
+  page.off('request', countNavigation);
+  check(navigations === 0, 'route retry keeps the document');
+}
+
 /** @description 실제 4102 장애 전후 공개와 보호 경로의 HTTP 및 쿠키 차이 */
-async function verifyOutage(tls, cookie, setSessionMode) {
+async function verifyOutage(tls, page, cookie, setSessionMode) {
   const evidence = [];
   for (const mode of ['db-fault', 'stopped']) {
     await setSessionMode(mode);
@@ -559,15 +577,23 @@ async function verifyOutage(tls, cookie, setSessionMode) {
           !protectedResponse.headers.has('location'),
         'protected outage preserves SID and returns 503',
       );
-      await protectedResponse.body?.cancel();
+      const body = await protectedResponse.text();
+      check(!body.includes(cookie.slice(11)) && !body.includes('Session unavailable'), 'outage body has no internals');
+      if (path === taskApi || path === profileApi) continue;
+      check(
+        body.includes('작업 공간을 열 수 없습니다.') && body.includes('서비스에 일시적으로 연결할 수 없습니다.'),
+        'outage document shows only the route error screen',
+      );
     }
     evidence.push({ mode, publicStatus: 200, protectedStatus: 503, cookieWrites: 0 });
   }
+  check((await page.goto(`${webOrigin}/dashboard`))?.status() === 503, 'browser outage document HTTP 503');
   await setSessionMode('healthy');
+  await retryRoute(page);
   const recovery = await api(tls, taskApi, cookie);
   check(recovery.status === 200, 'unchanged SID authorized after recovery');
   await recovery.body?.cancel();
-  return { evidence, recovered: 200 };
+  return { evidence, recovered: 200, documentKept: true };
 }
 
 /** @description 준비된 테스트 환경에서 완료한 흐름만 안전한 수치로 기록 */
@@ -611,9 +637,18 @@ async function verifyDashboard(tls, browser, accounts, { setSessionMode, setDash
     step = 'safe dashboard API error';
     await setDashboardFault(true);
     try {
-      await page.reload();
-      await page.getByText('BFF_500', { exact: true }).waitFor();
-      await page.getByText('요청 ID:', { exact: true }).waitFor();
+      const failed = await page.reload();
+      check(failed?.status() === 500, 'dashboard loader failure HTTP 500');
+      const html = (await failed?.text()) ?? '';
+      check(
+        /요청을 처리하지 못했습니다\.\s*오류 코드 BFF_500 · 요청 ID [\da-f-]{36}/.test(html),
+        'server text, code and request ID in the first HTML',
+      );
+      check(
+        !html.includes('PRIVATE_FIXTURE_BODY') && !html.includes(cookie.slice(11)),
+        'neither the upstream body nor the session is in the document',
+      );
+      await page.getByText(/오류 코드 BFF_500 · 요청 ID [\da-f-]{36}/).waitFor();
       check(
         !(await page.locator('body').textContent())?.includes('PRIVATE_FIXTURE_BODY'),
         'upstream body not rendered',
@@ -621,9 +656,8 @@ async function verifyDashboard(tls, browser, accounts, { setSessionMode, setDash
     } finally {
       await setDashboardFault(false);
     }
-    await page.getByRole('button', { name: '다시 시도' }).click();
-    await page.getByText('전체 업무', { exact: true }).waitFor();
-    result.failure = { safeCode: true, requestId: true, rawBody: 0, recovered: true };
+    await retryRoute(page);
+    result.failure = { safeCode: true, requestId: true, rawBody: 0, recovered: true, documentKept: true };
 
     step = 'theme';
     result.theme = await verifyTheme(page, member, browser, cookie);
@@ -641,7 +675,9 @@ async function verifyDashboard(tls, browser, accounts, { setSessionMode, setDash
       step = `settings: ${part}`;
     });
     step = 'session outage';
-    result.outage = await verifyOutage(tls, controlCookie, setSessionMode);
+    const outagePage = await counterpart.newPage();
+    result.outage = await verifyOutage(tls, outagePage, controlCookie, setSessionMode);
+    await outagePage.close();
     step = 'password change';
     result.password = await verifyPasswordChange({
       tls,

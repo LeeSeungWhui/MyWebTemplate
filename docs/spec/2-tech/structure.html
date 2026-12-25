@@ -195,7 +195,7 @@
               <tr><th class="col-s">규칙</th><th class="col-l">강제 수단</th></tr>
             </thead>
             <tbody>
-              <tr><td>화면·로더는 <code>Api</code> 3메서드만 호출한다. <code>client.ts</code>에서는 타입만 가져온다</td><td>타입 <code>never</code> 가드 (<code>lib/api/index.ts:50-64</code>), apiBoundary 테스트, 규칙 게이트(RC-20·TS-03), 리뷰</td></tr>
+              <tr><td>화면·로더는 <code>Api</code> 3메서드만 호출한다. <code>client.ts</code>에서는 타입만 가져온다</td><td>타입 <code>never</code> 가드 (<code>lib/api/index.ts:51-65</code>), apiBoundary 테스트, 규칙 게이트(RC-20·TS-03), 리뷰</td></tr>
               <tr><td><code>fetch</code>는 <code>lib/api/client.ts</code>, <code>server/bffTransport.server.ts</code>, <code>server/sessionAuth.server.ts</code>에만 둔다</td><td>규칙 게이트(RC-20), 리뷰</td></tr>
               <tr><td>브라우저 번들은 <code>server/**</code>, <code>*.server.*</code>를 포함할 수 없다. <code>lib</code>에서 넘어가는 곳은 <code>client.ts</code>와 <code>theme.ts</code>뿐이다</td><td>Vite <code>importProtection: error</code>, 규칙 게이트(TS-06)</td></tr>
               <tr><td><code>createServerFn</code>을 쓰지 않는다</td><td>CI, <code>/_serverFn</code> 404</td></tr>

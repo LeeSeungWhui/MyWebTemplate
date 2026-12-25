@@ -1,11 +1,10 @@
 /**
  * 파일명: src/routes/login/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: 공용 폼 어댑터와 Zod로 검증하는 Core 로그인 화면
  */
 
-import { Alert } from '@myweb/ui/Alert';
 import { firstFieldError, focusInvalidField, submitAppForm, useAppForm, useValidation } from '@myweb/ui/form';
 import { Link } from '@tanstack/react-router';
 import { type JSX, useRef, useState } from 'react';
@@ -13,8 +12,9 @@ import { AuthScreen } from '../../features/auth/AuthScreen.tsx';
 import { LOGIN } from '../../features/auth/authOperations.ts';
 import { loginValidation } from '../../features/auth/loginValidation.ts';
 import type { ApiRouteContext } from '../../lib/api/client.ts';
-import { extractApiError } from '../../lib/api/extractApiError.ts';
+import { describeApiError } from '../../lib/api/describeApiError.ts';
 import * as Api from '../../lib/api/index.ts';
+import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 
 const LOGIN_FORM_ID = 'login-form';
 
@@ -36,7 +36,7 @@ const LoginView = ({ context, nextPath }: LoginViewProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const loginMutation = Api.usePost(LOGIN, { silentError: true });
+  const loginMutation = Api.usePost(LOGIN, { inlineError: true });
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [submitError, setSubmitError] = useState('');
@@ -65,8 +65,7 @@ const LoginView = ({ context, nextPath }: LoginViewProps): JSX.Element => {
         context.identityChanges.notify();
         window.location.replace(nextPath);
       } catch (loginFailure) {
-        const loginIssue = extractApiError(loginFailure);
-        if (!loginIssue.isTransportError && !loginIssue.isCanceled) setSubmitError(loginIssue.message);
+        setSubmitError(describeApiError(loginFailure));
       }
     },
   });
@@ -119,7 +118,7 @@ const LoginView = ({ context, nextPath }: LoginViewProps): JSX.Element => {
           <loginForm.AppField name="rememberMe">
             {(field) => <field.Checkbox id="login-remember" label="로그인 유지" />}
           </loginForm.AppField>
-          {submitError && <Alert tone="error">{submitError}</Alert>}
+          <ErrorAlert message={submitError} />
           <loginForm.SubmitButton label="로그인" pendingLabel="로그인 중…" />
         </form>
       </loginForm.AppForm>

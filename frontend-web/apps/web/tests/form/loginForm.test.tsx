@@ -209,9 +209,11 @@ test.each(['network', 'non-json', 'gateway', 'unexpected-200', 'abort', 'cancel'
     expect(notify).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
     expect(context.queryClient.getMutationCache().getAll()).toHaveLength(0);
-    expect(context.notificationStore.getState().notificationList).toHaveLength(canceled ? 0 : 1);
-    expect(container.textContent).not.toMatch(/PRIVATE_FIXTURE_BODY|요청이 취소|일시적 장애/);
-    expect(container.textContent?.match(/서비스에 일시적으로/g) ?? []).toHaveLength(canceled ? 0 : 1);
+    expect(context.notificationStore.getState().notificationList).toHaveLength(0);
+    expect(container.textContent).not.toMatch(/PRIVATE_FIXTURE_BODY|요청이 취소/);
+    const alertTextList = [...container.querySelectorAll('[role="alert"]')].map(({ textContent }) => textContent);
+    const transportText = '서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+    expect(alertTextList).toEqual(canceled ? [] : [kind === 'gateway' ? '일시적 장애' : transportText]);
   },
 );
 test('renders field errors for an empty submission without calling the transport', async () => {

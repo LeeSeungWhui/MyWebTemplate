@@ -16,7 +16,7 @@
         <div>
           <h1>V2-033 · 프론트엔드 전면 정상화</h1>
           <p class="page-sub">
-            Stage 1 기획·화면설계 승인 · U0 계약 동결 · <strong>U1 증명 도구 · U2 금액·부분 수정·비밀번호 완료</strong> · 기준 HEAD <code>3be92f2</code> (2026-12-25)<br/>
+            Stage 1 기획·화면설계 승인 · U0 계약 동결 · <strong>U1 증명 도구 · U2 금액·부분 수정·비밀번호 · U3 오류 표시 완료</strong> · 기준 HEAD <code>3be92f2</code> (2026-12-25)<br/>
             연결: <a href="../2-tech/decisions.html#v2-033">결정 F1–F12</a> ·
             <a href="../4-screen/scr-02-auth.html">SCR-02~05 인증</a> ·
             <a href="../4-screen/scr-03-dashboard.html">SCR-06 대시보드</a> ·
@@ -28,7 +28,7 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="review">U2 완료 · U3–U10 대기</span>
+        <span class="status-badge" data-status="review">U3 완료 · U4–U10 대기</span>
       </div>
 
       <section class="spec-section" id="goal">
@@ -37,7 +37,7 @@
           <strong>목표:</strong> 2026-12-25 프론트엔드 감사에서 확인한 <code>P0 2건 · P1 20건 · P2 19그룹</code>을 U0–U10으로 해소한다. 금액이 조용히 0으로 저장되는 문제, 고치지 않은 항목까지 덮어쓰는 수정, 화면마다 갈라진 오류 표시, <code>lib</code>와 <code>features</code>의 상호 참조, 실행되지 않던 산출물 검사(<code>G-ART</code>)가 핵심이다.
         </div>
         <div class="callout warn">
-          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. 현재 U2까지 반영했다. 결과는 <a href="#u1-evidence">13절(U1)</a>과 <a href="#u2-evidence">14절(U2)</a>에 있다.
+          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. 현재 U3까지 반영했다. 결과는 <a href="#u1-evidence">13절(U1)</a>, <a href="#u2-evidence">14절(U2)</a>, <a href="#u3-evidence">15절(U3)</a>에 있다.
         </div>
         <div class="table-wrap">
           <table>
@@ -154,11 +154,11 @@
       </section>
 
       <section class="spec-section" id="alarm">
-        <h2><span class="sec-num">4</span> F8 오류 표시 계약 (U3)</h2>
+        <h2><span class="sec-num">4</span> F8 오류 표시 계약 (U3 · 완료)</h2>
         <ul>
           <li><strong>한 오류는 한 곳에서만 알린다.</strong> 선택 항목은 <code>inlineError</code> 하나이고 <code>useGet</code>·<code>usePost</code>가 같은 뜻으로 쓴다. <code>silentError</code>는 없앤다.</li>
           <li><strong>기본값은 중앙 알람이다.</strong> <code>QueryCache</code>·<code>MutationCache</code>의 <code>onError</code>가 취소를 뺀 모든 오류를 알린다. <code>inlineError: true</code>이면 통신 실패를 포함해 화면이 끝까지 책임진다.</li>
-          <li><strong>모달과 드로어 안에서 시작한 요청은 반드시 <code>inlineError</code>다.</strong> 대화상자는 <code>showModal()</code>의 최상위 층에 떠서 중앙 알람이 뒤에 가려진다. 현행 업무 편집창은 통신 실패가 이렇게 가려진다.</li>
+          <li><strong>모달과 드로어 안에서 시작한 요청은 반드시 <code>inlineError</code>다.</strong> 대화상자는 <code>showModal()</code>의 최상위 층에 떠서 중앙 알람이 뒤에 가려진다. U3 이전에는 업무 편집창의 통신 실패가 이렇게 가려졌다.</li>
           <li><strong><code>Api.loadData</code>의 오류는 라우트 오류 화면이 표시</strong>하므로 중앙 알람을 울리지 않는다.</li>
           <li><strong>내용:</strong> 서버 문구를 그대로 표시하고 <code>requestId</code>가 있으면 다음 줄에 <code>오류 코드 {code} · 요청 ID {requestId}</code>를 붙인다. 코드와 문구가 같은 알람이 이미 떠 있으면 새로 쌓지 않고 요청 ID만 바꾼다. 봉투가 없는 통신 실패만 프론트 문구를 쓴다.</li>
         </ul>
@@ -169,15 +169,15 @@
             </thead>
             <tbody>
               <tr><td>중앙 알람</td><td><code>LIST_TASKS</code>, <code>GET_STATS</code>, <code>GET_PROFILE</code>, <code>DELETE_TASK</code>, <code>UPDATE_PROFILE</code>, 랜딩의 <code>LOGOUT</code></td><td>조회 실패 영역의 기존 상태 문구와 “다시 시도” 버튼만 남긴다. 오류 원인을 다시 적지 않는다.</td></tr>
-              <tr><td>화면 표시</td><td><code>LOGIN</code>, <code>SIGNUP</code>, <code>REQUEST_RESET</code>, <code>COMPLETE_RESET</code>, <code>CHANGE_PASSWORD</code>, <code>CREATE_TASK</code>, <code>UPDATE_TASK</code>, <code>GET_TASK</code>, <code>REVOKE_ALL</code>, 랜딩의 <code>GET_SESSION</code>, 보호 메뉴(드로어)의 <code>LOGOUT</code></td><td>폼·편집창·상세·세션 관리 영역의 <code>Alert</code>(랜딩 <code>GET_SESSION</code>은 자체 “다시 확인” 상태)가 서버 문구와 요청 ID를 표시한다.</td></tr>
+              <tr><td>화면 표시</td><td><code>LOGIN</code>, <code>SIGNUP</code>, <code>REQUEST_RESET</code>, <code>COMPLETE_RESET</code>, <code>CHANGE_PASSWORD</code>, <code>CREATE_TASK</code>, <code>UPDATE_TASK</code>, <code>GET_TASK</code>, <code>REVOKE_ALL</code>(화면은 U5), 랜딩의 <code>GET_SESSION</code>, 보호 메뉴(드로어)의 <code>LOGOUT</code></td><td>폼·편집창·상세·세션 관리 영역의 <code>Alert</code>(랜딩 <code>GET_SESSION</code>은 자체 “다시 확인” 상태)가 서버 문구와 요청 ID를 표시한다.</td></tr>
               <tr><td>라우트 오류 화면</td><td><code>loadData</code>로 부른 모든 조회(랜딩·가드의 <code>GET_SESSION</code> <code>loadData</code>는 조용히 유지)</td><td><code>ProtectedError</code>. “다시 시도”는 <code>router.invalidate()</code>이며 전체 새로고침을 하지 않는다.</td></tr>
             </tbody>
           </table>
         </div>
         <ul>
-          <li><strong>비밀번호 화면의 서버 문구:</strong> 400 <code>AUTH_400_CURRENT_PASSWORD_INVALID</code>는 서버 문구를 현재 비밀번호 입력 아래에, 429는 서버 문구 뒤에 “{n}초 후 다시 시도해 주세요.”를 덧붙인다. 재설정 링크 만료도 서버 문구를 쓴다(<a href="#open-decisions">OD-3 채택</a>).</li>
+          <li><strong>비밀번호 화면의 서버 문구:</strong> 400 <code>AUTH_400_CURRENT_PASSWORD_INVALID</code>는 서버 문구만 현재 비밀번호 입력 아래에 표시한다. 429는 서버 문구 다음 줄에 “{n}초 후 다시 시도해 주세요.”를 덧붙이며, 로그인·가입·재설정 화면도 같다. 재설정 링크 만료도 서버 문구를 쓴다(<a href="#open-decisions">OD-3 채택</a>).</li>
           <li><strong>삭제된 업무(404 <code>TASK_404_NOT_FOUND</code>):</strong> 목록에서 행을 빼고 한 번만 알린다. 삭제 요청은 중앙 알람이, 상세·수정에서 알게 된 경우는 편집창을 닫은 뒤 <code>error</code> 톤 안내가 맡는다.</li>
-          <li><strong>삭제:</strong> <code>features/dashboard/protectedIssueKey.ts</code>, <code>projectProtectedIssue.ts</code>, 라우터의 <code>dashboardIssue</code> 직렬화·복원, 대시보드 로더의 오류 저장. 대시보드도 업무 화면처럼 로더 오류를 라우트 오류 화면으로 보낸다. <code>ProtectedError</code>는 <code>extractApiError</code> 결과를 표시하므로 백엔드 코드도 보인다.</li>
+          <li><strong>삭제:</strong> <code>features/dashboard/protectedIssueKey.ts</code>, <code>projectProtectedIssue.ts</code>, 라우터의 <code>dashboardIssue</code> 직렬화·복원, 대시보드 로더의 오류 저장. 대시보드도 업무 화면처럼 로더 오류를 라우트 오류 화면으로 보낸다. <code>ProtectedError</code>는 <code>extractApiError</code> 결과를 표시하므로 백엔드 코드도 보인다. 라우터가 로더 오류를 SSR 문서에 싣기 때문에 <code>loadData</code>는 원시 오류 대신 표시할 값만 던진다.</li>
         </ul>
 
         <h3 id="revoke-all">F4 모든 기기 로그아웃 (U5)</h3>
@@ -315,9 +315,9 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
             <tbody>
               <tr><td>U1 (완료)</td><td><code>src/server/srvxEntry.ts</code>, <code>package.json</code>의 <code>srvx</code> 의존성·<code>build:srvx</code>·<code>build:nitro</code>, <code>vite.config.ts</code>의 어댑터 분기, <code>artifact-test.mjs</code>의 <code>candidates</code>·어댑터 분기</td><td><code>requestBoundary.ts</code>의 <code>ServerRequest</code> 타입은 필요한 필드만 가진 로컬 <code>interface</code>로 바꾼다. <code>srvx</code>는 Nitro의 하위 의존성으로 lockfile에 남는다.</td></tr>
               <tr><td>U1 (완료)</td><td><code>tests/artifact/dev-smoke.mjs</code></td><td>호출하는 스크립트·CI 없음</td></tr>
-              <tr><td>U3</td><td><code>silentError</code>, <code>protectedIssueKey.ts</code>, <code>projectProtectedIssue.ts</code>, 화면마다 복사된 오류 분기</td><td><a href="#alarm">오류 표시 계약</a></td></tr>
+              <tr><td>U3 (완료)</td><td><code>silentError</code>, <code>protectedIssueKey.ts</code>, <code>projectProtectedIssue.ts</code>, 화면마다 복사된 오류 분기</td><td><a href="#alarm">오류 표시 계약</a></td></tr>
               <tr><td>U4</td><td>전송 클라이언트의 405 분기(<code>client.ts:57-67</code>), 범용 전송의 업무 경로 정규식(<code>:97</code>)</td><td>작업 상수가 <code>GET</code>/<code>POST</code>만 허용한다.</td></tr>
-              <tr><td>U5</td><td>Web <code>resetLink.ts</code>와 App <code>checkResetLink</code>의 <code>?token=</code> 폴백, 로그인의 <code>next</code> 별칭, “샘플 환경에서는 실제 메일을 발송하지 않습니다.”</td><td>메일은 <code>#token=</code>만 만든다(<code>PasswordResetMail.py:158</code>). G-ART의 <code>flows.mjs:624,633,644</code>도 함께 고친다.</td></tr>
+              <tr><td>U5</td><td>Web <code>resetLink.ts</code>와 App <code>checkResetLink</code>의 <code>?token=</code> 폴백, 로그인의 <code>next</code> 별칭, “샘플 환경에서는 실제 메일을 발송하지 않습니다.”</td><td>메일은 <code>#token=</code>만 만든다(<code>PasswordResetMail.py:158</code>). G-ART의 <code>flows.mjs:627,636,647</code>도 함께 고친다.</td></tr>
               <tr><td>U8</td><td>Showcase v1 문구(<code>CatalogHero.tsx</code>, <code>TableOfContents.tsx</code>, <code>catalogEntries.ts</code>, “Data Class” 항목)와 영어 Zod 기본 문구</td><td>현재 컴포넌트 표와 한국어 문구로 맞춘다.</td></tr>
               <tr><td>U8</td><td>두 앱 <code>vite.config.ts</code>의 Compiler 계측 약 230줄 중복, <code>compiler-check.mjs:125</code>의 고정 숫자 <code>6</code></td><td><code>frontend-web/tools/compilerTelemetry.ts</code> 하나로 합친다.</td></tr>
               <tr><td>U8</td><td>단일 필드 wrapper <code>interface</code> 17개</td><td><code>type</code> 별칭. 같은 값 목록(업무 상태 6곳, 이름 규칙 2곳)은 한 정의에서 가져온다.</td></tr>
@@ -377,6 +377,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>U1 (허용 · 완료)</td><td><code>RC-08</code>: 유니온과 함수 타입의 <code>type</code> 별칭 허용</td><td>별칭의 값과 타입 매개변수에 든 객체 리터럴, 매핑·조건·교차 타입, 단순 별칭, <code>enum</code>·<code>namespace</code>는 계속 금지. 이름은 <code>PascalCase</code>, <code>I</code>/<code>T</code> 접두어 금지. 함수 타입 별칭을 받는 Props도 <code>on*</code>으로 짓는다(<code>RC-07</code>).</td></tr>
               <tr><td>U1 (허용 · 완료)</td><td>작업 상수의 추가 사실: <code>access</code>, <code>query</code>, <code>idempotent: true</code>, <code>bodyless: true</code></td><td>정해진 이름과 리터럴 값만. <code>query</code>는 GET의 동결한 이름 목록(영문자·숫자·<code>_</code>), <code>idempotent</code>·<code>bodyless</code>는 POST에서만 쓴다. <code>method</code>·<code>path</code>는 계속 필수.</td></tr>
               <tr><td>U1 (허용 · 완료)</td><td>선택 키 <code>tanstack_start_form_context_files</code>(최대 1개)</td><td><code>createFormHookContexts</code>만 허용. 라우트 폴더 밖에 두며, 이 파일을 선언하면 팩토리는 문맥을 만들 수 없다. <code>createFormHook</code>은 계속 팩토리 한 곳.</td></tr>
+              <tr><td>U3 (허용 · 완료)</td><td><code>RC-20</code>: <code>usePost</code>의 오류 표시 선택 항목으로 <code>inlineError</code> 허용</td><td>기존 프로젝트의 <code>silentError</code>도 계속 받는다. 둘 다 없으면 실패한다. 이 허용이 없으면 <code>silentError</code>를 지운 제품 코드가 G-RULE에서 막힌다.</td></tr>
               <tr><td>U9 (차단)</td><td>import 순환(타입 전용 포함), <code>react_common_layers</code> 위반</td><td>현행 순환: 공용 폼 8파일, <code>lib/theme ↔ server/theme</code>(두 앱, 타입 전용), <code>parseCreate ↔ lib/api</code>(타입 전용)</td></tr>
               <tr><td>U9 (차단)</td><td><code>inlineError: true</code>는 <code>tanstack_start_inline_error_operations</code>에 적은 파일·작업만 허용. 등록했지만 쓰지 않는 행도 실패</td><td>중앙 알람을 끄고 표시하지 않는 화면을 막는다.</td></tr>
               <tr><td>U9 (차단)</td><td>화면 <code>.tsx</code>의 <code>useQueryClient</code>·<code>queryClient</code> 접근</td><td><code>api/**</code>, <code>router.tsx</code>, <code>features/**/*.ts</code>와 <code>QueryClientProvider</code> 전달은 허용</td></tr>
@@ -398,10 +399,10 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
             <tbody>
               <tr><td><a href="../4-screen/scr-02-auth.html#scr-02">SCR-02 로그인</a></td><td><code>?next=</code> 별칭 허용, 비밀번호 8–4096자(상한 한국어 문구 없음)</td><td><code>?returnTo=</code> 단독, 비밀번호 8–256자와 한국어 안내(<strong>비밀번호는 U2 완료</strong>)</td></tr>
               <tr><td><a href="../4-screen/scr-02-auth.html#scr-04">SCR-04 비밀번호 찾기</a></td><td>“샘플 환경에서는 실제 메일을 발송하지 않습니다.” 고정 노출</td><td>고정 문구 제거. 공통 성공 안내만 유지</td></tr>
-              <tr><td><a href="../4-screen/scr-02-auth.html#scr-05">SCR-05 비밀번호 재설정</a></td><td><code>#token=</code>과 <code>?token=</code></td><td><code>#token=</code> 단독</td></tr>
-              <tr><td><a href="../4-screen/scr-03-dashboard.html#scr-06">SCR-06 대시보드</a></td><td>로더 오류를 가짜 조회 키에 저장, 다시 시도는 전체 새로고침</td><td>라우트 오류 화면으로 통일, 다시 시도는 라우터 재조회, 서버 문구·코드·요청 ID 표시</td></tr>
-              <tr><td><a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07 업무</a></td><td>오타 금액이 0으로 저장, 수정 시 4개 항목 덮어쓰기, 뒤로가기 후 옛 필터, 삭제 실패 <code>info</code> 톤</td><td>금액 오류 안내와 바뀐 항목만 저장(<strong>U2 완료</strong>), 뒤로가기와 필터 일치, 삭제 실패 <code>error</code> 톤</td></tr>
-              <tr><td><a href="../4-screen/scr-05-settings.html#scr-08">SCR-08 설정</a></td><td>비밀번호 상한 없음, 전체 로그아웃 화면 없음</td><td>비밀번호 8–256자(<strong>U2 완료</strong>), “모든 기기 로그아웃” 추가</td></tr>
+              <tr><td><a href="../4-screen/scr-02-auth.html#scr-05">SCR-05 비밀번호 재설정</a></td><td><code>#token=</code>과 <code>?token=</code>, 만료 안내는 프론트 문구</td><td><code>#token=</code> 단독, 만료 안내는 서버 문구(<strong>문구는 U3 완료</strong>)</td></tr>
+              <tr><td><a href="../4-screen/scr-03-dashboard.html#scr-06">SCR-06 대시보드</a></td><td>로더 오류를 가짜 조회 키에 저장, 다시 시도는 전체 새로고침</td><td>라우트 오류 화면으로 통일, 다시 시도는 라우터 재조회, 서버 문구·코드·요청 ID 표시(<strong>U3 완료</strong>)</td></tr>
+              <tr><td><a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07 업무</a></td><td>오타 금액이 0으로 저장, 수정 시 4개 항목 덮어쓰기, 뒤로가기 후 옛 필터, 삭제 실패 <code>info</code> 톤</td><td>금액 오류 안내와 바뀐 항목만 저장(<strong>U2 완료</strong>), 삭제 실패 <code>error</code> 톤(<strong>U3 완료</strong>), 뒤로가기와 필터 일치</td></tr>
+              <tr><td><a href="../4-screen/scr-05-settings.html#scr-08">SCR-08 설정</a></td><td>비밀번호 상한 없음, 비밀번호 오류는 프론트 문구, 전체 로그아웃 화면 없음</td><td>비밀번호 8–256자(<strong>U2 완료</strong>), 비밀번호 오류는 서버 문구(<strong>U3 완료</strong>), “모든 기기 로그아웃” 추가</td></tr>
               <tr><td><a href="../4-screen/app.html#scr-25">SCR-25 App 편집기</a></td><td>금액을 숫자로 변환, 수정 시 전체 전송</td><td>10진수 문자열, 바뀐 항목만 전송(<strong>U2 완료</strong>)</td></tr>
             </tbody>
           </table>
@@ -447,7 +448,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr id="u0"><td><strong>U0</strong> (완료)</td><td>계약 동결. 이 페이지, 결정·QA·로드맵·색인, 관련 페이지의 목표 표시와 현행 오기 정정, 프로필의 끝난 계획 정리. 문서와 프로필만 바꾼다.</td><td>G-SPEC, G-RULE, G-COL</td></tr>
               <tr id="u1"><td><strong>U1</strong> (완료)</td><td>증명 도구. ① 호스트 허용 3종(<code>RC-08</code> 완화 포함) ② import 확장자 일괄 적용 ③ <code>srvx</code> 제거(<code>AGENTS.md:98</code> 동기화 포함) ④ <code>artifact-test</code> 수정과 CI 작업 ⑤ 커버리지·axe·라우트 예산. 다섯 가지를 이 순서의 커밋으로 나눈다.</td><td>G-HOST, G-RULE, G-WEB, G-UI, G-SHOW, G-ART, G-CLI(CLI 9파일 ruff·ty 포함), G-MAN, G-COL, G-SPEC. 확장자 하나를 지우면 lint가 실패한다. <a href="#u1-evidence">결과</a></td></tr>
               <tr id="u2"><td><strong>U2</strong> (완료)</td><td>금액·부분 수정·비밀번호(F1·F2·F3·F7). Backend·Web·App·시험·API 문서를 <strong>한 커밋</strong>으로 바꾼다.</td><td>G-RULE, G-WEB, G-UI, G-APP, G-BE0, G-DB, G-ART, G-COL, G-MAN, G-SPEC. 회귀: <code>5000-</code>, 제목만 수정, 50자리 금액 입력(422 거부) + 기존 DB 41자리 행 조회·제목만 수정 성공, 8·256·257자 비밀번호(이모지 포함). <a href="#u2-evidence">결과</a></td></tr>
-              <tr id="u3"><td><strong>U3</strong></td><td>오류 표시 통일(F8)과 <code>ProtectedError</code> 재시도.</td><td>G-RULE, G-WEB, G-ART, G-SPEC. 알람 0번·1번 표, 편집창 안 통신 실패, SSR 503 문서</td></tr>
+              <tr id="u3"><td><strong>U3</strong> (완료)</td><td>오류 표시 통일(F8)과 <code>ProtectedError</code> 재시도. <code>RC-20</code> 호스트 허용을 먼저 반영한다.</td><td>G-HOST, G-RULE, G-WEB, G-ART, G-SPEC. 알람 0번·1번 표, 편집창 안 통신 실패, SSR 503 문서. <a href="#u3-evidence">결과</a></td></tr>
               <tr id="u4"><td><strong>U4</strong></td><td>레이어와 작업 등록(F9). 파일 이동과 <code>scope.json</code>·프로필 경로·sha를 한 커밋으로 바꾼다. 동작 변경은 없다.</td><td>G-RULE, G-WEB, G-COL, G-MAN, G-ART, G-SPEC. <code>lib → features</code> 0, 모든 작업이 BFF 표와 등록 표에 한 번씩</td></tr>
               <tr id="u5"><td><strong>U5</strong></td><td>BFF 안전 오류 통합·504, <code>?token=</code>·<code>next</code>·허위 문구 제거, 모든 기기 로그아웃(F4). App 재설정 링크 포함.</td><td>G-RULE, G-WEB, G-APP, G-ART, G-SPEC. 응답 지연·본문 중단·깨진 JSON·3xx, 두 브라우저의 전체 로그아웃</td></tr>
               <tr id="u6"><td><strong>U6</strong></td><td>업무 화면 분해와 effect 제거(F10 화면).</td><td>G-RULE, G-WEB, G-COL, G-ART, G-SPEC. 뒤로가기·앞으로가기, 마지막 행 삭제, 범위 밖 URL, 404 네 경로</td></tr>
@@ -561,6 +562,29 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>Web · Showcase · App</td><td>Showcase 제품 코드는 바꾸지 않았다. 공용 <code>Input</code> 어댑터에 <code>inputMode</code>만 추가했다.</td><td>시험 Core 367·Showcase 105·App 40 통과, Compiler 8·9 뷰, App 3플랫폼 번들. Core 커버리지 lines 87.5 / statements 84.5 / functions 84.1 / branches 79.4</td></tr>
               <tr><td>산출물 · 예산</td><td><code>dashboard</code> 모드가 실제 산출물에서 문자열 금액과 부분 수정 본문을 확인한다.</td><td>G-ART 8개 모드 통과, 접근성 화면 상태 102개 위반 0. 최대 라우트 JS Core <code>/dashboard/tasks</code> 190,402, Showcase <code>/component</code> 194,595바이트</td></tr>
               <tr><td>남은 확인</td><td>호스팅 CI, 라이브 반영(<a href="../2-tech/ops-deploy.html#rollout-027">쓰기 중지와 24시간 원장 소진</a> 뒤 Backend·Web·App 동시 교체), <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-01·02·03·10</a>, App 실기기</td><td>대기 · <code>NOT_RUN</code> · <code>BLOCKED</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="spec-section" id="u3-evidence">
+        <h2><span class="sec-num">15</span> U3 결과 (2026-12-25)</h2>
+        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 운영 서비스·DB에는 접속하지 않았고 라이브에는 아직 적용하지 않았다. Backend·App·Showcase·공용 UI의 코드는 바꾸지 않았다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">항목</th><th class="col-l">바뀐 것</th><th>확인</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>알림 자리</td><td><code>silentError</code>를 없애고 <code>inlineError</code> 하나로 통일했다. 적지 않은 호출은 <code>QueryCache</code>·<code>MutationCache</code>가 알린다.</td><td><a href="#alarm">4절 표</a>의 화면 요청 17가지를 실제 라우터에서 서버 오류·게이트웨이 오류·무응답으로 각각 실패시켜 51건 모두 알림 한 번. <code>REVOKE_ALL</code>은 파사드에서만 확인했다.</td></tr>
+              <tr><td>알림 내용</td><td>서버 문구를 바꾸지 않고, 요청 ID가 있으면 다음 줄에 코드와 함께 적는다. 화면과 중앙 알람이 <code>describeApiError</code> 하나를 쓴다.</td><td>같은 코드·문구의 알람이 보이면 요청 ID만 바뀐다. 새 알림에 밀려 가려진 알람은 다시 표시한다. 이미 받은 업무의 재조회 실패는 편집창이 열려 있는 동안 편집창에만, 닫은 드로어의 로그아웃 실패는 다시 연 드로어에 표시한다.</td></tr>
+              <tr><td>비밀번호 · 재설정</td><td>400은 서버 문구를 현재 비밀번호 아래에, 429는 대기 시간을 붙여 표시한다. 만료된 재설정 링크도 서버 문구를 쓴다.</td><td>화면 시험과 G-ART에서 400·429·만료 링크 확인</td></tr>
+              <tr><td>삭제된 업무</td><td>삭제에서 알게 되면 중앙 알람만, 상세·수정에서 알게 되면 편집창을 닫고 <code>error</code> 톤으로 안내한다.</td><td>삭제·상세·수정 조회·저장 모두 행 제거와 안내 한 번. 다른 이유의 삭제 실패는 이전 성공 안내를 지운다.</td></tr>
+              <tr><td>라우트 오류 화면</td><td><code>['dashboard-load-issue']</code> 조회 키와 투영 파일 2개를 지웠다. 대시보드 로더 오류는 라우트 오류 화면으로 가며, 이때 SSR 문서 상태는 200이 아니라 500이나 503이다.</td><td>G-ART: 대시보드 조회 실패 500 문서에는 서버 문구·코드·요청 ID만, 세션 확인 실패 503 문서에는 고정 통신 실패 안내만 있고 업스트림 본문·내부 예외 문구·세션 값은 없다. 두 경우 모두 “다시 시도”로 복구하는 동안 문서 재요청 0건</td></tr>
+              <tr><td>호스트 규칙</td><td><code>RC-20</code>이 <code>inlineError</code>를 받는다. 저장소 밖에 있어 이 커밋에는 들어 있지 않으며 제품 코드보다 먼저 반영한다.</td><td>G-HOST: unittest 299, 픽스처, Node 393 통과. 허용 전 호스트에서는 <code>RC-20</code> 1건으로 실패한다.</td></tr>
+              <tr><td>Web 시험 · 예산</td><td>알림 자리 시험 <code>tests/errorDisplay.test.tsx</code>를 추가했다.</td><td>Core 439·Showcase 105 통과, Compiler 8·9 뷰. Core 커버리지 lines 92.6 / statements 90.0 / functions 91.5 / branches 84.7. G-ART 8개 모드 통과. 최대 라우트 JS Core <code>/dashboard/tasks</code> 190,755, Showcase <code>/component</code> 194,595바이트</td></tr>
+              <tr><td>알려진 한계</td><td>알람의 닫기 버튼에 초점이 있을 때 같은 알람의 요청 ID가 바뀌면 초점이 알람을 띄운 요소로 돌아간다. 원인은 공용 <code>Toast</code>이며 U3은 공용 UI를 바꾸지 않는다.</td><td>U7(공용 UI) 검토 대상</td></tr>
+              <tr><td>남은 확인</td><td>호스팅 CI, 라이브 반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 함께), <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-05</a>, App 실기기</td><td>대기 · <code>NOT_RUN</code> · <code>BLOCKED</code></td></tr>
             </tbody>
           </table>
         </div>

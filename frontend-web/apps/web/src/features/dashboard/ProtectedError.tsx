@@ -1,15 +1,15 @@
 /**
  * 파일명: src/features/dashboard/ProtectedError.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-12
- * 설명: 보호 화면의 안전한 오류 복구 경계
+ * 갱신일: 2026-12-25
+ * 설명: 보호 화면의 로더 오류 표시와 재조회 경계
  */
 
-import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
-import { Link } from '@tanstack/react-router';
-import type { JSX } from 'react';
-import { projectProtectedIssue } from './projectProtectedIssue.ts';
+import { Link, useRouter } from '@tanstack/react-router';
+import { type JSX, useState } from 'react';
+import { describeApiError } from '../../lib/api/describeApiError.ts';
+import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 
 /** 보호 오류 화면 계약 */
 interface ProtectedErrorProps {
@@ -20,22 +20,33 @@ interface ProtectedErrorProps {
 }
 
 /**
- * @description BFF 오류 코드와 요청 ID, 승인된 문구만 제한적으로 노출하는 보호 화면
- * @param props - 원본 오류와 독립 본문 표시 여부
+ * @description 서버 문구와 오류 코드·요청 ID를 표시하고 전체 새로고침 없이 라우터를 재조회하는 보호 화면
+ * @param props - 라우터 오류와 독립 본문 표시 여부
  * @returns 다시 시도와 홈 이동을 제공하는 오류 화면
  * @throws 없음
  */
 const ProtectedError = ({ error, standalone = false }: ProtectedErrorProps): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
-  const protectedIssueObj = projectProtectedIssue(error);
 
   /* 2. 서버 데이터 ================================================================================================================ */
 
   /* 3. UI·폼 ====================================================================================================================== */
+  const router = useRouter();
+  const [isRetrying, setIsRetrying] = useState(false);
 
   /* 4. 커스텀 훅 ================================================================================================================== */
 
   /* 5. 함수 ======================================================================================================================= */
+  /**
+   * @description 현재 경로의 세션 검사와 로더를 다시 실행
+   * @returns 없음
+   * @throws 없음
+   */
+  const handleRetry = async (): Promise<void> => {
+    setIsRetrying(true);
+    await router.invalidate();
+    setIsRetrying(false);
+  };
 
   /* 6. useEffect ================================================================================================================== */
 
@@ -49,30 +60,9 @@ const ProtectedError = ({ error, standalone = false }: ProtectedErrorProps): JSX
       }`}
     >
       <h1 className="text-heading font-semibold">작업 공간을 열 수 없습니다.</h1>
-      <Alert tone="error">{protectedIssueObj.message ?? '잠시 후 다시 시도해 주세요.'}</Alert>
-      {protectedIssueObj.code || protectedIssueObj.requestId ? (
-        <dl className="grid gap-1 text-sm text-muted wrap-anywhere">
-          {protectedIssueObj.code ? (
-            <div>
-              <dt className="inline">오류 코드: </dt>
-              <dd className="inline">{protectedIssueObj.code}</dd>
-            </div>
-          ) : null}
-          {protectedIssueObj.requestId ? (
-            <div>
-              <dt className="inline">요청 ID: </dt>
-              <dd className="inline wrap-anywhere">{protectedIssueObj.requestId}</dd>
-            </div>
-          ) : null}
-        </dl>
-      ) : null}
+      <ErrorAlert message={describeApiError(error)} />
       <div className="flex flex-wrap items-center gap-4">
-        <Button
-          type="button"
-          onClick={() => {
-            window.location.reload();
-          }}
-        >
+        <Button type="button" loading={isRetrying} onClick={handleRetry}>
           다시 시도
         </Button>
         <Link to="/" className="py-2 font-semibold text-accent underline">

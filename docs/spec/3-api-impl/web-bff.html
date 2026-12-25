@@ -31,7 +31,7 @@
           <li><strong>세션:</strong> <code>__Host-sid</code>는 <code>Path=/; Secure; HttpOnly; SameSite=Lax</code>, Domain 없음, 값 43자. rememberMe가 true일 때만 <code>Max-Age=expiresIn</code>. authorize 401·logout/revoke-all 204/401·password-change 200에서 쿠키를 만료(<code>Max-Age=0</code>)한다. store 503은 쿠키를 유지한다. authorize 결과 Bearer는 서버 메모리에서만 쓰고 브라우저로 내보내지 않는다.</li>
           <li><strong>타임아웃·리다이렉트:</strong> private store 호출 5초, <code>redirect: manual</code>. 공개 API fetch에는 별도 타임아웃이 없고 inbound abort signal만 전달한다(관찰 리스크).</li>
           <li><strong>오류 투영:</strong> 업스트림 봉투가 JSON이고 <code>status:false</code>·안전 코드·안전 메시지(≤200자, 제어문자/HTML/<code>traceback</code>/<code>exception</code> 없음)·일치하는 requestId이면 통과시킨다. 아니면 <code>BFF_&lt;status&gt;</code> 또는 <code>BFF_AUTH_REQUIRED</code>로 투영하고 메시지는 고정 문구(503: “서비스에 일시적으로 연결할 수 없습니다.”, 그 외 “요청을 처리하지 못했습니다.”). 업스트림 연결 실패/비JSON 성공은 502, 키 실패는 503. store 실패는 401/422/429 통과, 3xx→502, 나머지 503. <code>Retry-After</code>는 정수일 때만 복사한다.</li>
-          <li><strong>SSR·캐시 규칙:</strong> <code>loadData</code>는 GET_SESSION만 캐시를 무시하고 재조회(<code>staleTime 0</code>), 나머지는 <code>ensureQueryData</code>. 요청별 <code>QueryClient</code>; SSR에서 GET_TASK·mutation·원시 오류는 hydrate하지 않는다. GET의 오류는 전역 알람이 아니라 인라인(<code>inlineError</code>)으로 표시하고, POST의 <code>silentError</code>는 비즈니스 오류만 인라인 유지하며 전송 오류는 토스트로 올린다.</li>
+          <li><strong>SSR·캐시 규칙:</strong> <code>loadData</code>는 GET_SESSION만 캐시를 무시하고 재조회(<code>staleTime 0</code>), 나머지는 <code>ensureQueryData</code>. 요청별 <code>QueryClient</code>; SSR에서 GET_TASK·mutation·원시 오류는 hydrate하지 않는다. <code>useGet</code>·<code>usePost</code>의 오류는 중앙 알람이 알리고, <code>inlineError: true</code>인 호출만 통신 실패까지 화면이 표시한다. <code>loadData</code>의 오류는 알람 없이 표시할 값만 던져 라우트 오류 화면이 보여 준다. <a href="../1-plan/v2-033.html#alarm">작업별 표시 자리</a></li>
         </ul>
         <div class="callout warn">
           <strong>V2-033 목표 (U4·U5 · 미구현):</strong> 허용목록을 작업 상수에서 도출하고, 공개 API 호출을 10초 뒤 504 <code>BFF_504</code>로 끝내며, 안전 오류 규칙을 <code>bffError.server.ts</code> 하나로 합친다. 경로·방식·쿠키와 504 추가 외 상태 코드 계약은 그대로다. <a href="../1-plan/v2-033.html#registry">등록 계약</a> · <a href="../1-plan/v2-033.html#bff">BFF 계약</a>
@@ -69,9 +69,9 @@
           <table><tbody>
             <tr><th>contract</th><td>input/accept: <code>parseEmpty</code> → 204. BFF는 내부 logout 응답이 204 또는 401이면 SID 쿠키를 만료시킨다.</td></tr>
             <tr><th>upstream</th><td><code>sessionAuth.revokeSession</code> → <code>POST /internal/bff-session/logout</code> (<a href="./auth.html#ep-bff-logout">ep-bff-logout</a>).</td></tr>
-            <tr><th>request</th><td>빈 본문 + exact Origin. <code>Idempotency-Key</code> 없음. POST silentError 소비.</td></tr>
+            <tr><th>request</th><td>빈 본문 + exact Origin. <code>Idempotency-Key</code> 없음. 실패는 랜딩에서는 중앙 알람, 보호 메뉴에서는 메뉴 안(<code>inlineError</code>)에 표시한다.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-01-landing.html">SCR-01 랜딩</a> · <a href="../5-screen-impl/scr-02-auth.html">보호 셸</a> · <a href="../4-screen/scr-01-landing.html#scr-01">SCR-01</a>. App 대응: <a href="./app-client.html#op-app-logout">7 Session.close</a>.</td></tr>
-            <tr><th>edge</th><td>랜딩(SCR-01)에서 로그아웃하면 다른 탭에 신원 변경 통지(<code>identityChanges.notify</code>) 후 같은 <code>/</code> 경로를 새로고침한다. 보호 셸에서 로그아웃하면 <code>location.replace('/login')</code>. store 실패(503)도 클라이언트 아웃 상태를 막지 않도록 오류 표시.</td></tr>
+            <tr><th>edge</th><td>랜딩(SCR-01)에서 로그아웃하면 다른 탭에 신원 변경 통지(<code>identityChanges.notify</code>) 후 같은 <code>/</code> 경로를 새로고침한다. 보호 셸에서 로그아웃하면 <code>location.replace('/login')</code>. store 실패(503)면 로그인 상태를 유지하고 오류를 표시한다.</td></tr>
           </tbody></table>
         </article>
 
@@ -126,7 +126,7 @@
             <tr><th>upstream</th><td><a href="./auth.html#ep-auth-password-change">ep-auth-password-change</a> (<code>POST /api/v1/auth/password-change</code>). BFF는 이 요청에만 업스트림 <code>Origin</code> 헤더를 전달한다.</td></tr>
             <tr><th>request</th><td>JSON; exact Origin(BFF와 백엔드 모두 검사); Idempotency-Key 미전달. 성공 HTTP 200에서 BFF는 <code>__Host-sid</code>를 만료한다.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-05-settings.html">SCR-08 비밀번호 변경 구현</a> · <a href="../4-screen/scr-05-settings.html#scr-08">4-screen SCR-08</a>. App은 직접 호출 없음(브라우저 Core 보안 탭 안내).</td></tr>
-            <tr><th>edge</th><td>성공 시 모든 기기 Web 로그아웃. <code>currentPassword</code> 오류 400은 화면에서 “현재 비밀번호가 일치하지 않습니다.”+포커스, 429는 남은 초 안내. 성공 후 <code>reset</code>·notify·<code>identityChanges.notify</code>·<code>/login</code> 이동. 서버 Origin 검증은 BFF exact <code>PUBLIC_ORIGIN</code>이지만, 직접 백엔드 호출자는 <code>lib/OriginPolicy.py</code>의 <code>[CORS] allow_origins</code>·전체 일치 regex와 Origin/Referer만 적용된다(<code>frontendHost</code>·localhost 별칭 없음).</td></tr>
+            <tr><th>edge</th><td>성공 시 모든 기기 Web 로그아웃. <code>currentPassword</code> 오류 400은 서버 문구를 입력 아래에 표시하고 포커스, 429는 서버 문구와 남은 초 안내. 성공 후 <code>reset</code>·notify·<code>identityChanges.notify</code>·<code>/login</code> 이동. 서버 Origin 검증은 BFF exact <code>PUBLIC_ORIGIN</code>이지만, 직접 백엔드 호출자는 <code>lib/OriginPolicy.py</code>의 <code>[CORS] allow_origins</code>·전체 일치 regex와 Origin/Referer만 적용된다(<code>frontendHost</code>·localhost 별칭 없음).</td></tr>
           </tbody></table>
         </article>
 
@@ -137,7 +137,7 @@
             <tr><th>upstream</th><td><a href="./settings.html#ep-profile-me">ep-profile-me</a> (<code>GET /api/v1/profile/me</code>).</td></tr>
             <tr><th>request</th><td>GET, query 없음, Origin 생략 허용. authorize는 매 요청.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-05-settings.html">SCR-08 설정 구현</a> · <a href="../4-screen/scr-05-settings.html#scr-08">4-screen SCR-08</a>. App 대응: <a href="./app-client.html#op-app-profile">14 Session.profile</a> → <a href="../4-screen/app.html#scr-26">SCR-26</a>.</td></tr>
-            <tr><th>edge</th><td>SSR 로더에서 <code>?tab=security</code>이면 건너뛴다. 실패 시 설정 본문에 인라인 오류와 <code>다시 시도</code>; 프로필 탭·알림 탭 모두 <code>GET_PROFILE</code>을 공유한다.</td></tr>
+            <tr><th>edge</th><td>SSR 로더에서 <code>?tab=security</code>이면 건너뛴다. 화면 조회가 실패하면 중앙 알람이 원인을 알리고, 설정 본문은 이미 받은 내용을 유지한 채 상태 문구와 <code>다시 시도</code>를 표시한다. 로더 실패는 라우트 오류 화면이 표시한다. 프로필 탭·알림 탭 모두 <code>GET_PROFILE</code>을 공유한다.</td></tr>
           </tbody></table>
         </article>
 
@@ -148,7 +148,7 @@
             <tr><th>upstream</th><td><a href="./settings.html#ep-profile-update">ep-profile-update</a> (<code>POST /api/v1/profile/me/update</code>).</td></tr>
             <tr><th>request</th><td>JSON; exact Origin; Idempotency-Key 미전달. 성공 시 <code>invalidateKeys: [queryKey(GET_PROFILE)]</code>.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-05-settings.html">SCR-08 프로필·알림 구현</a> · <a href="../4-screen/scr-05-settings.html#scr-08">4-screen SCR-08</a>. App 대응: <a href="./app-client.html#op-app-profile-update">15 Session.update</a> → <a href="../4-screen/app.html#scr-26">SCR-26</a>.</td></tr>
-            <tr><th>edge</th><td>프로필 이름 저장과 알림 저장은 별도 폼/요청. 성공 문구 “설정을 저장했습니다.” 후 캐시 무효화. 실패 시 저장 오류를 인라인 표시하고 입력 초안 유지.</td></tr>
+            <tr><th>edge</th><td>프로필 이름 저장과 알림 저장은 별도 폼/요청. 성공 문구 “설정을 저장했습니다.” 후 캐시 무효화. 실패는 중앙 알람이 알리고 입력 초안은 유지한다.</td></tr>
           </tbody></table>
         </article>
 
@@ -181,7 +181,7 @@
             <tr><th>upstream</th><td><a href="./task.html#ep-task-detail">ep-task-detail</a> (<code>GET /api/v1/task/{taskId}</code>).</td></tr>
             <tr><th>request</th><td>GET, 경로 id. 비정수/범위 밖 id는 BFF가 404로 거절(API 직접이면 422 또는 404). SSR in-process GET 가능하나 hydrate에서는 상세 키를 제외한다.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-04-tasks.html">SCR-07 상세·수정 에디터 구현</a> · <a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07</a>. App 대응: <a href="./app-client.html#op-app-detail">10 Session.detail</a> → <a href="../4-screen/app.html#scr-25">SCR-25</a>.</td></tr>
-            <tr><th>edge</th><td>404 <code>TASK_404_NOT_FOUND</code>는 상세/수정에서 “삭제되었거나 볼 수 없음”으로 처리하고 <code>onMissing</code> 콜백. 쓰기 후 상세 <code>GET_TASK</code> 키는 선택적으로 exact 무효화한다. 다른 taskId 응답은 accept 실패.</td></tr>
+            <tr><th>edge</th><td>404 <code>TASK_404_NOT_FOUND</code>는 상세/수정에서 <code>onMissing</code> 콜백으로 행을 제거하고 서버 문구를 <code>error</code> 톤으로 한 번 알린다. 쓰기 후 상세 <code>GET_TASK</code> 키는 선택적으로 exact 무효화한다. 다른 taskId 응답은 accept 실패.</td></tr>
           </tbody></table>
         </article>
 
@@ -214,7 +214,7 @@
             <tr><th>upstream</th><td><a href="./task.html#ep-task-delete">ep-task-delete</a> (<code>POST /api/v1/task/{taskId}/delete</code>).</td></tr>
             <tr><th>request</th><td>빈 본문 + exact Origin. BFF는 본문이 있으면 업스트림 전 415. Idempotency-Key 미전달.</td></tr>
             <tr><th>consumer</th><td>Web <a href="../5-screen-impl/scr-04-tasks.html">SCR-07 업무 삭제 구현</a> · <a href="../4-screen/scr-04-tasks.html#scr-07">SCR-07</a>. App 대응: <a href="./app-client.html#op-app-delete">13 Session.remove</a> → <a href="../4-screen/app.html#scr-25">SCR-25</a>.</td></tr>
-            <tr><th>edge</th><td>Web 목록은 삭제 성공 후 열린 상세를 닫고, 초점이 유실된 경우에만 ‘업무 추가’ 버튼(<code>newTaskButtonRef</code>)으로 복원한다. 현재 페이지가 비면 마지막 유효 페이지로 한 번 replace한다. App은 상세를 닫고 목록을 갱신한다. 404(<code>TASK_404_NOT_FOUND</code>)는 서버 메시지(“업무를 찾을 수 없습니다”)를 토스트로 표시하고 해당 행을 제거·재조회한다.</td></tr>
+            <tr><th>edge</th><td>Web 목록은 삭제 성공 후 열린 상세를 닫고, 초점이 유실된 경우에만 ‘업무 추가’ 버튼(<code>newTaskButtonRef</code>)으로 복원한다. 현재 페이지가 비면 마지막 유효 페이지로 한 번 replace한다. App은 상세를 닫고 목록을 갱신한다. 실패는 중앙 알람이 서버 메시지로 알린다. 404(<code>TASK_404_NOT_FOUND</code>, “업무를 찾을 수 없습니다”)이면 해당 행도 제거하고 재조회한다.</td></tr>
           </tbody></table>
         </article>
       </section>

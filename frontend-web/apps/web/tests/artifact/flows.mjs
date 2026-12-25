@@ -470,9 +470,10 @@ async function verifyLoginFlow(browser, account, verifyIme = false) {
     const loginAlert = page.getByRole('alert');
     await loginAlert.waitFor();
     check(
-      (await loginAlert.textContent())?.trim() === failure.message &&
-        (await page.getByText(failure.message, { exact: true }).count()) === 1,
-      'login shows the returned business error exactly once',
+      (await loginAlert.textContent())?.trim() ===
+        `${failure.message}\n오류 코드 ${failure.code} · 요청 ID ${failure.requestId}` &&
+        (await page.getByText(failure.message).count()) === 1,
+      'login shows the returned business error and its request ID exactly once',
     );
     await page.getByLabel('비밀번호', { exact: true }).fill(account.password);
     await page.getByLabel('로그인 유지').check();
@@ -656,7 +657,7 @@ async function verifyAccountRoutes(tls, browser, account, seedReset) {
           (await rejected.json()).code === 'AUTH_400_RESET_INVALID_OR_EXPIRED',
         'password reset replay/expiry rejects with 400',
       );
-      await page.getByText('재설정 링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.').waitFor();
+      await page.getByText('비밀번호 재설정 링크가 올바르지 않거나 만료되었습니다').waitFor();
     }
     check(
       Object.values(errors).every((count) => count === 0),

@@ -8,9 +8,7 @@
 import { Alert } from '@myweb/ui/Alert';
 import { Button } from '@myweb/ui/Button';
 import type { JSX } from 'react';
-import { useState } from 'react';
 import { GET_PROFILE, UPDATE_PROFILE } from '../../features/settings/profileOperations.ts';
-import { extractApiError } from '../../lib/api/extractApiError.ts';
 import * as Api from '../../lib/api/index.ts';
 import { queryKey } from '../../lib/api/queryKey.ts';
 
@@ -37,31 +35,23 @@ const ProfileSettings = ({ isNotifications }: ProfileSettingsProps): JSX.Element
   const updateProfile = Api.usePost(UPDATE_PROFILE, {
     invalidateKeys: [queryKey(GET_PROFILE)],
     successMessage: '설정을 저장했습니다.',
-    silentError: true,
     showLoading: false,
   });
   const profileResult = profileQuery.data?.result;
 
   /* 3. UI·폼 ====================================================================================================================== */
-  const [saveErrorMessage, setSaveErrorMessage] = useState('');
 
   /* 4. 커스텀 훅 ================================================================================================================== */
 
   /* 5. 함수 ======================================================================================================================= */
   /**
-   * @description 확정된 프로필·알림 본문 저장과 안전한 실패 문구 보관
+   * @description 확정된 프로필·알림 본문 저장. 성공과 실패는 공용 알림이 표시
    * @param body - 검증된 프로필 저장 본문
    * @returns 없음
    * @throws 없음
    */
   const handleSaveProfile = async (body: Api.ProfileEdit): Promise<void> => {
-    setSaveErrorMessage('');
-    try {
-      await updateProfile.mutateAsync({ body });
-    } catch (saveError) {
-      const saveIssue = extractApiError(saveError);
-      if (!saveIssue.isTransportError && !saveIssue.isCanceled) setSaveErrorMessage(saveIssue.message);
-    }
+    await updateProfile.mutateAsync({ body }).catch(() => undefined);
   };
 
   /**
@@ -102,7 +92,6 @@ const ProfileSettings = ({ isNotifications }: ProfileSettingsProps): JSX.Element
       {profileResult && !isNotifications ? (
         <ProfileForm userLabel={profileResult.emailTxt} profileName={profileResult.userNm} onSave={handleSaveProfile} />
       ) : null}
-      {saveErrorMessage ? <Alert tone="error">{saveErrorMessage}</Alert> : null}
     </>
   );
 };

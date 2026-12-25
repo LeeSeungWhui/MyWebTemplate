@@ -1,7 +1,7 @@
 /**
  * 파일명: src/routes/forgot-password/-view.tsx
  * 작성자: LSH
- * 갱신일: 2026-12-13
+ * 갱신일: 2026-12-25
  * 설명: 계정 존재 여부를 숨기는 재설정 요청
  */
 
@@ -12,8 +12,9 @@ import { type JSX, useRef, useState } from 'react';
 import { AuthScreen } from '../../features/auth/AuthScreen.tsx';
 import { REQUEST_RESET } from '../../features/auth/authOperations.ts';
 import { requestValidation } from '../../features/auth/requestValidation.ts';
-import { extractApiError } from '../../lib/api/extractApiError.ts';
+import { describeApiError } from '../../lib/api/describeApiError.ts';
 import * as Api from '../../lib/api/index.ts';
+import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 
 const FORGOT_FORM_ID = 'forgot-password-form';
 
@@ -26,7 +27,7 @@ const ForgotPasswordView = (): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const forgotMutation = Api.usePost(REQUEST_RESET, { silentError: true });
+  const forgotMutation = Api.usePost(REQUEST_RESET, { inlineError: true });
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [submitError, setSubmitError] = useState('');
@@ -52,8 +53,7 @@ const ForgotPasswordView = (): JSX.Element => {
         await forgotMutation.mutateAsync({ body: requestBody });
         setIsAccepted(true);
       } catch (requestFailure) {
-        const requestIssue = extractApiError(requestFailure);
-        if (!requestIssue.isTransportError && !requestIssue.isCanceled) setSubmitError(requestIssue.message);
+        setSubmitError(describeApiError(requestFailure));
       }
     },
   });
@@ -87,7 +87,7 @@ const ForgotPasswordView = (): JSX.Element => {
               <field.Input id="forgot-email" type="email" ref={emailRef} label="이메일" autoComplete="email" />
             )}
           </requestForm.AppField>
-          {submitError && <Alert tone="error">{submitError}</Alert>}
+          <ErrorAlert message={submitError} />
           {isAccepted && <Alert tone="success">등록된 계정이라면 재설정 안내를 받을 수 있습니다.</Alert>}
           <requestForm.SubmitButton label="재설정 요청" pendingLabel="요청 중…" />
         </form>

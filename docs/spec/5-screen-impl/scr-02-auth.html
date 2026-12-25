@@ -30,7 +30,7 @@
               <tr><td>SCR-03 <code>/signup</code></td><td><code>routes/signup/index.tsx</code>, no-op loader, <code>-view.tsx</code>. 로더 API 없음.</td></tr>
               <tr><td>SCR-04 <code>/forgot-password</code></td><td><code>routes/forgot-password/index.tsx</code>, no-op loader, <code>-view.tsx</code>.</td></tr>
               <tr><td>SCR-05 <code>/reset-password</code></td><td><code>routes/reset-password/index.tsx</code>, no-op loader, <code>-view.tsx</code>. <code>validateSearch</code> 없음. 경로에 <code>referrer-policy: no-referrer</code>(<code>start.ts</code>). <code>consumeResetLink</code>가 <code>#token=</code> 우선/<code>?token=</code> 폴백으로 읽고 <code>history.replaceState</code>로 URL에서 제거.</td></tr>
-              <tr><td>protected shell</td><td><code>routes/_protected/route.tsx</code>. <code>beforeLoad</code>는 매 진입 시 <code>loadMembership({requireFresh:true})</code> 실행. <code>true</code> 통과; <code>null</code>은 <code>Session unavailable</code> → <code>ProtectedError</code> standalone; <code>false</code>는 query cache·알림을 비우고 <code>/login?returnTo=&lt;sanitized&gt;</code>로 <code>replace</code>. <code>returnTo</code> 우선, <code>next</code>는 허용 별칭. <code>sanitizeInternalPath</code> 허용 경로: <code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code>(+안전 쿼리), 기본 <code>/dashboard</code>.</td></tr>
+              <tr><td>protected shell</td><td><code>routes/_protected/route.tsx</code>. <code>beforeLoad</code>는 매 진입 시 <code>loadMembership({requireFresh:true})</code> 실행. <code>true</code> 통과; <code>null</code>은 고정 통신 실패 안내를 던져 <code>ProtectedError</code> standalone; <code>false</code>는 query cache·알림을 비우고 <code>/login?returnTo=&lt;sanitized&gt;</code>로 <code>replace</code>. <code>returnTo</code> 우선, <code>next</code>는 허용 별칭. <code>sanitizeInternalPath</code> 허용 경로: <code>/dashboard</code>, <code>/dashboard/tasks</code>, <code>/dashboard/settings</code>(+안전 쿼리), 기본 <code>/dashboard</code>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -47,7 +47,7 @@
               <tr><td><code>SIGNUP</code><br/><span class="tag shared">shared</span></td><td><a href="../3-api-impl/web-bff.html#op-web-signup">op-web-signup</a> → <a href="../3-api-impl/auth.html#ep-auth-signup">ep-auth-signup</a></td><td>SCR-03 + <code>Idempotency-Key</code>. App 대응 <a href="../3-api-impl/app-client.html#op-app-signup">1 Registration.signup</a> → <a href="../4-screen/app.html#scr-20">SCR-20</a>.</td></tr>
               <tr><td><code>REQUEST_RESET</code><br/><span class="tag shared">shared</span></td><td><a href="../3-api-impl/web-bff.html#op-web-request-reset">op-web-request-reset</a> → <a href="../3-api-impl/auth.html#ep-auth-reset-request">ep-auth-reset-request</a></td><td>SCR-04. App 대응 <a href="../3-api-impl/app-client.html#op-app-reset-request">2 Registration.request</a> → <a href="../4-screen/app.html#scr-21">SCR-21</a>.</td></tr>
               <tr><td><code>COMPLETE_RESET</code><br/><span class="tag shared">shared</span></td><td><a href="../3-api-impl/web-bff.html#op-web-complete-reset">op-web-complete-reset</a> → <a href="../3-api-impl/auth.html#ep-auth-reset-complete">ep-auth-reset-complete</a></td><td>SCR-05. App 대응 <a href="../3-api-impl/app-client.html#op-app-reset-complete">3 Registration.reset</a> → <a href="../4-screen/app.html#scr-22">SCR-22</a>.</td></tr>
-              <tr><td><code>LOGOUT</code><br/><span class="tag shared">shared</span></td><td><a href="../3-api-impl/web-bff.html#op-web-logout">op-web-logout</a> → <a href="../3-api-impl/auth.html#ep-bff-logout">ep-bff-logout</a></td><td>보호 셸 <code>usePost(LOGOUT,{silentError})</code>; 성공 시 notify 후 <code>location.replace('/login')</code>. App 대응 <a href="../3-api-impl/app-client.html#op-app-logout">7 Session.close</a>.</td></tr>
+              <tr><td><code>LOGOUT</code><br/><span class="tag shared">shared</span></td><td><a href="../3-api-impl/web-bff.html#op-web-logout">op-web-logout</a> → <a href="../3-api-impl/auth.html#ep-bff-logout">ep-bff-logout</a></td><td>보호 셸 <code>usePost(LOGOUT,{inlineError})</code>; 실패는 메뉴 안에 표시하고 성공 시 notify 후 <code>location.replace('/login')</code>. App 대응 <a href="../3-api-impl/app-client.html#op-app-logout">7 Session.close</a>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -59,11 +59,11 @@
           <table>
             <thead><tr><th class="col-s">화면</th><th>폼 필드 / validator</th><th class="col-l">상태 · 성공 · 오류 · 포커스</th></tr></thead>
             <tbody>
-              <tr><td>SCR-02 로그인</td><td><code>login-form</code>: <code>username</code>(이메일, ≤254), <code>password</code>(8~256), <code>rememberMe</code>(boolean) / <code>loginValidation</code></td><td>state <code>submitError</code>. <code>usePost(LOGIN,{silentError:true})</code>. 401/검증 오류는 인라인, 전송 오류는 토스트. 성공 시 notify 후 <code>location.replace(nextPath)</code>. 로그인돼 있어도 자동 리다이렉트 없음.</td></tr>
+              <tr><td>SCR-02 로그인</td><td><code>login-form</code>: <code>username</code>(이메일, ≤254), <code>password</code>(8~256), <code>rememberMe</code>(boolean) / <code>loginValidation</code></td><td>state <code>submitError</code>. <code>usePost(LOGIN,{inlineError})</code>. 서버 오류와 통신 실패 모두 <code>describeApiError</code> 결과를 폼 안 <code>ErrorAlert</code>에 표시(SCR-03–05 동일). 성공 시 notify 후 <code>location.replace(nextPath)</code>. 로그인돼 있어도 자동 리다이렉트 없음.</td></tr>
               <tr><td>SCR-03 회원가입</td><td><code>signup-form</code>: <code>userNm</code>(2~80), <code>emailTxt</code>(≤254), <code>password</code>(8~256) / <code>signupValidation</code></td><td>state <code>submitError, isCompleted, submissionKey</code>. 요청에 <code>Idempotency-Key</code> <code>submissionKey || crypto.randomUUID()</code>. form 변경 시 키 초기화. 성공 시 “가입을 완료했습니다. 로그인해 주세요.”로 폼 교체.</td></tr>
               <tr><td>SCR-04 비밀번호 찾기</td><td><code>forgot-password-form</code>: <code>email</code> / <code>requestValidation</code></td><td>state <code>submitError, isAccepted</code>. 성공 “등록된 계정이라면 재설정 안내를 받을 수 있습니다.”와 항상 표시되는 메일 안내(개발/샘플 한정 아님).</td></tr>
-              <tr><td>SCR-05 비밀번호 재설정</td><td><code>reset-password-form</code>: <code>token</code>(hidden state), <code>newPassword</code>(8~256) / <code>resetValidation</code></td><td>state <code>submitError, hasResetToken, isCompleted</code>. <code>consumeResetLink</code>로 토큰 1회 읽기. <code>AUTH_400_RESET_INVALID_OR_EXPIRED</code>면 토큰 제거·만료 안내·새 링크 요청. 성공 “비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.”</td></tr>
-              <tr><td>protected shell</td><td>로그아웃 확인/메뉴; 폼 없음</td><td>state <code>logoutError, isMenuOpen</code>. 모바일 Drawer <code>작업 공간</code>. 로그아웃 성공 시 <code>/login</code> replace. 실패 시 <code>logoutError</code> Alert.</td></tr>
+              <tr><td>SCR-05 비밀번호 재설정</td><td><code>reset-password-form</code>: <code>token</code>(hidden state), <code>newPassword</code>(8~256) / <code>resetValidation</code></td><td>state <code>submitError, hasResetToken, isCompleted</code>. <code>consumeResetLink</code>로 토큰 1회 읽기. <code>AUTH_400_RESET_INVALID_OR_EXPIRED</code>면 토큰 제거·서버 문구·새 링크 요청. 성공 “비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.”</td></tr>
+              <tr><td>protected shell</td><td>로그아웃 확인/메뉴; 폼 없음</td><td>state <code>logoutError, isMenuOpen</code>. 모바일 Drawer <code>작업 공간</code>. 로그아웃 성공 시 <code>/login</code> replace. 실패 시 <code>logoutError</code> Alert이며, 사이드바가 없는 폭에서는 닫힌 Drawer를 다시 연다.</td></tr>
             </tbody>
           </table>
         </div>
@@ -71,7 +71,7 @@
           <strong>공통 검증 UX:</strong> <code>useAppForm</code>/<code>useValidation</code> → <code>ValidationHost</code>가 첫 실패 필드 하나만 모달로 안내하고 확인/Escape 후 해당 필드로 포커스한다. 이메일/비밀번호는 서버·클라이언트 공통 규칙이며 비밀번호 공백은 trim하지 않는다. 모든 입력은 IME Enter 80ms 가드를 거친다. 서버/네트워크 오류와 검증 다이얼로그는 분리 표시한다.
         </div>
         <div class="callout warn">
-          <strong>V2-033 목표 (U3·U5·U6 · 미구현):</strong> 복귀 주소는 <code>returnTo</code>, 재설정 링크는 <code>#token=</code>만 쓴다. 폼 오류는 <code>inlineError</code>로 통신 실패까지 화면에 표시한다. 재설정 토큰 읽기는 effect 대신 <code>createResetLinkStore</code>가 맡는다. <a href="../1-plan/v2-033.html#tasks-view">화면 구조</a>
+          <strong>V2-033 목표 (U5·U6 · 미구현):</strong> 복귀 주소는 <code>returnTo</code>, 재설정 링크는 <code>#token=</code>만 쓴다. 재설정 토큰 읽기는 effect 대신 <code>createResetLinkStore</code>가 맡는다. <a href="../1-plan/v2-033.html#tasks-view">화면 구조</a>
         </div>
       </section>
 

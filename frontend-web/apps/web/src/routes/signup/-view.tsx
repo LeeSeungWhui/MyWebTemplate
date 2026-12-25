@@ -12,8 +12,9 @@ import { type JSX, useRef, useState } from 'react';
 import { AuthScreen } from '../../features/auth/AuthScreen.tsx';
 import { SIGNUP } from '../../features/auth/authOperations.ts';
 import { signupValidation } from '../../features/auth/signupValidation.ts';
-import { extractApiError } from '../../lib/api/extractApiError.ts';
+import { describeApiError } from '../../lib/api/describeApiError.ts';
 import * as Api from '../../lib/api/index.ts';
+import { ErrorAlert } from '../../lib/ui/ErrorAlert.tsx';
 
 const SIGNUP_FORM_ID = 'signup-form';
 
@@ -26,7 +27,7 @@ const SignupView = (): JSX.Element => {
   /* 1. 상수 ======================================================================================================================= */
 
   /* 2. 서버 데이터 ================================================================================================================ */
-  const signupMutation = Api.usePost(SIGNUP, { silentError: true });
+  const signupMutation = Api.usePost(SIGNUP, { inlineError: true });
 
   /* 3. UI·폼 ====================================================================================================================== */
   const [submitError, setSubmitError] = useState('');
@@ -71,8 +72,7 @@ const SignupView = (): JSX.Element => {
         setSubmissionKey('');
         signupForm.reset();
       } catch (signupFailure) {
-        const signupIssue = extractApiError(signupFailure);
-        if (!signupIssue.isTransportError && !signupIssue.isCanceled) setSubmitError(signupIssue.message);
+        setSubmitError(describeApiError(signupFailure));
       }
     },
   });
@@ -123,7 +123,7 @@ const SignupView = (): JSX.Element => {
                 />
               )}
             </signupForm.AppField>
-            {submitError && <Alert tone="error">{submitError}</Alert>}
+            <ErrorAlert message={submitError} />
             <signupForm.SubmitButton label="가입하기" pendingLabel="가입 중…" />
           </form>
         </signupForm.AppForm>

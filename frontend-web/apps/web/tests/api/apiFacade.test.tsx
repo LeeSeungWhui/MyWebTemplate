@@ -20,7 +20,6 @@ import {
   REVOKE_ALL,
   SIGNUP,
 } from '../../src/features/auth/authOperations.ts';
-import { dashboardIssueKeyList } from '../../src/features/dashboard/protectedIssueKey.ts';
 import { GET_PROFILE, UPDATE_PROFILE } from '../../src/features/settings/profileOperations.ts';
 import {
   CREATE_TASK,
@@ -266,58 +265,67 @@ test('concurrent showLoading mutations keep one global loading indicator until a
   expect(container.textContent).not.toContain('처리 중입니다.');
 });
 
-test('extractApiError distinguishes canceled, transport and backend envelopes', () => {
-  expect(extractApiError(new DOMException('aborted', 'AbortError'))).toMatchObject({ isCanceled: true });
+test('extractApiError keeps every server envelope verbatim and writes its own text only without one', () => {
+  const requestId = '2e4a7d7e-0f0b-4a5e-9b7c-8d9e0f1a2b3c';
+  for (const [code, message, httpStatus] of [
+    ['TASK_500', '서버 오류입니다.', 500],
+    ['BFF_503', '서비스에 일시적으로 연결할 수 없습니다.', 503],
+  ] as const)
+    expect(extractApiError({ status: false, code, message, httpStatus, requestId, stack: 'private' })).toEqual({
+      code,
+      message,
+      httpStatus,
+      retryAfter: undefined,
+      requestId,
+      isCanceled: false,
+    });
+  const transport = '서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+  expect(extractApiError(new TypeError('fetch failed'))).toMatchObject({ code: 'API_TRANSPORT', message: transport });
   expect(
-    extractApiError({ status: false, code: 'TASK_500', message: '서버 오류입니다.', httpStatus: 500 }),
-  ).toMatchObject({
-    code: 'TASK_500',
-    message: '서버 오류입니다.',
-    status: 500,
-    isTransportError: false,
-  });
-  expect(extractApiError(new TypeError('fetch failed'))).toMatchObject({ isTransportError: true });
+    extractApiError(Object.assign(new TypeError('connect ECONNREFUSED 10.0.0.5:4102'), { code: 'ECONNREFUSED' })),
+  ).toMatchObject({ code: 'API_TRANSPORT', message: transport });
+  expect(extractApiError({ httpStatus: 502 })).toMatchObject({ code: 'BFF_502', message: transport });
+  for (const error of [new DOMException('aborted', 'AbortError'), new TypeError('offline'), { httpStatus: 502 }]) {
+    const projected = extractApiError(error);
+    expect(extractApiError(projected)).toEqual(projected);
+  }
+  expect(extractApiError(new DOMException('aborted', 'AbortError')).isCanceled).toBe(true);
 });
 
-test('QueryCache and MutationCache emit one global alarm while silent business errors stay inline', async () => {
-  const router = getRouter();
-  const { notificationStore, queryClient } = router.options.context;
-  await queryClient
-    .fetchQuery({
-      queryKey: ['facade-query-error'],
-      queryFn: async () => {
-        throw { status: false, code: 'TASK_500', message: '조회 오류입니다.' };
-      },
-    })
-    .catch(() => undefined);
-  expect(notificationStore.getState().notificationList).toEqual([
-    expect.objectContaining({ message: '조회 오류입니다.', tone: 'error' }),
-  ]);
-  notificationStore.getState().clearNotifications();
-  await queryClient
-    .getMutationCache()
-    .build(queryClient, {
-      mutationFn: async () => {
-        throw { status: false, code: 'AUTH_401', message: '자격 오류입니다.' };
-      },
-      meta: { silentError: true },
-    })
-    .execute(undefined)
-    .catch(() => undefined);
-  expect(notificationStore.getState().notificationList).toHaveLength(0);
-  await queryClient
-    .getMutationCache()
-    .build(queryClient, {
-      mutationFn: async () => {
-        throw new TypeError('fetch failed');
-      },
-      meta: { silentError: true },
-    })
-    .execute(undefined)
-    .catch(() => undefined);
-  expect(notificationStore.getState().notificationList).toHaveLength(1);
-  expect(notificationStore.getState().notificationList[0].message).toContain('서비스에 일시적으로');
-});
+const FacadeErrorHarness = ({ inlineError }: { inlineError?: boolean }) => {
+  const revoke = Api.usePost(REVOKE_ALL, { inlineError, showLoading: false });
+  const statsQuery = Api.useGet(GET_STATS, undefined, { inlineError });
+  return (
+    <button type="button" onClick={() => void revoke.mutateAsync({}).catch(() => undefined)}>
+      {statsQuery.isError ? '조회 실패' : '조회 중'}
+    </button>
+  );
+};
+
+test.each([
+  [undefined, 'a business error', 2],
+  [undefined, 'a transport failure', 1],
+  [undefined, 'a cancellation', 0],
+  [true, 'a business error', 0],
+  [true, 'a transport failure', 0],
+] as const)(
+  'inlineError %s with %s raises %i central alarms for one read and one write',
+  async (inlineError, kind, count) => {
+    const context = createRouteContext();
+    context.apiClient = async (request) => {
+      if (kind === 'a transport failure') throw new TypeError('offline');
+      if (kind === 'a cancellation') throw new DOMException('stop', 'AbortError');
+      const code = request.method === 'GET' ? 'READ_409' : 'WRITE_409';
+      return Response.json({ status: false, code, message: '서버 문구', requestId: null }, { status: 409 });
+    };
+    renderHarness(<FacadeErrorHarness inlineError={inlineError} />, context);
+    await act(async () => {
+      container.querySelector('button')?.click();
+      await vi.waitFor(() => expect(context.queryClient.isFetching() + context.queryClient.isMutating()).toBe(0));
+    });
+    expect(context.notificationStore.getState().notificationList).toHaveLength(count);
+  },
+);
 
 test('preserves distinct omitted, empty and filtered dashboard query keys through SSR', async () => {
   const server = getRouter();
@@ -353,7 +361,7 @@ test('two routers keep notification stores and landing membership isolated', asy
   const routerA = getRouter();
   const routerB = getRouter();
   expect(routerA.options.context.notificationStore).not.toBe(routerB.options.context.notificationStore);
-  routerA.options.context.notificationStore.getState().notifyError('A 라우터');
+  routerA.options.context.notificationStore.getState().notifyError({ code: 'A', message: 'A 라우터' });
   expect(routerB.options.context.notificationStore.getState().notificationList).toHaveLength(0);
   const membershipKey = queryKey(GET_SESSION);
   routerA.options.context.queryClient.setQueryData(membershipKey, true);
@@ -388,7 +396,7 @@ test('identity notifications clear sender and receiver, revalidate once and unsu
   const stopReceiver = receiver.identityChanges.subscribe(refresh);
   for (const tab of [sender, receiver, independent]) {
     tab.queryClient.setQueryData(['profile'], 1);
-    tab.notificationStore.getState().notifyError('정리 대상');
+    tab.notificationStore.getState().notifyError({ code: 'A', message: '정리 대상' });
   }
   channels[0].postMessage('unrelated');
   expect(refresh).not.toHaveBeenCalled();
@@ -408,11 +416,11 @@ test('identity notifications clear sender and receiver, revalidate once and unsu
   expect(channels).toHaveLength(0);
 });
 
-test('parallel dashboard preload delegates the failure to its single route panel', async () => {
+test('parallel dashboard preload leaves the failure to the route error screen', async () => {
   const context = getRouter().options.context;
   const transport = vi.fn().mockRejectedValue(new TypeError('network'));
   context.apiClient = transport;
-  await loadDashboard({ context });
+  await expect(loadDashboard({ context })).rejects.toMatchObject({ code: 'API_TRANSPORT' });
   expect(transport).toHaveBeenCalledTimes(2);
   expect(context.notificationStore.getState().notificationList).toHaveLength(0);
 });
@@ -505,10 +513,15 @@ test('unregistered writes reject before mutation creation, cache or transport', 
   }
 });
 
-test('propagates registered transport errors without a second alarm on inline reads', async () => {
+test('a failed loader throws only displayable values and raises no alarm', async () => {
   const context = createRouteContext();
   context.apiClient = vi.fn().mockRejectedValue(new TypeError('offline'));
-  await expect(Api.loadData(context, GET_STATS)).rejects.toThrow('offline');
+  const failure: unknown = await Api.loadData(context, GET_STATS).catch((error: unknown) => error);
+  expect(failure).toEqual({
+    code: 'API_TRANSPORT',
+    message: '서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+    isCanceled: false,
+  });
   expect(context.notificationStore.getState().notificationList).toHaveLength(0);
 });
 
@@ -1183,17 +1196,14 @@ test('snapshots stable argument values, restores fresh approved query keys, and 
   cache.setQueryData(queryKey(GET_STATS), stats);
   cache.setQueryData(queryKey(GET_SESSION), true);
   cache.setQueryData(queryKey(GET_PROFILE), { status: true, message: '내 정보', result: profile });
-  cache.setQueryData(dashboardIssueKeyList, { code: 'BFF_503', message: '오류 안내', detail: 'internal-only' });
   cache.setQueryData(detailKey, task);
   cache.setQueryData(secondDetail, { ...task, taskId: 43 });
   const serialized = JSON.stringify(await server.options.dehydrate?.());
-  expect(serialized).not.toContain('internal-only');
   await browser.options.hydrate?.(JSON.parse(serialized));
   const restored = browser.options.context;
   restored.apiClient = vi.fn();
   expect(restored.queryClient.getQueryData(detailKey)).toBeUndefined();
   expect(restored.queryClient.getQueryData(otherKey)).toMatchObject({ message: '두 번째' });
-  expect(restored.queryClient.getQueryData(dashboardIssueKeyList)).toMatchObject({ code: 'BFF_503' });
   renderHarness(<RestoredHarness />, restored);
   expect(container.textContent).toBe('true:목록:두 번째:4:사용자');
   expect(restored.queryClient.getQueryData(queryKey(GET_STATS))).toEqual(stats);
