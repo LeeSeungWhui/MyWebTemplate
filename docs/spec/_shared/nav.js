@@ -67,7 +67,7 @@ window.HWI_SPEC_NAV = {
       "label": "화면설계",
       "title": "4. 화면설계 (URL별)",
       "pages": [
-        {"file": "index.html", "label": "전체 화면 목록 (28화면)"},
+        {"file": "index.html", "label": "전체 화면 목록 (27화면)"},
         {"file": "scr-01-landing.html", "label": "SCR-01 · / (공개 랜딩)"},
         {"file": "scr-02-auth.html", "label": "SCR-02~05 · 인증 4화면"},
         {"file": "scr-03-dashboard.html", "label": "SCR-06 · /dashboard"},

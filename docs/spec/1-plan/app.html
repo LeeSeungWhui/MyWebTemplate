@@ -31,7 +31,7 @@
 
       <section class="spec-section">
         <div class="callout warn">
-          <strong>V2-034 전면 정상화 목표 (2026-12-26 Stage 1 승인 · U0 동결 · U1–U6 미구현):</strong> 아래 본문은 현행 V2-016 구현 기준이다. 2026-12-26 감사(<code>aa12d22</code>)에 따라 <code>SCR-27</code> 카탈로그·<code>EasyObj</code>/<code>EasyList</code> 제거(D1·D2), 리프레시 30초 유예·자동 1회 재전송(D3), 세션 범위 초안 보존(D4), <code>SCR-28</code> 오프라인 복귀 상단 배너(D5), <code>code</code>/<code>requestId</code> 보존·<code>TASK_404_NOT_FOUND</code> 코드 분기, <code>SCR-29</code> 전역 오류 복구 화면, Biome/ESLint·Hwi 스타일·커버리지 70%·번들 예산(D6–D8), 모든 기기 로그아웃 안내(D9)로 전환한다. 세부 계약과 유닛별 게이트는 <a href="./v2-034.html">V2-034</a>에 있고, 유닛을 마칠 때마다 이 본문을 고친다.
+          <strong>V2-034 전면 정상화 (2026-12-26 Stage 1 승인 · U0 동결 · U1 완료 · U2–U6 미구현):</strong> 아래 본문은 V2-016 구현에 U1을 반영한 현행 기준이다. U1에서 <code>SCR-27</code> 카탈로그와 <code>EasyObj</code>/<code>EasyList</code>를 제거했다(D1·D2). 남은 유닛에서 리프레시 30초 유예·자동 1회 재전송(D3), 세션 범위 초안 보존(D4), <code>SCR-28</code> 오프라인 복귀 상단 배너(D5), <code>code</code>/<code>requestId</code> 보존·<code>TASK_404_NOT_FOUND</code> 코드 분기, <code>SCR-29</code> 전역 오류 복구 화면, Biome/ESLint·Hwi 스타일·커버리지 70%·번들 예산(D6–D8), 모든 기기 로그아웃 안내(D9)로 전환한다. 세부 계약과 유닛별 게이트는 <a href="./v2-034.html">V2-034</a>에 있고, 유닛을 마칠 때마다 이 본문을 고친다.
         </div>
         <h2><span class="sec-num">1</span> 개요 · 상태 · 실행 경계</h2>
         <div class="grid-2">
@@ -42,7 +42,7 @@
               <li><strong>구현 완료·CI 차단 대상</strong>: 린트(<code>oxlint --deny-warnings</code>), 타입체크(<code>tsc --noEmit</code>), 테스트(<code>jest --runInBand</code>), 3플랫폼 번들 내보내기가 GitHub Actions <code>app</code> 작업에서 실행된다.</li>
               <li>구현 검증 9/9 PASS. 전체 QA는 <code>APP-PROVE-01</code>(설치·번들)만 PASS, <code>APP-PROVE-02~09</code>는 Android/iOS 실기기·에뮬레이터 부재로 <strong>BLOCKED</strong>.</li>
               <li>네이티브 스택은 커스텀 React Navigation native-stack이며 <code>expo-router</code>가 아니다. 딥링크(<code>linking</code>) 설정이 없다.</li>
-              <li>제품 화면은 React Native <code>StyleSheet</code>, 컴포넌트 카탈로그만 NativeWind를 사용한다. 컴포넌트 카탈로그(SCR-27)는 고정 라이트 배경(<code>bg-gray-100</code>)이라 다크 모드를 따르지 않는다. WebView가 아니다.</li>
+              <li>모든 화면은 React Native <code>StyleSheet</code>를 쓰고 라이트·다크를 따른다. WebView가 아니다. <code>src/</code>는 모두 TypeScript다. 컴포넌트 카탈로그(<code>SCR-27</code>)와 NativeWind는 V2-034 U1에서 제거했고, 컴포넌트 참고 화면은 <a href="./showcase.html">Showcase</a>에 있다.</li>
             </ul>
           </div>
           <div class="info-box">
@@ -107,7 +107,8 @@
       </section>
 
       <section class="spec-section">
-        <h2><span class="sec-num">3</span> 11개 화면/상태 (SCR-18~28)</h2>
+        <h2><span class="sec-num">3</span> 10개 화면/상태 (SCR-18~26 · SCR-28)</h2>
+        <p class="muted"><code>SCR-27</code>(컴포넌트 카탈로그)은 V2-034 U1에서 폐기했고 번호를 다시 쓰지 않는다. <code>SCR-29</code>(전역 오류 복구)는 U3에서 더한다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -123,7 +124,6 @@
               <tr><td><code>SCR-24</code></td><td>내 업무 목록</td><td><code>workspace</code> 내 업무</td><td>9</td><td><a href="../4-screen/app.html#scr-24">앱 화면설계</a></td></tr>
               <tr><td><code>SCR-25</code></td><td>업무 등록·상세·수정</td><td><code>workspace</code> 편집기</td><td>10, 11, 12, 13</td><td><a href="../4-screen/app.html#scr-25">앱 화면설계</a></td></tr>
               <tr><td><code>SCR-26</code></td><td>설정</td><td><code>workspace</code> 설정</td><td>14, 15, 7</td><td><a href="../4-screen/app.html#scr-26">앱 화면설계</a></td></tr>
-              <tr><td><code>SCR-27</code></td><td>컴포넌트 카탈로그 (20섹션)</td><td><code>component</code></td><td>없음(정적·클립보드)</td><td><a href="../4-screen/app.html#scr-27">앱 화면설계</a></td></tr>
               <tr><td><code>SCR-28</code></td><td>로그인 상태 확인 overlay</td><td>게이트 Modal</td><td>5, 6, 7</td><td><a href="../4-screen/app.html#scr-28">앱 화면설계</a></td></tr>
             </tbody>
           </table>
@@ -178,7 +178,7 @@
           <li><input id="app-ac2" type="checkbox" checked disabled /><label for="app-ac2">15개 API 작업이 Bearer로 동작하고 쿠키·BFF·내부 리스너를 사용하지 않으며 15초 타임아웃·401 1회 재인증·자동 쓰기 재시도 0건을 지킨다.</label></li>
           <li><input id="app-ac3" type="checkbox" checked disabled /><label for="app-ac3">Refresh 토큰은 네이티브 + ‘로그인 유지’일 때만 SecureStore에 저장되고 웹·미선택 로그인에서는 저장되지 않는다.</label></li>
           <li><input id="app-ac4" type="checkbox" checked disabled /><label for="app-ac4">비밀번호 변경은 Core 웹 보안 설정으로만 열리고 App이 자격증명을 전달하지 않으며 재설정 토큰을 저장·로그하지 않는다.</label></li>
-          <li><input id="app-ac6" type="checkbox" disabled /><label for="app-ac6">V2-034 완료 기준: <code>src/</code> JS/JSX 0개, 타입 포함 순환 0, 커버리지 네 지표 70% 이상, HBC 3.0 MB·폰트 100 KB 이하, <code>local</code>·<code>live</code> export를 CI가 차단한다 (U1–U6 미착수).</label></li>
+          <li><input id="app-ac6" type="checkbox" disabled /><label for="app-ac6">V2-034 완료 기준: <code>src/</code> JS/JSX 0개, 타입 포함 순환 0, 커버리지 네 지표 70% 이상, HBC 3.0 MB·폰트 100 KB 이하, <code>local</code>·<code>live</code> export를 CI가 차단한다 (U1 완료 · U2–U6 미착수).</label></li>
           <li><input id="app-ac5" type="checkbox" disabled /><label for="app-ac5">APP-PROVE-02~09가 Android와 iOS 각각에서 PASS하고, 계정 복구는 테스트 메일 승인 후 검증된다 (BLOCKED).</label></li>
         </ul>
       </section>

@@ -18,7 +18,7 @@ jest.mock('../src/runtime.ts', () => ({
 }));
 jest.mock('@react-navigation/native', () => ({ usePreventRemove: jest.fn() }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => `attempt-${++mockKey}` }));
-jest.mock('@expo/vector-icons', () => ({ Feather: () => null }));
+jest.mock('@expo/vector-icons/Feather', () => ({ __esModule: true, default: () => null }));
 
 const origin = 'https://api.example.invalid';
 const ok = (result: object, status = 200) =>

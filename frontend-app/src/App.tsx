@@ -1,13 +1,10 @@
-import '../global.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Feather } from '@expo/vector-icons';
-import Catalog from './Component';
-import { UiOverlay } from './common/store/SharedStore';
+import Feather from '@expo/vector-icons/Feather';
 import { Auth, authTitles, type AuthRoute } from './Auth.tsx';
 import { Workspace } from './Workspace.tsx';
 import { Session, type Credentials } from './api/session.ts';
@@ -18,7 +15,6 @@ import { Button, Choices, Copy, dark, light, Notice, Page, Palette, Panel, style
 
 const Stack = createNativeStackNavigator<{
   main: undefined;
-  component: undefined;
   login: undefined;
   signup: undefined;
   forgot: undefined;
@@ -288,25 +284,9 @@ export default function App() {
                             </>
                           )}
                         </Panel>
-                        <Button
-                          icon="layers"
-                          label="컴포넌트 카탈로그"
-                          onPress={() => navigation.navigate('component')}
-                        />
                       </Page>
                     );
                   }}
-                </Stack.Screen>
-                <Stack.Screen
-                  name="component"
-                  options={{ headerShown: true, title: '컴포넌트 카탈로그', headerBackTitle: '홈' }}
-                >
-                  {() => (
-                    <>
-                      <Catalog />
-                      <UiOverlay />
-                    </>
-                  )}
                 </Stack.Screen>
                 {member ? (
                   <Stack.Screen name="workspace" options={{ title: '내 업무 공간' }}>

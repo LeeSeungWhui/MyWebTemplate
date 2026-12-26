@@ -29,7 +29,7 @@
       <section class="spec-section">
         <h2><span class="sec-num">1</span> 공통 원칙 · 증거 한계</h2>
         <div class="callout warn">
-          <strong>V2-034 목표 변경 (2026-12-26 Stage 1 승인 · U1–U6 미구현):</strong> 각 화면 카드의 기존 항목은 현행 V2-016 동작(<code>as-is</code>)이며, V2-034에서 바뀌는 화면·흐름은 카드 하단의 “V2-034 목표” 블록과 <a href="./app.html#scr-29">SCR-29</a>에 분리 표기한다. 공통 변경: <code>SCR-19~26·28</code>의 모든 API 오류 표시에 서버 원문 <code>message</code>와 <code>오류 코드 {code} · 요청 ID {requestId}</code> 보조 줄을 함께 노출한다(Web V2-033 F8 통일). 상세: <a href="../1-plan/v2-034.html#screen-changes">V2-034 화면 변경</a>.
+          <strong>V2-034 목표 변경 (2026-12-26 Stage 1 승인 · U1 완료 · U2–U6 미구현):</strong> 각 화면 카드의 기존 항목은 U1까지 반영한 현행 동작(<code>as-is</code>)이며, V2-034에서 바뀌는 화면·흐름은 카드 하단의 “V2-034 목표” 블록과 <a href="./app.html#scr-29">SCR-29</a>에 분리 표기한다. 공통 변경: <code>SCR-19~26·28</code>의 모든 API 오류 표시에 서버 원문 <code>message</code>와 <code>오류 코드 {code} · 요청 ID {requestId}</code> 보조 줄을 함께 노출한다(Web V2-033 F8 통일). 상세: <a href="../1-plan/v2-034.html#screen-changes">V2-034 화면 변경</a>.
         </div>
         <div class="callout info">
           <strong>보존 기준:</strong> Expo SDK 58 + React Native 0.88 + React 19.3 네이티브 앱(<code>frontend-app/</code>, V2-016 구현). 커스텀 React Navigation native-stack이며 딥링크 설정이 없다. Bearer 세션만 사용하고 쿠키·BFF·내부 세션 리스너를 쓰지 않는다. Access는 메모리, Refresh는 네이티브 + ‘로그인 유지’일 때만 SecureStore에 저장한다. 15개 API 작업, 15초 타임아웃, 확정 401 시 단일 리프레시로 1회만 재시도하며 그 밖의 자동 쓰기 재시도는 없다.
@@ -43,7 +43,7 @@
               <tr><th class="col-s">공통 요소</th><th class="col-l">동작</th></tr>
             </thead>
             <tbody>
-              <tr><td>내비게이션</td><td><code>main</code>(홈) · <code>component</code>(컴포넌트 카탈로그) · <code>workspace</code>(회원 전용, 탭 요약/내 업무/설정) · 게스트 전용 <code>login</code>, <code>signup</code>, <code>forgot</code>, <code>reset</code>. 로그인/로그아웃 시 <code>NavigationContainer</code>를 key로 재마운트해 보호 이력을 폐기한다. 로그인 후 초기 스택은 <code>main</code> + <code>workspace</code>(대상 탭).</td></tr>
+              <tr><td>내비게이션</td><td><code>main</code>(홈) · <code>workspace</code>(회원 전용, 탭 요약/내 업무/설정) · 게스트 전용 <code>login</code>, <code>signup</code>, <code>forgot</code>, <code>reset</code>. 로그인/로그아웃 시 <code>NavigationContainer</code>를 key로 재마운트해 보호 이력을 폐기한다. 로그인 후 초기 스택은 <code>main</code> + <code>workspace</code>(대상 탭).</td></tr>
               <tr><td>게이트</td><td>진입 시 로그인 상태 복원·검사·로그아웃 정리를 수행하며 비활성/오류 상태를 <a href="./app.html#scr-28">SCR-28</a> overlay로 차단한다. 회원이 있으면 비정상 게이트를 전체 화면 Modal로 표시한다.</td></tr>
               <tr><td>검증·오류</td><td>네이티브 <code>Alert.alert</code>(웹은 <code>window.alert</code>)로 첫 오류 하나만 안내하고 해당 필드에 포커스. 기본 문구 “입력 내용을 확인해 주세요.”. 로딩 “불러오는 중…”, 처리 중 “처리 중입니다…”, 429 대기 “N초 후 다시 시도하세요.”. 쓰기 중에는 탭·입력이 비활성화된다.</td></tr>
               <tr><td>테마</td><td>자동/라이트/다크 3상태. 네이티브는 SecureStore <code>app.theme</code>, 웹은 localStorage. 테마 읽기 실패 “기기 테마 설정을 읽지 못했습니다.”. 840px 최대 폭, 좁은 1열 레이아웃, 터치 높이 44~50.</td></tr>
@@ -78,8 +78,7 @@
               <li><strong>히어로</strong> — 제목 “오늘 할 일부터 한눈에.”, 부제 “업무를 기록하고 진행 상태와 금액을 확인하세요.”. 테마 선택기 “자동/라이트/다크” 배치.</li>
               <li><strong>게스트 패널</strong> — “내 업무 공간” 제목 아래 “대시보드”, “로그인”, “회원가입” 버튼. ‘대시보드’와 ‘로그인’ 모두 로그인 화면으로 이어질 수 있다.</li>
               <li><strong>회원 패널</strong> — 사용자 이름과 “대시보드”, “내 업무”, “설정”, “로그아웃” 버튼. 회원도 홈에 강제로 묶이지 않는다.</li>
-              <li><strong>공통 링크</strong> — “컴포넌트 카탈로그” 버튼(→ <a href="./app.html#scr-27">SCR-27</a>). 로그아웃 성공 시 “로그아웃했습니다.” 안내 후 게스트 홈으로 전환, 서버 종료 미확인 시 “기기에서 로그아웃했지만 서버 종료는 확인하지 못했습니다.”.</li>
-              <li><strong>V2-034 목표 (D1 · 승인 · U1 예정)</strong> — “컴포넌트 카탈로그” 버튼을 제거한다.</li>
+              <li><strong>로그아웃 안내</strong> — 로그아웃 성공 시 “로그아웃했습니다.” 안내 후 게스트 홈으로 전환, 서버 종료 미확인 시 “기기에서 로그아웃했지만 서버 종료는 확인하지 못했습니다.”.</li>
             </ol>
           </div>
         </div>
@@ -337,29 +336,29 @@
         <div class="screen-card-header">
           <div class="screen-title-wrap">
             <span class="screen-id">SCR-27</span>
-            <h2>컴포넌트 카탈로그</h2>
-            <span class="screen-url">component · V2-034 U1에서 폐기 (승인 완료)</span>
+            <h2>컴포넌트 카탈로그 (폐기)</h2>
+            <span class="screen-url">라우트 없음 · 2026-12-26 V2-034 U1에서 제거</span>
           </div>
-          <span class="fidelity-badge">현행 기준 · as-is (D1 폐기 승인)</span>
+          <span class="fidelity-badge">폐기 · 이력만 보존</span>
         </div>
         <div class="screen-meta-bar">
-          <span><strong>접근 권한:</strong> 전체</span>
-          <span><strong>API:</strong> 없음 (정적 예제·클립보드)</span>
+          <span><strong>접근 권한:</strong> 해당 없음</span>
+          <span><strong>API:</strong> 없음</span>
         </div>
         <div class="screen-body">
           <div class="screen-visual">
             <div class="screen-image-frame">
-              <div class="screen-image-placeholder">SCR-27 현행 캡처 없음 · 네이티브 실기기 QA BLOCKED (<code>scr-27-default.png</code>)</div>
+              <div class="screen-image-placeholder">SCR-27 폐기 · 캡처 대상 아님</div>
             </div>
           </div>
           <div class="screen-behavior">
-            <h3>영역별 동작 설명</h3>
+            <h3>폐기 기록</h3>
             <ol class="behavior-list">
-              <li><strong>헤더·내비게이션</strong> — Stack 제목 “컴포넌트 카탈로그”, 상단 헤더와 뒤로 “홈”. 배경은 고정 라이트(<code>bg-gray-100</code>)이며 다크 모드를 따르지 않는다. NativeWind는 이 카탈로그에만 사용한다.</li>
-              <li><strong>20개 섹션</strong> — 순서대로 “데이터 클래스”, “버튼”, “아이콘”, “입력 필드”, “텍스트 영역”, “선택”, “체크박스”, “체크 버튼”, “라디오 박스”, “라디오 버튼”, “스위치”, “숫자 입력”, “날짜/시간”, “콤보박스”, “드롭다운”, “로딩”, “알림”, “확인”, “토스트”, “툴팁”. 각 섹션은 <code>frontend-app/src/docs/examples/</code>의 로컬 예제와 코드 블록을 보여준다.</li>
-              <li><strong>복사 피드백</strong> — 성공 “복사했습니다.”, 클립보드 쓰기 거부 “클립보드 쓰기가 허용되지 않았습니다.”, 실패 “복사하지 못했습니다. 클립보드 권한을 확인하세요.”.</li>
-              <li><strong>오버레이</strong> — 전역 <code>UiOverlay</code>(Zustand SharedStore: alert, confirm, toast, loading)는 이 라우트에서만 마운트된다. 공통 컴포넌트 기본 문구 예: Combobox “선택하세요”/“검색”/“결과 없음”/“완료”, Dropdown “선택”/“항목 없음”/“닫기”, DateInput “날짜를 선택하세요”, TimeInput “시간을 선택하세요”, Loading “처리중...”.</li>
+              <li><strong>제거</strong> — component 라우트, 홈의 “컴포넌트 카탈로그” 버튼, 20개 섹션의 정적 예제, 이 화면에서만 쓰던 UiOverlay와 NativeWind.</li>
+              <li><strong>이유</strong> — 제품 화면에서 쓰지 않는 v1 부품이 운영 번들에 들어 있었다.</li>
+              <li><strong>대체</strong> — 컴포넌트 참고 화면은 별도 호스트의 Showcase 카탈로그(SCR-10)가 맡는다. 번호 SCR-27은 다시 쓰지 않는다.</li>
             </ol>
+            <p class="muted"><a href="../2-tech/decisions.html#v2-034">결정 D1·D2</a> · <a href="../1-plan/v2-034.html#u1-evidence">U1 결과</a> · <a href="./scr-06-showcase.html#scr-10">SCR-10 화면설계</a></p>
           </div>
         </div>
       </section>

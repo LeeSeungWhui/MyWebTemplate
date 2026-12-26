@@ -139,7 +139,7 @@
               <tr>
                 <td>App 품질/번들</td>
                 <td><code>pnpm -C frontend-app exec expo install --check</code><br/><code>pnpm -C frontend-app run lint &amp;&amp; pnpm -C frontend-app run typecheck &amp;&amp; pnpm -C frontend-app test</code><br/><code>pnpm -C frontend-app exec expo export --platform all</code></td>
-                <td>현행(<code>aa12d22</code>) 명령. Android/iOS hbc + web JS 번들 존재 확인. 이 번들은 네이티브 실기기 QA 증거가 아니다. V2-034에서 바뀔 명령은 <a href="#app-gates-target">아래</a>에 있다.</td>
+                <td>현행 명령(V2-034 U1에서도 그대로다). Android/iOS hbc + web JS 번들 존재 확인. 이 번들은 네이티브 실기기 QA 증거가 아니다. V2-034에서 바뀔 명령은 <a href="#app-gates-target">아래</a>에 있다.</td>
               </tr>
               <tr>
                 <td>Backend 정적 검사</td>
@@ -164,7 +164,7 @@
             </tbody>
           </table>
         </div>
-        <h3 id="app-gates-target">V2-034 App 게이트 목표 (U0 동결 · 미구현)</h3>
+        <h3 id="app-gates-target">V2-034 App 게이트 목표 (U0 동결 · U4·U5 미구현)</h3>
         <p>U4 전까지는 위 표의 현행 명령만 실행한다. U4에서 <code>lint</code>, U5에서 <code>test</code>·export·예산이 바뀐다. 각 변경은 <code>scripts/cli/check_manual_api.py</code>와 그 시험, CI <code>app</code> 작업을 <strong>같은 커밋</strong>에서 고친다. 이 검사기가 스크립트 문자열과 CI 명령 순서를 그대로 비교하기 때문이다.</p>
         <div class="table-wrap">
           <table>

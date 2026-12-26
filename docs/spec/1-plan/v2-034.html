@@ -27,13 +27,13 @@
             <a href="./roadmap-ops.html">로드맵·운영</a>
           </p>
         </div>
-        <span class="status-badge" data-status="approved">Stage 1 승인 · U0 동결 (2026-12-26) · U1–U6 미착수</span>
+        <span class="status-badge" data-status="approved">Stage 1 승인 · U0 동결 · U1 완료 (2026-12-26) · U2–U6 미착수</span>
       </div>
 
       <section class="spec-section" id="overview">
         <h2><span class="sec-num">1</span> 상태 · 감사 요약 · 범위 경계</h2>
         <div class="callout warn">
-          <strong>현행과 목표를 구분해서 읽는다.</strong> 2026-12-26 사용자가 Stage 1(D1–D9, SCR-18~29, U0–U6)을 승인했고, U0에서 이 페이지와 2·3·5탭·프로필의 목표 계약을 동결했다. <strong>U1–U6 코드는 아직 없다.</strong> 이 페이지의 결정·계약·구조·예산은 모두 목표이며, 현재 동작은 <code>aa12d22</code> 기준으로 <a href="./app.html">Expo 앱 기획</a>과 4·5탭의 현행 항목에 적혀 있다. 유닛을 마칠 때마다 해당 현행 항목을 같은 커밋에서 고친다.
+          <strong>현행과 목표를 구분해서 읽는다.</strong> 2026-12-26 사용자가 Stage 1(D1–D9, SCR-18~29, U0–U6)을 승인했고, U0에서 이 페이지와 2·3·5탭·프로필의 목표 계약을 동결했다. <strong>U1(카탈로그·전용 의존성 제거)만 코드에 반영했고 U2–U6 코드는 아직 없다.</strong> D1·D2와 <a href="#u1-evidence">U1 결과</a>를 뺀 이 페이지의 결정·계약·구조·예산은 목표이며, 현재 동작은 <a href="./app.html">Expo 앱 기획</a>과 4·5탭의 현행 항목에 적혀 있다. 유닛을 마칠 때마다 해당 현행 항목을 같은 커밋에서 고친다.
         </div>
         <div class="grid-2">
           <div class="info-box">
@@ -67,13 +67,13 @@
               <tr>
                 <td><code>D1</code></td>
                 <td>인앱 카탈로그 (<code>SCR-27</code>)</td>
-                <td><strong>제거.</strong> <code>SCR-27</code> 라우트, <code>SCR-18</code>의 “컴포넌트 카탈로그” 버튼, <code>Component.jsx</code>, <code>src/docs/**</code>, <code>src/lib/**</code>, <code>src/common/**</code>, NativeWind·<code>global.css</code>, 전용 의존성 10종을 지운다.</td>
-                <td>컴포넌트 참고 화면은 Showcase가 맡는다. 69파일 6,693줄이 사라지고 <code>src/</code>의 JS/JSX가 0건이 된다.</td>
+                <td><strong>제거 (U1 완료).</strong> <code>SCR-27</code> 라우트, <code>SCR-18</code>의 “컴포넌트 카탈로그” 버튼, <code>Component.jsx</code>, <code>src/docs/**</code>, <code>src/lib/**</code>, <code>src/common/**</code>, NativeWind·<code>global.css</code>, 전용 의존성 10종을 지웠다.</td>
+                <td>컴포넌트 참고 화면은 Showcase가 맡는다. 69파일 6,693줄이 사라졌고 <code>src/</code>의 JS/JSX는 0건이다.</td>
               </tr>
               <tr>
                 <td><code>D2</code></td>
                 <td><code>EasyObj</code> · <code>EasyList</code> · <code>SharedStore</code></td>
-                <td><strong>D1과 함께 제거.</strong> 제품 화면에서 쓰지 않는다.</td>
+                <td><strong>D1과 함께 제거 (U1 완료).</strong> 제품 화면에서 쓰지 않았다.</td>
                 <td>Web의 Valtio 제거와 같은 방향이다. <a href="../2-tech/decisions.html#superseded">대체·폐기 목록</a>에 기록했다.</td>
               </tr>
               <tr>
@@ -129,14 +129,14 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th class="col-s">화면</th><th class="col-s">현행 (<code>aa12d22</code>)</th><th class="col-l">V2-034 목표</th><th>유닛 · 근거</th></tr>
+              <tr><th class="col-s">화면</th><th class="col-s">변경 전 (<code>aa12d22</code>)</th><th class="col-l">V2-034 목표</th><th>유닛 · 근거</th></tr>
             </thead>
             <tbody>
               <tr>
                 <td><a href="../4-screen/app.html#scr-18"><code>SCR-18</code> 홈</a></td>
                 <td>“컴포넌트 카탈로그” 버튼 노출</td>
                 <td>버튼을 없앤다. 회원·게스트 패널은 그대로다.</td>
-                <td>U1 · D1</td>
+                <td>U1 (완료) · D1</td>
               </tr>
               <tr>
                 <td><a href="../4-screen/app.html#scr-19"><code>SCR-19~26</code></a> · <a href="../4-screen/app.html#scr-28"><code>28</code></a></td>
@@ -166,7 +166,7 @@
                 <td><a href="../4-screen/app.html#scr-27"><code>SCR-27</code> 컴포넌트 카탈로그</a></td>
                 <td>20섹션 정적 카탈로그</td>
                 <td><strong>제거.</strong></td>
-                <td>U1 · D1, D2</td>
+                <td>U1 (완료) · D1, D2</td>
               </tr>
               <tr>
                 <td><a href="../4-screen/app.html#scr-28"><code>SCR-28</code> 로그인 상태 확인</a></td>
@@ -301,14 +301,14 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
         <h2><span class="sec-num">6</span> 품질 · 크기 예산 (U5에서 강제)</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th class="col-s">항목</th><th>현행 실측 (<code>aa12d22</code>)</th><th class="col-l">차단 기준</th></tr></thead>
+            <thead><tr><th class="col-s">항목</th><th>변경 전 (<code>aa12d22</code>)</th><th>U1 실측</th><th class="col-l">차단 기준</th></tr></thead>
             <tbody>
-              <tr><td>Jest 커버리지</td><td>전체(JS/JSX 포함) lines 62.5 / statements 61.4 / functions 58.4 / branches 55.7%. 목표 모수인 제품 <code>.ts</code>·<code>.tsx</code> 기준 lines 69.6 / statements 68.8 / functions 63.0 / branches 72.4%(앱 셸 0%)</td><td>네 지표 모두 70% 이상. <code>src</code>의 모든 <code>.ts</code>·<code>.tsx</code>를 대상으로 하며 제외 목록으로 수치를 맞추지 않는다</td></tr>
-              <tr><td>HBC (Android · iOS 각각)</td><td>4.54 MB · 4.52 MB</td><td>3,000,000바이트 이하. 카탈로그·폰트 묶음·<code>global.css</code>를 뺀 감사 사본은 2.75 MB였다</td></tr>
-              <tr><td>네이티브 폰트</td><td>19종 4.08 MB</td><td>플랫폼마다 <code>Feather</code> 1종, 100,000바이트 이하(실측 55,596)</td></tr>
-              <tr><td>export</td><td><code>local</code>만</td><td><code>local</code>·<code>live</code> × Android·iOS·Web. 웹 번들에 해당 대상의 API 주소가 있어야 한다</td></tr>
-              <tr><td>미타입 파일</td><td>JS/JSX 66개</td><td><code>frontend-app/src</code>에 <code>.js</code>·<code>.jsx</code> 0개</td></tr>
-              <tr><td>순환</td><td>타입 순환 1개(<code>Tasks</code>·<code>Settings</code>·<code>Workspace</code>)</td><td>타입 포함 0개</td></tr>
+              <tr><td>Jest 커버리지</td><td>전체(JS/JSX 포함) lines 62.5 / statements 61.4 / functions 58.4 / branches 55.7%. 목표 모수인 제품 <code>.ts</code>·<code>.tsx</code> 기준 lines 69.6 / statements 68.8 / functions 63.0 / branches 72.4%(앱 셸 0%)</td><td>lines 70.3 / statements 69.4 / functions 64.2 / branches 73.5%(앱 셸 0%)</td><td>네 지표 모두 70% 이상. <code>src</code>의 모든 <code>.ts</code>·<code>.tsx</code>를 대상으로 하며 제외 목록으로 수치를 맞추지 않는다</td></tr>
+              <tr><td>HBC (Android · iOS 각각)</td><td>4,536,872 · 4,524,896바이트</td><td>2,749,140 · 2,750,405바이트</td><td>3,000,000바이트 이하</td></tr>
+              <tr><td>네이티브 폰트</td><td>19종 4,076,840바이트</td><td>1종 55,596바이트</td><td>플랫폼마다 <code>Feather</code> 1종, 100,000바이트 이하</td></tr>
+              <tr><td>export</td><td><code>local</code>만</td><td><code>local</code>만</td><td><code>local</code>·<code>live</code> × Android·iOS·Web. 웹 번들에 해당 대상의 API 주소가 있어야 한다</td></tr>
+              <tr><td>미타입 파일</td><td>JS/JSX 66개</td><td>0개</td><td><code>frontend-app/src</code>에 <code>.js</code>·<code>.jsx</code> 0개</td></tr>
+              <tr><td>순환</td><td>타입 순환 1개(<code>Tasks</code>·<code>Settings</code>·<code>Workspace</code>)</td><td>1개 (U4에서 해소)</td><td>타입 포함 0개</td></tr>
             </tbody>
           </table>
         </div>
@@ -339,7 +339,7 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
             </thead>
             <tbody>
               <tr id="u0"><td><strong>U0</strong><br/>동결 완료</td><td>Stage 1 승인, 2·3·5탭·프로필·<code>AGENTS.md</code>의 목표 계약, 스펙 오기 11건 정정. <code>docs/spec/**</code>, <code>docs/hwi-work-profile.md</code>, <code>AGENTS.md</code>만 바꾼다.</td><td>G-SPEC(<code>--allow-draft</code> 없이), G-RULE. 제품 코드 차이 0.</td></tr>
-              <tr id="u1"><td><strong>U1</strong><br/>미착수</td><td>D1·D2. 삭제: <code>src/Component.jsx</code>, <code>src/docs/**</code>, <code>src/lib/**</code>, <code>src/common/**</code>, <code>src/styles.d.ts</code>, <code>global.css</code>, <code>tailwind.config.js</code>, <code>tests/catalog.test.tsx</code>. 수정: <code>App.tsx</code>(라우트·버튼), <code>App.tsx</code>·<code>ui.tsx</code>의 <code>@expo/vector-icons/Feather</code> 직접 import, <code>babel.config.js</code>·<code>metro.config.js</code>·<code>tsconfig.json</code>의 NativeWind 설정, <code>package.json</code>·<code>pnpm-lock.yaml</code>, <code>README.md</code>.<br/>제거 의존성 10종: <code>@react-native-community/datetimepicker</code>, <code>@react-native-picker/picker</code>, <code>expo-clipboard</code>, <code>nativewind</code>, <code>react-native-css-interop</code>, <code>react-native-reanimated</code>, <code>react-native-worklets</code>, <code>tailwind-merge</code>, <code>zustand</code>, <code>tailwindcss</code>.</td><td>G-APP, G-MAN, G-COL, G-RULE, G-SPEC. <code>src/</code> JS/JSX 0, lockfile의 <code>babel-preset-expo</code> 1버전, 폰트 1종, HBC 3.0 MB 이하, 3플랫폼 export.</td></tr>
+              <tr id="u1"><td><strong>U1</strong><br/>완료 (2026-12-26)<br/><a href="#u1-evidence">결과</a></td><td>D1·D2. 삭제: <code>src/Component.jsx</code>, <code>src/docs/**</code>, <code>src/lib/**</code>, <code>src/common/**</code>, <code>src/styles.d.ts</code>, <code>global.css</code>, <code>tailwind.config.js</code>, <code>tests/catalog.test.tsx</code>. 수정: <code>App.tsx</code>(라우트·버튼), <code>App.tsx</code>·<code>ui.tsx</code>의 <code>@expo/vector-icons/Feather</code> 직접 import, <code>babel.config.js</code>·<code>metro.config.js</code>·<code>tsconfig.json</code>의 NativeWind 설정, <code>package.json</code>·<code>pnpm-lock.yaml</code>, <code>README.md</code>.<br/>제거 의존성 10종: <code>@react-native-community/datetimepicker</code>, <code>@react-native-picker/picker</code>, <code>expo-clipboard</code>, <code>nativewind</code>, <code>react-native-css-interop</code>, <code>react-native-reanimated</code>, <code>react-native-worklets</code>, <code>tailwind-merge</code>, <code>zustand</code>, <code>tailwindcss</code>.</td><td>G-APP, G-MAN, G-COL, G-RULE, G-SPEC. <code>src/</code> JS/JSX 0, lockfile의 <code>babel-preset-expo</code> 1버전, 폰트 1종, HBC 3.0 MB 이하, 3플랫폼 export.</td></tr>
               <tr id="u2"><td><strong>U2</strong><br/>미착수</td><td><a href="#failure">오류</a>·<a href="#not-found">404</a>·<a href="#refresh">갱신</a>·<a href="#inputs">입력</a> 계약.<br/>Backend: <code>lib/Auth.py</code>, <code>query/runtimeState.sql</code>, <code>config.example.ini</code>, <code>tests/test_auth.py</code>, <code>tests/test_runtime_state_pg.py</code>.<br/>App: <code>api/transport.ts</code>, <code>api/session.ts</code>, <code>model.ts</code>, <code>ui.tsx</code>, <code>Tasks.tsx</code>, <code>App.tsx</code>와 시험. Backend 커밋을 먼저 둔다.</td><td>G-APP, G-BE0, <strong>G-DB</strong>, G-RULE, G-COL, G-MAN, G-SPEC. 기본값으로 29.9초에 같은 토큰 쌍, 30초에 401, 회전 뒤 새 토큰으로 로그아웃하면 이전 토큰 재생도 유예 안에서 401. App: 첫 갱신 응답 유실 뒤 1회 재전송으로 세션 유지, 401·5xx에서는 재전송 0회, 프록시 404에서 초안 보존, 이모지 150자 통과·201자 거절.</td></tr>
               <tr id="u3"><td><strong>U3</strong><br/>미착수</td><td><a href="#drafts">초안</a>·<a href="#gate">배너</a>·<a href="#boundary">오류 경계</a>·<a href="#notices">안내</a>·<a href="#keychain">Keychain</a> 계약과 SCR-26 문구.<br/><code>App.tsx</code>, <code>Workspace.tsx</code>, <code>Tasks.tsx</code>, <code>Settings.tsx</code>, <code>ui.tsx</code>, <code>runtime.ts</code>, 새 <code>ErrorBoundary.tsx</code>, 시험, <code>README.md</code>.</td><td>G-APP, G-COL, G-RULE, G-SPEC. 홈·뒤로가기·오프라인 복귀 뒤 초안 유지, 로그아웃·만료·계정 전환 뒤 초안 0, 확인 중·실패 중 쓰기 0건, 렌더 오류 복구 뒤 세션·초안 유지. 바뀐 화면은 <code>127.0.0.1:4100</code> 웹 미리보기로 확인하되 네이티브 증거로 쓰지 않는다.</td></tr>
               <tr id="u4"><td><strong>U4</strong><br/>미착수</td><td><a href="#architecture">목표 구조</a>와 D6·D7. <code>src/**</code> 이동·분리, <code>biome.json</code>·<code>eslint.config.mjs</code> 추가, <code>.oxlintrc.json</code>·<code>oxlint</code>·<code>prettier</code> 제거, <code>tsconfig.json</code>.<br/>함께: <code>scope.json</code>과 프로필 <code>column_identity_sha256</code>, <code>check_manual_api.py</code>의 <code>PACKAGE_SCRIPTS</code>(<code>lint</code>)·JS/JSX 금지와 그 시험. 동작은 바꾸지 않는다. 이동과 서식 변경은 커밋을 나눈다.</td><td>G-APP(새 <code>lint</code>), G-COL, <strong>G-MAN</strong>, G-RULE, G-SPEC. 타입 포함 순환 0, 역방향 import 0. 순환·역방향 import·<code>.jsx</code>를 하나씩 넣으면 각각 실패한다.</td></tr>
@@ -354,6 +354,23 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
         <div class="callout warn">
           <strong><code>check_manual_api.py</code>와 함께 바꾼다:</strong> 이 검사기는 App의 <code>package.json</code> 스크립트와 CI <code>app</code> 작업의 전체 명령 순서를 글자 그대로 고정한다. <code>lint</code>(U4)나 <code>test</code>·CI 단계(U5)만 바꾸면 G-MAN이 실패한다. 계약 시험 <code>tests/session.test.ts</code>·<code>model.test.ts</code>·<code>submission.test.tsx</code>는 이름을 유지한다.
         </div>
+
+        <h3 id="u1-evidence">U1 결과 (2026-12-26)</h3>
+        <p class="muted"><code>9d1f0a5</code> 위의 별도 사본에서 새로 설치해 확인했다. 운영 서비스·DB에는 접속하지 않았고 <code>PROVE</code> 행의 판정이 아니다. 호스팅 CI와 Android/iOS 실기기 결과는 여기에 없다. 오류 표시·갱신·초안·SCR-28 동작과 <code>package.json</code> 스크립트, 컬럼 검사 대상 4개 파일의 위치는 바꾸지 않았다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="col-s">항목</th><th class="col-l">변경</th><th class="col-l">확인</th></tr></thead>
+            <tbody>
+              <tr><td>화면</td><td><code>component</code> 라우트와 홈의 “컴포넌트 카탈로그” 버튼을 없앴다. 남은 라우트는 <code>main</code>, 게스트 4개, <code>workspace</code>다.</td><td>export한 웹 번들을 headless Chrome으로 열어 홈·회원가입·로그인·비밀번호 찾기·재설정 이동, <code>Feather</code> 아이콘 표시, 콘솔 오류 0건을 확인했다. 네이티브 증거가 아니다.</td></tr>
+              <tr><td>코드</td><td>카탈로그 소스 69파일, <code>styles.d.ts</code>, <code>global.css</code>, <code>tailwind.config.js</code>, 카탈로그 시험을 지웠다. <code>babel.config.js</code>·<code>metro.config.js</code>는 Expo 기본 설정만 남겼다.</td><td><code>src/</code>는 TypeScript 11파일이고 JS/JSX는 0개다. oxlint·<code>tsc</code> 통과, Jest 39개 통과(카탈로그 시험 1개 감소).</td></tr>
+              <tr><td>의존성</td><td>직접 의존성 10종을 <code>package.json</code>에서 지우고 lockfile 중복을 정리했다(<code>pnpm dedupe</code>). 새로 들어온 패키지 버전은 없다. <code>react-native-worklets</code>는 <code>expo-modules-core</code>의 선택적 peer로 lockfile에만 남고 네이티브 autolinking에는 포함되지 않는다.</td><td>lockfile 패키지 978 → 843개, <code>babel-preset-expo</code>는 <code>58.0.32</code> 하나, <code>@babel/core</code>는 <code>7.29.19</code> 하나. <code>expo install --check</code> 통과.</td></tr>
+              <tr><td>HBC</td><td>Android 4,536,872 → 2,749,140바이트, iOS 4,524,896 → 2,750,405바이트.</td><td>두 플랫폼 모두 3,000,000바이트 이하. 같은 코드를 세 번 export했을 때 Android가 1바이트 달라진 적이 있어 크기는 상한으로만 판정한다.</td></tr>
+              <tr><td>폰트</td><td>19종 4,076,840바이트 → <code>Feather.ttf</code> 1종 55,596바이트.</td><td>Android·iOS 각각 1종, 100,000바이트 이하.</td></tr>
+              <tr><td>웹 JS</td><td>2,147,037 → 1,434,584바이트. gzip 538,819 → 343,803바이트.</td><td>미리보기용이며 예산은 두지 않는다. CSS 파일은 없다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted"><code>metro</code>는 <code>0.87.3</code>과 <code>0.88.2</code>가 함께 남는다. React Native 0.88.2의 CLI 플러그인과 Expo의 <code>@expo/metro</code>가 서로 다른 버전을 요구하는 업스트림 분할이라 강제로 합치지 않는다.</p>
       </section>
 
       <section class="spec-section" id="cutover">
@@ -376,7 +393,7 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
           <table>
             <thead><tr><th class="col-s">유닛</th><th class="col-l">해소하는 항목</th></tr></thead>
             <tbody>
-              <tr><td>U1</td><td>P1-6 카탈로그 탑재 · P1-7 미타입 JS/JSX · P2-1 폰트 묶음 · P2-11~14 카탈로그 부품 결함 · P2-17 중복 <code>babel-preset-expo</code></td></tr>
+              <tr><td>U1 (완료)</td><td>P1-6 카탈로그 탑재 · P1-7 미타입 JS/JSX · P2-1 폰트 묶음 · P2-11~14 카탈로그 부품 결함 · P2-17 중복 <code>babel-preset-expo</code></td></tr>
               <tr><td>U2</td><td>P1-1 갱신 응답 유실 · P1-3 404 오판 · P1-4 오류 코드 유실 · P2-5 제목 길이 단위 · P2-9 <code>null</code> 허용 타입 · P2-10 죽은 문구·코드 접두어</td></tr>
               <tr><td>U3</td><td>P1-2 초안 소멸 · P1-5 오프라인 잠금 · P2-2 오류 경계 · P2-3 등록 성공 안내 · P2-7 iOS 낭독 · P2-8 Keychain 잔존</td></tr>
               <tr><td>U4</td><td>P2-15 코드 스타일 · P2-16 큰 파일과 섞인 책임 · P2-18 서식·린트·순환 검사</td></tr>
@@ -393,8 +410,7 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
           <table>
             <thead><tr><th class="col-s">유닛</th><th class="col-l">함정</th><th>대응</th></tr></thead>
             <tbody>
-              <tr><td>U1</td><td>번들은 의존성 10종이 설치된 상태에서만 측정했다. <code>reanimated</code>·<code>worklets</code>를 지운 뒤의 export는 확인하지 않았다.</td><td>lockfile을 새로 만든 뒤 <code>expo install --check</code>와 3플랫폼 export를 다시 실행한다.</td></tr>
-              <tr><td>U1</td><td><code>tests/submission.test.tsx</code>가 <code>@expo/vector-icons</code> 묶음을 가짜로 바꾼다.</td><td>직접 import 경로로 함께 고친다.</td></tr>
+              <tr><td>공통</td><td><code>@expo/vector-icons</code>를 묶음에서 가져오면 폰트 19종이 다시 번들에 들어간다.</td><td>아이콘은 <code>@expo/vector-icons/Feather</code>에서만 가져오고, 시험의 가짜 모듈도 같은 경로를 쓴다. U5의 폰트 예산이 막는다.</td></tr>
               <tr><td>U2</td><td>재전송을 넣으면 네트워크 실패를 흉내 낸 기존 갱신 시험의 호출 횟수가 바뀐다. 지금은 본문 수신 중 끊김과 잘못된 JSON이 같은 오류가 된다.</td><td>두 경우를 구분하고 호출 횟수를 계약대로 고친다. 시험을 약하게 만들지 않는다.</td></tr>
               <tr><td>U2</td><td>유예 10초를 현행으로 적은 스펙이 여러 곳이다: <code>3-api-impl/{auth,app-client}</code>, <code>2-tech/{security-session,shared-backend}</code>, <code>1-plan/{app,auth}</code>, <code>4-screen/app</code>.</td><td>U2 커밋에서 모두 30초로 고치고 목표 표시를 지운다.</td></tr>
               <tr><td>U2</td><td>앱이 백그라운드로 가면 JS 타이머가 멈춰 재전송이 유예를 넘길 수 있다.</td><td>이때는 401 만료가 정상 결과다. 실기기 확인은 <code>BLOCKED</code>다.</td></tr>

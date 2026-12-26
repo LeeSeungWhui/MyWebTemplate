@@ -15,7 +15,7 @@
       <div class="page-head">
         <div>
           <h1>App 자산 · 토큰</h1>
-          <p class="page-sub">Expo SDK 58 앱의 세션·전송·검증·훅·UI 키트·저장소·카탈로그 20섹션. Web과 격리된 별도 클라이언트다.</p>
+          <p class="page-sub">Expo SDK 58 앱의 세션·전송·검증·훅·UI 키트·저장소. Web과 격리된 별도 클라이언트다.</p>
         </div>
         <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
@@ -25,12 +25,12 @@
       </div>
 
       <div class="callout warn" id="v2-034-assets">
-        <strong>V2-034 목표 (U0 동결 · 미구현):</strong> 아래 표는 현행(<code>aa12d22</code>)이다. 유닛을 마칠 때 같은 커밋에서 고친다.
+        <strong>V2-034 (U1 완료 · U2–U4 미구현):</strong> 아래 표는 U1까지 반영한 현행이다. 유닛을 마칠 때 같은 커밋에서 고친다.
         <ul>
-          <li><strong>U1에서 제거:</strong> <a href="#app-lib"><code>src/lib/**</code></a>와 <code>src/common/**</code>, <a href="#app-catalog">카탈로그 20섹션</a>, NativeWind 설정, 전용 의존성 10종. 아이콘은 <code>Feather</code>만 직접 가져온다.</li>
+          <li><strong>U1에서 제거 (완료):</strong> <code>src/lib/**</code>(17개 컴포넌트·데이터셋 2개), <code>src/common/**</code>, 카탈로그 20섹션, NativeWind 설정, 전용 의존성 10종. <a href="../1-plan/v2-034.html#u1-evidence">결과</a></li>
           <li><strong>U2에서 변경:</strong> <a href="#app-transport"><code>transport.ts</code></a>의 <code>Failure</code>(<code>code</code>·<code>requestId</code>)와 갱신 10초 제한·재전송 1회, <a href="#app-model"><code>model.ts</code></a>의 제목 길이. <a href="../3-api-impl/app-client.html#v2-034-contracts">계약</a></li>
           <li><strong>U3에서 추가:</strong> 세션 초안 <code>Map</code>, <code>ErrorBoundary</code>, SCR-28 배너와 프라이버시 커버, <code>Notice</code>의 iOS 낭독, <a href="#app-storage">저장소</a>의 iOS 설치 표시. <a href="./app.html#v2-034-targets">연결</a></li>
-          <li><strong>U4에서 이동:</strong> <code>lib</code>·<code>features</code>·<code>api</code> 층과 새 검사 도구. 이때부터 <code>src/lib/</code>는 카탈로그가 아니라 공용 코드 폴더다. <a href="../2-tech/structure.html#app-target">구조</a></li>
+          <li><strong>U4에서 이동:</strong> <code>lib</code>·<code>features</code>·<code>api</code> 층과 새 검사 도구. 새 <code>src/lib/</code>는 U1에서 지운 카탈로그 부품과 관계없는 공용 코드 폴더다. <a href="../2-tech/structure.html#app-target">구조</a></li>
         </ul>
       </div>
 
@@ -47,7 +47,7 @@
               <tr id="app-runtime"><td><code>runtime.ts</code><br/><span class="tag shared">shared</span></td><td><code>brand</code>, <code>core</code>, <code>http</code>, <code>registration</code> 런타임 상수. 빌드 시 <code>frontend-web/project.json</code>의 local/live 진입점을 읽는다. <code>MYWEB_APP_TARGET</code>은 <code>local</code>(기본) 또는 <code>live</code>만. <code>EXPO_PUBLIC_*</code> 환경변수 없음.</td></tr>
               <tr id="app-hooks"><td><code>hooks.ts</code> — 4개 훅 + 타입 1(ActionFeedback)<br/><span class="tag shared">shared</span></td><td><code>useValidation</code> :7(첫 오류·필드 포커스, 네이티브 Alert/웹 window.alert), <code>useCountdown</code> :30(429 대기 시간), <code>ActionFeedback</code> :47(타입 — 진행 중·성공/오류 피드백), <code>useAction</code> :53(중복 제출 잠금·ActionFeedback), <code>useLoad</code> :89(abort·revision·최신 응답만 publish).</td></tr>
               <tr id="app-ui-kit"><td><code>ui.tsx</code> — 키트<br/><span class="tag shared">shared</span></td><td><code>Page</code> :91, <code>Panel</code> :104, <code>Copy</code> :108, <code>Button</code> :127, <code>Choices</code> :176, <code>Field</code> :202, <code>Toggle</code> :232, <code>Notice</code> :257, <code>Feedback</code> :270, <code>LoadState</code> :281. 최대 폭 840, 터치 높이 46/44/50, iOS만 키보드 회피, a11y role/state/label. 1열 좁은 레이아웃·태블릿 넓은 폭.</td></tr>
-              <tr id="app-lib"><td><code>src/lib/index.jsx</code> · <code>component/*</code><br/><span class="tag shared">shared</span></td><td>17개 컴포넌트: Button, Icon, Input, Textarea, Select, Checkbox, CheckButton, Radiobox, RadioButton, Switch, NumberInput, DateInput, TimeInput, Combobox, Dropdown, Loading, Tooltip + <code>NativePicker.ts</code>/<code>NativePicker.web.tsx</code>(HTML date/time fallback). 2개 데이터셋(<code>EasyObj</code>, <code>EasyList</code>): <code>dataset/EasyObj.jsx</code>·<code>EasyList.jsx</code>·<code>binding.ts</code>는 mutable proxy 데모. <code>common/store/SharedStore.jsx</code>는 Zustand 오버레이(alert/confirm/toast/loading), <code>common/util/cn.js</code>. 제품 화면은 RN StyleSheet를 사용하고 NativeWind는 카탈로그 데모에만 적용.</td></tr>
+              <tr id="app-icons"><td>아이콘<br/><span class="tag shared">shared</span></td><td><code>@expo/vector-icons/Feather</code>를 직접 가져온다(<code>App.tsx</code>, <code>ui.tsx</code>). 묶음 <code>@expo/vector-icons</code>에서 가져오면 폰트 19종이 번들에 들어가므로 쓰지 않는다. 현재 네이티브 폰트는 <code>Feather.ttf</code> 1종 55,596바이트다.</td></tr>
               <tr id="app-storage"><td>저장소 키 · 세션 저장<br/><span class="tag shared">shared</span></td><td>refresh: 키 <code>app.refresh.{target}.{api}</code>, 네이티브에서만 <code>Expo SecureStore</code>, <code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>. 테마: 키 <code>app.theme</code>, 네이티브 SecureStore / 웹 <code>localStorage</code>. access token·업무 초안·필터는 메모리. <code>pbkdf2</code>·쿠키·BFF·4002·공용 Web 세션 저장소 없음.</td></tr>
               <tr id="app-config"><td>앱 설정 · 빌드<br/><span class="tag shared">shared</span></td><td><code>app.json</code> slug <code>frontend-app</code>, version 1.0.0, plugin <code>expo-secure-store</code>, iPad 지원, Metro web. <code>app.config.ts</code>가 local/live URL 빌드. HTTP는 local <code>127.0.0.1</code>만. <code>eas.json</code>·<code>scheme</code>·앱 bundle ID/package 없음. <code>.npmrc</code> <code>node-linker=hoisted</code>, oxlint <code>--deny-warnings</code>, tsc, Jest <code>--runInBand</code>. 스크립트 <code>web</code>는 정확히 <code>127.0.0.1:4100</code>(Core dev 4100과 충돌하므로 동시 실행 금지).</td></tr>
             </tbody>
@@ -99,38 +99,6 @@
         </div>
       </section>
 
-      <section class="spec-section" id="app-catalog">
-        <h2><span class="sec-num">4</span> App 컴포넌트 카탈로그 20섹션 (정확한 순서) <span class="tag shared">shared</span></h2>
-        <p>라우트 타이틀은 <code>컴포넌트 카탈로그</code>. <code>frontend-app/src/Component.jsx</code>에 20섹션이 평탄하게 나열되며 앵커·카테고리·TOC가 없다. 배경은 고정 라이트 <code>bg-gray-100</code>이고 다크 모드를 따르지 않는다. 페이지에는 전역 <code>UiOverlay</code>(<code>SharedStore.jsx:241</code>)만 마운트된다. 각 Docs 파일 제목이 섹션 제목이다.</p>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th class="col-s"># · ID</th><th>섹션 제목</th><th>Docs 파일</th></tr></thead>
-            <tbody>
-              <tr id="app-catalog-01" class="catalog-entry"><td>1 · <code>app-catalog-01</code><br/><span class="tag shared">shared</span></td><td>데이터 클래스</td><td><code>DataClassDocs.jsx</code> :11</td></tr>
-              <tr id="app-catalog-02" class="catalog-entry"><td>2 · <code>app-catalog-02</code><br/><span class="tag shared">shared</span></td><td>버튼 (Button)</td><td><code>ButtonDocs.jsx</code> :14</td></tr>
-              <tr id="app-catalog-03" class="catalog-entry"><td>3 · <code>app-catalog-03</code><br/><span class="tag shared">shared</span></td><td>아이콘 (Icon)</td><td><code>IconDocs.jsx</code> :11</td></tr>
-              <tr id="app-catalog-04" class="catalog-entry"><td>4 · <code>app-catalog-04</code><br/><span class="tag shared">shared</span></td><td>입력 필드 (Input)</td><td><code>InputDocs.jsx</code> :11</td></tr>
-              <tr id="app-catalog-05" class="catalog-entry"><td>5 · <code>app-catalog-05</code><br/><span class="tag shared">shared</span></td><td>텍스트 영역 (Textarea)</td><td><code>TextareaDocs.jsx</code> :11</td></tr>
-              <tr id="app-catalog-06" class="catalog-entry"><td>6 · <code>app-catalog-06</code><br/><span class="tag shared">shared</span></td><td>선택 (Select)</td><td><code>SelectDocs.jsx</code> :11</td></tr>
-              <tr id="app-catalog-07" class="catalog-entry"><td>7 · <code>app-catalog-07</code><br/><span class="tag shared">shared</span></td><td>체크박스 (Checkbox)</td><td><code>CheckboxDocs.jsx</code> :17</td></tr>
-              <tr id="app-catalog-08" class="catalog-entry"><td>8 · <code>app-catalog-08</code><br/><span class="tag shared">shared</span></td><td>체크 버튼 (CheckButton)</td><td><code>CheckButtonDocs.jsx</code> :17</td></tr>
-              <tr id="app-catalog-09" class="catalog-entry"><td>9 · <code>app-catalog-09</code><br/><span class="tag shared">shared</span></td><td>라디오 박스 (Radiobox)</td><td><code>RadioboxDocs.jsx</code> :17</td></tr>
-              <tr id="app-catalog-10" class="catalog-entry"><td>10 · <code>app-catalog-10</code><br/><span class="tag shared">shared</span></td><td>라디오 버튼 (RadioButton)</td><td><code>RadioButtonDocs.jsx</code> :17</td></tr>
-              <tr id="app-catalog-11" class="catalog-entry"><td>11 · <code>app-catalog-11</code><br/><span class="tag shared">shared</span></td><td>스위치 (Switch)</td><td><code>SwitchDocs.jsx</code> :17</td></tr>
-              <tr id="app-catalog-12" class="catalog-entry"><td>12 · <code>app-catalog-12</code><br/><span class="tag shared">shared</span></td><td>숫자 입력 (NumberInput)</td><td><code>NumberInputDocs.jsx</code> :17</td></tr>
-              <tr id="app-catalog-13" class="catalog-entry"><td>13 · <code>app-catalog-13</code><br/><span class="tag shared">shared</span></td><td>날짜/시간 (Date/Time)</td><td><code>DateTimeDocs.jsx</code> :19</td></tr>
-              <tr id="app-catalog-14" class="catalog-entry"><td>14 · <code>app-catalog-14</code><br/><span class="tag shared">shared</span></td><td>콤보박스 (Combobox)</td><td><code>ComboboxDocs.jsx</code> :17</td></tr>
-              <tr id="app-catalog-15" class="catalog-entry"><td>15 · <code>app-catalog-15</code><br/><span class="tag shared">shared</span></td><td>드롭다운 (Dropdown)</td><td><code>DropdownDocs.jsx</code> :17</td></tr>
-              <tr id="app-catalog-16" class="catalog-entry"><td>16 · <code>app-catalog-16</code><br/><span class="tag shared">shared</span></td><td>로딩 (Loading)</td><td><code>LoadingDocs.jsx</code> :17</td></tr>
-              <tr id="app-catalog-17" class="catalog-entry"><td>17 · <code>app-catalog-17</code><br/><span class="tag shared">shared</span></td><td>알림 (Alert)</td><td><code>AlertDocs.jsx</code> :17</td></tr>
-              <tr id="app-catalog-18" class="catalog-entry"><td>18 · <code>app-catalog-18</code><br/><span class="tag shared">shared</span></td><td>확인 (Confirm)</td><td><code>ConfirmDocs.jsx</code> :17</td></tr>
-              <tr id="app-catalog-19" class="catalog-entry"><td>19 · <code>app-catalog-19</code><br/><span class="tag shared">shared</span></td><td>토스트 (Toast)</td><td><code>ToastDocs.jsx</code> :17</td></tr>
-              <tr id="app-catalog-20" class="catalog-entry"><td>20 · <code>app-catalog-20</code><br/><span class="tag shared">shared</span></td><td>툴팁 (Tooltip)</td><td><code>TooltipDocs.jsx</code> :17</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="muted">복사 피드백: “복사했습니다.”, “클립보드 쓰기가 허용되지 않았습니다.”, “복사하지 못했습니다. 클립보드 권한을 확인하세요.” 공용 오류는 <code>Alert.alert</code>(네이티브)·<code>window.alert</code>(웹) 후 첫 실패 필드 포커스. 로딩 “불러오는 중…”, 액션 진행 “처리 중입니다…”, 429 대기 “N초 후 재시도”(조회)·“N초 후 다시 시도하세요.”(제출). App 문서·기기 QA 상태는 <a href="../1-plan/app.html">Expo 앱</a>·<a href="../1-plan/qa-prove.html">QA 기준</a>.</p>
-      </section>
     </main>
   </div>
 </body>

@@ -12,7 +12,7 @@ import {
   View,
   type TextInputProps,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Feather from '@expo/vector-icons/Feather';
 import { useCountdown, type ActionFeedback } from './hooks.ts';
 import type { Failure } from './api/transport.ts';
 

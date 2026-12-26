@@ -15,23 +15,23 @@
       <div class="page-head">
         <div>
           <h1>SCR-18~28 · App 구현설계</h1>
-          <p class="page-sub">Expo SDK 58 앱의 게이트·화면 11개/상태(SCR-18~28), 15개 App API 작업, SecureStore·전송·검증·포커스·캐시 wiring. 원본 화면: <a href="../4-screen/app.html">4-screen App</a>. V2-034 목표는 <a href="#v2-034-targets">6절</a>.</p>
+          <p class="page-sub">Expo SDK 58 앱의 게이트·화면 10개/상태(SCR-18~26, SCR-28), 15개 App API 작업, SecureStore·전송·검증·포커스·캐시 wiring. 원본 화면: <a href="../4-screen/app.html">4-screen App</a>. V2-034 목표는 <a href="#v2-034-targets">6절</a>.</p>
         </div>
         <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
 
       <section class="spec-section" id="app-files-gate">
         <h2><span class="sec-num">1</span> 화면 파일 · 네비게이션 · 게이트 (SCR-28)</h2>
-        <p class="muted">1–5절은 현행(<code>aa12d22</code>) 구현이다. V2-034에서 바뀔 구현은 <a href="#v2-034-targets">6절</a>에만 적는다.</p>
+        <p class="muted">1–5절은 V2-034 U1까지 반영한 현행 구현이다. U2–U4에서 바뀔 구현은 <a href="#v2-034-targets">6절</a>에만 적는다.</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th class="col-s">파일</th><th class="col-l">역할 · wiring</th></tr></thead>
             <tbody>
-              <tr><td><code>frontend-app/src/App.tsx</code></td><td><code>NavigationContainer</code>(member/guest 키로 remount, history 초기화), native-stack. 경로: <code>main</code>(홈, 전체), <code>component</code>(컴포넌트 카탈로그, 전체), <code>workspace</code>(<code>target</code>, 로그인 회원 전용, 내부 탭 3개), <code>login</code>/<code>signup</code>/<code>forgot</code>/<code>reset</code>(게스트 전용). linking/deep link 없음. 로그인 후 <code>main + workspace(target)</code> 스택. 모든 화면 전환과 회원/게스트 스택 분리.</td></tr>
+              <tr><td><code>frontend-app/src/App.tsx</code></td><td><code>NavigationContainer</code>(member/guest 키로 remount, history 초기화), native-stack. 경로: <code>main</code>(홈, 전체), <code>workspace</code>(<code>target</code>, 로그인 회원 전용, 내부 탭 3개), <code>login</code>/<code>signup</code>/<code>forgot</code>/<code>reset</code>(게스트 전용). linking/deep link 없음. 로그인 후 <code>main + workspace(target)</code> 스택. 모든 화면 전환과 회원/게스트 스택 분리.</td></tr>
               <tr><td><code>App.tsx</code> 게이트 상태</td><td><code>restoring</code>(“로그인 상태 확인”+“잠시 기다려 주세요.”), <code>restore</code> 실패(+오류, <code>다시 확인</code>/<code>로그아웃</code>), <code>checking</code>, <code>retry</code>(+오류, <code>다시 확인</code>/<code>로그아웃</code>), <code>clearing</code>(“로그아웃 중…”), <code>clear</code> 실패(저장 정보 삭제 필요), <code>open</code>. 회원이 있으면 non-open 게이트는 <strong>SCR-28 전체 화면 Modal</strong>로 표시. 네이티브 AppState non-active 즉시 <code>checking</code>, active 복귀 시 재검증. 웹은 window <code>focus</code>에서 재검증. 성공 시 revision을 올려 방문 탭 refetch.</td></tr>
               <tr><td><code>Auth.tsx</code></td><td>로그인/회원가입/비밀번호 찾기/비밀번호 재설정 화면과 필드·검증·제출 상태(<code>name,address,secret,link,remember,completed,attempt</code>). 제출 중 뒤로가기 차단·입력 비활성, 공통 <code>뒤로</code> 버튼.</td></tr>
               <tr><td><code>Workspace.tsx</code></td><td>내부 탭 <code>요약/내 업무/설정</code>. 첫 방문 시 mount 후 hidden 유지, 쓰기 중 탭 비활성. Android back: 쓰기 중 무시 → 에디터면 목록 → 다른 탭이면 요약 → 요약이면 workspace 종료. 상단 <code>홈</code> 버튼.</td></tr>
-              <tr><td><code>Tasks.tsx</code>, <code>Settings.tsx</code>, <code>Component.jsx</code></td><td>업무 목록/에디터/상세, 설정 3블록, 카탈로그 20섹션. 상세는 아래 화면별 항목.</td></tr>
+              <tr><td><code>Tasks.tsx</code>, <code>Settings.tsx</code></td><td>업무 목록/에디터/상세, 설정 4구획(프로필·알림·화면 모드·비밀번호 변경). 상세는 아래 화면별 항목.</td></tr>
               <tr><td><code>api/session.ts</code> · <code>api/transport.ts</code></td><td><code>Registration</code>(1~3) · <code>Session</code>(4~15). access는 메모리, refresh는 네이티브+로그인 유지일 때만 SecureStore. 쿠키·BFF·4002·Web Origin 없음. 자세한 계약은 <a href="../3-api-impl/app-client.html">App API 클라이언트</a>.</td></tr>
             </tbody>
           </table>
@@ -69,17 +69,18 @@
 
       <section class="spec-section" id="app-shared-assets">
         <h2><span class="sec-num">3</span> 공유 App 자산 연결 <span class="tag shared">shared</span></h2>
-        <p><a href="./app-assets.html#app-session"><code>Session</code></a>, <a href="./app-assets.html#app-registration"><code>Registration</code></a>, <a href="./app-assets.html#app-transport"><code>transport.ts</code></a>, <a href="./app-assets.html#app-model"><code>model.ts</code></a>, <a href="./app-assets.html#app-hooks">4개 훅 + 타입 1(ActionFeedback)</a>, <a href="./app-assets.html#app-ui-kit"><code>ui.tsx</code> 키트</a>, <a href="./app-assets.html#app-tokens">라이트/다크 토큰</a>, <a href="./app-assets.html#app-storage">저장소 키</a>, <a href="./app-assets.html#app-lib"><code>lib</code> 17개 컴포넌트 + 2개 데이터셋(EasyObj, EasyList)</a>, <a href="./app-assets.html#app-catalog">카탈로그 20섹션</a>. 전송 15초 타임아웃, 429 대기, 401 single-flight refresh, 오류 문구·검증 규칙은 <a href="../3-api-impl/app-client.html#app-error-copy">오류 문구 표</a>·<a href="../3-api-impl/app-client.html#app-model">model.ts 표</a>에 있다.</p>
+        <p><a href="./app-assets.html#app-session"><code>Session</code></a>, <a href="./app-assets.html#app-registration"><code>Registration</code></a>, <a href="./app-assets.html#app-transport"><code>transport.ts</code></a>, <a href="./app-assets.html#app-model"><code>model.ts</code></a>, <a href="./app-assets.html#app-hooks">4개 훅 + 타입 1(ActionFeedback)</a>, <a href="./app-assets.html#app-ui-kit"><code>ui.tsx</code> 키트</a>, <a href="./app-assets.html#app-tokens">라이트/다크 토큰</a>, <a href="./app-assets.html#app-storage">저장소 키</a>. 전송 15초 타임아웃, 429 대기, 401 single-flight refresh, 오류 문구·검증 규칙은 <a href="../3-api-impl/app-client.html#app-error-copy">오류 문구 표</a>·<a href="../3-api-impl/app-client.html#app-model">model.ts 표</a>에 있다.</p>
       </section>
 
       <section class="spec-section" id="app-screens">
-        <h2><span class="sec-num">4</span> SCR-18~28 화면별 wiring</h2>
+        <h2><span class="sec-num">4</span> SCR-18~26 · SCR-28 화면별 wiring</h2>
+        <p class="muted"><code>SCR-27</code>(컴포넌트 카탈로그)은 V2-034 U1에서 제거했다. <a href="../4-screen/app.html#scr-27">폐기 기록</a></p>
 
         <article class="info-box" id="scr-18">
           <h3>SCR-18 · 홈 (<code>main</code>) — <a href="../4-screen/app.html#scr-18">4-screen</a></h3>
           <ul>
             <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-logout">7 Session.close</a> → <a href="../3-api-impl/auth.html#ep-auth-app-logout">ep-auth-app-logout</a>. 대응 Web <a href="../3-api-impl/web-bff.html#op-web-logout">LOGOUT</a>. 읽기 API는 없음.</li>
-            <li><strong>화면 상태/동작:</strong> 테마 선택기(자동/라이트/다크)와 “오늘 할 일부터 한눈에.” / “업무를 기록하고 진행 상태와 금액을 확인하세요.” 게스트 패널 “내 업무 공간”: <code>대시보드</code>(로그인으로 유도), <code>로그인</code>, <code>회원가입</code>. 회원 패널은 username + <code>대시보드</code>, <code>내 업무</code>, <code>설정</code>, <code>로그아웃</code>. 양쪽에 <code>컴포넌트 카탈로그</code>.</li>
+            <li><strong>화면 상태/동작:</strong> 테마 선택기(자동/라이트/다크)와 “오늘 할 일부터 한눈에.” / “업무를 기록하고 진행 상태와 금액을 확인하세요.” 게스트 패널 “내 업무 공간”: <code>대시보드</code>(로그인으로 유도), <code>로그인</code>, <code>회원가입</code>. 회원 패널은 username + <code>대시보드</code>, <code>내 업무</code>, <code>설정</code>, <code>로그아웃</code>.</li>
             <li><strong>검증/오류/포커스:</strong> 폼 없음. 테마 읽기 실패 “기기 테마 설정을 읽지 못했습니다.”, 저장 실패 “화면 모드는 이 실행에서만 변경됩니다.” (App 전용 문구; 특정 OS 언급 없음). 로그아웃은 Alert를 쓰지 않는다. 서버 폐기를 확인하지 못하면 게스트 홈의 안내 문구(<code>Notice</code>), 기기 정보 삭제에 실패하면 SCR-28 <code>clear</code> 게이트로 알린다. 성공 시 게이트/스택 remount.</li>
             <li><strong>캐시/상태:</strong> 화면 로컬 상태뿐. 로그아웃 시 refresh 폐기·메모리 토큰 제거, Workspace 캐시 폐기.</li>
           </ul>
@@ -164,15 +165,6 @@
           </ul>
         </article>
 
-        <article class="info-box" id="scr-27">
-          <h3>SCR-27 · 컴포넌트 카탈로그 (<code>component</code>) — <a href="../4-screen/app.html#scr-27">4-screen</a></h3>
-          <ul>
-            <li><strong>API:</strong> 없음. 정적 20섹션(<a href="./app-assets.html#app-catalog"><code>app-catalog-01</code>~<code>20</code></a>), <code>Component.jsx</code> + <code>docs/examples</code>(21파일, Date/Time 분리) + <code>CodeBlock.jsx</code>.</li>
-            <li><strong>동작:</strong> 상단 header <code>홈</code> 뒤로, 앵커·카테고리·TOC 없음. 전역 <code>UiOverlay</code>(<code>common/store/SharedStore.jsx:241</code>)만 마운트. 배경은 고정 라이트 <code>bg-gray-100</code>이며 다크 모드를 따르지 않는다(카탈로그 배경 한정). 코드 복사 피드백 “복사했습니다.”/“클립보드 쓰기가 허용되지 않았습니다.”/“복사하지 못했습니다. 클립보드 권한을 확인하세요.”</li>
-            <li><strong>상태/포커스:</strong> 카탈로그 자체는 API·검증·포커스 이동이 없고, 데모 내부 Alert/Confirm/Toast/Loading은 <code>SharedStore</code> 오버레이와 로컬 컴포넌트로 처리.</li>
-          </ul>
-        </article>
-
         <article class="info-box" id="scr-28">
           <h3>SCR-28 · 로그인 상태 확인 Overlay — <a href="../4-screen/app.html#scr-28">4-screen</a></h3>
           <ul>
@@ -195,16 +187,14 @@
       </section>
 
       <section class="spec-section" id="v2-034-targets">
-        <h2><span class="sec-num">6</span> V2-034 구현 목표 (U1–U4 · U0 동결 · 미구현)</h2>
+        <h2><span class="sec-num">6</span> V2-034 구현 목표 (U2–U4 · U0 동결 · 미구현)</h2>
         <div class="callout warn">
-          <strong>코드에는 아직 없다.</strong> 동작 계약은 <a href="../1-plan/v2-034.html#contracts">V2-034</a>, 화면 문구는 <a href="../4-screen/app.html">4-screen</a>이 소유하고 이 절은 연결만 정한다. 유닛을 마치면 1–5절의 해당 항목을 같은 커밋에서 고친다.
+          <strong>코드에는 아직 없다.</strong> 동작 계약은 <a href="../1-plan/v2-034.html#contracts">V2-034</a>, 화면 문구는 <a href="../4-screen/app.html">4-screen</a>이 소유하고 이 절은 연결만 정한다. U1(카탈로그·아이콘)은 마쳐서 1–5절에 반영했다. 유닛을 마치면 1–5절의 해당 항목을 같은 커밋에서 고친다.
         </div>
         <div class="table-wrap">
           <table>
             <thead><tr><th class="col-s">대상 · 유닛</th><th class="col-l">목표 연결</th></tr></thead>
             <tbody>
-              <tr><td>SCR-27 · SCR-18 버튼<br/>U1</td><td><code>component</code> 라우트, <code>Catalog</code>·<code>UiOverlay</code> import, 홈의 “컴포넌트 카탈로그” 버튼, <code>global.css</code> import를 지운다. 앱에 남는 라우트는 <code>main</code>·게스트 4개·<code>workspace</code>다.</td></tr>
-              <tr><td>아이콘<br/>U1</td><td><code>App.tsx</code>·<code>ui.tsx</code>가 <code>@expo/vector-icons/Feather</code>를 직접 가져온다. 폰트는 <code>Feather</code> 하나만 번들에 들어간다.</td></tr>
               <tr><td>오류 표시<br/>U2</td><td><code>Feedback</code>·<code>LoadState</code>·게이트가 같은 표시 함수를 쓴다. 문구 다음 줄에 <code>오류 코드 {code} · 요청 ID {requestId}</code>. <code>SCR-22</code>의 400도 서버 문구를 쓴다.</td></tr>
               <tr><td>업무 404<br/>U2</td><td>편집기의 삭제 안내 조건을 <code>TASK_404_NOT_FOUND</code>로 바꾼다. 다른 404는 폼 아래 <code>Feedback</code>이나 <code>LoadState</code>에 보이고 초안이 남는다.</td></tr>
               <tr><td>초안 저장소<br/>U3</td><td><code>App</code>의 회원 상태가 <code>session</code>과 초안 <code>Map</code>을 함께 만들고 <code>Workspace</code> → <code>Tasks</code> → 편집기로 넘긴다. <code>Tasks</code>는 더 이상 <code>Map</code>을 만들지 않는다. 회원 상태를 바꾸면 초안도 함께 사라지므로 따로 지우는 코드를 두지 않는다.</td></tr>
