@@ -9,14 +9,16 @@ import os
 import sys
 import uuid
 import asyncio
+from configparser import ConfigParser
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from lib.Auth import verifyPassword
 
 from fastapi.testclient import TestClient
 
-from conftest import pgTestSettings
+from conftest import pgTestSettings, testSigningKey
 from db_support import executePg, fetchRowPg, fetchValPg
 from lib.ServiceError import ServiceError
 
@@ -690,6 +692,62 @@ def testRefreshTokenReuseGraceWindow(monkeypatch):
         body = response3.json()
         assert body["status"] is False
         assert body["code"] == "AUTH_401_REFRESH_INVALID"
+
+
+def configureRefreshGrace(monkeypatch, authSettings):
+    """Apply [AUTH] settings through the startup path; the shared policy is restored after the test."""
+    from lib.Auth import AuthConfig, configureAuth
+
+    for setting in ("secretKey", "runtime", "strictSecretValidation", "tokenEnable", "accessTokenExpireMinutes",
+                    "refreshTokenExpireMinutes", "refreshGraceMs"):
+        monkeypatch.setattr(AuthConfig, setting, getattr(AuthConfig, setting))
+    config = ConfigParser(interpolation=None)
+    config.read_dict({"SERVER": {"runtime": "TEST"}, "AUTH": {**authSettings, "secret_key": testSigningKey}})
+    configureAuth(config)
+    return AuthConfig.refreshGraceMs
+
+
+@pytest.mark.backend_db_free
+def testRefreshGraceDefaultsTo30SecondsAndIniOverridesIt(monkeypatch):
+    from lib.Auth import AuthConfig
+
+    example = ConfigParser(interpolation=None)
+    assert example.read(Path(baseDir) / "config.example.ini", encoding="utf-8")
+    monkeypatch.setenv("APP_ENV", "test")
+    assert configureRefreshGrace(monkeypatch, {}) == 30_000
+    assert configureRefreshGrace(monkeypatch, dict(example["AUTH"])) == 30_000
+    assert configureRefreshGrace(monkeypatch, {"refresh_grace_ms": "5000"}) == 5_000
+    assert configureRefreshGrace(monkeypatch, {"refresh_grace_ms": "0"}) == 0
+    AuthConfig.initConfig(secretKey=testSigningKey, runtime="TEST")
+    assert AuthConfig.refreshGraceMs == 30_000
+
+
+# The hard limit equals the default, so a larger INI value must not widen the window.
+@pytest.mark.parametrize("authSettings", [{}, {"refresh_grace_ms": "60000"}])
+def testRefreshReplaysThePairUntil30SecondsAfterRotation(monkeypatch, authSettings):
+    from server import app
+    from service import AuthService
+
+    now = AuthService.readCurrentDt()
+    monkeypatch.setattr(AuthService, "readCurrentDt", lambda: now)
+
+    with TestClient(app) as client:
+        configureRefreshGrace(monkeypatch, authSettings)
+        login = client.post("/api/v1/auth/app/login", json={"username": "demo@demo.demo", "password": "password123"})
+        assert login.status_code == 200
+        body = {"refreshToken": login.json()["result"]["refreshToken"]}
+        rotated = client.post("/api/v1/auth/app/refresh", json=body)
+        assert rotated.status_code == 200
+
+        now += timedelta(milliseconds=29_900)
+        replayed = client.post("/api/v1/auth/app/refresh", json=body)
+        assert replayed.status_code == 200
+        assert replayed.json()["result"] == rotated.json()["result"]
+
+        now += timedelta(milliseconds=100)
+        expired = client.post("/api/v1/auth/app/refresh", json=body)
+        assert expired.status_code == 401
+        assert expired.json()["code"] == "AUTH_401_REFRESH_INVALID"
 
 
 @pytest.mark.parametrize("password", ["password123", " 앞뒤 공백 유지 ", "😀" * 256])

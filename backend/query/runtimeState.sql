@@ -139,4 +139,5 @@ SELECT ACCESS_JTI_ID AS "accessJtiId"
 -- name: runtimeState.deleteRefreshGrace
 DELETE
   FROM T_REFRESH_GRACE
- WHERE TOKEN_JTI_ID = :tokenJtiId;
+ WHERE TOKEN_JTI_ID = :tokenJtiId
+    OR REFRESH_JTI_ID = :tokenJtiId;

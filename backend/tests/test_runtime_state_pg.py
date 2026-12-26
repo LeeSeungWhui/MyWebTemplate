@@ -193,6 +193,41 @@ def testConcurrentRefreshReplaysOneRotationAndLogoutIsIdempotent(monkeypatch):
     asyncio.run(verify())
 
 
+@pytest.mark.parametrize("presented", ["original", "rotated"])
+def testLogoutEndsThePreviousRotationGrace(presented):
+    from lib import Database as DB
+    from lib.Auth import createRefreshToken
+    from server import app
+
+    async def verify():
+        async with app.router.lifespan_context(app), httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver",
+        ) as client:
+            manager = DB.getManager()
+            assert manager is not None
+
+            async def refresh(token):
+                return await client.post("/api/v1/auth/app/refresh", json={"refreshToken": token})
+
+            original, other = (createRefreshToken({"sub": "demo@demo.demo"}).accessToken for _ in range(2))
+            rotated = (await refresh(original)).json()["result"]
+            otherRotated = (await refresh(other)).json()["result"]
+            assert (await refresh(original)).json()["result"] == rotated
+
+            token = {"original": original, "rotated": rotated["refreshToken"]}[presented]
+            assert (await client.post("/api/v1/auth/app/logout", json={"refreshToken": token})).status_code == 204
+
+            replay = await refresh(original)
+            assert replay.status_code == 401 and replay.json()["code"] == "AUTH_401_REFRESH_INVALID"
+            if presented == "rotated":
+                assert (await refresh(rotated["refreshToken"])).status_code == 401
+            # Another device's rotation keeps its own grace.
+            assert await manager.fetchOne("SELECT COUNT(*) AS n FROM T_REFRESH_GRACE") == {"n": 1}
+            assert (await refresh(other)).json()["result"] == otherRotated
+
+    asyncio.run(verify())
+
+
 def testRefreshGraceHasGlobalCapAndExactExpiry(monkeypatch):
     from lib import Database as DB, RefreshGraceStore
     from lib.Auth import AuthConfig, createRefreshToken

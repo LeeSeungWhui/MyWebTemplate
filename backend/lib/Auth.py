@@ -1,7 +1,7 @@
 """
 파일명: backend/lib/Auth.py
 작성자: LSH
-갱신일: 2026-12-25
+갱신일: 2026-12-26
 설명: JWT 발급/검증과 인증 공통 설정
 """
 
@@ -81,14 +81,14 @@ class TokenData(BaseModel):
 
 
 class AuthConfig:
-    """설명: 기동할 때 한 번 정해지는 프로세스 공통 JWT 정책. 검사를 거치는 initConfig로만 바꾼다. 갱신일: 2026-12-25"""
+    """설명: 기동할 때 한 번 정해지는 프로세스 공통 JWT 정책. 검사를 거치는 initConfig로만 바꾼다. 갱신일: 2026-12-26"""
     secretKey: str | None = None
     algorithm: str = "HS256"
     accessTokenExpireMinutes: int = 60
     refreshTokenExpireMinutes: int = 60 * 24 * 7
 
     # 회전 직후 같은 리프레시 토큰의 재시도(동시 탭, 네트워크 재전송)를 허용하는 시간(ms)
-    refreshGraceMs: int = 10_000
+    refreshGraceMs: int = 30_000
     tokenEnable: bool = True
     strictSecretValidation: bool = False
     runtime: str = "DEV"
@@ -99,7 +99,7 @@ class AuthConfig:
         secretKey: str,
         accessExpireMinutes: int = 60,
         refreshExpireMinutes: int = 60 * 24 * 7,
-        refreshGraceMs: int = 10_000,
+        refreshGraceMs: int = 30_000,
         tokenEnable: bool = True,
         strictSecretValidation: bool | None = None,
         runtime: str = "DEV",
@@ -108,7 +108,7 @@ class AuthConfig:
         """
         설명: 인증 토큰 만료/보안 강제 옵션을 전역 설정에 반영
         부작용: AuthConfig 클래스 전역 속성(secret/expire/security 정책)이 모두 갱신
-        갱신일: 2026-12-25
+        갱신일: 2026-12-26
         """
         normalizedRuntime, resolvedStrictSecretValidation = resolveAuthRuntimePolicy(
             runtime=runtime,
@@ -230,12 +230,12 @@ def parseAuthExpireSeconds(value: object, *, tokenType: str) -> int:
 
 
 def configureAuth(config: ConfigParser) -> None:
-    """설명: [AUTH] 설정을 검사해 공개 API와 비공개 세션 서버에 같은 JWT 정책을 적용. 잘못된 설정은 기동 거부. 갱신일: 2026-12-25"""
+    """설명: [AUTH] 설정을 검사해 공개 API와 비공개 세션 서버에 같은 JWT 정책을 적용. 잘못된 설정은 기동 거부. 갱신일: 2026-12-26"""
     authConfig = config["AUTH"]
     runtime = resolveRuntimeMode(config)
 
     try:
-        refreshGraceMs = authConfig.getint("refresh_grace_ms", 10_000)
+        refreshGraceMs = authConfig.getint("refresh_grace_ms", 30_000)
     except ValueError:
         raise ValueError("Invalid AUTH refresh_grace_ms setting.") from None
     secretKey = authConfig.get("secret_key", "")
