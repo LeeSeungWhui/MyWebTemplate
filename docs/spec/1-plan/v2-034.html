@@ -27,13 +27,13 @@
             <a href="./roadmap-ops.html">로드맵·운영</a>
           </p>
         </div>
-        <span class="status-badge" data-status="approved">Stage 1 승인 · U0 동결 · U1–U4 완료 (2026-12-26) · U5–U6 미착수</span>
+        <span class="status-badge" data-status="approved">Stage 1 승인 · U0 동결 · U1–U5 완료 (2026-12-26) · U6 미착수</span>
       </div>
 
       <section class="spec-section" id="overview">
         <h2><span class="sec-num">1</span> 상태 · 감사 요약 · 범위 경계</h2>
         <div class="callout warn">
-          <strong>현행과 목표를 구분해서 읽는다.</strong> 2026-12-26 사용자가 Stage 1(D1–D9, SCR-18~29, U0–U6)을 승인했고, U0에서 이 페이지와 2·3·5탭·프로필의 목표 계약을 동결했다. <strong>U1(카탈로그·전용 의존성 제거), U2(오류·404·갱신·입력 계약), U3(초안·복귀 배너·오류 경계·안내·Keychain), U4(구조·도구·코드 스타일)를 코드에 반영했고 U5–U6 코드는 아직 없다.</strong> D1–D7·D9와 <a href="#contracts">4절 계약</a>, <a href="#architecture">5절 구조</a>, <a href="#u1-evidence">U1</a>·<a href="#u2-evidence">U2</a>·<a href="#u3-evidence">U3</a>·<a href="#u4-evidence">U4 결과</a>를 뺀 이 페이지의 결정·예산은 목표이며, 현재 동작은 <a href="./app.html">Expo 앱 기획</a>과 4·5탭의 현행 항목에 적혀 있다. 유닛을 마칠 때마다 해당 현행 항목을 같은 커밋에서 고친다.
+          <strong>현행과 목표를 구분해서 읽는다.</strong> 2026-12-26 사용자가 Stage 1(D1–D9, SCR-18~29, U0–U6)을 승인했고, U0에서 이 페이지와 2·3·5탭·프로필의 목표 계약을 동결했다. <strong>U1(카탈로그·전용 의존성 제거), U2(오류·404·갱신·입력 계약), U3(초안·복귀 배너·오류 경계·안내·Keychain), U4(구조·도구·코드 스타일), U5(커버리지·크기 예산·CI)를 코드에 반영했다. 남은 U6은 전체 검증이며 아직 시작하지 않았다.</strong> 유닛별 확인은 <a href="#u1-evidence">U1</a>·<a href="#u2-evidence">U2</a>·<a href="#u3-evidence">U3</a>·<a href="#u4-evidence">U4</a>·<a href="#u5-evidence">U5 결과</a>에 있고, 현재 동작은 <a href="./app.html">Expo 앱 기획</a>과 4·5탭의 현행 항목에 적혀 있다. 유닛을 마칠 때마다 해당 현행 항목을 같은 커밋에서 고친다.
         </div>
         <div class="grid-2">
           <div class="info-box">
@@ -109,7 +109,7 @@
               <tr>
                 <td><code>D8</code></td>
                 <td>품질 · 크기 · CI 예산</td>
-                <td>Jest 커버리지 네 지표 <strong>70% 이상</strong>(앱 셸 포함), HBC <strong>3.0 MB 이하</strong>, 네이티브 폰트 <strong>100 KB 이하</strong>, <code>local</code>·<code>live</code> 두 대상 export, CI <code>timeout-minutes</code>. <a href="#budgets">예산</a></td>
+                <td>Jest 커버리지 네 지표 <strong>70% 이상</strong>(앱 셸 포함), HBC <strong>3.0 MB 이하</strong>, 네이티브 폰트 <strong>100 KB 이하</strong>, <code>local</code>·<code>live</code> 두 대상 export, CI <code>timeout-minutes</code> (U1·U5 완료). <a href="#budgets">예산</a></td>
                 <td><code>check_manual_api.py</code>가 App 게이트를 함께 고정한다.</td>
               </tr>
               <tr>
@@ -298,21 +298,21 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
       </section>
 
       <section class="spec-section" id="budgets">
-        <h2><span class="sec-num">6</span> 품질 · 크기 예산 (U5에서 강제)</h2>
+        <h2><span class="sec-num">6</span> 품질 · 크기 예산 (U5 완료)</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th class="col-s">항목</th><th>변경 전 (<code>aa12d22</code>)</th><th>U4 실측</th><th class="col-l">차단 기준</th></tr></thead>
+            <thead><tr><th class="col-s">항목</th><th>변경 전 (<code>aa12d22</code>)</th><th>U5 실측</th><th class="col-l">차단 기준</th></tr></thead>
             <tbody>
-              <tr><td>Jest 커버리지</td><td>전체(JS/JSX 포함) lines 62.5 / statements 61.4 / functions 58.4 / branches 55.7%. 목표 모수인 제품 <code>.ts</code>·<code>.tsx</code> 기준 lines 69.6 / statements 68.8 / functions 63.0 / branches 72.4%(앱 셸 0%)</td><td>lines 93.3 / statements 92.3 / functions 87.2 / branches 90.9%. <code>App.tsx</code> 85%, <code>Auth.tsx</code> 76%, <code>Dashboard.tsx</code> 70%, <code>themeStorage.ts</code> 44%(lines). 기준 강제는 U5에서 한다</td><td>네 지표 모두 70% 이상. <code>src</code>의 모든 <code>.ts</code>·<code>.tsx</code>를 대상으로 하며 제외 목록으로 수치를 맞추지 않는다</td></tr>
-              <tr><td>HBC (Android · iOS 각각)</td><td>4,536,872 · 4,524,896바이트</td><td>2,765,001 · 2,766,737바이트</td><td>3,000,000바이트 이하</td></tr>
-              <tr><td>네이티브 폰트</td><td>19종 4,076,840바이트</td><td>1종 55,596바이트</td><td>플랫폼마다 <code>Feather</code> 1종, 100,000바이트 이하</td></tr>
-              <tr><td>export</td><td><code>local</code>만</td><td><code>local</code>만</td><td><code>local</code>·<code>live</code> × Android·iOS·Web. 웹 번들에 해당 대상의 API 주소가 있어야 한다</td></tr>
+              <tr><td>Jest 커버리지</td><td>전체(JS/JSX 포함) lines 62.5 / statements 61.4 / functions 58.4 / branches 55.7%. 목표 모수인 제품 <code>.ts</code>·<code>.tsx</code> 기준 lines 69.6 / statements 68.8 / functions 63.0 / branches 72.4%(앱 셸 0%)</td><td>lines 98.4 / statements 97.2 / functions 95.7 / branches 94.9%. 파일마다 lines 90% 이상이며 <code>App.tsx</code> 97%, <code>Auth.tsx</code> 96%, <code>Dashboard.tsx</code>·<code>themeStorage.ts</code> 100%</td><td>네 지표 모두 70% 이상. <code>src</code>의 모든 <code>.ts</code>·<code>.tsx</code>를 대상으로 하며 제외 목록으로 수치를 맞추지 않는다</td></tr>
+              <tr><td>HBC (Android · iOS 각각)</td><td>4,536,872 · 4,524,896바이트</td><td><code>local</code> 2,765,030 · 2,766,683바이트<br/><code>live</code> 2,765,030 · 2,766,682바이트<br/>같은 소스도 export마다 수백 바이트 다르다</td><td>3,000,000바이트 이하</td></tr>
+              <tr><td>네이티브 폰트</td><td>19종 4,076,840바이트</td><td>두 대상 모두 1종 55,596바이트</td><td>플랫폼마다 <code>Feather</code> 1종, 100,000바이트 이하</td></tr>
+              <tr><td>export</td><td><code>local</code>만</td><td><code>local</code>·<code>live</code>. 웹 JS 1,493,963 · 1,493,977바이트(크기 예산 없음)</td><td><code>local</code>·<code>live</code> × Android·iOS·Web. 웹 번들에 해당 대상의 API 주소가 있고 다른 대상의 주소가 없어야 한다</td></tr>
               <tr><td>미타입 파일</td><td>JS/JSX 66개</td><td>0개</td><td><code>frontend-app/src</code>에 <code>.js</code>·<code>.jsx</code> 0개</td></tr>
               <tr><td>순환</td><td>타입 순환 1개(<code>Tasks</code>·<code>Settings</code>·<code>Workspace</code>)</td><td>0개. <code>lint</code>가 막는다</td><td>타입 포함 0개</td></tr>
             </tbody>
           </table>
         </div>
-        <p>예산 검사는 새 스크립트 <code>scripts/cli/check_app_bundle.py</code>가 맡는다. export 폴더의 <code>metadata.json</code>을 읽고 표준 라이브러리만 쓴다. 폴더나 파일이 없어도 실패한다.</p>
+        <p>크기와 주소는 <code>scripts/cli/check_app_bundle.py</code>가 검사한다. export 폴더의 <code>metadata.json</code>을 읽고 표준 라이브러리만 쓴다. 폴더나 파일이 없거나 비어 있어도 실패한다. 커버리지 하한은 Jest가 직접 막는다. <code>check_manual_api.py</code>는 하한을 70 아래로 낮추거나, 측정 대상에서 파일을 빼거나, <code>src</code>에 커버리지 제외 주석을 넣는 변경을 막는다.</p>
       </section>
 
       <section class="spec-section" id="roadmap">
@@ -325,11 +325,12 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
             <thead><tr><th class="col-s">시점</th><th class="col-l">명령</th></tr></thead>
             <tbody>
               <tr><td>U3까지</td><td><code>pnpm -C frontend-app exec expo install --check</code> · <code>run lint</code>(<code>oxlint --deny-warnings .</code>) · <code>run typecheck</code> · <code>test</code>(<code>jest --runInBand</code>) · <code>exec expo export --platform all</code></td></tr>
-              <tr><td>현행 (U4부터)</td><td><code>lint</code>는 <code>biome check . --error-on-warnings &amp;&amp; eslint src tests --max-warnings 0</code>이다. 나머지는 같다</td></tr>
-              <tr><td>U5부터</td><td><code>test</code>를 <code>jest --runInBand --coverage</code>로 바꾸고, export를 두 번 실행한 뒤 예산을 검사한다. 정확한 CI 순서는 <a href="../2-tech/dev-guide.html#app-gates-target">개발 가이드</a>에 있다</td></tr>
+              <tr><td>U4</td><td><code>lint</code>를 <code>biome check . --error-on-warnings &amp;&amp; eslint src tests --max-warnings 0</code>으로 바꿨다. 나머지는 같다</td></tr>
+              <tr><td>현행 (U5부터)</td><td><code>test</code>는 <code>jest --runInBand --coverage</code>이고, <code>local</code>·<code>live</code>를 차례로 export한 뒤 예산을 검사한다. 정확한 순서는 <a href="../2-tech/dev-guide.html#app-gates-target">개발 가이드</a>에 있다</td></tr>
             </tbody>
           </table>
         </div>
+        <p class="muted">U5부터 <code>G-CLI</code>의 unittest에 <code>scripts/cli/test_check_app_bundle.py</code>를, <code>G-BE0</code>의 ruff·ty 목록에 새 CLI와 그 시험을 더한다.</p>
 
         <h3 id="units">유닛 · 파일 · 합격 기준</h3>
         <div class="table-wrap">
@@ -343,7 +344,7 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
               <tr id="u2"><td><strong>U2</strong><br/>완료 (2026-12-26)<br/><a href="#u2-evidence">결과</a></td><td><a href="#failure">오류</a>·<a href="#not-found">404</a>·<a href="#refresh">갱신</a>·<a href="#inputs">입력</a> 계약.<br/>Backend: <code>lib/Auth.py</code>, <code>query/runtimeState.sql</code>, <code>config.example.ini</code>, <code>tests/test_auth.py</code>, <code>tests/test_runtime_state_pg.py</code>.<br/>App: <code>api/transport.ts</code>, <code>api/session.ts</code>, <code>model.ts</code>, <code>ui.tsx</code>, <code>Tasks.tsx</code>, <code>App.tsx</code>와 시험. Backend 커밋을 먼저 둔다.</td><td>G-APP, G-BE0, <strong>G-DB</strong>, G-RULE, G-COL, G-MAN, G-SPEC. 기본값으로 29.9초에 같은 토큰 쌍, 30초에 401, 회전 뒤 새 토큰으로 로그아웃하면 이전 토큰 재생도 유예 안에서 401. App: 첫 갱신 응답 유실 뒤 1회 재전송으로 세션 유지, 401·5xx에서는 재전송 0회, 프록시 404에서 초안 보존, 이모지 150자 통과·201자 거절.</td></tr>
               <tr id="u3"><td><strong>U3</strong><br/>완료 (2026-12-26)<br/><a href="#u3-evidence">결과</a></td><td><a href="#drafts">초안</a>·<a href="#gate">배너</a>·<a href="#boundary">오류 경계</a>·<a href="#notices">안내</a>·<a href="#keychain">Keychain</a> 계약과 SCR-26 문구.<br/><code>App.tsx</code>, <code>Workspace.tsx</code>, <code>Tasks.tsx</code>, <code>Settings.tsx</code>, <code>ui.tsx</code>, <code>runtime.ts</code>, <code>api/session.ts</code>(<code>ClearFailure</code>), <code>api/transport.ts</code>(<code>explanation</code>의 인자 타입), 새 <code>ErrorBoundary.tsx</code>, 시험, <code>README.md</code>.</td><td>G-APP, G-COL, G-RULE, G-SPEC. 홈·뒤로가기·오프라인 복귀 뒤 초안 유지, 로그아웃·만료·계정 전환 뒤 초안 0, 확인 중·실패 중 쓰기 0건, 렌더 오류 복구 뒤 세션·초안 유지. 바뀐 화면은 <code>127.0.0.1:4100</code> 웹 미리보기로 확인하되 네이티브 증거로 쓰지 않는다.</td></tr>
               <tr id="u4"><td><strong>U4</strong><br/>완료 (2026-12-26)<br/><a href="#u4-evidence">결과</a></td><td><a href="#architecture">구조</a>와 D6·D7. <code>src/**</code> 이동·분리, <code>biome.json</code>·<code>eslint.config.mjs</code> 추가, <code>.oxlintrc.json</code>·<code>oxlint</code>·<code>prettier</code> 제거, <code>tsconfig.json</code>.<br/>함께: <code>scope.json</code>과 프로필 <code>column_identity_sha256</code>, <code>check_manual_api.py</code>의 <code>PACKAGE_SCRIPTS</code>(<code>lint</code>)·JS/JSX 금지와 그 시험. 동작은 바꾸지 않는다. 이동과 서식 변경은 커밋을 나눈다.</td><td>G-APP(새 <code>lint</code>), G-COL, <strong>G-MAN</strong>, G-RULE, G-SPEC. 타입 포함 순환 0, 역방향 import 0. 순환·역방향 import·<code>.jsx</code>를 하나씩 넣으면 각각 실패한다.</td></tr>
-              <tr id="u5"><td><strong>U5</strong><br/>미착수</td><td>앱 셸·작업 공간·런타임 시험, <a href="#budgets">예산</a>과 CI. <code>frontend-app/package.json</code>, <code>frontend-app/.gitignore</code>(<code>coverage/</code> 무시 추가), <code>scripts/cli/check_app_bundle.py</code>와 <code>scripts/cli/test_check_app_bundle.py</code>, <code>.github/workflows/frontend-web.yml</code>의 <code>app</code> 작업(<code>timeout-minutes</code> 포함)과 CLI unittest 목록(<code>frontend-web.yml:211</code>), <code>backend.yml</code>의 CLI 정적 검사 목록.<br/>함께: <code>check_manual_api.py</code>의 <code>APP</code>·<code>PACKAGE_SCRIPTS</code>(<code>test</code>)와 그 시험.</td><td>G-APP(전체), <strong>G-MAN</strong>, <strong>G-CLI</strong>(<code>test_check_app_bundle.py</code> 포함), G-BE0(새 CLI의 ruff·ty), G-RULE, G-SPEC. 커버리지·HBC·폰트·대상 주소·CI 명령을 하나씩 어기면 각각 실패한다.</td></tr>
+              <tr id="u5"><td><strong>U5</strong><br/>완료 (2026-12-26)<br/><a href="#u5-evidence">결과</a></td><td>앱 셸·작업 공간·런타임 시험, <a href="#budgets">예산</a>과 CI. <code>frontend-app/package.json</code>, <code>frontend-app/.gitignore</code>(<code>coverage/</code> 무시 추가), <code>scripts/cli/check_app_bundle.py</code>와 <code>scripts/cli/test_check_app_bundle.py</code>, <code>.github/workflows/frontend-web.yml</code>의 <code>app</code> 작업(<code>timeout-minutes</code> 포함)과 <code>test</code> 작업의 CLI unittest 목록, <code>backend.yml</code>의 CLI 정적 검사 목록.<br/>함께: <code>check_manual_api.py</code>의 <code>APP</code>·<code>PACKAGE_SCRIPTS</code>(<code>test</code>)와 그 시험.</td><td>G-APP(전체), <strong>G-MAN</strong>, <strong>G-CLI</strong>(<code>test_check_app_bundle.py</code> 포함), G-BE0(새 CLI의 ruff·ty), G-RULE, G-SPEC. 커버리지·HBC·폰트·대상 주소·CI 명령을 하나씩 어기면 각각 실패한다.</td></tr>
               <tr id="u6"><td><strong>U6</strong><br/>미착수</td><td>단일 커밋 기준 전체 검증, 누적 독립 리뷰, <code>output/prove/</code> 보고서, 포털 발행, 푸시와 호스팅 CI. Web 코드는 바뀌지 않으므로 Web 게이트는 여기서 한 번 회귀로 실행한다.</td><td>G-RULE, G-APP, G-BE0, G-DB, G-WEB, G-UI, G-SHOW, G-ART, G-COL, G-MAN, G-CLI, G-SPEC. P0·P1 0, 호스팅 CI 전체 성공. <a href="./qa-prove.html#v2-034-prove"><code>APP-OVERHAUL-PROVE-01~06</code></a> 판정, <code>07</code>은 <code>BLOCKED</code>.</td></tr>
             </tbody>
           </table>
@@ -424,6 +425,21 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
             </tbody>
           </table>
         </div>
+
+        <h3 id="u5-evidence">U5 결과 (2026-12-26)</h3>
+        <p class="muted"><code>4e74159</code> 위의 별도 사본에서 확인했다. <code>src/</code>, Backend, Web은 바꾸지 않았다. <code>live</code> export는 주소가 들어갔는지만 확인했으며 배포하거나 접속하지 않았다. <code>PROVE</code> 행의 판정이 아니다. 바뀐 CI 작업은 아직 호스팅 러너에서 실행하지 않았고 Android/iOS 실기기는 <code>BLOCKED</code>다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="col-s">항목</th><th class="col-l">변경</th><th class="col-l">확인</th></tr></thead>
+            <tbody>
+              <tr><td>App 시험</td><td>12건 추가(72 → 84개). 삭제 확인 중 연결 실패, 요약의 상태별 합계와 이동, 홈의 목적지, 가입, 비밀번호 재설정, 로그인 거절과 로그인 유지, 로그인 실패 뒤 저장 정보 삭제, 시작 복원 재시도, 화면 모드 저장·복원, 목록 쪽 이동과 줄어든 목록.</td><td>Jest 84개 통과. 해당 동작을 하나씩 망가뜨린 변형 15종에서 새 시험이 모두 실패한다. CPU 부하를 준 상태에서도 두 번 연속 통과했다.</td></tr>
+              <tr><td>커버리지</td><td><code>test</code>에 <code>--coverage</code>, <code>package.json</code>에 측정 대상 <code>src/**/*.{ts,tsx}</code>와 네 지표 하한 70.</td><td>lines 98.4 / statements 97.2 / functions 95.7 / branches 94.9%. <code>app.test.tsx</code>와 <code>submission.test.tsx</code>를 빼면 lines 58.6%로 떨어져 실패한다. 실행 뒤 추적되지 않는 파일은 0개다. 웹 미리보기의 창 초점 확인(<code>App.tsx</code>)은 Jest에서 실행하지 않는다.</td></tr>
+              <tr><td>번들 예산</td><td><code>check_app_bundle.py</code>와 시험 7건.</td><td>두 대상의 실제 export 통과. 3,000,000바이트를 넘긴 HBC, 두 번째 글꼴, 100,000바이트를 넘긴 글꼴, 대상이 뒤바뀐 폴더를 각각 거절한다.</td></tr>
+              <tr><td>CI</td><td><code>app</code> 작업을 새 순서로 바꾸고 제한 시간 25분과 Python <code>3.15</code>를 지정했다. CLI unittest와 ruff·ty 목록에 새 파일을 넣었다.</td><td>같은 명령을 사본에서 순서대로 실행해 통과. 호스팅 결과는 U6에서 확인한다.</td></tr>
+              <tr><td>G-MAN</td><td><code>app</code> 명령 전체와 제한 시간, <code>test</code> 스크립트, 커버리지 하한·대상, CLI 시험·정적 검사 목록을 고정한다.</td><td>시험 2건 추가(10 → 12개). 명령마다 삭제·주석·<code>|| true</code>·조건문·순서 변경을 넣으면 실패한다.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section class="spec-section" id="cutover">
@@ -450,7 +466,7 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
               <tr><td>U2 (완료)</td><td>P1-1 갱신 응답 유실 · P1-3 404 오판 · P1-4 오류 코드 유실 · P2-5 제목 길이 단위 · P2-9 <code>null</code> 허용 타입 · P2-10 죽은 문구·코드 접두어</td></tr>
               <tr><td>U3 (완료)</td><td>P1-2 초안 소멸 · P1-5 오프라인 잠금 · P2-2 오류 경계 · P2-3 등록 성공 안내 · P2-7 iOS 낭독 · P2-8 Keychain 잔존</td></tr>
               <tr><td>U4 (완료)</td><td>P2-15 코드 스타일 · P2-16 큰 파일과 섞인 책임 · P2-18 서식·린트·순환 검사</td></tr>
-              <tr><td>U5</td><td>P1-8 앱 셸 커버리지 · P2-19 CI 사각지대 · P2-20 앱 수준 흐름 시험</td></tr>
+              <tr><td>U5 (완료)</td><td>P1-8 앱 셸 커버리지 · P2-19 CI 사각지대 · P2-20 앱 수준 흐름 시험</td></tr>
               <tr><td>변경 없음</td><td>P2-4 목록 크기 불일치 거부: 서버 상한(200)이 App 최대 요청(50)보다 커서 발생하지 않는다 · P2-6 알림 3종 동시 저장: Web과 같은 계약이라 App만 바꾸지 않는다</td></tr>
             </tbody>
           </table>
@@ -463,13 +479,14 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
           <table>
             <thead><tr><th class="col-s">유닛</th><th class="col-l">함정</th><th>대응</th></tr></thead>
             <tbody>
-              <tr><td>공통</td><td><code>@expo/vector-icons</code>를 묶음에서 가져오면 폰트 19종이 다시 번들에 들어간다.</td><td>아이콘은 <code>@expo/vector-icons/Feather</code>에서만 가져오고, 시험의 가짜 모듈도 같은 경로를 쓴다. U5의 폰트 예산이 막는다.</td></tr>
+              <tr><td>공통</td><td><code>@expo/vector-icons</code>를 묶음에서 가져오면 폰트 19종이 다시 번들에 들어간다.</td><td>아이콘은 <code>@expo/vector-icons/Feather</code>에서만 가져오고, 시험의 가짜 모듈도 같은 경로를 쓴다. <code>check_app_bundle.py</code>의 글꼴 예산이 막는다.</td></tr>
               <tr><td>공통</td><td>앱이 백그라운드로 가면 JS 타이머가 멈춰 재전송이 유예를 넘길 수 있다.</td><td>이때는 401 만료가 정상 결과다. 실기기 확인은 <code>BLOCKED</code>다.</td></tr>
               <tr><td>U3</td><td>오류 경계를 <code>App</code> 바깥에 두면 다시 시도할 때 세션이 사라진다.</td><td>세션·초안 상태 아래에 둔다. <code>app.test.tsx</code>가 복구 뒤 회원과 초안을 확인한다.</td></tr>
               <tr><td>U4</td><td>배너와 전역 쓰기 차단을 일반 요청의 실패에 연결하면 한 화면의 오류가 앱 전체를 막는다.</td><td><code>offline</code> 상태는 복귀 확인만 바꾼다. 파일을 옮겨도 이 경계를 유지한다.</td></tr>
               <tr><td>U4</td><td>Biome <code>noImportCycles</code>는 기본으로 <code>import type</code>을 무시한다.</td><td><code>ignoreTypes: false</code>를 명시했고 타입 순환을 넣어 실패를 확인했다.</td></tr>
               <tr><td>U4</td><td>파일 이름에 <code>sdk</code>·<code>gen</code>·<code>generated</code> 조각이 있으면 G-MAN이 폐기물로 본다.</td><td>쓰지 않는다.</td></tr>
               <tr><td>U5</td><td>웹 번들에는 API 주소가 들어가므로 Metro 캐시가 남으면 <code>live</code> export에 <code>local</code> 주소가 섞일 수 있다.</td><td>두 export 모두 <code>--clear</code>를 쓰고 예산 검사에서 주소를 확인한다.</td></tr>
+              <tr><td>U5</td><td>Jest는 파일별 하한을 둔 파일을 전체 하한에서 뺀다.</td><td>전체 하한만 둔다. 파일별 하한을 넣으면 G-MAN이 막는다.</td></tr>
             </tbody>
           </table>
         </div>

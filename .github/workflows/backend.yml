@@ -110,6 +110,7 @@ jobs:
           source ../env.sh >/dev/null
           cli=(../scripts/cli/{seed_demo_user,check_ui_artifact,render_deploy_qa,local_dev,test_local_dev,test_project}.py)
           cli+=(../scripts/cli/{check_manual_api,test_check_manual_api,provision_test_db}.py)
+          cli+=(../scripts/cli/{check_app_bundle,test_check_app_bundle}.py)
           uv run --locked ruff check . "${cli[@]}"
           uv run --locked ty check --extra-search-path ../scripts/cli . "${cli[@]}"
 

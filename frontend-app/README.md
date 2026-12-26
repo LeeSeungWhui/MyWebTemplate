@@ -45,8 +45,12 @@ pnpm exec expo install --check
 pnpm lint
 pnpm typecheck
 pnpm test
-pnpm exec expo export --platform all
+MYWEB_APP_TARGET=local pnpm exec expo export --platform all --clear --output-dir dist/local
+MYWEB_APP_TARGET=live pnpm exec expo export --platform all --clear --output-dir dist/live
+python3 -B ../scripts/cli/check_app_bundle.py dist/local dist/live
 ```
+
+`pnpm test`는 `src`의 모든 TypeScript 파일로 커버리지를 재며, 네 지표 중 하나라도 70% 미만이면 실패합니다. 마지막 명령은 Android·iOS 번들과 글꼴의 크기, 웹 번들에 들어간 API 주소를 확인합니다. `live` 내보내기는 주소 확인용이며 배포하지 않습니다.
 
 서식과 import 순서는 `pnpm exec biome check --write .`로 고칩니다.
 

@@ -138,12 +138,12 @@
               </tr>
               <tr>
                 <td>App 품질/번들</td>
-                <td><code>pnpm -C frontend-app exec expo install --check</code><br/><code>pnpm -C frontend-app run lint &amp;&amp; pnpm -C frontend-app run typecheck &amp;&amp; pnpm -C frontend-app test</code><br/><code>pnpm -C frontend-app exec expo export --platform all</code></td>
-                <td>현행 명령. <code>lint</code>는 Biome(서식·import 확장자·타입 포함 순환)과 ESLint(훅 규칙·층 경계)를 차례로 실행한다. 서식과 import 순서는 <code>pnpm -C frontend-app exec biome check --write .</code>로 고친다. Android/iOS hbc + web JS 번들 존재 확인. 이 번들은 네이티브 실기기 QA 증거가 아니다. V2-034 U5에서 바뀔 명령은 <a href="#app-gates-target">아래</a>에 있다.</td>
+                <td><code>pnpm -C frontend-app exec expo install --check</code><br/><code>pnpm -C frontend-app run lint &amp;&amp; pnpm -C frontend-app run typecheck &amp;&amp; pnpm -C frontend-app test</code><br/><code>MYWEB_APP_TARGET=local pnpm -C frontend-app exec expo export --platform all --clear --output-dir dist/local</code><br/><code>MYWEB_APP_TARGET=live pnpm -C frontend-app exec expo export --platform all --clear --output-dir dist/live</code><br/><code>python3 -B scripts/cli/check_app_bundle.py frontend-app/dist/local frontend-app/dist/live</code></td>
+                <td><code>lint</code>는 Biome(서식·import 확장자·타입 포함 순환)과 ESLint(훅 규칙·층 경계)를 차례로 실행한다. 서식과 import 순서는 <code>pnpm -C frontend-app exec biome check --write .</code>로 고친다. <code>test</code>는 <code>src</code>의 모든 TypeScript 파일로 커버리지를 재고 네 지표 중 하나라도 70 미만이면 실패한다. <code>check_app_bundle.py</code>의 조건은 <a href="#app-gates-target">아래</a>에 있다. 이 번들은 네이티브 실기기 QA 증거가 아니다.</td>
               </tr>
               <tr>
                 <td>Backend 정적 검사</td>
-                <td><code>cd backend &amp;&amp; cli=(../scripts/cli/{seed_demo_user,check_ui_artifact,render_deploy_qa,local_dev,test_local_dev,test_project,check_manual_api,test_check_manual_api,provision_test_db}.py)</code><br/><code>uv run --locked ruff check . "${cli[@]}"</code><br/><code>uv run --locked ty check --extra-search-path ../scripts/cli . "${cli[@]}"</code></td>
+                <td><code>cd backend &amp;&amp; cli=(../scripts/cli/{seed_demo_user,check_ui_artifact,render_deploy_qa,local_dev,test_local_dev,test_project,check_manual_api,test_check_manual_api,provision_test_db,check_app_bundle,test_check_app_bundle}.py)</code><br/><code>uv run --locked ruff check . "${cli[@]}"</code><br/><code>uv run --locked ty check --extra-search-path ../scripts/cli . "${cli[@]}"</code></td>
                 <td>ruff/ty 진단 0(예외 기준선 없음). pyproject/uv.lock 잠금.</td>
               </tr>
               <tr>
@@ -164,21 +164,21 @@
             </tbody>
           </table>
         </div>
-        <h3 id="app-gates-target">V2-034 App 게이트 (U4 <code>lint</code> 완료 · U5 미구현)</h3>
-        <p>U5 전까지는 위 표의 현행 명령만 실행한다. <code>lint</code>는 U4에서 바꿨고, U5에서 <code>test</code>·export·예산이 바뀐다. 각 변경은 <code>scripts/cli/check_manual_api.py</code>와 그 시험, CI <code>app</code> 작업을 <strong>같은 커밋</strong>에서 고친다. 이 검사기가 스크립트 문자열과 CI 명령 순서를 그대로 비교하기 때문이다.</p>
+        <h3 id="app-gates-target">App 게이트 (V2-034 U4·U5 완료)</h3>
+        <p>스크립트나 CI <code>app</code> 작업을 바꿀 때는 <code>scripts/cli/check_manual_api.py</code>와 그 시험을 <strong>같은 커밋</strong>에서 고친다. 이 검사기가 스크립트 문자열, 커버리지 하한과 대상, CI 명령 순서와 제한 시간을 그대로 비교하기 때문이다.</p>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th class="col-s">스크립트</th><th>현행</th><th class="col-l">목표</th></tr>
+              <tr><th class="col-s">스크립트</th><th class="col-l">명령</th><th>조건</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>lint</code> (U4 완료)</td><td><code>biome check . --error-on-warnings &amp;&amp; eslint src tests --max-warnings 0</code></td><td>같음</td></tr>
-              <tr><td><code>typecheck</code></td><td><code>tsc --noEmit</code></td><td>같음</td></tr>
-              <tr><td><code>test</code> (U5)</td><td><code>jest --runInBand</code></td><td><code>jest --runInBand --coverage</code>. 하한은 <code>package.json</code>의 <code>coverageThreshold</code>에 네 지표 70으로 둔다</td></tr>
+              <tr><td><code>lint</code></td><td><code>biome check . --error-on-warnings &amp;&amp; eslint src tests --max-warnings 0</code></td><td>경고 0</td></tr>
+              <tr><td><code>typecheck</code></td><td><code>tsc --noEmit</code></td><td>오류 0</td></tr>
+              <tr><td><code>test</code></td><td><code>jest --runInBand --coverage</code></td><td><code>package.json</code>의 <code>coverageThreshold</code>에서 네 지표 70 이상. 대상은 <code>src/**/*.{ts,tsx}</code> 전체이고 제외 목록·제외 주석·파일별 하한을 두지 않는다</td></tr>
             </tbody>
           </table>
         </div>
-        <p>U5 뒤 CI <code>app</code> 작업의 전체 명령(순서 고정, <code>timeout-minutes</code> 지정):</p>
+        <p>CI <code>app</code> 작업의 전체 명령(순서 고정, <code>timeout-minutes: 25</code>):</p>
         <pre><code>pnpm -C frontend-app install --frozen-lockfile
 pnpm -C frontend-app exec expo install --check
 pnpm -C frontend-app run lint
@@ -190,7 +190,7 @@ python3 -B scripts/cli/check_app_bundle.py frontend-app/dist/local frontend-app/
 cd frontend-app/dist
 find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/expo.sha256"
 sha256sum "$RUNNER_TEMP/expo.sha256"</code></pre>
-        <p class="muted"><code>check_app_bundle.py</code>는 폴더마다 Android·iOS HBC 1개씩(각 3,000,000바이트 이하), 네이티브 폰트 1종(100,000바이트 이하), 비어 있지 않은 웹 번들, 폴더 이름에 맞는 <code>project.json</code>의 API 주소를 확인한다. 새 CLI와 시험(<code>scripts/cli/test_check_app_bundle.py</code>)은 <code>frontend-web.yml</code> CLI unittest 목록·G-CLI와 <code>backend.yml</code>·G-BE0 정적 검사 목록에 함께 넣는다. <code>live</code> export는 주소 주입 확인용이며 배포가 아니다. 유닛별 합격 기준은 <a href="../1-plan/v2-034.html#roadmap">V2-034 실행 표</a>를 따른다.</p>
+        <p class="muted"><code>check_app_bundle.py</code>는 폴더마다 Android·iOS HBC 1개씩(각 3,000,000바이트 이하), 네이티브 폰트 1종(100,000바이트 이하), 비어 있지 않은 웹 번들, 폴더 이름에 맞는 <code>project.json</code>의 API 주소가 있고 다른 대상의 주소가 없는지를 확인한다. 두 폴더를 함께 넘겨야 하며 이름은 <code>local</code>과 <code>live</code>여야 한다. 시험 <code>scripts/cli/test_check_app_bundle.py</code>는 <code>frontend-web.yml</code>의 CLI unittest(G-CLI)가, 두 파일의 정적 검사는 <code>backend.yml</code>(G-BE0)이 실행한다. <code>live</code> export는 주소 주입 확인용이며 배포가 아니다. 유닛별 합격 기준은 <a href="../1-plan/v2-034.html#roadmap">V2-034 실행 표</a>를 따른다.</p>
         <div class="callout warn">
           <strong>금지:</strong> 테스트를 통과시키기 위해 계약·검사기·규칙을 약화하거나 예외 등록하지 않는다. DB·실기기·배포·VCS가 필요한 단계는 승인 없이 실행하지 않고 BLOCKED로 기록한다. Playwright·headless는 네이티브 <code>DISPLAY=:0</code> Chrome 전체 QA의 대체가 아니다.
         </div>

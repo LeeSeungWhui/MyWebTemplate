@@ -13,14 +13,25 @@
     "web": "expo start --web --localhost --port 4100",
     "lint": "biome check . --error-on-warnings && eslint src tests --max-warnings 0",
     "typecheck": "tsc --noEmit",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand --coverage"
   },
   "jest": {
     "preset": "jest-expo",
     "globalSetup": "<rootDir>/tests/timezone.cjs",
     "testMatch": [
       "<rootDir>/tests/**/*.test.ts?(x)"
-    ]
+    ],
+    "collectCoverageFrom": [
+      "src/**/*.{ts,tsx}"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "lines": 70,
+        "statements": 70,
+        "functions": 70,
+        "branches": 70
+      }
+    }
   },
   "dependencies": {
     "@babel/runtime": "^7.29.0",

@@ -169,6 +169,74 @@ test('task search and editor keep the failed draft and retry key; zero is submit
   expect(alert).toHaveBeenCalledTimes(3);
 });
 
+test('pages move one at a time, follow a shrinking list back to its last page, and restart with new conditions', async () => {
+  const reads: string[] = [];
+  let totalCount = 45;
+  const session = await member((path) => {
+    reads.push(path);
+    const params = new URLSearchParams(path.split('?')[1]);
+    const [page, size] = [Number(params.get('page')), Number(params.get('size'))];
+    const length = Math.max(0, Math.min(size, totalCount - (page - 1) * size));
+    return ok({
+      listMetaObj: { ...defaults, page, size, taskSt: params.get('taskSt') ?? '', totalCount },
+      taskList: Array.from({ length }, (_, index) => ({
+        taskId: (page - 1) * size + index + 1,
+        taskNm: `업무 ${(page - 1) * size + index + 1}`,
+        taskDesc: '',
+        taskAmt: '0',
+        taskSt: 'ready',
+        tagJson: [],
+        insertDt: '2026-12-24T15:30:00.123+00:00',
+        updateDt: '2026-12-24T15:30:00.123+00:00',
+      })),
+    });
+  });
+  const button = (name: string) => screen.getByRole('button', { name });
+  await render(<TaskWorkspace session={session} />);
+  await screen.findByText('1 / 3쪽');
+  expect(button('이전')).toBeDisabled();
+  await press('다음');
+  await screen.findByText('업무 21');
+  await waitFor(() => expect(button('이전')).toBeEnabled());
+  await press('다음');
+  await screen.findByText('업무 45');
+  await waitFor(() => expect(button('이전')).toBeEnabled());
+  expect(button('다음')).toBeDisabled();
+  await press('이전');
+  await screen.findByText('2 / 3쪽');
+  await waitFor(() => expect(button('다음')).toBeEnabled());
+  await press('다음');
+  await screen.findByText('업무 45');
+
+  // Another device deleted all but the first page.
+  totalCount = 3;
+  await press('새로고침');
+  await screen.findByText('1 / 1쪽');
+  await screen.findByText('업무 3');
+  expect(screen.queryByText('업무 45')).toBeNull();
+  expect(reads.map((path) => new URLSearchParams(path.split('?')[1]).get('page')).join()).toBe('1,2,3,2,3,3,1');
+
+  // Choosing conditions reads nothing until they are applied.
+  reads.length = 0;
+  await press('5개씩');
+  await press('실패');
+  expect(reads).toEqual([]);
+  totalCount = 0;
+  await fireEvent(screen.getByLabelText('업무 검색'), 'submitEditing');
+  await screen.findByText('조건에 맞는 업무가 없습니다.');
+  await press('필터 초기화');
+  await screen.findByText('아직 등록한 업무가 없습니다.');
+  expect(button('20개씩')).toBeSelected();
+  expect(reads).toEqual([
+    'task?page=1&size=5&sort=insert_dt_desc&taskSt=failed',
+    'task?page=1&size=20&sort=insert_dt_desc',
+  ]);
+  await press('첫 업무 등록');
+  await press('진행 중');
+  expect(button('진행 중')).toBeSelected();
+  expect(button('등록 저장')).toBeEnabled();
+});
+
 test('task filters select both name sorts; editing a Web task does not send its stale tags', async () => {
   const reads: string[] = [];
   const writes: unknown[] = [];

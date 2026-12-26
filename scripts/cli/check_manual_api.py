@@ -49,20 +49,22 @@ APP = (
     "pnpm -C frontend-app run lint",
     "pnpm -C frontend-app run typecheck",
     "pnpm -C frontend-app test",
-    "pnpm -C frontend-app exec expo export --platform all",
+    "MYWEB_APP_TARGET=local pnpm -C frontend-app exec expo export --platform all --clear --output-dir dist/local",
+    "MYWEB_APP_TARGET=live pnpm -C frontend-app exec expo export --platform all --clear --output-dir dist/live",
+    "python3 -B scripts/cli/check_app_bundle.py frontend-app/dist/local frontend-app/dist/live",
     "cd frontend-app/dist",
-    "for bundle in _expo/static/js/{android,ios}/index-*.hbc _expo/static/js/web/index-*.js; do",
-    '  test -s "$bundle"',
-    "done",
     'find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/expo.sha256"',
     'sha256sum "$RUNNER_TEMP/expo.sha256"',
 )
+APP_TIMEOUT = "    timeout-minutes: 25"
+APP_COVERAGE = ["src/**/*.{ts,tsx}"]
+COVERAGE_FLOOR = dict.fromkeys(("lines", "statements", "functions", "branches"), 70)
 UNTYPED_APP = re.compile(r"^frontend-app/src/.*\.(?:[cm]?jsx?|[cm]ts)$", re.IGNORECASE)
 # The hosted commands below only count while these scripts really run their tools.
 PACKAGE_SCRIPTS = {
     "frontend-app/package.json": {
         "lint": "biome check . --error-on-warnings && eslint src tests --max-warnings 0",
-        "typecheck": "tsc --noEmit", "test": "jest --runInBand"},
+        "typecheck": "tsc --noEmit", "test": "jest --runInBand --coverage"},
     "frontend-web/apps/web/package.json": {
         "build:prod": "vite build", "compiler:check": "node tools/compiler-check.mjs",
         "artifact:test": "node tools/artifact-test.mjs"},
@@ -127,6 +129,8 @@ def source_issues(root: Path):
         if not SOURCE.search(name) or (root / name).is_symlink():
             continue
         text = (root / name).read_text(encoding="utf-8")
+        if name.startswith("frontend-app/src/") and re.search(r"\b(?:istanbul|[cv]8)\s+ignore\b", text):
+            yield f"{name}: App source must not be excluded from coverage"
         match = RETIRED_TEXT.search(text)
         if javascript:
             match = match or OPERATION.search(text) or next((
@@ -167,6 +171,8 @@ def workflow_issues(root: Path, filename: str, anchor: str, paths: set[str], job
             script = "\n".join(f"          {line}" for line in ("source ./env.sh >/dev/null", *required))
             if f"\n        run: |\n{script}\n" not in body:
                 yield f"{filename}: {job} must run the complete blocking script in order"
+            if job == "app" and APP_TIMEOUT not in body.splitlines():
+                yield f"{filename}: app must set {APP_TIMEOUT.strip()}"
             if job == "app" and (
                 "      - uses: actions/upload-artifact@v4\n"
                 "        with:\n"
@@ -187,8 +193,23 @@ def workflow_issues(root: Path, filename: str, anchor: str, paths: set[str], job
                 break
 
 
+def app_coverage_issues(root: Path):
+    name = "frontend-app/package.json"
+    package = root / name
+    jest = json.loads(package.read_text(encoding="utf-8")).get("jest", {}) if package.is_file() else {}
+    threshold = jest.get("coverageThreshold", {})
+    floor = threshold.get("global", {})
+    if (jest.get("collectCoverageFrom") != APP_COVERAGE
+            or not jest.keys() <= {"preset", "globalSetup", "testMatch", "collectCoverageFrom", "coverageThreshold"}):
+        yield f"{name}: coverage must count every file of {APP_COVERAGE[0]}"
+    # Jest takes the files of a path threshold out of the global one, so only the global floor may exist.
+    if threshold.keys() != {"global"} or any(floor.get(metric, 0) < least for metric, least in COVERAGE_FLOOR.items()):
+        yield f"{name}: coverage must stay at {COVERAGE_FLOOR['lines']} or more: {', '.join(COVERAGE_FLOOR)}"
+
+
 def check(root: Path):
     yield from source_issues(root)
+    yield from app_coverage_issues(root)
     for name in CONTRACT_TESTS:
         path = root / name
         text = path.read_text(encoding="utf-8") if path.is_file() else ""
@@ -220,7 +241,8 @@ def check(root: Path):
                       "pnpm -C frontend-web --filter @myweb/showcase run build:prod"),
                      ("pnpm -C frontend-web --filter @myweb/web run artifact:test -- "
                       "headers isolation trust dashboard ime adapters a11y showcase")),
-        "test": ("pnpm -C frontend-web install --frozen-lockfile",
+        "test": ("python3 -B -m unittest scripts/cli/test_{check_ui_artifact,project,local_dev,check_app_bundle}.py",
+                 "pnpm -C frontend-web install --frozen-lockfile",
                  "pnpm -C frontend-web --filter @myweb/ui run quality", "pnpm -C frontend-web --filter @myweb/ui run test",
                  "core=(pnpm -C frontend-web --filter @myweb/web)", '"${core[@]}" exec vitest run --coverage',
                  "showcase=(pnpm -C frontend-web --filter @myweb/showcase)", '"${showcase[@]}" exec vitest run --coverage',
@@ -234,7 +256,10 @@ def check(root: Path):
     })
     yield from workflow_issues(root, "backend.yml", "backend_paths", paths, {
         "column-identity": IDENTITY,
-        "test": (GUARD, 'uv run --locked pytest -p no:cacheprovider -W error::Warning --junitxml="$report"',
+        "test": (GUARD, "cli+=(../scripts/cli/{check_app_bundle,test_check_app_bundle}.py)",
+                 'uv run --locked ruff check . "${cli[@]}"',
+                 'uv run --locked ty check --extra-search-path ../scripts/cli . "${cli[@]}"',
+                 'uv run --locked pytest -p no:cacheprovider -W error::Warning --junitxml="$report"',
                  ("args=(. --profile docs/hwi-work-profile.md --preset fastapi-backend-rule-preset "
                   "--preset db-naming-rule-preset --all --fail-on-warn)"),
                  'if [[ -f "$gate" ]]; then', '  python3 "$gate" "${args[@]}"',

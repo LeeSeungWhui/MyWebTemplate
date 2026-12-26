@@ -1,6 +1,7 @@
 """Exercise the hosted guard against an isolated, deliberately small repository."""
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,9 @@ from check_manual_api import CONTRACT_TESTS, PACKAGE_SCRIPTS, check
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ".github/workflows/frontend-web.yml"
 BACKEND = ".github/workflows/backend.yml"
+APP = "frontend-app/package.json"
+FLOOR = {"lines": 70, "statements": 70, "functions": 70, "branches": 70}
+JEST = {"collectCoverageFrom": ["src/**/*.{ts,tsx}"], "coverageThreshold": {"global": FLOOR}}
 
 
 class ManualApiTest(unittest.TestCase):
@@ -29,7 +33,7 @@ class ManualApiTest(unittest.TestCase):
         for name in (WEB, BACKEND):
             self.write(name, (ROOT / name).read_text(encoding="utf-8"))
         for name, scripts in PACKAGE_SCRIPTS.items():
-            self.write(name, json.dumps({"scripts": scripts}))
+            self.write(name, json.dumps({"scripts": scripts, "jest": JEST} if name == APP else {"scripts": scripts}))
         for name in CONTRACT_TESTS:
             self.write(name, "def testRoutes(): assert response.status_code == 200" if name.endswith(".py")
                        else "test('GET', listTest);")
@@ -106,14 +110,83 @@ class ManualApiTest(unittest.TestCase):
             self.write(name, "export const extra = 1;\n")
         self.assertEqual(list(check(self.root)), [])
 
-    def test_app_lint_runs_both_linters(self):
-        name = "frontend-app/package.json"
-        for lint in ("oxlint --deny-warnings .", "biome check . --error-on-warnings",
-                     "eslint src tests --max-warnings 0", "biome check . && eslint src tests --max-warnings 0",
-                     "biome check . --error-on-warnings && eslint src tests"):
-            with self.subTest(lint=lint):
-                self.write(name, json.dumps({"scripts": {**PACKAGE_SCRIPTS[name], "lint": lint}}))
-                self.assertTrue(any(issue.startswith(name + ":") for issue in check(self.root)))
+    def test_app_scripts_run_both_linters_and_count_coverage(self):
+        for script, command in (
+            ("lint", "oxlint --deny-warnings ."), ("lint", "biome check . --error-on-warnings"),
+            ("lint", "eslint src tests --max-warnings 0"),
+            ("lint", "biome check . && eslint src tests --max-warnings 0"),
+            ("lint", "biome check . --error-on-warnings && eslint src tests"),
+            ("test", "jest --runInBand"), ("test", "jest --runInBand --coverage --coverageThreshold='{}'"),
+            ("test", "jest --runInBand --coverage || true"), ("typecheck", "true"),
+        ):
+            with self.subTest(script=script, command=command):
+                self.write(APP, json.dumps({"scripts": {**PACKAGE_SCRIPTS[APP], script: command}, "jest": JEST}))
+                self.assertEqual(list(check(self.root)), [f"{APP}: expected blocking scripts lint, typecheck, test"])
+
+    def test_app_coverage_counts_every_source_file_at_seventy_or_more(self):
+        def issues(jest):
+            self.write(APP, json.dumps({"scripts": PACKAGE_SCRIPTS[APP], "jest": jest}))
+            return list(check(self.root))
+
+        counted = f"{APP}: coverage must count every file of src/**/*.{{ts,tsx}}"
+        floor = f"{APP}: coverage must stay at 70 or more: lines, statements, functions, branches"
+        self.assertEqual(issues({**JEST, "coverageThreshold": {"global": dict.fromkeys(FLOOR, 85)}}), [])
+        self.assertEqual(issues({}), [counted, floor])
+        for change in (
+            {"collectCoverageFrom": ["src/lib/**/*.ts"]},
+            {"collectCoverageFrom": [*JEST["collectCoverageFrom"], "!src/App.tsx"]},
+            {"coveragePathIgnorePatterns": ["/node_modules/", "/features/"]},
+            {"roots": ["<rootDir>/src/lib"]},
+        ):
+            with self.subTest(change=change):
+                self.assertEqual(issues({**JEST, **change}), [counted])
+        for threshold in (
+            {}, {"global": {}}, {"global": FLOOR, "./src/App.tsx": dict.fromkeys(FLOOR, 0)},
+            *({"global": {**FLOOR, metric: value}} for metric in FLOOR for value in (69.9, -10)),
+            *({"global": {name: 70 for name in FLOOR if name != metric}} for metric in FLOOR),
+        ):
+            with self.subTest(threshold=threshold):
+                self.assertEqual(issues({**JEST, "coverageThreshold": threshold}), [floor])
+        issues(JEST)
+        for comment in ("/* istanbul ignore file */", "/* istanbul  ignore file */", "/* istanbul\n ignore next */",
+                        "/* v8 ignore start */"):
+            with self.subTest(comment=comment):
+                name = "frontend-app/src/lib/extra.ts"
+                self.write(name, f"{comment}\nexport const extra = 1;\n")
+                self.assertEqual(list(check(self.root)), [f"{name}: App source must not be excluded from coverage"])
+
+    def test_app_job_runs_every_gate_in_order_within_its_time_limit(self):
+        text = (ROOT / WEB).read_text(encoding="utf-8")
+        commands = re.findall(r"^ {10}(.+)$", text.partition("  app:\n")[2].partition("  artifact:\n")[0], re.MULTILINE)
+        gates = [line for line in commands if line.startswith(("pnpm ", "MYWEB_APP_TARGET=", "python3 "))]
+        self.assertEqual(len(gates), 8)
+        script = f"{WEB.rpartition('/')[2]}: app must run the complete blocking script in order"
+        for gate, following in zip(gates, commands[commands.index(gates[0]) + 1:]):
+            line = f"          {gate}\n"
+            for replacement in ("", f"          # {gate}\n", f"          {gate} || true\n",
+                                f"          if true; then\n{line}          fi\n"):
+                with self.subTest(gate=gate, replacement=replacement):
+                    self.write(WEB, text.replace(line, replacement))
+                    self.assertIn(script, list(check(self.root)))
+            with self.subTest(gate=gate, case="reordered"):
+                after = f"          {following}\n"
+                self.write(WEB, text.replace(line + after, after + line))
+                self.assertIn(script, list(check(self.root)))
+        for original, replacement in (
+            ("MYWEB_APP_TARGET=live pnpm", "MYWEB_APP_TARGET=local pnpm"), ("MYWEB_APP_TARGET=live pnpm", "pnpm"),
+            ("--platform all --clear --output-dir dist/live", "--platform all --output-dir dist/live"),
+            ("--platform all --clear --output-dir dist/local", "--platform web --clear --output-dir dist/local"),
+            ("check_app_bundle.py frontend-app/dist/local frontend-app/dist/live",
+             "check_app_bundle.py frontend-app/dist/local"),
+        ):
+            with self.subTest(replacement=replacement):
+                self.assertIn(original, text)
+                self.write(WEB, text.replace(original, replacement))
+                self.assertEqual(list(check(self.root)), [script])
+        for replacement in ("", "    timeout-minutes: 360\n"):
+            with self.subTest(timeout=replacement):
+                self.write(WEB, text.replace("    timeout-minutes: 25\n", replacement))
+                self.assertEqual(list(check(self.root)), ["frontend-web.yml: app must set timeout-minutes: 25"])
 
     def test_contract_tests_cannot_be_removed_or_skipped(self):
         for name, replacement in (
@@ -123,7 +196,7 @@ class ManualApiTest(unittest.TestCase):
             ("backend/tests/test_openapi_contract.py", "pytest.importorskip('optional')\ndef testRoutes(): assert False"),
             ("frontend-app/tests/session.test.ts", "test.skip('logout', logoutTest);"),
             ("frontend-web/apps/web/tests/api/apiFacade.test.tsx", "test.only('GET', listTest);"),
-            ("frontend-app/package.json", '{"scripts":{"typecheck":"echo ok"}}'),
+            (APP, json.dumps({"scripts": {"typecheck": "echo ok"}, "jest": JEST})),
             ("frontend-web/apps/web/package.json", json.dumps({"scripts": {
                 **PACKAGE_SCRIPTS["frontend-web/apps/web/package.json"], "artifact:test": "true"}})),
             ("frontend-web/apps/showcase/package.json", '{"scripts":{"build:prod":"vite build"}}'),
@@ -182,7 +255,12 @@ class ManualApiTest(unittest.TestCase):
             (BACKEND, "        run: |", "        shell: bash {0}\n        run: |"),
             (WEB, "exec expo install --check", "exec expo install"),
             (WEB, "exec expo export --platform all", "exec expo export --platform web"),
-            (WEB, "test -s", "test -f"), (WEB, "xargs -0 sha256sum", "xargs -0 echo"),
+            (WEB, "xargs -0 sha256sum", "xargs -0 echo"),
+            (WEB, "local_dev,check_app_bundle}.py", "local_dev}.py"),
+            (WEB, "local_dev,check_app_bundle}.py", "local_dev,check_app_bundle}.py || true"),
+            (BACKEND, "          cli+=(../scripts/cli/{check_app_bundle,test_check_app_bundle}.py)\n", ""),
+            (BACKEND, "{check_app_bundle,test_check_app_bundle}", "{check_app_bundle}"),
+            (BACKEND, 'ruff check . "${cli[@]}"', "ruff check ."), (BACKEND, 'ty check', "ty check --exit-zero"),
             (WEB, "actions/upload-artifact@v4", "actions/download-artifact@v4"),
             (WEB, "if-no-files-found: error", "if-no-files-found: warn"),
             (WEB, "tests/test_task_service.py", ""),

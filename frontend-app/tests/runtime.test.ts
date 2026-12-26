@@ -97,6 +97,37 @@ test('a failed deletion leaves no mark and reads nothing until a deletion succee
   expect(await launch('ios').vault?.read()).toBe('current');
 });
 
+test.each(['ios', 'android', 'web'] as const)(
+  '%s keeps the chosen theme in its own store; automatic leaves none',
+  async (os) => {
+    const browser = new Map<string, string>();
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => browser.get(key) ?? null,
+        setItem: (key: string, value: string) => browser.set(key, value),
+        removeItem: (key: string) => browser.delete(key),
+      },
+    });
+    const [used, unused] = os === 'web' ? [browser, mockKeychain] : [mockKeychain, browser];
+    mockKeychain.clear();
+    const { readTheme, saveTheme } = launch(os);
+    expect(await readTheme()).toBe('auto');
+    for (const mode of ['dark', 'light'] as const) {
+      await saveTheme(mode);
+      expect([...used]).toEqual([['app.theme', mode]]);
+      expect(await launch(os).readTheme()).toBe(mode);
+    }
+    await saveTheme('auto');
+    expect(used.size).toBe(0);
+    expect(await readTheme()).toBe('auto');
+    // A value from another version is not a theme.
+    used.set('app.theme', 'sepia');
+    expect(await readTheme()).toBe('auto');
+    expect(unused.size).toBe(0);
+  },
+);
+
 test('Android deletes its store with the app and keeps no mark; Expo Web stores no session', async () => {
   const { vault } = launch('android');
   expect(await vault?.read()).toBe('left-behind');

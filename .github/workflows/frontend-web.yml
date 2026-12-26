@@ -74,8 +74,12 @@ jobs:
 
   app:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
       - uses: actions/setup-node@v6
         with:
           node-version: "26.15.0"
@@ -90,11 +94,10 @@ jobs:
           pnpm -C frontend-app run lint
           pnpm -C frontend-app run typecheck
           pnpm -C frontend-app test
-          pnpm -C frontend-app exec expo export --platform all
+          MYWEB_APP_TARGET=local pnpm -C frontend-app exec expo export --platform all --clear --output-dir dist/local
+          MYWEB_APP_TARGET=live pnpm -C frontend-app exec expo export --platform all --clear --output-dir dist/live
+          python3 -B scripts/cli/check_app_bundle.py frontend-app/dist/local frontend-app/dist/live
           cd frontend-app/dist
-          for bundle in _expo/static/js/{android,ios}/index-*.hbc _expo/static/js/web/index-*.js; do
-            test -s "$bundle"
-          done
           find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/expo.sha256"
           sha256sum "$RUNNER_TEMP/expo.sha256"
       - uses: actions/upload-artifact@v4
@@ -208,7 +211,7 @@ jobs:
           source ./env.sh >/dev/null
           test "$(node --version)" = v26.15.0
           test "$(pnpm --version)" = 11.5.1
-          python3 -B -m unittest scripts/cli/test_{check_ui_artifact,project,local_dev}.py
+          python3 -B -m unittest scripts/cli/test_{check_ui_artifact,project,local_dev,check_app_bundle}.py
 
       - name: Install the frozen frontend workspace
         run: |

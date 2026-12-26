@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState, type AppStateStatus, BackHandler } from 'react-native';
 import App from '../src/App.tsx';
+import type * as registration from '../src/api/registration.ts';
 import { ClearFailure } from '../src/api/session.ts';
 import type * as transport from '../src/api/transport.ts';
 import type * as settings from '../src/features/settings/Settings.tsx';
 import { defaults } from '../src/features/tasks/taskFilters.ts';
+import type { Mode } from '../src/lib/themeMode.ts';
 
 type Reply = (path: string, init: RequestInit) => Response | Promise<Response>;
 let mockReply: Reply;
@@ -16,14 +18,20 @@ let mockVault: {
 };
 let mockCrash = false;
 let mockThemeLocked = false;
+let mockReadTheme: () => Promise<Mode>;
 let mockKey = 0;
 jest.mock('../src/api/runtime.ts', () => {
   const { Transport } = jest.requireActual<typeof transport>('../src/api/transport.ts');
+  const { Registration } = jest.requireActual<typeof registration>('../src/api/registration.ts');
   const base = 'https://api.example.invalid';
+  const http = new Transport(base, async (url, init) =>
+    mockReply(String(url).slice(`${base}/api/v1/`.length), init ?? {}),
+  );
   return {
     brand: 'MyWebTemplate',
     core: 'https://web.example.invalid',
-    http: new Transport(base, async (url, init) => mockReply(String(url).slice(`${base}/api/v1/`.length), init ?? {})),
+    http,
+    registration: new Registration(http),
     vault: {
       read: () => mockVault.read(),
       write: (token: string) => mockVault.write(token),
@@ -32,7 +40,7 @@ jest.mock('../src/api/runtime.ts', () => {
   };
 });
 jest.mock('../src/lib/themeStorage.ts', () => ({
-  readTheme: async () => 'light',
+  readTheme: () => mockReadTheme(),
   saveTheme: async () => {
     if (mockThemeLocked) throw new Error('locked');
   },
@@ -90,6 +98,7 @@ beforeEach(() => {
   calls = [];
   mockCrash = false;
   mockThemeLocked = false;
+  mockReadTheme = async () => 'light';
   mockStored = 'stored';
   mockVault = {
     read: async () => mockStored,
@@ -123,6 +132,9 @@ beforeEach(() => {
         refreshExpiresIn: 120,
       });
     if (path === 'auth/me') return ok({ username });
+    if (path === 'auth/signup') return ok({ userId: 'test', userNm: '회원' }, 201);
+    if (path === 'auth/password-reset/request') return ok({ accepted: true });
+    if (path === 'auth/password-reset/complete') return ok({ completed: true });
     if (path.startsWith('profile/')) return ok(profile);
     if (path === 'task/stats') return ok({ totalCount: tasks.size, totalTaskAmt: '10', taskStSummaryList: [] });
     if (path.startsWith('task?')) {
@@ -507,6 +519,226 @@ test('a new task says so on its detail once: not on the list, nor after an edit 
   expect(screen.queryByText(registered)).toBeNull();
   await press('삭제 확인');
   await screen.findByText('업무를 삭제했습니다.');
+});
+
+test('a deletion waiting for its confirmation stops while the check fails, and cancelling it sends nothing', async () => {
+  await start();
+  await press('내 업무');
+  await press('남은 업무 상세 보기');
+  await waitFor(() => expect(button('삭제')).toBeEnabled());
+  await press('삭제');
+  expect(button('삭제 확인')).toBeEnabled();
+  over['auth/me'] = lost;
+  await appState('active');
+  await waitFor(() => expect(alerts()).toContain(offlineText));
+  expect(button('삭제 확인')).toBeDisabled();
+  await press('삭제 확인');
+  expect(count('task/4/delete')).toBe(0);
+
+  // The question stays open and can be answered once the connection is back.
+  over['auth/me'] = undefined;
+  await press('다시 확인');
+  await waitFor(() => expect(button('삭제 확인')).toBeEnabled());
+  await press('삭제 취소');
+  expect(screen.queryByText(/이 업무를 삭제할까요/)).toBeNull();
+  expect(count('task/4/delete')).toBe(0);
+  await press('삭제');
+  await press('삭제 확인');
+  await screen.findByText('업무를 삭제했습니다.');
+  await screen.findByText('총 0건');
+  expect(count('task/4/delete')).toBe(1);
+});
+
+test('the summary shows totals by status and opens the list, a new task or a task; a failure can be retried', async () => {
+  over['task/stats'] = () =>
+    ok({
+      totalCount: 12,
+      totalTaskAmt: '1234567.5',
+      taskStSummaryList: [
+        { taskSt: 'ready', taskCnt: 9, taskAmtSum: '1234000' },
+        { taskSt: 'done', taskCnt: 3, taskAmtSum: '567.5' },
+      ],
+    });
+  await start();
+  await press('대시보드');
+  await screen.findByText('12건');
+  for (const text of ['1,234,567.5원', '준비 · 9건', '1,234,000원', '완료 · 3건', '567.5원', '남은 업무'])
+    expect(screen.getByText(text)).toBeOnTheScreen();
+  expect(calls.filter(({ path }) => path.startsWith('task?')).map(({ path }) => path)).toEqual([
+    'task?page=1&size=5&sort=insert_dt_desc',
+  ]);
+  await press('모든 업무 보기');
+  await screen.findByText('총 1건');
+  await press('요약');
+  await press('업무 등록');
+  expect(title()).toBe('');
+  await press('요약');
+  await press('남은 업무 상세 보기');
+  await screen.findByText('업무 상세');
+
+  // The last answer stays on screen until the next one succeeds.
+  await press('요약');
+  over['task/stats'] = unready;
+  await press('새로고침');
+  await waitFor(() => expect(alerts()[0]).toContain('데이터베이스를 준비하고 있습니다.'));
+  tasks.clear();
+  over['task/stats'] = undefined;
+  await waitFor(() => expect(button('다시 시도')).toBeEnabled(), { timeout: 3500 });
+  await press('다시 시도');
+  await screen.findByText('등록한 업무가 없습니다. 첫 업무를 추가하세요.');
+  expect(screen.getByText('0건')).toBeOnTheScreen();
+  expect(alerts()).toEqual([]);
+});
+
+test('home opens the tab that was chosen, and a guest reaches it through sign-in or sign-up', async () => {
+  mockStored = null;
+  await render(<App />);
+  await screen.findByText('내 업무 공간');
+  await press('회원가입');
+  await change('이름', '회원');
+  await change('이메일', username);
+  await change('비밀번호', 'test-only');
+  await press('회원가입');
+  await screen.findByText('가입되었습니다. 새 계정으로 로그인해 주세요.');
+  expect(calls.map(({ path, init }) => [path, JSON.parse(String(init.body))])).toEqual([
+    ['auth/signup', { userNm: '회원', emailTxt: username, password: 'test-only' }],
+  ]);
+  await press('로그인으로 돌아가기');
+  expect(await screen.findByLabelText('이메일')).toHaveProp('value', '');
+  expect(screen.getByLabelText('비밀번호')).toHaveProp('value', '');
+  // Sign-in replaced the finished sign-up, so going back is home.
+  await press('뒤로');
+  await screen.findByText('내 업무 공간');
+  await press('대시보드');
+  await change('이메일', username);
+  await change('비밀번호', 'test-only');
+  await press('로그인');
+  await screen.findByText('최근 업무');
+  await press('홈');
+  await press('설정');
+  await screen.findByText('프로필 저장');
+  await press('홈');
+  await press('대시보드');
+  await screen.findByText('최근 업무');
+  expect(mockStored).toBeNull();
+});
+
+test('a forgotten password is reset from the mailed link, and no screen keeps the link or the new password', async () => {
+  mockStored = null;
+  await render(<App />);
+  await press('로그인');
+  await press('비밀번호 찾기');
+  await change('이메일', ` ${username} `);
+  await press('재설정 메일 요청');
+  await screen.findByText('가입된 주소라면 재설정 메일을 보냈습니다. 스팸함도 확인해 주세요.');
+  await press('메일 링크로 재설정');
+  await change('재설정 링크', 'https://web.example.invalid/reset-password#token=one-time');
+  await change('새 비밀번호', 'new-secret');
+  over['auth/password-reset/complete'] = () =>
+    refusal(400, 'AUTH_400_RESET_TOKEN_INVALID', '재설정 링크를 확인해 주세요.');
+  await press('비밀번호 재설정');
+  await waitFor(() => expect(alerts()[0]).toMatch(/^재설정 링크를 확인해 주세요\.\n오류 코드 AUTH_400_RESET/));
+  over['auth/password-reset/complete'] = undefined;
+  await change('재설정 링크', 'https://web.example.invalid/reset-password#token=second');
+  expect(alerts()).toEqual([]);
+  await press('비밀번호 재설정');
+  await screen.findByText('비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.');
+  expect(calls.map(({ path, init }) => [path, JSON.parse(String(init.body))])).toEqual([
+    ['auth/password-reset/request', { email: username }],
+    ['auth/password-reset/complete', { token: 'one-time', newPassword: 'new-secret' }],
+    ['auth/password-reset/complete', { token: 'second', newPassword: 'new-secret' }],
+  ]);
+  await press('로그인으로 돌아가기');
+  await press('비밀번호 찾기');
+  await press('이미 메일을 받았어요');
+  expect(screen.getByLabelText('재설정 링크')).toHaveProp('value', '');
+  expect(screen.getByLabelText('새 비밀번호')).toHaveProp('value', '');
+  await press('새 링크 요청');
+  expect(button('재설정 메일 요청')).toBeEnabled();
+});
+
+test('a refused sign-in keeps the form without a session; the next one is stored only when asked', async () => {
+  mockStored = null;
+  await render(<App />);
+  await press('로그인');
+  await change('이메일', username);
+  await change('비밀번호', 'test-only');
+  over['auth/app/login'] = () => refusal(401, 'AUTH_401_INVALID_CREDENTIALS', '이메일 또는 비밀번호가 다릅니다.');
+  await press('로그인');
+  await waitFor(() => expect(alerts()[0]).toContain('이메일 또는 비밀번호가 다릅니다.'));
+  expect(screen.getByLabelText('이메일')).toHaveProp('value', username);
+  expect(count('auth/me')).toBe(0);
+  over['auth/app/login'] = undefined;
+  await fireEvent(screen.getByLabelText('로그인 유지'), 'valueChange', true);
+  await press('로그인');
+  await screen.findByText('최근 업무');
+  expect(mockStored).toBe('test-b');
+  const remembered = calls
+    .filter(({ path }) => path === 'auth/app/login')
+    .map(({ init }) => JSON.parse(String(init.body)).rememberMe);
+  expect(remembered).toEqual([false, true]);
+});
+
+test('a sign-in that fails after the device kept its token asks to delete it before anything else', async () => {
+  mockStored = null;
+  await render(<App />);
+  await press('로그인');
+  await change('이메일', username);
+  await change('비밀번호', 'test-only');
+  await fireEvent(screen.getByLabelText('로그인 유지'), 'valueChange', true);
+  const { clear } = mockVault;
+  mockVault.clear = async () => {
+    throw new Error('locked');
+  };
+  over['auth/me'] = unready;
+  await press('로그인');
+  await screen.findByText('저장 정보 삭제 필요');
+  expect(alerts()).toEqual([new ClearFailure().message]);
+  expect(mockStored).toBe('test-b');
+  mockVault.clear = clear;
+  await press('다시 삭제');
+  await screen.findByText('로그아웃했습니다.');
+  expect(mockStored).toBeNull();
+});
+
+test('a start that cannot reach the server keeps the stored session for a retry or a sign-out', async () => {
+  over['auth/app/refresh'] = lost;
+  await render(<App />);
+  await screen.findByText('로그인 상태 확인');
+  await waitFor(() => expect(alerts()).toEqual(['네트워크 연결을 확인한 후 다시 시도해 주세요.']));
+  expect(screen.queryByRole('button', { name: '대시보드' })).toBeNull();
+  await press('다시 확인');
+  await waitFor(() => expect(count('auth/app/refresh')).toBe(4));
+  await waitFor(() => expect(alerts()).toHaveLength(1));
+  expect(mockStored).toBe('stored');
+  over = {};
+  await press('다시 확인');
+  await screen.findByText(username);
+  expect(mockStored).toBe('test-b');
+});
+
+test('the stored theme is applied unless one was chosen first; an unreadable one is reported', async () => {
+  mockReadTheme = async () => 'dark';
+  await start();
+  await waitFor(() => expect(button('다크')).toBeSelected());
+  await screen.unmount();
+
+  const late = Promise.withResolvers<Mode>();
+  mockReadTheme = () => late.promise;
+  await start();
+  expect(button('자동')).toBeSelected();
+  await press('라이트');
+  await act(async () => late.resolve('dark'));
+  expect(button('라이트')).toBeSelected();
+  expect(button('다크')).not.toBeSelected();
+  await screen.unmount();
+
+  mockReadTheme = async () => {
+    throw new Error('locked');
+  };
+  await start();
+  await waitFor(() => expect(alerts()).toEqual(['기기 테마 설정을 읽지 못했습니다.']));
+  expect(button('자동')).toBeSelected();
 });
 
 test('iOS hears a result once and nothing from a tab or screen behind the visible one', async () => {

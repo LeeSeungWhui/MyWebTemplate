@@ -25,7 +25,7 @@
       </div>
 
       <div class="callout warn" id="v2-034-assets">
-        <strong>V2-034 (U1–U4 완료):</strong> 아래 표는 U4까지 반영한 현행이다. 파일 이름은 <code>frontend-app/src/</code> 기준이다.
+        <strong>V2-034 (U1–U5 완료):</strong> 아래 표는 U5까지 반영한 현행이다. 파일 이름은 <code>frontend-app/src/</code> 기준이다.
         <ul>
           <li><strong>U1에서 제거 (완료):</strong> <code>src/lib/**</code>(17개 컴포넌트·데이터셋 2개), <code>src/common/**</code>, 카탈로그 20섹션, NativeWind 설정, 전용 의존성 10종. <a href="../1-plan/v2-034.html#u1-evidence">결과</a></li>
           <li><strong>U2에서 변경 (완료):</strong> <a href="#app-transport"><code>transport.ts</code></a>의 <code>Failure</code>(<code>code</code>·<code>requestId</code>)와 갱신 10초 제한·재전송 1회, <a href="#app-model">입력 규칙</a>의 제목 길이. <a href="../3-api-impl/app-client.html#v2-034-contracts">이전과의 차이</a></li>
@@ -50,7 +50,7 @@
               <tr id="app-boundary"><td><code>lib/ErrorBoundary.tsx</code><br/><span class="tag shared">shared</span></td><td>SCR-29의 클래스 컴포넌트 하나. <code>children</code>과 <code>retry</code>를 받고, 렌더링 오류를 잡으면 고정 문구와 “다시 시도”를 그린다. 예외 내용을 화면이나 외부로 넘기지 않는다. <code>App</code>에서만 쓴다.</td></tr>
               <tr id="app-icons"><td>아이콘<br/><span class="tag shared">shared</span></td><td><code>@expo/vector-icons/Feather</code>를 직접 가져온다(<code>features/workspace/Home.tsx</code>, <code>lib/ui.tsx</code>). 묶음 <code>@expo/vector-icons</code>에서 가져오면 폰트 19종이 번들에 들어가므로 쓰지 않는다. 현재 네이티브 폰트는 <code>Feather.ttf</code> 1종 55,596바이트다.</td></tr>
               <tr id="app-storage"><td>저장소 키 · 세션 저장<br/><span class="tag shared">shared</span></td><td>refresh: 키 <code>app.refresh.{target}.{api}</code>, 네이티브에서만 <code>Expo SecureStore</code>, <code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>. 테마: 키 <code>app.theme</code>, 네이티브 SecureStore / 웹 <code>localStorage</code>. iOS 설치 표시: 키 <code>app.refresh.{target}.{api}.installed</code>, React Native <code>Settings</code>(<code>NSUserDefaults</code>). 표시가 없으면 refresh를 읽기 전에 지우고, 삭제에 성공할 때마다 표시를 남긴다. access token·업무 초안·필터는 메모리. <code>pbkdf2</code>·쿠키·BFF·4002·공용 Web 세션 저장소 없음.</td></tr>
-              <tr id="app-config"><td>앱 설정 · 빌드<br/><span class="tag shared">shared</span></td><td><code>app.json</code> slug <code>frontend-app</code>, version 1.0.0, plugin <code>expo-secure-store</code>, iPad 지원, Metro web. <code>app.config.ts</code>가 local/live URL 빌드. HTTP는 local <code>127.0.0.1</code>만. <code>eas.json</code>·<code>scheme</code>·앱 bundle ID/package 없음. <code>.npmrc</code> <code>node-linker=hoisted</code>, Biome <code>--error-on-warnings</code>·ESLint <code>--max-warnings 0</code>, tsc, Jest <code>--runInBand</code>. 스크립트 <code>web</code>는 정확히 <code>127.0.0.1:4100</code>(Core dev 4100과 충돌하므로 동시 실행 금지).</td></tr>
+              <tr id="app-config"><td>앱 설정 · 빌드<br/><span class="tag shared">shared</span></td><td><code>app.json</code> slug <code>frontend-app</code>, version 1.0.0, plugin <code>expo-secure-store</code>, iPad 지원, Metro web. <code>app.config.ts</code>가 local/live URL 빌드. HTTP는 local <code>127.0.0.1</code>만. <code>eas.json</code>·<code>scheme</code>·앱 bundle ID/package 없음. <code>.npmrc</code> <code>node-linker=hoisted</code>, Biome <code>--error-on-warnings</code>·ESLint <code>--max-warnings 0</code>, tsc, Jest <code>--runInBand --coverage</code>(네 지표 70 이상), export 예산 <code>check_app_bundle.py</code>. 스크립트 <code>web</code>는 정확히 <code>127.0.0.1:4100</code>(Core dev 4100과 충돌하므로 동시 실행 금지).</td></tr>
             </tbody>
           </table>
         </div>

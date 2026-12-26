@@ -81,7 +81,7 @@ If docs and code disagree, report the drift. Do not silently merge the two state
   - Route JS budget (200,000 gzip bytes per screen): `python3 -B scripts/cli/check_ui_artifact.py budget NITRO_DIR --app web|showcase`
   - G-ART, only in a separate copy with an isolated PG17 on a port other than 5432: `pnpm -C frontend-web --filter @myweb/web run artifact:test -- headers isolation trust dashboard ime adapters a11y showcase`
   - `python3 -B scripts/cli/check_manual_api.py .`
-  - App (current until V2-034 U4/U5): `pnpm -C frontend-app exec expo install --check && pnpm -C frontend-app run lint && pnpm -C frontend-app run typecheck && pnpm -C frontend-app test && pnpm -C frontend-app exec expo export --platform all`
+  - App (coverage 70 or more on all four metrics; the `live` export only checks addresses and is not a deploy): `pnpm -C frontend-app exec expo install --check && pnpm -C frontend-app run lint && pnpm -C frontend-app run typecheck && pnpm -C frontend-app test && MYWEB_APP_TARGET=local pnpm -C frontend-app exec expo export --platform all --clear --output-dir dist/local && MYWEB_APP_TARGET=live pnpm -C frontend-app exec expo export --platform all --clear --output-dir dist/live && python3 -B scripts/cli/check_app_bundle.py frontend-app/dist/local frontend-app/dist/live`
   - `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run pytest` (safe default)
   - `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1 uv run pytest` (explicit DB-mutation approval required)
 

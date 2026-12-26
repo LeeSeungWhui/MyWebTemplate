@@ -170,17 +170,17 @@ U10 로컬 수용 실측(`c75bb3b`, 2026-12-26): `G-HOST` unittest 303·fixture 
 U1에서 커버리지·라우트 JS·접근성·G-ART 게이트를 [§6](#6-commands--gates)에 추가하고 `srvx`를 제거했다. 호스트 프리셋은 `RC-08`의 유니온·함수 타입 `type` 별칭, 작업 상수의 리터럴 사실(`access`·`query`·`idempotent`·`bodyless`), 선택 키 `tanstack_start_form_context_files`를 허용한다. 작업 상수의 사실은 U4, 폼 문맥 키는 U7, `type` 별칭은 U8에서 쓰기 시작했다. U2에서 금액을 BE·Web·App 모두 10진수 문자열로 바꾸고, 업무 수정은 바뀐 항목만 보내며, 비밀번호를 유니코드 문자 8–256자로 통일했다. U3에서 오류 표시를 중앙 알람 기본으로 되돌리고 선택 항목을 `inlineError` 하나로 통일했다. 호스트 `RC-20`은 이 이름을 허용한다(기존 프로젝트의 `silentError`도 유지). U4에서 파사드를 `src/api/`로 옮겨 `lib`가 업무 모듈을 가져오지 않게 하고, 작업 상수 하나에서 파사드 등록과 BFF 허용 경로(`server/bffRoutes.server.ts`)를 함께 얻는다. 화면(`.tsx`)은 `queryClient`를 직접 쓰지 않는다. frontmatter의 경로 6종과 `column_identity_sha256`은 이 구조를 가리킨다. U5에서 BFF 안전 오류 판정을 `server/bffError.server.ts` 하나로 모으고 공개 API 호출에 본문 수신까지 10초 제한을 두었으며, 재설정 링크는 `#token=`, 로그인 복귀 주소는 `returnTo`만 읽는다. 설정의 보안 탭에서 모든 기기 로그아웃을 실행할 수 있다. U6에서 업무 화면을 `features/tasks/`의 네 조각으로 나누고, 범위를 벗어난 쪽은 로더가 옮기며, 화면 이동과 파생 상태를 맞추던 effect를 없앴다. U7에서 폼 문맥을 `packages/ui/src/form/formContexts.ts`로 옮겨 순환을 없애고, 공용 UI 시험과 커버리지를 `packages/ui`에서 따로 판정한다. U8에서 값 하나를 감싼 `interface`, 중복된 상태 목록과 Compiler 계측, 거짓 `@throws`, Showcase v1 문구를 정리하고 Showcase 커버리지 하한을 네 지표 모두 70으로 올렸다. 소스의 `@/` 별칭은 없앴다. frontmatter의 `@/api`는 규칙 게이트가 요구하는 앱 기준 표기이며 실제 import는 상대 경로다. U9에서 호스트 검출기 5종과 선택 키 2개를 활성으로 바꿨다. `react_common_layers`는 Core의 의존 방향을 두 줄로 적는다. 앞 줄은 화면, 뒤 줄은 서버 쪽이며 `<`의 왼쪽이 아래층이다. 파일은 자기 층과 아래층만 가져올 수 있고, 두 줄 가운데 하나라도 허용하면 통과한다. `tanstack_start_inline_error_operations`는 중앙 알람 대신 화면이 오류를 표시하는 파일과 작업이다. 적지 않은 사용과 쓰지 않는 행이 모두 실패하므로 호출을 바꾸는 커밋에서 함께 고친다. 두 키를 모르는 호스트는 프로필을 거절하므로 호스트 규칙 게이트를 먼저 반영한다.
 
 <a id="v2-034-target"></a>
-### V2-034 Expo 앱 전면 정상화 목표 계약 (Stage 1 승인 · U0–U4 완료 · U5–U6 미착수, 2026-12-26)
+### V2-034 Expo 앱 전면 정상화 목표 계약 (Stage 1 승인 · U0–U5 완료 · U6 미착수, 2026-12-26)
 
-[V2-034 계약](spec/1-plan/v2-034.html)과 [결정 D1–D9](spec/2-tech/decisions.html#v2-034)는 2026-12-26 감사(기준 `aa12d22`)에 따른 **목표**다. 지금은 U1(카탈로그·전용 의존성 제거), U2(오류·404·갱신·입력 계약), U3(초안·복귀 배너·오류 경계·안내·Keychain), U4(단방향 구조·Biome/ESLint·코드 스타일)를 코드에 반영했다. App 검사는 [§6](#6-commands--gates)의 현행 명령으로 실행한다.
+[V2-034 계약](spec/1-plan/v2-034.html)과 [결정 D1–D9](spec/2-tech/decisions.html#v2-034)는 2026-12-26 감사(기준 `aa12d22`)에 따른 계약이다. U1(카탈로그·전용 의존성 제거), U2(오류·404·갱신·입력 계약), U3(초안·복귀 배너·오류 경계·안내·Keychain), U4(단방향 구조·Biome/ESLint·코드 스타일), U5(커버리지·크기 예산·CI)를 코드에 반영했다. 전체 검증인 U6은 아직 시작하지 않았다. App 검사는 [§6](#6-commands--gates)의 명령으로 실행한다.
 
 - **프리셋 경계:** 세 활성 프리셋과 `react_common_*`·`tanstack_start_*` 키는 Web·Backend만 판정한다. App에 적용하거나 App 결과를 Web·Backend 증거로 쓰지 않으며 반대도 같다. V2-034는 프리셋·예외·검사 핀을 바꾸지 않는다. 유일한 예외는 U4에서 고친 `column_identity_sha256`이다.
 - **U1 결과:** [`src/` JS/JSX 0, HBC Android 2,749,140·iOS 2,750,405바이트, 네이티브 폰트 `Feather` 1종 55,596바이트](spec/1-plan/v2-034.html#u1-evidence). `babel-preset-expo`는 `58.0.32` 하나다. 앱 아이콘은 `@expo/vector-icons/Feather`에서만 가져온다.
 - **U2 결과:** [격리 PG17 1,018개 통과·건너뜀 0, App Jest 54개 통과, HBC Android 2,750,307·iOS 2,751,571바이트](spec/1-plan/v2-034.html#u2-evidence).
-- **U3 결과:** [App Jest 72개 통과, 커버리지 lines 92.6·statements 91.5·functions 86.4·branches 91.0%, HBC Android 2,755,308·iOS 2,757,126바이트](spec/1-plan/v2-034.html#u3-evidence). 커버리지 하한은 U5에서 강제한다.
+- **U3 결과:** [App Jest 72개 통과, 커버리지 lines 92.6·statements 91.5·functions 86.4·branches 91.0%, HBC Android 2,755,308·iOS 2,757,126바이트](spec/1-plan/v2-034.html#u3-evidence).
 - **U4 결과:** [App Jest 72개 통과, 타입 포함 순환 0·역방향 import 0을 `lint`가 차단, HBC Android 2,765,001·iOS 2,766,737바이트](spec/1-plan/v2-034.html#u4-evidence). Biome `2.6.10`·ESLint `9.39.4`는 Web과 같은 버전이다.
-- **App 현행 게이트:** `src/` JS/JSX 0(`check_manual_api.py`), 타입 포함 순환 0과 [단방향 레이어](spec/2-tech/structure.html#app-target)(`lint`).
-- **App 목표 게이트 (U5):** 커버리지 네 지표 70% 이상, HBC 3.0 MB·네이티브 폰트 100 KB 이하, `local`·`live` 3플랫폼 export. [목표 명령](spec/2-tech/dev-guide.html#app-gates-target)은 `test`·export·예산·CI를 `scripts/cli/check_manual_api.py`와 같은 커밋으로 바꾸고, 그때 §6을 함께 고친다.
+- **U5 결과:** [App Jest 84개 통과, 커버리지 lines 98.4·statements 97.2·functions 95.7·branches 94.9%, HBC `local` Android 2,765,030·iOS 2,766,683바이트, `live` Android 2,765,030·iOS 2,766,682바이트](spec/1-plan/v2-034.html#u5-evidence). 바뀐 CI 작업의 호스팅 실행은 U6에서 확인한다.
+- **App 게이트:** `src/` JS/JSX 0(`check_manual_api.py`), 타입 포함 순환 0과 [단방향 레이어](spec/2-tech/structure.html#app-target)(`lint`), 커버리지 네 지표 70% 이상(`test`), HBC 3.0 MB·네이티브 폰트 100 KB 이하와 `local`·`live` API 주소(`check_app_bundle.py`). [명령](spec/2-tech/dev-guide.html#app-gates-target)을 바꿀 때는 CI와 `scripts/cli/check_manual_api.py`, §6을 같은 커밋에서 고친다.
 - **컬럼 검사:** `scope.json`이 App의 `api/session.ts`와 `features/tasks`·`features/workspace` 폴더를 지정한다. 업무 데이터를 다루는 코드를 이 밖에 두면 `scope.json`과 이 프로필의 `column_identity_sha256`을 같은 커밋에서 고친다.
 - **Backend:** U2에서 재생 유예 기본값 30초와 로그아웃 시 이전 회전 유예 정리(`runtimeState.sql` `deleteRefreshGrace`)만 바꿨다. 이후 유닛은 Backend를 바꾸지 않는다. 라이브 반영은 U6 뒤 [별도 승인](spec/1-plan/v2-034.html#cutover)을 받는다.
 - **QA:** `APP-OVERHAUL-PROVE-01~06`은 `NOT_RUN`, `07`과 `APP-PROVE-02~09`(Android/iOS 실기기)는 `BLOCKED`다. V2-024~028 `NOT_RUN`, `FRONT-PROVE-01–06` `PARTIAL`, `TC-RESET-004` `SKIPPED_BY_USER_SCOPE_DECISION`은 그대로다.
@@ -507,8 +507,9 @@ All commands run after `source ./env.sh` in the same shell.
 | manual-api | `python3 -B scripts/cli/check_manual_api.py .` |
 | app-deps | `pnpm -C frontend-app exec expo install --check` |
 | app-quality | `pnpm -C frontend-app run lint && pnpm -C frontend-app run typecheck` (Biome + ESLint + `tsc`. 서식 수정은 `pnpm -C frontend-app exec biome check --write .`) |
-| app-test | `pnpm -C frontend-app test` (V2-034 U5에서 커버리지 하한 추가) |
-| app-export | `pnpm -C frontend-app exec expo export --platform all` (3플랫폼 번들. 네이티브 실기기 증거 아님; V2-034 U5에서 `local`·`live`와 크기 예산 추가) |
+| app-test / app-coverage | `pnpm -C frontend-app test` (네 지표 70 미만이면 실패) |
+| app-export | `MYWEB_APP_TARGET=local pnpm -C frontend-app exec expo export --platform all --clear --output-dir dist/local && MYWEB_APP_TARGET=live pnpm -C frontend-app exec expo export --platform all --clear --output-dir dist/live` (3플랫폼 번들. 네이티브 실기기 증거 아님. `live`는 주소 확인용이며 배포가 아님) |
+| app-bundle-budget | `python3 -B scripts/cli/check_app_bundle.py frontend-app/dist/local frontend-app/dist/live` |
 | backend-test-safe | `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run pytest` |
 | backend-test-db | `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1 uv run pytest` (explicit DB-mutation approval required) |
 
