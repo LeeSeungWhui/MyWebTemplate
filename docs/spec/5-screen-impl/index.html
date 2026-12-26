@@ -54,7 +54,7 @@
               <tr><td><a href="./scr-04-tasks.html">scr-04-tasks.html</a></td><td>SCR-07 <code>/dashboard/tasks</code></td><td>검색/필터/페이지, GET_TASK, CREATE/UPDATE/DELETE, V2-028 파서 3파일, 초안·포커스·무효화.</td></tr>
               <tr><td><a href="./scr-05-settings.html">scr-05-settings.html</a></td><td>SCR-08 <code>/dashboard/settings</code></td><td>탭 정규화, GET_PROFILE, UPDATE_PROFILE, CHANGE_PASSWORD, REVOKE_ALL, 폼 3종, 성공/실패·로그아웃.</td></tr>
               <tr><td><a href="./scr-06-showcase.html">scr-06-showcase.html</a></td><td>SCR-09~17 Showcase</td><td>9개 라우트, API 0, 로컬 컴포넌트/폼, 카탈로그 33섹션·격리/CSP.</td></tr>
-              <tr><td><a href="./app.html">app.html</a></td><td>SCR-18~26 · SCR-28 · SCR-29 Expo App</td><td>전체 게이트와 복귀 배너, 오류 경계, 15개 App 작업, SecureStore, 검증·초점·에러, 홈~설정 wiring. 남은 V2-034 목표(U4 파일 위치)는 <a href="./app.html#v2-034-targets">구현 목표</a>에 분리.</td></tr>
+              <tr><td><a href="./app.html">app.html</a></td><td>SCR-18~26 · SCR-28 · SCR-29 Expo App</td><td>전체 게이트와 복귀 배너, 오류 경계, 15개 App 작업, SecureStore, 검증·초점·에러, 홈~설정 wiring. V2-034 반영 범위는 <a href="./app.html#v2-034-targets">구현 상태</a>에 있다.</td></tr>
             </tbody>
           </table>
         </div>
@@ -80,7 +80,7 @@
               <tr><td>SCR-08</td><td>GET_PROFILE (security 제외)</td><td>GET_PROFILE</td><td>UPDATE_PROFILE, CHANGE_PASSWORD, REVOKE_ALL</td><td><code>profileSchema</code>, <code>notificationSchema</code>, <code>passwordValidation</code></td></tr>
               <tr><td>SCR-09~17</td><td>no-op</td><td>none</td><td>none</td><td>Showcase crud/form/<code>/component</code> 로컬만; fixtures + 메모리</td></tr>
               <tr><td>SCR-18 홈</td><td>–</td><td>–</td><td>App 7 (logout)</td><td>–</td></tr>
-              <tr><td>SCR-19~22</td><td>–</td><td>App 6 after login</td><td>App 4 / 1+key / 2 / 3</td><td><code>check*</code> in <code>model.ts</code></td></tr>
+              <tr><td>SCR-19~22</td><td>–</td><td>App 6 after login</td><td>App 4 / 1+key / 2 / 3</td><td><code>features/auth</code>의 <code>check*</code></td></tr>
               <tr><td>SCR-23 요약</td><td>–</td><td>App 8, 9</td><td>–</td><td>–</td></tr>
               <tr><td>SCR-24, 25</td><td>–</td><td>App 9, 10</td><td>App 11+key, 12, 13</td><td><code>checkFilters</code>, <code>checkTitle</code>, <code>checkAmount</code></td></tr>
               <tr><td>SCR-26 설정</td><td>–</td><td>App 14</td><td>App 15, 7</td><td><code>checkName</code></td></tr>

@@ -1,34 +1,118 @@
+/**
+ * 파일명: src/api/session.ts
+ * 작성자: LSH
+ * 갱신일: 2026-12-26
+ * 설명: 로그인 하나의 토큰 수명과 회원 작업 4–15
+ */
+
 import { isAmount } from '../features/tasks/taskAmount.ts';
-import { defaults, listPath, type Filters } from '../features/tasks/taskFilters.ts';
-import { statuses } from '../features/tasks/taskStatus.ts';
+import { defaults, type Filters, listPath } from '../features/tasks/taskFilters.ts';
+import { statuses, type TaskStatus } from '../features/tasks/taskStatus.ts';
 import { badResponse, Failure, interrupted, LostResponse } from '../lib/failure.ts';
 import { isObject, success } from './response.ts';
 import type { Transport } from './transport.ts';
 
-export type Credentials = { username: string; password: string; rememberMe?: boolean };
+/** 로그인 입력 */
+interface Credentials {
+  /** 이메일 */
+  username: string;
+  /** 비밀번호 */
+  password: string;
+  /** 로그인 유지 선택. 저장소가 없는 웹에서는 무시한다. */
+  rememberMe?: boolean;
+}
 
-export type Vault = {
-  read(): Promise<string | null>;
-  write(token: string): Promise<void>;
-  clear(): Promise<void>;
-};
-// Sign-in stays closed until what the device stored is gone.
-export class ClearFailure extends Failure {
+/** 기기의 refresh token 저장소 */
+interface Vault {
+  /** 저장한 토큰. 없으면 null */
+  read: () => Promise<string | null>;
+  /** 토큰 저장 */
+  write: (token: string) => Promise<void>;
+  /** 토큰 삭제 */
+  clear: () => Promise<void>;
+}
+
+/** 회원 요청의 선택 값 */
+interface AuthorizedOptions {
+  /** 화면의 취소 신호 */
+  signal?: AbortSignal;
+  /** JSON 본문 */
+  body?: object;
+  /** 멱등 키 */
+  key?: string;
+}
+
+/** 업무 등록·수정 본문. 수정은 바뀐 항목만 넣는다. */
+interface TaskFields {
+  /** 제목 */
+  taskNm?: string;
+  /** 설명 */
+  taskDesc?: string;
+  /** 상태 */
+  taskSt?: string;
+  /** 10진수 문자열 금액 */
+  taskAmt?: string;
+  /** 태그. 등록에만 넣는다. */
+  tagJson?: string[];
+}
+
+/** 수정할 업무 */
+interface UpdateTarget {
+  /** 업무 번호 */
+  taskId: number;
+}
+
+/** 새 업무 등록 */
+interface CreateTarget {
+  /** 같은 내용의 재시도에 다시 쓰는 멱등 키 */
+  key: string;
+}
+
+/** 프로필 수정 본문. 바꾸는 항목만 넣는다. */
+interface ProfileFields {
+  /** 이름 */
+  userNm?: string;
+  /** 이메일 수신 */
+  emailNotifyYn?: boolean;
+  /** 문자 수신 */
+  smsNotifyYn?: boolean;
+  /** 푸시 수신 */
+  pushNotifyYn?: boolean;
+}
+
+/** 기기에 남은 로그인 정보를 지우지 못한 오류. 지울 때까지 로그인 화면을 열지 않는다. */
+class ClearFailure extends Failure {
   constructor() {
     super('기기 로그인 정보를 지우지 못했습니다. 잠금을 확인한 뒤 다시 시도하세요.');
   }
 }
 const invalidSession = '로그인이 만료되었습니다. 다시 로그인해 주세요.';
 
-function positiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-}
+/**
+ * @description 양의 정수 판정
+ * @param value - 확인할 값
+ * @returns 업무 번호나 수명으로 쓸 수 있는지 여부
+ * @throws 없음
+ */
+const positiveInteger = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
-function knownStatus(taskSt: unknown): taskSt is keyof typeof statuses {
-  return typeof taskSt === 'string' && Object.hasOwn(statuses, taskSt);
-}
+/**
+ * @description 화면 이름이 있는 업무 상태 판정
+ * @param taskSt - 확인할 값
+ * @returns 아는 상태인지 여부
+ * @throws 없음
+ */
+const knownStatus = (taskSt: unknown): taskSt is TaskStatus =>
+  typeof taskSt === 'string' && Object.hasOwn(statuses, taskSt);
 
-function task(value: unknown) {
+/**
+ * @description 업무 응답 확인
+ * @param value - 응답의 업무 하나
+ * @returns 화면이 쓰는 항목만 담은 업무
+ * @throws 형식이 다르면 Failure
+ */
+const task = (value: unknown) => {
   if (!isObject(value)) throw new Failure(badResponse);
   const { taskId, taskNm, taskDesc, taskSt, taskAmt, tagJson, insertDt, updateDt } = value;
   if (
@@ -47,9 +131,15 @@ function task(value: unknown) {
     return tag;
   });
   return { taskId, taskNm, taskDesc, taskSt, taskAmt, tagJson: labels, insertDt, updateDt };
-}
+};
 
-function profile(value: Record<string, unknown>) {
+/**
+ * @description 프로필 응답 확인
+ * @param value - 응답의 프로필
+ * @returns 화면이 쓰는 항목만 담은 프로필
+ * @throws 형식이 다르면 Failure
+ */
+const profile = (value: Record<string, unknown>) => {
   const { userId, userNm, emailTxt, roleCd, emailNotifyYn, smsNotifyYn, pushNotifyYn } = value;
   if (
     typeof userId !== 'string' ||
@@ -62,10 +152,10 @@ function profile(value: Record<string, unknown>) {
   )
     throw new Failure(badResponse);
   return { userId, userNm, emailTxt, roleCd, emailNotifyYn, smsNotifyYn, pushNotifyYn };
-}
+};
 
-// A session belongs to one sign-in only. Never reuse a capability across accounts.
-export class Session {
+/** 로그인 하나에만 쓰는 회원 작업. 다른 계정이나 다음 로그인에 다시 쓰지 않는다. */
+class Session {
   private readonly http: Transport;
   private readonly vault?: Vault;
   private readonly expire: () => void;
@@ -118,6 +208,7 @@ export class Session {
       this.check();
     }
   }
+  /** 4. 로그인하고 신원을 확인한 사용자 이름. 로그인 유지를 골랐을 때만 토큰을 저장한다. */
   async login({ username, password, rememberMe }: Credentials) {
     this.persistent = !!this.vault && !!rememberMe;
     const response = await this.http.request('POST', 'auth/app/login', 200, {
@@ -129,6 +220,7 @@ export class Session {
     this.http.resetWaits();
     return this.validate();
   }
+  /** 저장한 토큰으로 이어서 로그인한 사용자 이름. 저장한 토큰이 없으면 null */
   async restore() {
     if (!this.refresh) {
       const stored = await this.vault?.read();
@@ -140,11 +232,12 @@ export class Session {
     if (!this.access) await this.rotate();
     return this.validate();
   }
+  /** 5. 동시에 여러 번 불러도 갱신은 하나다. 응답을 잃었을 때만 같은 토큰으로 한 번 다시 보낸다. */
   private rotate(): Promise<void> {
     if (this.refreshing) return this.refreshing;
     this.check();
     const body = { refreshToken: this.refresh };
-    // Two attempts end within 20 seconds, inside the API's 30-second replay window.
+    // 두 번의 요청이 20초 안에 끝나 서버의 재생 유예 30초를 넘지 않는다.
     const send = () =>
       this.http.request('POST', 'auth/app/refresh', 200, {
         body,
@@ -153,7 +246,7 @@ export class Session {
       });
     this.refreshing = send()
       .catch((error) => {
-        // The API may have rotated the token already: the same token returns the same new pair.
+        // 서버가 이미 회전했을 수 있다. 같은 토큰은 유예 안에서 같은 새 토큰 쌍을 돌려받는다.
         if (error instanceof LostResponse) return send();
         throw error;
       })
@@ -169,11 +262,12 @@ export class Session {
       });
     return this.refreshing;
   }
+  /** 401이면 갱신한 뒤 한 번만 다시 보내는 회원 요청. 그 밖의 자동 재시도는 없다. */
   private async authorized(
     method: 'GET' | 'POST',
     path: string,
     expectedStatus: 200 | 201,
-    options: { signal?: AbortSignal; body?: object; key?: string } = {},
+    options: AuthorizedOptions = {},
   ) {
     const { signal } = options;
     this.check(signal);
@@ -202,7 +296,7 @@ export class Session {
             if (token === this.access) this.expire();
             throw new Failure(invalidSession, { status: 401 });
           }
-          // A delayed 401 from the old token must not rotate the replacement.
+          // 이전 토큰의 늦은 401은 새 토큰을 회전시키지 않는다.
           if (token === this.access) await this.rotate();
         }
       }
@@ -211,6 +305,7 @@ export class Session {
       signal?.removeEventListener('abort', abort);
     }
   }
+  /** 6. 현재 신원 확인. 처음 확인한 사용자와 다르면 세션을 만료한다. */
   validate(): Promise<string> {
     if (this.validating) return this.validating;
     this.validating = this.authorized('GET', 'auth/me', 200)
@@ -229,6 +324,7 @@ export class Session {
       });
     return this.validating;
   }
+  /** 7. 진행 중인 요청을 끊고 기기와 서버에서 로그아웃. 서버 종료를 확인하지 못하면 false */
   async close() {
     const refreshToken = this.refresh;
     this.lifetime.abort();
@@ -245,6 +341,7 @@ export class Session {
     await this.vault?.clear();
     return await revoke;
   }
+  /** 8. 통계와 최근 업무 다섯 건 */
   async overview(signal: AbortSignal) {
     const [{ result }, recent] = await Promise.all([
       this.authorized('GET', 'task/stats', 200, { signal }),
@@ -275,6 +372,7 @@ export class Session {
       recent: recent.taskList,
     };
   }
+  /** 9. 요청한 조건과 같은 조건으로 응답한 목록과 마지막 쪽 */
   async list(filters: Filters, signal: AbortSignal) {
     const { page, size, sort, q, taskSt } = filters;
     const { result } = await this.authorized('GET', listPath(filters), 200, { signal });
@@ -303,6 +401,7 @@ export class Session {
       last: Math.max(1, Math.ceil(totalCount / size)),
     };
   }
+  /** 10. 업무 하나 */
   async detail(taskId: number, signal: AbortSignal) {
     if (!positiveInteger(taskId)) throw new Failure(badResponse);
     const { result } = await this.authorized('GET', `task/${taskId}`, 200, { signal });
@@ -310,16 +409,8 @@ export class Session {
     if (item.taskId !== taskId) throw new Failure(badResponse);
     return item;
   }
-  async save(
-    fields: {
-      taskNm?: string;
-      taskDesc?: string;
-      taskSt?: string;
-      taskAmt?: string;
-      tagJson?: string[];
-    },
-    target: { taskId: number } | { key: string },
-  ) {
+  /** 11·12. 멱등 키가 있으면 등록, 업무 번호가 있으면 수정 */
+  async save(fields: TaskFields, target: UpdateTarget | CreateTarget) {
     const { taskNm, taskDesc, taskSt, taskAmt, tagJson } = fields;
     const body = { taskNm, taskDesc, taskSt, taskAmt, tagJson };
     if (Object.keys(fields).some((key) => !Object.hasOwn(body, key)) || Object.keys(target).length !== 1)
@@ -336,21 +427,19 @@ export class Session {
     const { result } = await this.authorized('POST', 'task', 201, { body, key: target.key });
     return task(result);
   }
+  /** 13. 업무 삭제 */
   async remove(taskId: number) {
     if (!positiveInteger(taskId)) throw new Failure(badResponse);
     const { result } = await this.authorized('POST', `task/${taskId}/delete`, 200);
     if (result.taskId !== taskId) throw new Failure(badResponse);
   }
+  /** 14. 내 프로필 */
   async profile(signal: AbortSignal) {
     const { result } = await this.authorized('GET', 'profile/me', 200, { signal });
     return profile(result);
   }
-  async update(fields: {
-    userNm?: string;
-    emailNotifyYn?: boolean;
-    smsNotifyYn?: boolean;
-    pushNotifyYn?: boolean;
-  }) {
+  /** 15. 이름 또는 알림 설정 저장 */
+  async update(fields: ProfileFields) {
     const { userNm, emailNotifyYn, smsNotifyYn, pushNotifyYn } = fields;
     const { result } = await this.authorized('POST', 'profile/me/update', 200, {
       body: { userNm, emailNotifyYn, smsNotifyYn, pushNotifyYn },
@@ -358,3 +447,6 @@ export class Session {
     return profile(result);
   }
 }
+
+export type { Credentials, Vault };
+export { ClearFailure, Session };

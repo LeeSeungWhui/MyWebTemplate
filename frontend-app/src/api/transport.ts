@@ -1,17 +1,52 @@
+/**
+ * 파일명: src/api/transport.ts
+ * 작성자: LSH
+ * 갱신일: 2026-12-26
+ * 설명: 공개 API 요청의 주소·헤더·시간 제한·429 대기와 오류 판정
+ */
+
 import { badResponse, Failure, interrupted, LostResponse } from '../lib/failure.ts';
 import { isObject } from './response.ts';
 
-function parse(text: string): unknown {
+/** 요청마다 달라지는 값 */
+interface RequestOptions {
+  /** JSON 본문 */
+  body?: object;
+  /** Bearer access token */
+  token?: string;
+  /** 멱등 키 */
+  key?: string;
+  /** 호출자의 취소 신호 */
+  signal?: AbortSignal;
+  /** 시간 제한(ms). 기본 15초 */
+  timeout?: number;
+  /** 게스트 이메일. 429 대기를 계정별로 나눈다. null이면 재설정 링크·토큰처럼 대기를 저장하지 않는다. */
+  account?: string | null;
+}
+
+/**
+ * @description JSON 해석
+ * @param text - 응답 본문
+ * @returns 해석한 값. JSON이 아니면 undefined
+ * @throws 없음
+ */
+const parse = (text: string): unknown => {
   try {
     return JSON.parse(text);
   } catch {
     return undefined;
   }
-}
+};
 
-// The Web BFF's rule (bffError.server.ts), minus its request-ID echo: the App sends no request ID.
-// Control characters, lone surrogates, markup and raw diagnostics are never reflected.
-function serverError(contentType: string | null, value: unknown) {
+/**
+ * @description 화면에 그대로 보여도 되는 서버 오류의 판정. 제어 문자, 단독 서로게이트, 마크업, 원시 진단은 거절한다.
+ * Web BFF(bffError.server.ts)와 같은 규칙이며, 앱은 요청 ID를 보내지 않으므로 그 일치 검사만 뺀다.
+ * @param contentType - 응답의 Content-Type
+ * @param value - 해석한 본문
+ * @returns 승인한 문구·코드·요청 ID. 하나라도 어긋나면 undefined
+ * @throws 없음
+ */
+const serverError = (contentType: string | null, value: unknown) => {
   const type = contentType?.split(';', 1)[0]?.trim().toLowerCase() ?? '';
   if (type !== 'application/json' && !type.endsWith('+json')) return;
   if (!isObject(value) || value.status !== false || typeof value.message !== 'string') return;
@@ -28,24 +63,43 @@ function serverError(contentType: string | null, value: unknown) {
   )
     return;
   return { message, code, requestId };
-}
+};
 
-function defaultMessage(status: number) {
+/**
+ * @description 서버 문구를 쓸 수 없을 때의 상태별 안내
+ * @param status - HTTP 상태
+ * @returns 기본 문구
+ * @throws 없음
+ */
+const defaultMessage = (status: number) => {
   if (status === 429) return '요청이 많습니다. 잠시 기다려 주세요.';
   if (status === 401) return '인증 정보를 확인해 주세요.';
   if (status === 404) return '해당 항목을 찾을 수 없습니다.';
   return status >= 500
     ? '서비스가 일시적으로 불안정합니다. 잠시 후 다시 시도해 주세요.'
     : '요청을 처리하지 못했습니다. 입력 내용을 확인해 주세요.';
-}
+};
 
-function retryTime(retry: string | null) {
+/**
+ * @description Retry-After의 초 또는 날짜를 바꾼 재시도 시각
+ * @param retry - 헤더 값
+ * @returns epoch ms. 읽을 수 없으면 60초 뒤
+ * @throws 없음
+ */
+const retryTime = (retry: string | null) => {
   const now = Date.now();
   const until = retry && /^\d+$/.test(retry) ? now + Number(retry) * 1000 : Date.parse(retry ?? '');
   return Number.isFinite(until) ? until : now + 60000;
-}
+};
 
-function responseError({ status, headers }: Response, value: unknown) {
+/**
+ * @description 실패한 응답을 바꾼 화면용 오류
+ * @param response - HTTP 응답
+ * @param value - 해석한 본문
+ * @returns 상태와 재시도 시각을 담은 Failure
+ * @throws 없음
+ */
+const responseError = ({ status, headers }: Response, value: unknown) => {
   const accepted = serverError(headers.get('Content-Type'), value);
   return new Failure(accepted?.message ?? defaultMessage(status), {
     status,
@@ -53,18 +107,10 @@ function responseError({ status, headers }: Response, value: unknown) {
     requestId: accepted?.requestId,
     retryAt: status === 429 ? retryTime(headers.get('Retry-After')) : undefined,
   });
-}
-
-type Options = {
-  body?: object;
-  token?: string;
-  key?: string;
-  signal?: AbortSignal;
-  timeout?: number;
-  // Guest e-mail only. null leaves the wait with the form, never cache a reset link or token.
-  account?: string | null;
 };
-export class Transport {
+
+/** 공개 API 전송. 쿠키를 쓰지 않고 응답 봉투의 해석은 호출한 작업이 맡는다. */
+class Transport {
   private readonly origin: string;
   private readonly send: typeof fetch;
   private waits = new Map<string, number>();
@@ -72,15 +118,17 @@ export class Transport {
     this.origin = origin;
     this.send = send;
   }
+  /** 로그인이 바뀔 때 429 대기 초기화 */
   resetWaits() {
-    // In-flight responses must not repopulate the next session's map.
+    // 새 Map으로 바꿔, 늦게 도착한 이전 응답이 다음 세션의 대기를 만들지 못하게 한다.
     this.waits = new Map();
   }
+  /** 요청 한 번. 기대한 상태가 아니거나 응답을 끝까지 받지 못하면 Failure를 던진다. */
   async request(
     method: 'GET' | 'POST',
     path: string,
     expectedStatus: 200 | 201 | 204,
-    options: Options = {},
+    options: RequestOptions = {},
   ): Promise<unknown> {
     const { body, token, key, signal, timeout = 15000, account } = options;
     const { send, waits } = this;
@@ -112,7 +160,7 @@ export class Transport {
       });
       if (response.redirected) throw new Failure(badResponse);
       const text = await response.text().catch((error: unknown) => {
-        // The status alone settles a refused request; only a cut-off success is a lost response.
+        // 거절된 요청은 상태만으로 확정된다. 성공 응답이 끊긴 경우만 응답 유실이다.
         if (response.ok) throw error;
         return '';
       });
@@ -141,3 +189,5 @@ export class Transport {
     }
   }
 }
+
+export { Transport };

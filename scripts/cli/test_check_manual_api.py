@@ -93,6 +93,28 @@ class ManualApiTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(name + ":1:", result.stderr)
 
+    def test_app_source_is_typescript_only(self):
+        for name in ("frontend-app/src/Extra.jsx", "frontend-app/src/lib/extra.js", "frontend-app/src/api/extra.mjs",
+                     "frontend-app/src/features/tasks/Extra.JSX", "frontend-app/src/lib/leak.mts",
+                     "frontend-app/src/lib/leak.cts"):
+            with self.subTest(name=name):
+                path = self.write(name, "export const extra = 1;\n")
+                self.assertEqual(list(check(self.root)), [f"{name}: App source must be TypeScript"])
+                path.unlink()
+        for name in ("frontend-app/babel.config.js", "frontend-app/index.js", "frontend-app/src/lib/extra.ts",
+                     "frontend-web/apps/web/tools/extra.js"):
+            self.write(name, "export const extra = 1;\n")
+        self.assertEqual(list(check(self.root)), [])
+
+    def test_app_lint_runs_both_linters(self):
+        name = "frontend-app/package.json"
+        for lint in ("oxlint --deny-warnings .", "biome check . --error-on-warnings",
+                     "eslint src tests --max-warnings 0", "biome check . && eslint src tests --max-warnings 0",
+                     "biome check . --error-on-warnings && eslint src tests"):
+            with self.subTest(lint=lint):
+                self.write(name, json.dumps({"scripts": {**PACKAGE_SCRIPTS[name], "lint": lint}}))
+                self.assertTrue(any(issue.startswith(name + ":") for issue in check(self.root)))
+
     def test_contract_tests_cannot_be_removed_or_skipped(self):
         for name, replacement in (
             ("backend/tests/test_openapi_contract.py", ""),

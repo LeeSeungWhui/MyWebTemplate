@@ -1,41 +1,55 @@
-import { useCallback, useRef, useState } from 'react';
-import { TextInput, View } from 'react-native';
-import { randomUUID } from 'expo-crypto';
+/**
+ * 파일명: src/features/tasks/TaskEditor.tsx
+ * 작성자: LSH
+ * 갱신일: 2026-12-26
+ * 설명: SCR-25 업무 등록·상세·수정·삭제와 초안
+ */
+
 import { usePreventRemove } from '@react-navigation/native';
+import { randomUUID } from 'expo-crypto';
+import { type ComponentRef, useCallback, useRef, useState } from 'react';
+import { type TextInput, View } from 'react-native';
 import type { Session } from '../../api/session.ts';
 import { Attempt } from '../../lib/attempt.ts';
 import { useAction, useLoad, useValidation } from '../../lib/hooks.ts';
-import {
-  Button,
-  Choices,
-  Copy,
-  Feedback,
-  Field,
-  LoadState,
-  Notice,
-  Page,
-  Panel,
-  styles,
-} from '../../lib/ui.tsx';
-import { taskChanges, taskDraft, type Draft, type Drafts, type Open, type Selection } from './drafts.ts';
+import { Button, Choices, Copy, Feedback, Field, LoadState, Notice, Page, Panel, styles } from '../../lib/ui.tsx';
+import { type Draft, type Drafts, type Open, type Selection, taskChanges, taskDraft } from './drafts.ts';
 import { formatAmount } from './taskAmount.ts';
 import { taskDate } from './taskDate.ts';
 import { checkAmount, checkTitle } from './taskInput.ts';
 import { statuses } from './taskStatus.ts';
 
+/** 업무 편집기 계약 */
 interface TaskEditorProps {
+  /** 회원 세션 */
   session: Session;
+  /** 올리면 다시 조회하는 번호 */
   revision: number;
+  /** 회원의 저장하지 않은 업무 */
   drafts: Drafts;
+  /** 저장·삭제 가능 여부. 복귀 확인 중이거나 실패하면 false */
   writable: boolean;
+  /** 등록 또는 업무 번호. 바뀌면 편집기를 새로 만든다. */
   selection: Open;
+  /** 목록·등록·상세 전환 */
   select: (selection: Selection) => void;
+  /** 저장하는 동안 이동 차단 */
   setWriting: (pending: boolean) => void;
+  /** 방금 등록한 업무인지 여부 */
   created: boolean;
+  /** 방금 등록한 업무 기록. 생략하면 비운다. */
   setCreated: (taskId?: number) => void;
+  /** 저장·삭제 결과를 목록에 남기고 다시 조회 */
   committed: (message: string) => void;
 }
-export function TaskEditor({
+
+/**
+ * @description 초안을 보관하며 바뀐 항목만 저장하는 업무 한 건의 화면
+ * @param props - 회원 상태와 연 업무
+ * @returns 등록·수정 폼, 상세 또는 삭제된 업무 안내
+ * @throws 없음
+ */
+const TaskEditor = ({
   session,
   selection,
   select,
@@ -46,8 +60,11 @@ export function TaskEditor({
   created,
   setCreated,
   committed,
-}: TaskEditorProps) {
+}: TaskEditorProps) => {
+  /* 1. 상수 ======================================================================================================================= */
   const taskId = selection === 'new' ? undefined : selection;
+
+  /* 2. 서버 데이터 ================================================================================================================ */
   const detail = useLoad(
     useCallback(
       async (signal: AbortSignal) => (taskId === undefined ? null : session.detail(taskId, signal)),
@@ -56,33 +73,56 @@ export function TaskEditor({
     revision,
   );
   const { data: item, refresh } = detail;
+
+  /* 3. UI·폼 ====================================================================================================================== */
   const [draft, setDraft] = useState(() => drafts.get(selection));
   const [confirm, setConfirm] = useState(false);
   const [editing, setEditing] = useState(!taskId || !!draft);
-  const titleRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const amountRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const titleRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const amountRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
   const action = useAction();
   const validate = useValidation();
   usePreventRemove(action.busy, () => {});
+
+  /* 5. 함수 ======================================================================================================================= */
   const fields = draft?.fields ?? taskDraft(item ?? undefined);
   const saved = draft?.saved ?? fields;
-  // A proxy's 404 says nothing about the task, so only the API's own code may discard the draft.
-  const missing = [detail.error, action.error].some((error) => error?.code === 'TASK_404_NOT_FOUND');
-  const blocked = action.disabled || detail.pending || !!detail.error || missing;
-  function change(patch: Partial<Draft>) {
+
+  /**
+   * @description 초안 수정. 내용이 바뀌므로 재시도 키도 새로 만든다.
+   * @param patch - 바꾼 항목
+   * @returns 없음
+   * @throws 없음
+   */
+  const change = (patch: Partial<Draft>) => {
     const next = { saved, fields: { ...fields, ...patch }, sent: draft?.sent, attempt: new Attempt() };
     drafts.set(selection, next);
     setDraft(next);
     action.clear();
-  }
-  function cancel() {
+  };
+
+  /**
+   * @description 초안을 지우고 상세 또는 목록으로 이동
+   * @returns 없음
+   * @throws 없음
+   */
+  const cancel = () => {
     drafts.delete(selection);
     setDraft(undefined);
     action.clear();
     if (!taskId) select(null);
     else setEditing(false);
-  }
-  function write(remove: boolean) {
+  };
+
+  /**
+   * @description 검증한 초안의 저장 또는 업무 삭제. 실패하면 초안과 재시도 키를 남긴다.
+   * @param remove - 삭제 여부
+   * @returns 없음
+   * @throws 없음
+   */
+  const write = (remove: boolean) => {
     void action.submit(async () => {
       if (remove && taskId) {
         setWriting(true);
@@ -96,7 +136,7 @@ export function TaskEditor({
         select(null);
         return;
       }
-      // A field left as stored is neither checked nor sent: a stored amount may exceed the input limit.
+      // 손대지 않은 항목은 검사하지도 보내지도 않는다. 저장된 금액은 입력 한도보다 길 수 있다.
       const taskNm =
         taskId && fields.taskNm === saved.taskNm
           ? saved.taskNm
@@ -135,7 +175,14 @@ export function TaskEditor({
         setWriting(false);
       }
     });
-  }
+  };
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
+  // 프록시의 404로는 업무가 지워졌는지 알 수 없다. 서버의 업무 코드일 때만 초안을 버린다.
+  const missing = [detail.error, action.error].some((error) => error?.code === 'TASK_404_NOT_FOUND');
+  const blocked = action.disabled || detail.pending || !!detail.error || missing;
   return (
     <Page>
       <View style={styles.split}>
@@ -216,12 +263,7 @@ export function TaskEditor({
                 {confirm ? (
                   <>
                     <Notice error>이 업무를 삭제할까요? 삭제하면 되돌릴 수 없습니다.</Notice>
-                    <Button
-                      danger
-                      label="삭제 확인"
-                      disabled={blocked || !writable}
-                      onPress={() => write(true)}
-                    />
+                    <Button danger label="삭제 확인" disabled={blocked || !writable} onPress={() => write(true)} />
                     <Button
                       label="삭제 취소"
                       disabled={action.busy}
@@ -263,4 +305,6 @@ export function TaskEditor({
       )}
     </Page>
   );
-}
+};
+
+export { TaskEditor };

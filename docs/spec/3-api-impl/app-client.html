@@ -15,14 +15,14 @@
       <div class="page-head">
         <div>
           <h1>App API 클라이언트</h1>
-          <p class="page-sub">Expo App의 <code>frontend-app/src/api/session.ts</code> 15개 작업(1~15), <code>transport.ts</code> 정책, <code>model.ts</code> 검증·오류 복사, SecureStore/Bearer 세션. Web BFF·쿠키·4002를 사용하지 않는다.</p>
+          <p class="page-sub">Expo App의 <code>frontend-app/src/api/registration.ts</code>(1~3)·<code>session.ts</code>(4~15) 작업 15개, <code>transport.ts</code> 정책, <code>features/**/*.ts</code> 검증·오류 문구, SecureStore/Bearer 세션. Web BFF·쿠키·4002를 사용하지 않는다.</p>
         </div>
         <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
 
       <section class="spec-section" id="app-client-boundary">
         <h2><span class="sec-num">1</span> App 클라이언트 경계</h2>
-        <p class="muted">1–5절은 V2-034 U3까지 반영한 현행 동작이다. U2에서 무엇이 바뀌었는지는 <a href="#v2-034-contracts">6절</a>에 있다.</p>
+        <p class="muted">1–5절은 V2-034 U4까지 반영한 현행 동작이다. U2에서 무엇이 바뀌었는지는 <a href="#v2-034-contracts">6절</a>에 있다.</p>
         <ul>
           <li><strong>전송:</strong> base <code>{api}/api/v1/</code>. <code>credentials: omit</code>, <code>redirect: error</code>, <code>cache: no-store</code>, 헤더 <code>Accept</code>·<code>Accept-Language: ko</code>·Bearer·선택 <code>Idempotency-Key</code>. 타임아웃 <strong>15초</strong>, <code>auth/app/refresh</code>만 <strong>10초</strong>. 응답 JSON 파싱 후 봉투 <code>success()</code>와 각 작업 accept 함수로 검증한다.</li>
           <li><strong>저장:</strong> access token은 메모리만. refresh token은 <strong>네이티브 + <code>로그인 유지</code></strong>일 때만 <code>Expo SecureStore</code> 키 <code>app.refresh.{target}.{api}</code>에 저장하며 <code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>를 사용한다. iOS에서 <a href="../1-plan/v2-034.html#keychain">설치 표시</a>가 없으면 읽기 전에 지운다. 웹 미리보기에서는 refresh를 저장하지 않는다. reset 링크/토큰은 절대 저장·라우팅·로그하지 않는다.</li>
@@ -64,7 +64,8 @@
       </section>
 
       <section class="spec-section" id="app-model">
-        <h2><span class="sec-num">3</span> <code>model.ts</code> 검증·파생 규칙</h2>
+        <h2><span class="sec-num">3</span> 검증·파생 규칙</h2>
+        <p class="muted">계정 입력은 <code>features/auth/accountInput.ts</code>·<code>resetLink.ts</code>, 업무는 <code>features/tasks/</code>의 <code>taskInput.ts</code>·<code>taskFilters.ts</code>·<code>taskAmount.ts</code>·<code>taskDate.ts</code>·<code>taskStatus.ts</code>·<code>drafts.ts</code>, 설정은 <code>features/settings/</code>의 <code>preferences.ts</code>·<code>securityPage.ts</code>, 로그인 뒤 목적지는 <code>features/workspace/destination.ts</code>, <code>Latest</code>·<code>Attempt</code>는 <code>lib/</code>에 있다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -89,7 +90,7 @@
 
       <section class="spec-section" id="app-ops">
         <h2><span class="sec-num">4</span> App 작업 15개 (1~15)</h2>
-        <p>모든 작업은 <code>frontend-app/src/api/session.ts</code>의 <code>Registration</code>(1~3) 또는 <code>Session</code>(4~15)에 있다. 각 블록은 대응 공개 API 엔드포인트와 화면 앵커를 연결한다. 오류 기호는 <a href="./index.html#error-sets">전체 API 목록</a>.</p>
+        <p>모든 작업은 <code>frontend-app/src/api/registration.ts</code>의 <code>Registration</code>(1~3) 또는 <code>frontend-app/src/api/session.ts</code>의 <code>Session</code>(4~15)에 있다. 각 블록은 대응 공개 API 엔드포인트와 화면 앵커를 연결한다. 오류 기호는 <a href="./index.html#error-sets">전체 API 목록</a>.</p>
 
         <article class="info-box app-op" id="op-app-signup" data-op="1 Registration.signup">
           <h3><code>1 · Registration.signup</code> — <span class="method-badge post">POST</span> <code>auth/signup</code></h3>

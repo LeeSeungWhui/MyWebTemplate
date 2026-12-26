@@ -1,8 +1,8 @@
-import { AccessibilityInfo, AppState, BackHandler, type AppStateStatus } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, AppState, type AppStateStatus, BackHandler } from 'react-native';
 import App from '../src/App.tsx';
-import type * as transport from '../src/api/transport.ts';
 import { ClearFailure } from '../src/api/session.ts';
+import type * as transport from '../src/api/transport.ts';
 import type * as settings from '../src/features/settings/Settings.tsx';
 import { defaults } from '../src/features/tasks/taskFilters.ts';
 
@@ -23,9 +23,7 @@ jest.mock('../src/api/runtime.ts', () => {
   return {
     brand: 'MyWebTemplate',
     core: 'https://web.example.invalid',
-    http: new Transport(base, async (url, init) =>
-      mockReply(String(url).slice(`${base}/api/v1/`.length), init ?? {}),
-    ),
+    http: new Transport(base, async (url, init) => mockReply(String(url).slice(`${base}/api/v1/`.length), init ?? {})),
     vault: {
       read: () => mockVault.read(),
       write: (token: string) => mockVault.write(token),
@@ -61,8 +59,7 @@ const expired = '로그인이 만료되었습니다. 다시 로그인해 주세�
 const offlineText = '연결을 확인하지 못했습니다. 저장·삭제는 연결 후 다시 시도하세요.';
 const registered = '업무를 등록했습니다.';
 const username = 'test@example.invalid';
-const ok = (result: object, status = 200) =>
-  Response.json({ status: true, message: 'ok', result }, { status });
+const ok = (result: object, status = 200) => Response.json({ status: true, message: 'ok', result }, { status });
 const refusal = (status: number, code: string, message: string) =>
   Response.json({ status: false, code, message, requestId }, { status, headers: { 'Retry-After': '2' } });
 const unready = () => refusal(503, 'DB_503_NOT_READY', '데이터베이스를 준비하고 있습니다.');
@@ -127,8 +124,7 @@ beforeEach(() => {
       });
     if (path === 'auth/me') return ok({ username });
     if (path.startsWith('profile/')) return ok(profile);
-    if (path === 'task/stats')
-      return ok({ totalCount: tasks.size, totalTaskAmt: '10', taskStSummaryList: [] });
+    if (path === 'task/stats') return ok({ totalCount: tasks.size, totalTaskAmt: '10', taskStSummaryList: [] });
     if (path.startsWith('task?')) {
       const size = Number(new URLSearchParams(path.split('?')[1]).get('size'));
       return ok({
@@ -324,7 +320,7 @@ test('a failed check shows a banner over the same screen and stops every write u
   await appState('active');
   await waitFor(() => expect(alerts()).toEqual([offlineText]));
   over['auth/me'] = undefined;
-  await fireEvent.press(screen.getAllByRole('button', { name: '로그아웃' })[0]!);
+  for (const leave of screen.getAllByRole('button', { name: '로그아웃' }).slice(0, 1)) await fireEvent.press(leave);
   await screen.findByText('로그아웃했습니다.');
   await signIn();
   expect(alerts()).toEqual([]);
@@ -393,10 +389,7 @@ test('leaving the app does not cancel a write already sent', async () => {
 test.each([
   ['a refused refresh', () => Object.assign(over, { 'auth/me': denied, 'auth/app/refresh': denied })],
   ['a second 401', () => Object.assign(over, { 'auth/me': denied })],
-  [
-    'another identity',
-    () => Object.assign(over, { 'auth/me': () => ok({ username: 'other@example.invalid' }) }),
-  ],
+  ['another identity', () => Object.assign(over, { 'auth/me': () => ok({ username: 'other@example.invalid' }) })],
 ])('%s on return ends the session at the guest home without its drafts', async (_name, refuse) => {
   await start();
   await press('내 업무');

@@ -22,18 +22,18 @@
             <a href="../2-tech/decisions.html#v2-034">2. 결정 D1–D9</a> ·
             <a href="../3-api-impl/app-client.html#v2-034-contracts">3. App API 계약</a> ·
             <a href="../4-screen/app.html#scr-18">4. App 화면설계 (SCR-18~29)</a> ·
-            <a href="../5-screen-impl/app.html#v2-034-targets">5. App 구현 목표</a> ·
+            <a href="../5-screen-impl/app.html#v2-034-targets">5. App 구현 상태</a> ·
             <a href="./qa-prove.html#v2-034-prove">QA 기준</a> ·
             <a href="./roadmap-ops.html">로드맵·운영</a>
           </p>
         </div>
-        <span class="status-badge" data-status="approved">Stage 1 승인 · U0 동결 · U1–U3 완료 (2026-12-26) · U4–U6 미착수</span>
+        <span class="status-badge" data-status="approved">Stage 1 승인 · U0 동결 · U1–U4 완료 (2026-12-26) · U5–U6 미착수</span>
       </div>
 
       <section class="spec-section" id="overview">
         <h2><span class="sec-num">1</span> 상태 · 감사 요약 · 범위 경계</h2>
         <div class="callout warn">
-          <strong>현행과 목표를 구분해서 읽는다.</strong> 2026-12-26 사용자가 Stage 1(D1–D9, SCR-18~29, U0–U6)을 승인했고, U0에서 이 페이지와 2·3·5탭·프로필의 목표 계약을 동결했다. <strong>U1(카탈로그·전용 의존성 제거), U2(오류·404·갱신·입력 계약), U3(초안·복귀 배너·오류 경계·안내·Keychain)을 코드에 반영했고 U4–U6 코드는 아직 없다.</strong> D1–D5·D9와 <a href="#contracts">4절 계약</a>, <a href="#u1-evidence">U1</a>·<a href="#u2-evidence">U2</a>·<a href="#u3-evidence">U3 결과</a>를 뺀 이 페이지의 결정·구조·예산은 목표이며, 현재 동작은 <a href="./app.html">Expo 앱 기획</a>과 4·5탭의 현행 항목에 적혀 있다. 유닛을 마칠 때마다 해당 현행 항목을 같은 커밋에서 고친다.
+          <strong>현행과 목표를 구분해서 읽는다.</strong> 2026-12-26 사용자가 Stage 1(D1–D9, SCR-18~29, U0–U6)을 승인했고, U0에서 이 페이지와 2·3·5탭·프로필의 목표 계약을 동결했다. <strong>U1(카탈로그·전용 의존성 제거), U2(오류·404·갱신·입력 계약), U3(초안·복귀 배너·오류 경계·안내·Keychain), U4(구조·도구·코드 스타일)를 코드에 반영했고 U5–U6 코드는 아직 없다.</strong> D1–D7·D9와 <a href="#contracts">4절 계약</a>, <a href="#architecture">5절 구조</a>, <a href="#u1-evidence">U1</a>·<a href="#u2-evidence">U2</a>·<a href="#u3-evidence">U3</a>·<a href="#u4-evidence">U4 결과</a>를 뺀 이 페이지의 결정·예산은 목표이며, 현재 동작은 <a href="./app.html">Expo 앱 기획</a>과 4·5탭의 현행 항목에 적혀 있다. 유닛을 마칠 때마다 해당 현행 항목을 같은 커밋에서 고친다.
         </div>
         <div class="grid-2">
           <div class="info-box">
@@ -97,13 +97,13 @@
               <tr>
                 <td><code>D6</code></td>
                 <td>도구 · 순환 차단</td>
-                <td><strong>Biome + 최소 ESLint + 타입 포함 순환 검사</strong>로 Web과 맞추고, <code>babel-preset-expo</code>를 한 버전으로 합치며, <code>src/</code>를 100% 엄격한 TypeScript로 만든다. <a href="#architecture">구조</a></td>
-                <td>숨은 타입 오류 493건(P1-7)과 <code>Tasks</code>·<code>Settings</code> → <code>Workspace</code> 타입 순환을 없앤다.</td>
+                <td><strong>Biome + 최소 ESLint + 타입 포함 순환 검사</strong>로 Web과 맞추고, <code>babel-preset-expo</code>를 한 버전으로 합치며, <code>src/</code>를 100% 엄격한 TypeScript로 만든다 (U1·U4 완료). <a href="#architecture">구조</a></td>
+                <td>숨은 타입 오류 493건(P1-7)과 <code>Tasks</code>·<code>Settings</code> → <code>Workspace</code> 타입 순환을 없앴다.</td>
               </tr>
               <tr>
                 <td><code>D7</code></td>
                 <td>코드 스타일</td>
-                <td>한국어 파일 헤더, 계약 JSDoc, 화살표 함수, 객체 계약은 <code>interface</code>. 화면 컴포넌트에는 7개 섹션 마커를 둔다.</td>
+                <td>한국어 파일 헤더, 계약 JSDoc, 화살표 함수, 객체 계약은 <code>interface</code>. 화면 컴포넌트에는 7개 섹션 마커를 둔다 (U4 완료).</td>
                 <td>App 자체 기준이다. Web 프리셋을 기계적으로 적용하지 않는다.</td>
               </tr>
               <tr>
@@ -274,26 +274,26 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
       </section>
 
       <section class="spec-section" id="architecture">
-        <h2><span class="sec-num">5</span> 목표 구조 (U4에서 구현)</h2>
-        <p>의존 방향은 <code>lib → features/**/*.ts → api → features/**/*.tsx → App</code>이다. 뒤의 층이 앞의 층만 가져오며 타입만 가져오는 import도 같다. 폴더별 책임과 허용 표는 <a href="../2-tech/structure.html#app-target">코드 구조 · App 목표</a>에 있다.</p>
+        <h2><span class="sec-num">5</span> 구조 (U4 완료)</h2>
+        <p>의존 방향은 <code>lib → features/**/*.ts → api → features/**/*.tsx → App</code>이다. 뒤의 층이 앞의 층만 가져오며 타입만 가져오는 import도 같다. 폴더별 책임과 허용 표는 <a href="../2-tech/structure.html#app-target">코드 구조 · App</a>에 있다.</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th class="col-s">현행 파일</th><th class="col-l">목표 위치</th></tr></thead>
+            <thead><tr><th class="col-s">이전 파일 (U3)</th><th class="col-l">현재 위치</th></tr></thead>
             <tbody>
-              <tr><td><code>model.ts</code></td><td><code>features/auth/</code>·<code>features/tasks/</code>·<code>features/settings/</code>의 입력 검증·타입·표시 규칙. 여러 업무가 쓰는 <code>Latest</code>·<code>Attempt</code>는 <code>lib/</code></td></tr>
-              <tr><td><code>api/transport.ts</code></td><td><code>Failure</code>와 표시 함수는 <code>lib/failure.ts</code>, HTTP는 <code>api/transport.ts</code></td></tr>
+              <tr><td><code>model.ts</code></td><td><code>features/auth/</code>의 <code>accountInput.ts</code>·<code>resetLink.ts</code>, <code>features/tasks/</code>의 <code>taskStatus.ts</code>·<code>taskAmount.ts</code>·<code>taskDate.ts</code>·<code>taskInput.ts</code>·<code>taskFilters.ts</code>·<code>drafts.ts</code>, <code>features/settings/</code>의 <code>preferences.ts</code>·<code>securityPage.ts</code>, <code>features/workspace/destination.ts</code>. 여러 업무가 쓰는 <code>latest.ts</code>·<code>attempt.ts</code>·<code>hasLength.ts</code>·<code>themeMode.ts</code>는 <code>lib/</code></td></tr>
+              <tr><td><code>api/transport.ts</code></td><td><code>Failure</code>와 표시 함수는 <code>lib/failure.ts</code>, HTTP는 <code>api/transport.ts</code>, 작업들이 함께 쓰는 성공 봉투 확인은 <code>api/response.ts</code></td></tr>
               <tr><td><code>api/session.ts</code></td><td><code>Session</code>은 그대로, <code>Registration</code>은 <code>api/registration.ts</code></td></tr>
-              <tr><td><code>runtime.ts</code></td><td>주소·전송·보안 저장소는 <code>api/runtime.ts</code>, 화면 모드 저장은 <code>lib/</code></td></tr>
+              <tr><td><code>runtime.ts</code></td><td>주소·전송·보안 저장소는 <code>api/runtime.ts</code>, 화면 모드 저장은 <code>lib/themeStorage.ts</code></td></tr>
               <tr><td><code>hooks.ts</code>, <code>ui.tsx</code>, <code>ErrorBoundary.tsx</code></td><td><code>lib/</code></td></tr>
-              <tr><td><code>Auth.tsx</code>, <code>Settings.tsx</code></td><td><code>features/auth/</code>, <code>features/settings/</code></td></tr>
-              <tr><td><code>Tasks.tsx</code> (464줄)</td><td><code>features/tasks/</code>에서 목록·행·편집기·초안으로 나눈다</td></tr>
-              <tr><td><code>Workspace.tsx</code></td><td><code>features/workspace/</code>. 공용 <code>ScreenProps</code> 타입을 없애고 각 화면이 자기 <code>interface</code>를 선언해 순환을 끊는다</td></tr>
-              <tr><td><code>App.tsx</code></td><td>세션·초안·게이트를 소유하고 화면을 잇는다. 홈과 게이트 화면은 <code>features/</code>로 옮긴다</td></tr>
+              <tr><td><code>Auth.tsx</code>, <code>Settings.tsx</code></td><td><code>features/auth/</code>(경로와 제목은 <code>authRoutes.ts</code>), <code>features/settings/</code></td></tr>
+              <tr><td><code>Tasks.tsx</code> (464줄)</td><td><code>features/tasks/</code>의 <code>Tasks.tsx</code>(목록)·<code>TaskRow.tsx</code>·<code>TaskEditor.tsx</code>·<code>drafts.ts</code></td></tr>
+              <tr><td><code>Workspace.tsx</code></td><td><code>features/workspace/</code>의 <code>Workspace.tsx</code>·<code>Dashboard.tsx</code>. 공용 <code>ScreenProps</code> 타입을 없애고 각 화면이 자기 <code>interface</code>를 선언해 순환을 끊었다</td></tr>
+              <tr><td><code>App.tsx</code></td><td>세션·초안·게이트를 소유하고 화면을 잇는다. 화면은 <code>features/workspace/Home.tsx</code>, <code>features/auth/Gate.tsx</code>·<code>OfflineBanner.tsx</code>, <code>features/settings/ThemePicker.tsx</code>로 옮겼다</td></tr>
             </tbody>
           </table>
         </div>
         <div class="callout warn">
-          <strong>파일을 옮길 때 함께 바꾼다:</strong> 컬럼 검사기의 <code>scripts/cli/column_identity/scope.json</code>이 App 파일 4개(<code>api/session.ts</code>, <code>model.ts</code>, <code>Tasks.tsx</code>, <code>Workspace.tsx</code>)를 경로로 지정한다. 이동·<code>scope.json</code>·프로필의 <code>column_identity_sha256</code>을 <strong>한 커밋</strong>에서 고친다. 하나라도 빠지면 G-COL이 <code>scope digest mismatch</code>로 막힌다. U0에서 별도 사본으로 이동과 화살표 함수 전환을 시험했고, 두 값을 함께 고치면 검사기 엔진을 바꾸지 않고 통과했다.
+          <strong>파일을 옮길 때 함께 바꾼다:</strong> 컬럼 검사기의 <code>scripts/cli/column_identity/scope.json</code>이 App의 <code>api/session.ts</code> 파일과 <code>features/tasks</code>·<code>features/workspace</code> 폴더를 지정한다. 두 폴더에 추가한 파일은 자동으로 검사 대상이 된다. 업무 데이터를 다루는 코드를 이 밖으로 옮기면 이동·<code>scope.json</code>·프로필의 <code>column_identity_sha256</code>을 <strong>한 커밋</strong>에서 고친다. 하나라도 빠지면 G-COL이 <code>scope digest mismatch</code>로 막힌다. 검사기 엔진은 바꾸지 않았다.
         </div>
       </section>
 
@@ -301,14 +301,14 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
         <h2><span class="sec-num">6</span> 품질 · 크기 예산 (U5에서 강제)</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th class="col-s">항목</th><th>변경 전 (<code>aa12d22</code>)</th><th>U3 실측</th><th class="col-l">차단 기준</th></tr></thead>
+            <thead><tr><th class="col-s">항목</th><th>변경 전 (<code>aa12d22</code>)</th><th>U4 실측</th><th class="col-l">차단 기준</th></tr></thead>
             <tbody>
-              <tr><td>Jest 커버리지</td><td>전체(JS/JSX 포함) lines 62.5 / statements 61.4 / functions 58.4 / branches 55.7%. 목표 모수인 제품 <code>.ts</code>·<code>.tsx</code> 기준 lines 69.6 / statements 68.8 / functions 63.0 / branches 72.4%(앱 셸 0%)</td><td>lines 92.6 / statements 91.5 / functions 86.4 / branches 91.0%. <code>Workspace.tsx</code> 91%, <code>runtime.ts</code> 75%, <code>App.tsx</code> 84%(lines). 기준 강제는 U5에서 한다</td><td>네 지표 모두 70% 이상. <code>src</code>의 모든 <code>.ts</code>·<code>.tsx</code>를 대상으로 하며 제외 목록으로 수치를 맞추지 않는다</td></tr>
-              <tr><td>HBC (Android · iOS 각각)</td><td>4,536,872 · 4,524,896바이트</td><td>2,755,308 · 2,757,126바이트</td><td>3,000,000바이트 이하</td></tr>
+              <tr><td>Jest 커버리지</td><td>전체(JS/JSX 포함) lines 62.5 / statements 61.4 / functions 58.4 / branches 55.7%. 목표 모수인 제품 <code>.ts</code>·<code>.tsx</code> 기준 lines 69.6 / statements 68.8 / functions 63.0 / branches 72.4%(앱 셸 0%)</td><td>lines 93.3 / statements 92.3 / functions 87.2 / branches 90.9%. <code>App.tsx</code> 85%, <code>Auth.tsx</code> 76%, <code>Dashboard.tsx</code> 70%, <code>themeStorage.ts</code> 44%(lines). 기준 강제는 U5에서 한다</td><td>네 지표 모두 70% 이상. <code>src</code>의 모든 <code>.ts</code>·<code>.tsx</code>를 대상으로 하며 제외 목록으로 수치를 맞추지 않는다</td></tr>
+              <tr><td>HBC (Android · iOS 각각)</td><td>4,536,872 · 4,524,896바이트</td><td>2,765,001 · 2,766,737바이트</td><td>3,000,000바이트 이하</td></tr>
               <tr><td>네이티브 폰트</td><td>19종 4,076,840바이트</td><td>1종 55,596바이트</td><td>플랫폼마다 <code>Feather</code> 1종, 100,000바이트 이하</td></tr>
               <tr><td>export</td><td><code>local</code>만</td><td><code>local</code>만</td><td><code>local</code>·<code>live</code> × Android·iOS·Web. 웹 번들에 해당 대상의 API 주소가 있어야 한다</td></tr>
               <tr><td>미타입 파일</td><td>JS/JSX 66개</td><td>0개</td><td><code>frontend-app/src</code>에 <code>.js</code>·<code>.jsx</code> 0개</td></tr>
-              <tr><td>순환</td><td>타입 순환 1개(<code>Tasks</code>·<code>Settings</code>·<code>Workspace</code>)</td><td>1개 (U4에서 해소)</td><td>타입 포함 0개</td></tr>
+              <tr><td>순환</td><td>타입 순환 1개(<code>Tasks</code>·<code>Settings</code>·<code>Workspace</code>)</td><td>0개. <code>lint</code>가 막는다</td><td>타입 포함 0개</td></tr>
             </tbody>
           </table>
         </div>
@@ -324,8 +324,8 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
           <table>
             <thead><tr><th class="col-s">시점</th><th class="col-l">명령</th></tr></thead>
             <tbody>
-              <tr><td>현행 (U4 전까지)</td><td><code>pnpm -C frontend-app exec expo install --check</code> · <code>run lint</code>(<code>oxlint --deny-warnings .</code>) · <code>run typecheck</code> · <code>test</code>(<code>jest --runInBand</code>) · <code>exec expo export --platform all</code></td></tr>
-              <tr><td>U4부터</td><td><code>lint</code>를 <code>biome check . --error-on-warnings &amp;&amp; eslint src tests --max-warnings 0</code>으로 바꾼다. 나머지는 같다</td></tr>
+              <tr><td>U3까지</td><td><code>pnpm -C frontend-app exec expo install --check</code> · <code>run lint</code>(<code>oxlint --deny-warnings .</code>) · <code>run typecheck</code> · <code>test</code>(<code>jest --runInBand</code>) · <code>exec expo export --platform all</code></td></tr>
+              <tr><td>현행 (U4부터)</td><td><code>lint</code>는 <code>biome check . --error-on-warnings &amp;&amp; eslint src tests --max-warnings 0</code>이다. 나머지는 같다</td></tr>
               <tr><td>U5부터</td><td><code>test</code>를 <code>jest --runInBand --coverage</code>로 바꾸고, export를 두 번 실행한 뒤 예산을 검사한다. 정확한 CI 순서는 <a href="../2-tech/dev-guide.html#app-gates-target">개발 가이드</a>에 있다</td></tr>
             </tbody>
           </table>
@@ -342,7 +342,7 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
               <tr id="u1"><td><strong>U1</strong><br/>완료 (2026-12-26)<br/><a href="#u1-evidence">결과</a></td><td>D1·D2. 삭제: <code>src/Component.jsx</code>, <code>src/docs/**</code>, <code>src/lib/**</code>, <code>src/common/**</code>, <code>src/styles.d.ts</code>, <code>global.css</code>, <code>tailwind.config.js</code>, <code>tests/catalog.test.tsx</code>. 수정: <code>App.tsx</code>(라우트·버튼), <code>App.tsx</code>·<code>ui.tsx</code>의 <code>@expo/vector-icons/Feather</code> 직접 import, <code>babel.config.js</code>·<code>metro.config.js</code>·<code>tsconfig.json</code>의 NativeWind 설정, <code>package.json</code>·<code>pnpm-lock.yaml</code>, <code>README.md</code>.<br/>제거 의존성 10종: <code>@react-native-community/datetimepicker</code>, <code>@react-native-picker/picker</code>, <code>expo-clipboard</code>, <code>nativewind</code>, <code>react-native-css-interop</code>, <code>react-native-reanimated</code>, <code>react-native-worklets</code>, <code>tailwind-merge</code>, <code>zustand</code>, <code>tailwindcss</code>.</td><td>G-APP, G-MAN, G-COL, G-RULE, G-SPEC. <code>src/</code> JS/JSX 0, lockfile의 <code>babel-preset-expo</code> 1버전, 폰트 1종, HBC 3.0 MB 이하, 3플랫폼 export.</td></tr>
               <tr id="u2"><td><strong>U2</strong><br/>완료 (2026-12-26)<br/><a href="#u2-evidence">결과</a></td><td><a href="#failure">오류</a>·<a href="#not-found">404</a>·<a href="#refresh">갱신</a>·<a href="#inputs">입력</a> 계약.<br/>Backend: <code>lib/Auth.py</code>, <code>query/runtimeState.sql</code>, <code>config.example.ini</code>, <code>tests/test_auth.py</code>, <code>tests/test_runtime_state_pg.py</code>.<br/>App: <code>api/transport.ts</code>, <code>api/session.ts</code>, <code>model.ts</code>, <code>ui.tsx</code>, <code>Tasks.tsx</code>, <code>App.tsx</code>와 시험. Backend 커밋을 먼저 둔다.</td><td>G-APP, G-BE0, <strong>G-DB</strong>, G-RULE, G-COL, G-MAN, G-SPEC. 기본값으로 29.9초에 같은 토큰 쌍, 30초에 401, 회전 뒤 새 토큰으로 로그아웃하면 이전 토큰 재생도 유예 안에서 401. App: 첫 갱신 응답 유실 뒤 1회 재전송으로 세션 유지, 401·5xx에서는 재전송 0회, 프록시 404에서 초안 보존, 이모지 150자 통과·201자 거절.</td></tr>
               <tr id="u3"><td><strong>U3</strong><br/>완료 (2026-12-26)<br/><a href="#u3-evidence">결과</a></td><td><a href="#drafts">초안</a>·<a href="#gate">배너</a>·<a href="#boundary">오류 경계</a>·<a href="#notices">안내</a>·<a href="#keychain">Keychain</a> 계약과 SCR-26 문구.<br/><code>App.tsx</code>, <code>Workspace.tsx</code>, <code>Tasks.tsx</code>, <code>Settings.tsx</code>, <code>ui.tsx</code>, <code>runtime.ts</code>, <code>api/session.ts</code>(<code>ClearFailure</code>), <code>api/transport.ts</code>(<code>explanation</code>의 인자 타입), 새 <code>ErrorBoundary.tsx</code>, 시험, <code>README.md</code>.</td><td>G-APP, G-COL, G-RULE, G-SPEC. 홈·뒤로가기·오프라인 복귀 뒤 초안 유지, 로그아웃·만료·계정 전환 뒤 초안 0, 확인 중·실패 중 쓰기 0건, 렌더 오류 복구 뒤 세션·초안 유지. 바뀐 화면은 <code>127.0.0.1:4100</code> 웹 미리보기로 확인하되 네이티브 증거로 쓰지 않는다.</td></tr>
-              <tr id="u4"><td><strong>U4</strong><br/>미착수</td><td><a href="#architecture">목표 구조</a>와 D6·D7. <code>src/**</code> 이동·분리, <code>biome.json</code>·<code>eslint.config.mjs</code> 추가, <code>.oxlintrc.json</code>·<code>oxlint</code>·<code>prettier</code> 제거, <code>tsconfig.json</code>.<br/>함께: <code>scope.json</code>과 프로필 <code>column_identity_sha256</code>, <code>check_manual_api.py</code>의 <code>PACKAGE_SCRIPTS</code>(<code>lint</code>)·JS/JSX 금지와 그 시험. 동작은 바꾸지 않는다. 이동과 서식 변경은 커밋을 나눈다.</td><td>G-APP(새 <code>lint</code>), G-COL, <strong>G-MAN</strong>, G-RULE, G-SPEC. 타입 포함 순환 0, 역방향 import 0. 순환·역방향 import·<code>.jsx</code>를 하나씩 넣으면 각각 실패한다.</td></tr>
+              <tr id="u4"><td><strong>U4</strong><br/>완료 (2026-12-26)<br/><a href="#u4-evidence">결과</a></td><td><a href="#architecture">구조</a>와 D6·D7. <code>src/**</code> 이동·분리, <code>biome.json</code>·<code>eslint.config.mjs</code> 추가, <code>.oxlintrc.json</code>·<code>oxlint</code>·<code>prettier</code> 제거, <code>tsconfig.json</code>.<br/>함께: <code>scope.json</code>과 프로필 <code>column_identity_sha256</code>, <code>check_manual_api.py</code>의 <code>PACKAGE_SCRIPTS</code>(<code>lint</code>)·JS/JSX 금지와 그 시험. 동작은 바꾸지 않는다. 이동과 서식 변경은 커밋을 나눈다.</td><td>G-APP(새 <code>lint</code>), G-COL, <strong>G-MAN</strong>, G-RULE, G-SPEC. 타입 포함 순환 0, 역방향 import 0. 순환·역방향 import·<code>.jsx</code>를 하나씩 넣으면 각각 실패한다.</td></tr>
               <tr id="u5"><td><strong>U5</strong><br/>미착수</td><td>앱 셸·작업 공간·런타임 시험, <a href="#budgets">예산</a>과 CI. <code>frontend-app/package.json</code>, <code>frontend-app/.gitignore</code>(<code>coverage/</code> 무시 추가), <code>scripts/cli/check_app_bundle.py</code>와 <code>scripts/cli/test_check_app_bundle.py</code>, <code>.github/workflows/frontend-web.yml</code>의 <code>app</code> 작업(<code>timeout-minutes</code> 포함)과 CLI unittest 목록(<code>frontend-web.yml:211</code>), <code>backend.yml</code>의 CLI 정적 검사 목록.<br/>함께: <code>check_manual_api.py</code>의 <code>APP</code>·<code>PACKAGE_SCRIPTS</code>(<code>test</code>)와 그 시험.</td><td>G-APP(전체), <strong>G-MAN</strong>, <strong>G-CLI</strong>(<code>test_check_app_bundle.py</code> 포함), G-BE0(새 CLI의 ruff·ty), G-RULE, G-SPEC. 커버리지·HBC·폰트·대상 주소·CI 명령을 하나씩 어기면 각각 실패한다.</td></tr>
               <tr id="u6"><td><strong>U6</strong><br/>미착수</td><td>단일 커밋 기준 전체 검증, 누적 독립 리뷰, <code>output/prove/</code> 보고서, 포털 발행, 푸시와 호스팅 CI. Web 코드는 바뀌지 않으므로 Web 게이트는 여기서 한 번 회귀로 실행한다.</td><td>G-RULE, G-APP, G-BE0, G-DB, G-WEB, G-UI, G-SHOW, G-ART, G-COL, G-MAN, G-CLI, G-SPEC. P0·P1 0, 호스팅 CI 전체 성공. <a href="./qa-prove.html#v2-034-prove"><code>APP-OVERHAUL-PROVE-01~06</code></a> 판정, <code>07</code>은 <code>BLOCKED</code>.</td></tr>
             </tbody>
@@ -407,6 +407,23 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
             </tbody>
           </table>
         </div>
+
+        <h3 id="u4-evidence">U4 결과 (2026-12-26)</h3>
+        <p class="muted"><code>131d88e</code> 위의 별도 사본에서 확인했다. 파일 이동만 한 상태와 도구·스타일·문서까지 넣은 상태를 각각 검사했다. 동작과 문구, Backend, Web, CI 작업은 바꾸지 않았다. 운영 서비스·DB에는 접속하지 않았고 <code>PROVE</code> 행의 판정이 아니다. 호스팅 CI와 Android/iOS 실기기 결과는 여기에 없다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="col-s">항목</th><th class="col-l">변경</th><th class="col-l">확인</th></tr></thead>
+            <tbody>
+              <tr><td>구조</td><td><code>src/</code> 12개 파일을 <code>lib</code>·<code>features</code>·<code>api</code>의 38개 파일로 나눴다. 이 단계에는 이전 <code>oxlint</code>와 서식을 그대로 썼다.</td><td>이동만 한 상태에서 <code>oxlint</code>, <code>tsc</code>, Jest 72개, G-COL, G-MAN, G-RULE 통과.</td></tr>
+              <tr><td>순환 · 경계</td><td>Biome <code>noImportCycles</code>(<code>ignoreTypes: false</code>)와 ESLint의 층별 <code>no-restricted-imports</code>. 동적 import, <code>import()</code> 타입, 층 밖의 새 파일도 막는다.</td><td>타입만의 순환 2종, 타입 import와 re-export를 포함한 역방향 import 7종, 층 밖 파일, 확장자 없는 import, 조건부 훅을 하나씩 넣으면 해당 규칙으로 <code>lint</code>가 실패한다. 허용한 방향 2종은 통과한다.</td></tr>
+              <tr><td>도구</td><td><code>oxlint</code>·<code>prettier</code>를 지우고 Web과 같은 버전의 Biome <code>2.6.10</code>, ESLint <code>9.39.4</code>, <code>eslint-plugin-react-hooks</code> <code>7.1.1</code>, <code>@typescript-eslint/parser</code> <code>8.74.0</code>을 넣었다. <code>tsconfig.json</code>에 <code>noUnusedLocals</code>·<code>noUnusedParameters</code>를 더했다.</td><td><code>expo install --check</code> 통과. 운영 의존성은 그대로이고 <code>babel-preset-expo</code> <code>58.0.32</code>, <code>@babel/core</code> <code>7.29.19</code>는 각각 하나다.</td></tr>
+              <tr><td>스타일</td><td>모든 <code>src/</code> 파일에 한국어 헤더, 함수와 계약에 JSDoc, 화살표 함수, 객체 <code>interface</code>, <code>App.tsx</code>와 <code>features/**/*.tsx</code> 컴포넌트에 7개 섹션 마커를 뒀다. <code>lib/ui.tsx</code>의 기본 부품에는 마커를 두지 않는다.</td><td><code>function</code> 키워드 0개, 객체 <code>type</code> 0개. 클래스는 <code>ErrorBoundary</code>, <code>Session</code>, <code>Registration</code>, <code>Transport</code>, <code>Latest</code>, <code>Attempt</code>와 오류 3종뿐이다.</td></tr>
+              <tr><td>컬럼 검사</td><td><code>scope.json</code>의 App 경로를 <code>api/session.ts</code>, <code>features/tasks</code>, <code>features/workspace</code>로 바꾸고 프로필의 digest를 고쳤다.</td><td>통과. 요청·응답·입력칸·조회 조건·행의 키를 하나씩 틀리게 바꾼 9종의 검출 결과가 이전 구조와 같다(8종 검출, 초안 복사 1종은 이전에도 검출하지 않음).</td></tr>
+              <tr><td>G-MAN</td><td>App <code>lint</code> 명령을 새 값으로 고정하고 <code>frontend-app/src</code>의 <code>.js</code>·<code>.jsx</code>(<code>.mjs</code>·<code>.cjs</code> 포함)를 거절한다.</td><td>시험 2건 추가(8 → 10개), <code>ruff</code>·<code>ty</code> 진단 0. <code>.jsx</code> 파일을 넣으면 실패한다.</td></tr>
+              <tr><td>App 시험 · 크기</td><td>시험은 import 경로와 서식, 린트 지적 3곳만 바꿨다.</td><td>Jest 72개 통과. HBC Android 2,765,001·iOS 2,766,737바이트, 폰트 1종 55,596바이트. export한 웹 번들을 가짜 API와 headless Chrome으로 열어 화면 모드, 로그인, 초안, 등록, 부분 수정, 복귀 배너와 복구, 프로필 저장, 로그아웃을 확인했다. 네이티브 증거가 아니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section class="spec-section" id="cutover">
@@ -432,7 +449,7 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
               <tr><td>U1 (완료)</td><td>P1-6 카탈로그 탑재 · P1-7 미타입 JS/JSX · P2-1 폰트 묶음 · P2-11~14 카탈로그 부품 결함 · P2-17 중복 <code>babel-preset-expo</code></td></tr>
               <tr><td>U2 (완료)</td><td>P1-1 갱신 응답 유실 · P1-3 404 오판 · P1-4 오류 코드 유실 · P2-5 제목 길이 단위 · P2-9 <code>null</code> 허용 타입 · P2-10 죽은 문구·코드 접두어</td></tr>
               <tr><td>U3 (완료)</td><td>P1-2 초안 소멸 · P1-5 오프라인 잠금 · P2-2 오류 경계 · P2-3 등록 성공 안내 · P2-7 iOS 낭독 · P2-8 Keychain 잔존</td></tr>
-              <tr><td>U4</td><td>P2-15 코드 스타일 · P2-16 큰 파일과 섞인 책임 · P2-18 서식·린트·순환 검사</td></tr>
+              <tr><td>U4 (완료)</td><td>P2-15 코드 스타일 · P2-16 큰 파일과 섞인 책임 · P2-18 서식·린트·순환 검사</td></tr>
               <tr><td>U5</td><td>P1-8 앱 셸 커버리지 · P2-19 CI 사각지대 · P2-20 앱 수준 흐름 시험</td></tr>
               <tr><td>변경 없음</td><td>P2-4 목록 크기 불일치 거부: 서버 상한(200)이 App 최대 요청(50)보다 커서 발생하지 않는다 · P2-6 알림 3종 동시 저장: Web과 같은 계약이라 App만 바꾸지 않는다</td></tr>
             </tbody>
@@ -450,7 +467,7 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
               <tr><td>공통</td><td>앱이 백그라운드로 가면 JS 타이머가 멈춰 재전송이 유예를 넘길 수 있다.</td><td>이때는 401 만료가 정상 결과다. 실기기 확인은 <code>BLOCKED</code>다.</td></tr>
               <tr><td>U3</td><td>오류 경계를 <code>App</code> 바깥에 두면 다시 시도할 때 세션이 사라진다.</td><td>세션·초안 상태 아래에 둔다. <code>app.test.tsx</code>가 복구 뒤 회원과 초안을 확인한다.</td></tr>
               <tr><td>U4</td><td>배너와 전역 쓰기 차단을 일반 요청의 실패에 연결하면 한 화면의 오류가 앱 전체를 막는다.</td><td><code>offline</code> 상태는 복귀 확인만 바꾼다. 파일을 옮겨도 이 경계를 유지한다.</td></tr>
-              <tr><td>U4</td><td>Biome <code>noImportCycles</code>는 기본으로 <code>import type</code>을 무시한다.</td><td><code>ignoreTypes: false</code>를 명시하고 타입 순환을 넣어 실패를 확인한다.</td></tr>
+              <tr><td>U4</td><td>Biome <code>noImportCycles</code>는 기본으로 <code>import type</code>을 무시한다.</td><td><code>ignoreTypes: false</code>를 명시했고 타입 순환을 넣어 실패를 확인했다.</td></tr>
               <tr><td>U4</td><td>파일 이름에 <code>sdk</code>·<code>gen</code>·<code>generated</code> 조각이 있으면 G-MAN이 폐기물로 본다.</td><td>쓰지 않는다.</td></tr>
               <tr><td>U5</td><td>웹 번들에는 API 주소가 들어가므로 Metro 캐시가 남으면 <code>live</code> export에 <code>local</code> 주소가 섞일 수 있다.</td><td>두 export 모두 <code>--clear</code>를 쓰고 예산 검사에서 주소를 확인한다.</td></tr>
             </tbody>

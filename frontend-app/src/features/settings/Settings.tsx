@@ -1,35 +1,69 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { Linking, TextInput, View } from 'react-native';
+/**
+ * 파일명: src/features/settings/Settings.tsx
+ * 작성자: LSH
+ * 갱신일: 2026-12-26
+ * 설명: SCR-26 프로필·알림·화면 모드와 웹 보안 설정 안내
+ */
+
+import { type ComponentRef, type ReactNode, useCallback, useRef, useState } from 'react';
+import { Linking, type TextInput, View } from 'react-native';
 import { core } from '../../api/runtime.ts';
 import type { Session } from '../../api/session.ts';
 import { Failure } from '../../lib/failure.ts';
 import { useAction, useLoad, useValidation } from '../../lib/hooks.ts';
-import { Button, Copy, Feedback, Field, LoadState, Page, Panel, Toggle, styles } from '../../lib/ui.tsx';
+import { Button, Copy, Feedback, Field, LoadState, Page, Panel, styles, Toggle } from '../../lib/ui.tsx';
 import { checkName } from '../auth/accountInput.ts';
-import { preferences, type Preferences } from './preferences.ts';
+import { type Preferences, preferences } from './preferences.ts';
 import { securityPage } from './securityPage.ts';
 
+/** 설정 화면 계약 */
 interface SettingsProps {
+  /** 회원 세션 */
   session: Session;
+  /** 올리면 다시 조회하는 번호 */
   revision: number;
+  /** 저장 가능 여부. 복귀 확인 중이거나 실패하면 false */
   writable: boolean;
+  /** 이메일 */
   username: string;
+  /** 화면 모드 선택기 */
   themePicker: ReactNode;
+  /** 로그아웃 */
   logout: () => void;
 }
-export function Settings({ session, revision, writable, username, themePicker, logout }: SettingsProps) {
+
+/**
+ * @description 이름과 알림을 따로 저장하고, 비밀번호 변경은 Core 웹으로 보내는 설정
+ * @param props - 회원 상태와 화면 모드 선택기
+ * @returns 설정 화면
+ * @throws 없음
+ */
+const Settings = ({ session, revision, writable, username, themePicker, logout }: SettingsProps) => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
   const load = useLoad(
     useCallback((signal: AbortSignal) => session.profile(signal), [session]),
     revision,
   );
   const { refresh, data } = load;
-  const profile = useAction();
-  const validate = useValidation();
-  const notifications = useAction();
-  const security = useAction();
-  const nameRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  /* 3. UI·폼 ====================================================================================================================== */
+  const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [name, setName] = useState<string>();
   const [draft, setDraft] = useState<Partial<Preferences>>({});
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+  const profile = useAction();
+  const notifications = useAction();
+  const security = useAction();
+  const validate = useValidation();
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   const saving = profile.busy || notifications.busy;
   const blocked = saving || load.pending || !writable;
   const accountName = name ?? data?.userNm ?? '';
@@ -117,8 +151,8 @@ export function Settings({ session, revision, writable, username, themePicker, l
       <Panel>
         <Copy kind="heading">비밀번호 변경</Copy>
         <Copy tone="muted">
-          비밀번호 변경 및 모든 기기 로그아웃은 기본 브라우저의 웹 보안 설정에서 진행합니다. 기본 브라우저에서
-          웹에 별도로 로그인해 주세요. 앱의 로그인 정보는 전달하지 않습니다.
+          비밀번호 변경 및 모든 기기 로그아웃은 기본 브라우저의 웹 보안 설정에서 진행합니다. 기본 브라우저에서 웹에
+          별도로 로그인해 주세요. 앱의 로그인 정보는 전달하지 않습니다.
         </Copy>
         <Feedback action={security} />
         <Button
@@ -138,4 +172,6 @@ export function Settings({ session, revision, writable, username, themePicker, l
       </Panel>
     </Page>
   );
-}
+};
+
+export { Settings };

@@ -1,5 +1,5 @@
-import { AccessibilityInfo, Platform } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 import App from '../src/App.tsx';
 import type * as transport from '../src/api/transport.ts';
 import { explanation, Failure, toFailure } from '../src/lib/failure.ts';
@@ -66,8 +66,7 @@ test('forms and lists show the same lines and count the wait down', async () => 
     requestId,
     retryAt: Date.now() + 2000,
   });
-  const lines = (wait: string) =>
-    `요청이 많습니다.${wait}\n오류 코드 AUTH_429_RATE_LIMIT · 요청 ID ${requestId}`;
+  const lines = (wait: string) => `요청이 많습니다.${wait}\n오류 코드 AUTH_429_RATE_LIMIT · 요청 ID ${requestId}`;
   await render(<Feedback action={{ busy: false, error, notice: '', seconds: 2 }} />);
   expect(alertText()).toBe(lines('\n2초 후 다시 시도하세요.'));
   await screen.rerender(<LoadState load={{ pending: false, error, refresh: jest.fn() }} />);
@@ -126,12 +125,9 @@ test('SCR-28 shows the server text with its code while the stored session is res
   await waitFor(() => expect(alertText()).toBe(`데이터베이스를 준비하고 있습니다.\n${code}`));
   expect(screen.getByRole('button', { name: '로그아웃' })).toBeTruthy();
 
-  mockReply = () =>
-    new Response('<html>502</html>', { status: 502, headers: { 'Content-Type': 'text/html' } });
+  mockReply = () => new Response('<html>502</html>', { status: 502, headers: { 'Content-Type': 'text/html' } });
   await fireEvent.press(screen.getByRole('button', { name: '다시 확인' }));
-  await waitFor(() =>
-    expect(alertText()).toBe('서비스가 일시적으로 불안정합니다. 잠시 후 다시 시도해 주세요.'),
-  );
+  await waitFor(() => expect(alertText()).toBe('서비스가 일시적으로 불안정합니다. 잠시 후 다시 시도해 주세요.'));
 
   mockReply = signedIn;
   await fireEvent.press(screen.getByRole('button', { name: '다시 확인' }));

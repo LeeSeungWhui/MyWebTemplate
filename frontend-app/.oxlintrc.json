@@ -1,5 +1,0 @@
-{
-  "plugins": ["react", "typescript", "oxc"],
-  "categories": { "correctness": "error" },
-  "rules": { "react/exhaustive-deps": "error", "react/rules-of-hooks": "error" }
-}

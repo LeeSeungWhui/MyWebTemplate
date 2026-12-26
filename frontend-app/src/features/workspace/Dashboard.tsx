@@ -1,28 +1,59 @@
+/**
+ * 파일명: src/features/workspace/Dashboard.tsx
+ * 작성자: LSH
+ * 갱신일: 2026-12-26
+ * 설명: SCR-23 업무 통계와 최근 업무 요약
+ */
+
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Session } from '../../api/session.ts';
 import { useLoad } from '../../lib/hooks.ts';
 import { Button, Copy, LoadState, Notice, Page, Panel, styles } from '../../lib/ui.tsx';
 import type { Selection } from '../tasks/drafts.ts';
-import { formatAmount } from '../tasks/taskAmount.ts';
 import { TaskRow } from '../tasks/TaskRow.tsx';
+import { formatAmount } from '../tasks/taskAmount.ts';
 import { statuses } from '../tasks/taskStatus.ts';
 
 const layout = StyleSheet.create({
   metric: { flexGrow: 1, flexBasis: 180, gap: 6 },
 });
+
+/** 요약 화면 계약 */
 interface DashboardProps {
+  /** 회원 세션 */
   session: Session;
+  /** 올리면 다시 조회하는 번호 */
   revision: number;
+  /** 업무 탭에서 목록·등록·상세 열기 */
   open: (target: Selection) => void;
 }
-export function Dashboard({ session, revision, open }: DashboardProps) {
+
+/**
+ * @description 전체 건수·금액, 상태별 합계와 최근 업무 다섯 건
+ * @param props - 세션과 여는 동작
+ * @returns 요약 화면
+ * @throws 없음
+ */
+const Dashboard = ({ session, revision, open }: DashboardProps) => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
   const load = useLoad(
     useCallback((signal: AbortSignal) => session.overview(signal), [session]),
     revision,
   );
-  const { refresh } = load;
-  const data = load.data;
+  const { data, refresh } = load;
+
+  /* 3. UI·폼 ====================================================================================================================== */
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+
+  /* 5. 함수 ======================================================================================================================= */
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   return (
     <Page>
       <View style={styles.split}>
@@ -77,4 +108,6 @@ export function Dashboard({ session, revision, open }: DashboardProps) {
       )}
     </Page>
   );
-}
+};
+
+export { Dashboard };

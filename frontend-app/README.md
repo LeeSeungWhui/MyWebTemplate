@@ -34,9 +34,11 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:4101:127.0.0.1:4101 -L 127.0.0.1
 
 ## 계약과 검사
 
-공개 API가 바뀌면 `src/api/session.ts`의 해당 메서드에서 HTTP 메서드·경로·성공 상태·전송할 키와 응답에서 읽을 값을 함께 수정합니다. `src/api/transport.ts`는 공개 API 주소, 인증 헤더, 취소와 대기 시간을 처리합니다. `tests/session.test.ts`에서 실제 요청과 잘못된 응답의 거절을 확인하세요.
+코드는 `lib → features의 .ts → api → features의 .tsx → App` 순서로만 가져옵니다. 타입만 가져올 때도 같으며 `pnpm lint`가 역방향과 순환을 막습니다. 새 파일은 `src/lib`, `src/features`, `src/api` 중 한 곳에 두고 상대 경로에는 확장자를 적습니다.
 
-입력 규칙은 `src/model.ts`에서 Zod로 선언합니다. 화면에서는 `useValidation()`이 반환한 함수에 검사 결과, 안내 문구, 입력칸 ref를 순서대로 넘깁니다. 첫 오류는 확인창을 닫은 뒤 해당 입력칸으로 돌아가고, 통과한 값은 그대로 제출합니다. HTTP 응답은 입력 규칙으로 검사하지 않습니다.
+공개 API가 바뀌면 `src/api/session.ts`(로그인 전 작업은 `src/api/registration.ts`)의 해당 메서드에서 HTTP 메서드·경로·성공 상태·전송할 키와 응답에서 읽을 값을 함께 수정합니다. `src/api/transport.ts`는 공개 API 주소, 인증 헤더, 취소와 대기 시간을 처리합니다. `tests/session.test.ts`에서 실제 요청과 잘못된 응답의 거절을 확인하세요.
+
+입력 규칙은 `src/features`의 `.ts` 파일에서 Zod로 선언합니다. 화면에서는 `useValidation()`이 반환한 함수에 검사 결과, 안내 문구, 입력칸 ref를 순서대로 넘깁니다. 첫 오류는 확인창을 닫은 뒤 해당 입력칸으로 돌아가고, 통과한 값은 그대로 제출합니다. HTTP 응답은 입력 규칙으로 검사하지 않습니다.
 
 ```sh
 pnpm exec expo install --check
@@ -45,5 +47,7 @@ pnpm typecheck
 pnpm test
 pnpm exec expo export --platform all
 ```
+
+서식과 import 순서는 `pnpm exec biome check --write .`로 고칩니다.
 
 번들 내보내기는 실제 Android·iOS의 키보드, 뒤로가기, 저장소, 브라우저 복귀 및 네트워크 검증을 대신하지 않습니다.

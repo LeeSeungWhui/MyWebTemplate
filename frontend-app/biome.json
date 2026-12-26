@@ -1,0 +1,29 @@
+{
+  "files": {
+    "includes": ["**", "!!dist", "!!.expo", "!!web-build", "!!coverage", "!!pnpm-workspace.yaml"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "lineWidth": 120
+  },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "useImportExtensions": "error"
+      },
+      "suspicious": {
+        "noImportCycles": {
+          "level": "error",
+          "options": {
+            "ignoreTypes": false
+          }
+        }
+      }
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  }
+}

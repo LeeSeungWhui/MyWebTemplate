@@ -31,7 +31,7 @@
 
       <section class="spec-section">
         <div class="callout warn">
-          <strong>V2-034 전면 정상화 (2026-12-26 Stage 1 승인 · U0 동결 · U1–U3 완료 · U4–U6 미구현):</strong> 아래 본문은 V2-016 구현에 U1–U3을 반영한 현행 기준이다. U1에서 <code>SCR-27</code> 카탈로그와 <code>EasyObj</code>/<code>EasyList</code>를 제거했고(D1·D2), U2에서 리프레시 30초 유예·자동 1회 재전송(D3), <code>code</code>/<code>requestId</code> 표시, <code>TASK_404_NOT_FOUND</code> 코드 분기를 넣었다. U3에서 세션 범위 초안 보존(D4), <code>SCR-28</code> 오프라인 복귀 상단 배너(D5), <code>SCR-29</code> 전역 오류 복구 화면, 모든 기기 로그아웃 안내(D9)를 넣었다. 남은 유닛에서 Biome/ESLint·Hwi 스타일·커버리지 70%·번들 예산(D6–D8)을 강제한다. 세부 계약과 유닛별 게이트는 <a href="./v2-034.html">V2-034</a>에 있고, 유닛을 마칠 때마다 이 본문을 고친다.
+          <strong>V2-034 전면 정상화 (2026-12-26 Stage 1 승인 · U0 동결 · U1–U4 완료 · U5–U6 미구현):</strong> 아래 본문은 V2-016 구현에 U1–U4를 반영한 현행 기준이다. U1에서 <code>SCR-27</code> 카탈로그와 <code>EasyObj</code>/<code>EasyList</code>를 제거했고(D1·D2), U2에서 리프레시 30초 유예·자동 1회 재전송(D3), <code>code</code>/<code>requestId</code> 표시, <code>TASK_404_NOT_FOUND</code> 코드 분기를 넣었다. U3에서 세션 범위 초안 보존(D4), <code>SCR-28</code> 오프라인 복귀 상단 배너(D5), <code>SCR-29</code> 전역 오류 복구 화면, 모든 기기 로그아웃 안내(D9)를 넣었다. U4에서 단방향 구조와 Biome/ESLint·Hwi 스타일(D6·D7)을 적용했다. 남은 유닛에서 커버리지 70%·번들 예산(D8)을 강제한다. 세부 계약과 유닛별 게이트는 <a href="./v2-034.html">V2-034</a>에 있고, 유닛을 마칠 때마다 이 본문을 고친다.
         </div>
         <h2><span class="sec-num">1</span> 개요 · 상태 · 실행 경계</h2>
         <div class="grid-2">
@@ -39,7 +39,7 @@
             <h3>구현 상태 (V2-016)</h3>
             <ul>
               <li>Expo SDK 58(58.1.5), React Native 0.88.2, React 19.3.0, Node 26.15.0, pnpm 11.5.1, TypeScript 6.0.3. 이전 기준(Expo 54/RN 0.81)에서 상향됐다.</li>
-              <li><strong>구현 완료·CI 차단 대상</strong>: 린트(<code>oxlint --deny-warnings</code>), 타입체크(<code>tsc --noEmit</code>), 테스트(<code>jest --runInBand</code>), 3플랫폼 번들 내보내기가 GitHub Actions <code>app</code> 작업에서 실행된다.</li>
+              <li><strong>구현 완료·CI 차단 대상</strong>: 린트(<code>biome check . --error-on-warnings</code>와 <code>eslint --max-warnings 0</code>), 타입체크(<code>tsc --noEmit</code>), 테스트(<code>jest --runInBand</code>), 3플랫폼 번들 내보내기가 GitHub Actions <code>app</code> 작업에서 실행된다.</li>
               <li>구현 검증 9/9 PASS. 전체 QA는 <code>APP-PROVE-01</code>(설치·번들)만 PASS, <code>APP-PROVE-02~09</code>는 Android/iOS 실기기·에뮬레이터 부재로 <strong>BLOCKED</strong>.</li>
               <li>네이티브 스택은 커스텀 React Navigation native-stack이며 <code>expo-router</code>가 아니다. 딥링크(<code>linking</code>) 설정이 없다.</li>
               <li>모든 화면은 React Native <code>StyleSheet</code>를 쓰고 라이트·다크를 따른다. WebView가 아니다. <code>src/</code>는 모두 TypeScript다. 컴포넌트 카탈로그(<code>SCR-27</code>)와 NativeWind는 V2-034 U1에서 제거했고, 컴포넌트 참고 화면은 <a href="./showcase.html">Showcase</a>에 있다.</li>
@@ -88,7 +88,7 @@
               </tr>
               <tr>
                 <td>15개 API 작업</td>
-                <td>모두 <code>frontend-app/src/api/session.ts</code>에 있다: 회원가입(1), 재설정 요청(2), 재설정 완료(3), 앱 로그인(4), 앱 리프레시(5), <code>auth/me</code>(6), 앱 로그아웃(7), 통계(8), 목록(9), 상세(10), 등록(11), 수정(12), 삭제(13), 프로필(14), 프로필 수정(15). 응답은 필요한 키의 존재와 타입을 직접 확인하고 확인한 값만 화면에 넘긴다.</td>
+                <td>1~3은 <code>frontend-app/src/api/registration.ts</code>, 4~15는 <code>frontend-app/src/api/session.ts</code>에 있다: 회원가입(1), 재설정 요청(2), 재설정 완료(3), 앱 로그인(4), 앱 리프레시(5), <code>auth/me</code>(6), 앱 로그아웃(7), 통계(8), 목록(9), 상세(10), 등록(11), 수정(12), 삭제(13), 프로필(14), 프로필 수정(15). 응답은 필요한 키의 존재와 타입을 직접 확인하고 확인한 값만 화면에 넘긴다.</td>
                 <td>등록·수정·삭제는 <code>{taskId}</code>·<code>taskNm</code>·<code>taskDesc</code>·<code>taskSt</code>·<code>taskAmt</code>·<code>tagJson</code>·<code>insertDt</code>·<code>updateDt</code>를 사용한다. 금액은 10진수 문자열이고 수정은 바뀐 항목만 보낸다(<code>tagJson</code> 제외). 등록일은 기기 시간대의 날짜로 표시한다. 목록 메타가 요청 크기와 다르거나 행이 size를 초과하면 거부. 삭제는 본문 없는 POST, 응답의 <code>taskId</code> 일치 확인.</td>
               </tr>
               <tr>
@@ -98,7 +98,7 @@
               </tr>
               <tr>
                 <td>입력 검증 규칙</td>
-                <td><code>checkEmail</code>: trim, ≤254, 형식. <code>checkName</code>: trim 2~80. <code>checkPassword</code>: 가입·재설정·로그인 공통 8~256(유니코드 문자 수). 업무 제목 1~200(유니코드 문자 수), 금액은 정수부 30자리·소수부 20자리까지의 10진수(빈 값 불가), 검색어 ≤100, 크기 1~50. 필터 적용 시 page를 1로 리셋하고, 페이지가 범위를 넘으면 마지막 유효 페이지로 보정한다(<code>Tasks.tsx</code>). 상태 5종(<code>ready/pending/running/done/failed</code> → 준비/대기/진행 중/완료/실패), 정렬 6종.</td>
+                <td><code>checkEmail</code>: trim, ≤254, 형식. <code>checkName</code>: trim 2~80. <code>checkPassword</code>: 가입·재설정·로그인 공통 8~256(유니코드 문자 수). 업무 제목 1~200(유니코드 문자 수), 금액은 정수부 30자리·소수부 20자리까지의 10진수(빈 값 불가), 검색어 ≤100, 크기 1~50. 필터 적용 시 page를 1로 리셋하고, 페이지가 범위를 넘으면 마지막 유효 페이지로 보정한다(<code>features/tasks/Tasks.tsx</code>). 상태 5종(<code>ready/pending/running/done/failed</code> → 준비/대기/진행 중/완료/실패), 정렬 6종.</td>
                 <td>검증 실패 시 네이티브 <code>Alert.alert</code>(웹은 <code>window.alert</code>)로 첫 오류 하나만 안내 후 해당 필드에 포커스한다. 기본 “입력 내용을 확인해 주세요.”.</td>
               </tr>
             </tbody>
@@ -179,7 +179,7 @@
           <li><input id="app-ac2" type="checkbox" checked disabled /><label for="app-ac2">15개 API 작업이 Bearer로 동작하고 쿠키·BFF·내부 리스너를 사용하지 않으며 15초 타임아웃(갱신만 10초)·401 1회 재인증·자동 쓰기 재시도 0건을 지킨다.</label></li>
           <li><input id="app-ac3" type="checkbox" checked disabled /><label for="app-ac3">Refresh 토큰은 네이티브 + ‘로그인 유지’일 때만 SecureStore에 저장되고 웹·미선택 로그인에서는 저장되지 않는다.</label></li>
           <li><input id="app-ac4" type="checkbox" checked disabled /><label for="app-ac4">비밀번호 변경은 Core 웹 보안 설정으로만 열리고 App이 자격증명을 전달하지 않으며 재설정 토큰을 저장·로그하지 않는다.</label></li>
-          <li><input id="app-ac6" type="checkbox" disabled /><label for="app-ac6">V2-034 완료 기준: <code>src/</code> JS/JSX 0개, 타입 포함 순환 0, 커버리지 네 지표 70% 이상, HBC 3.0 MB·폰트 100 KB 이하, <code>local</code>·<code>live</code> export를 CI가 차단한다 (U1–U3 완료 · U4–U6 미착수).</label></li>
+          <li><input id="app-ac6" type="checkbox" disabled /><label for="app-ac6">V2-034 완료 기준: <code>src/</code> JS/JSX 0개, 타입 포함 순환 0, 커버리지 네 지표 70% 이상, HBC 3.0 MB·폰트 100 KB 이하, <code>local</code>·<code>live</code> export를 CI가 차단한다 (U1–U4 완료 · U5–U6 미착수).</label></li>
           <li><input id="app-ac5" type="checkbox" disabled /><label for="app-ac5">APP-PROVE-02~09가 Android와 iOS 각각에서 PASS하고, 계정 복구는 테스트 메일 승인 후 검증된다 (BLOCKED).</label></li>
         </ul>
       </section>

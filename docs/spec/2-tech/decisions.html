@@ -46,7 +46,7 @@
               <tr>
                 <td>타입 · 검사</td>
                 <td>TypeScript <strong>7.0.2</strong>(<code>tsgo</code>) 제품 코드 / TypeScript <strong>6.0.3</strong> ESLint 실행기·App 도구</td>
-                <td>제품은 tsgo <code>--noEmit</code>, App·ESLint runner는 TS6 유지. Vitest <code>4.1.8</code>(Web), Jest <code>^30.5.2</code> + jest-expo <code>~58.0.18</code>(App), oxlint <code>^1.50.0</code>(App).</td>
+                <td>제품은 tsgo <code>--noEmit</code>, App·ESLint runner는 TS6 유지. Vitest <code>4.1.8</code>(Web), Jest <code>^30.5.2</code> + jest-expo <code>~58.0.18</code>(App). Biome <code>2.6.10</code>·ESLint <code>9.39.4</code>는 Web과 App이 같은 버전을 따로 설치한다.</td>
               </tr>
               <tr>
                 <td>프로덕션 어댑터</td>
@@ -288,9 +288,9 @@
       </section>
 
       <section class="spec-section" id="v2-034">
-        <h2><span class="sec-num">9</span> V2-034 Expo 앱 전면 정상화 결정 D1–D9 (승인 · U0–U3 완료 · U4–U6 미착수)</h2>
+        <h2><span class="sec-num">9</span> V2-034 Expo 앱 전면 정상화 결정 D1–D9 (승인 · U0–U4 완료 · U5–U6 미착수)</h2>
         <div class="callout warn">
-          <strong>D1·D2(U1), D3(U2), D4·D5·D9(U3)와 D6·D8의 일부(U1)를 코드에 반영했고 나머지는 목표다.</strong> 2026-12-26 사용자가 승인했고 기준 커밋은 <code>aa12d22</code>다. 상세 계약과 게이트는 <a href="../1-plan/v2-034.html">V2-034</a>가 소유한다. Web·Backend 규칙 프리셋은 계속 App을 판정하지 않는다.
+          <strong>D1·D2(U1), D3(U2), D4·D5·D9(U3), D6·D7(U4)과 D8의 일부(U1)를 코드에 반영했고 나머지는 목표다.</strong> 2026-12-26 사용자가 승인했고 기준 커밋은 <code>aa12d22</code>다. 상세 계약과 게이트는 <a href="../1-plan/v2-034.html">V2-034</a>가 소유한다. Web·Backend 규칙 프리셋은 계속 App을 판정하지 않는다.
         </div>
         <div class="table-wrap">
           <table>
@@ -303,8 +303,8 @@
               <tr><td><code>D3</code></td><td>App 갱신 재생 유예 기본값을 30초로 올리고, App은 갱신을 10초에 끊어 같은 토큰으로 한 번 다시 보낸다. <a href="../1-plan/v2-034.html#refresh">계약</a></td><td>U2에서 완료. 로그아웃은 이전 회전의 유예도 함께 지운다. 라이브 반영은 U6 뒤 <a href="../1-plan/v2-034.html#cutover">별도 승인</a></td></tr>
               <tr><td><code>D4</code></td><td>업무 초안을 내비게이션 위의 세션 메모리에 둔다. 기기에 저장하지 않는다. <a href="../1-plan/v2-034.html#drafts">계약</a></td><td>U3에서 완료. <code>App</code>의 회원 상태가 세션과 함께 가진다. 이전에는 작업 공간을 벗어나면 사라졌다</td></tr>
               <tr><td><code>D5</code></td><td>비활성 중에는 프라이버시 커버, 복귀 확인 실패에는 상단 배너와 쓰기 차단. 전체 게이트는 시작 복원·만료 정리·저장 정보 삭제에만 쓴다. <a href="../1-plan/v2-034.html#gate">상태표</a></td><td>U3에서 완료. 배너와 쓰기 차단은 복귀 확인의 실패에만 나온다. 이전에는 전체 화면으로 잠갔다. 앱 전환 화면의 가림은 실기기에서만 확인할 수 있어 <code>BLOCKED</code></td></tr>
-              <tr><td><code>D6</code></td><td>Biome + 최소 ESLint + 타입 포함 순환 검사, <code>src/</code> 100% 엄격한 TypeScript, <code>babel-preset-expo</code> 단일 버전.</td><td>oxlint, 타입 순환 1개. JS/JSX 0개와 <code>58.0.32</code> 단일 버전은 U1에서 완료. 나머지는 U4</td></tr>
-              <tr><td><code>D7</code></td><td>한국어 파일 헤더, 계약 JSDoc, 화살표 함수, 객체 계약 <code>interface</code>, 화면 컴포넌트의 7개 섹션 마커. App 자체 기준이다.</td><td>적용 전. U4</td></tr>
+              <tr><td><code>D6</code></td><td>Biome + 최소 ESLint + 타입 포함 순환 검사, <code>src/</code> 100% 엄격한 TypeScript, <code>babel-preset-expo</code> 단일 버전.</td><td>JS/JSX 0개와 <code>58.0.32</code> 단일 버전은 U1, 도구 교체와 순환·층 경계 검사는 U4에서 완료. 이전에는 <code>oxlint</code>를 썼고 타입 순환이 1개 있었다</td></tr>
+              <tr><td><code>D7</code></td><td>한국어 파일 헤더, 계약 JSDoc, 화살표 함수, 객체 계약 <code>interface</code>, 화면 컴포넌트의 7개 섹션 마커. App 자체 기준이다.</td><td>U4에서 완료. <code>src/</code> 38개 파일에 적용했다</td></tr>
               <tr><td><code>D8</code></td><td>커버리지 네 지표 70% 이상, HBC 3.0 MB·네이티브 폰트 100 KB 이하, <code>local</code>·<code>live</code> 3플랫폼 export, CI 시간 제한. <a href="../1-plan/v2-034.html#budgets">예산</a></td><td>크기는 U1에서 달성(HBC 2.75 MB, 폰트 56 KB). 하한·예산 강제 없음, <code>local</code> export만. U5(강제)</td></tr>
               <tr><td><code>D9</code></td><td>앱 전용 전체 로그아웃 API를 만들지 않는다. 설정 화면에서 Web 보안 설정의 해당 기능을 안내한다.</td><td>U3에서 완료. 설정 화면의 첫 안내 문장에 적었다</td></tr>
             </tbody>

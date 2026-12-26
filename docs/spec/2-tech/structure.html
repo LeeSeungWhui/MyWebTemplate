@@ -238,21 +238,22 @@
 
       <section class="spec-section" id="app">
         <h2><span class="sec-num">4</span> Frontend App</h2>
-        <p class="muted">아래 트리·규칙·비교 표는 V2-034 U3까지 반영한 현행이다. V2-034 목표는 이 절 끝의 <a href="#app-target">목표 구조</a>에 따로 적는다.</p>
+        <p class="muted">V2-034 U4까지 반영한 현행이다. 층과 강제 수단은 이 절 끝의 <a href="#app-target">의존 방향</a>에 있다.</p>
         <pre><code>frontend-app/
 ├─ index.js · app.config.ts   진입점 · 이름과 주소 주입
 ├─ src/
-│  ├─ App.tsx              내비게이션 · 세션과 초안 소유 · 게이트와 복귀 배너 · 테마
-│  ├─ ErrorBoundary.tsx    렌더링 오류 복구 화면
-│  ├─ Auth · Workspace · Tasks · Settings (.tsx)   제품 화면
-│  ├─ api/                 transport.ts(HTTP) · session.ts(15개 작업)
-│  ├─ model.ts             입력 검증 · 타입 · 표시 규칙
-│  ├─ hooks.ts             조회 · 제출 · 검증 훅
-│  ├─ ui.tsx               제품 화면용 UI와 색상
-│  └─ runtime.ts           주소 · 전송 · 보안 저장소 연결 · iOS 설치 표시
+│  ├─ App.tsx              세션 · 초안 · 게이트를 소유하고 화면을 잇는다
+│  ├─ lib/                 업무를 모르는 공용: failure · hooks · ui · themeMode/themeStorage · latest · attempt · hasLength · ErrorBoundary
+│  ├─ features/
+│  │  ├─ auth/             Auth · Gate · OfflineBanner (.tsx), accountInput · authRoutes · resetLink (.ts)
+│  │  ├─ tasks/            Tasks(목록) · TaskRow · TaskEditor (.tsx), drafts · taskFilters · taskInput · taskAmount · taskDate · taskStatus (.ts)
+│  │  ├─ settings/         Settings · ThemePicker (.tsx), preferences · securityPage (.ts)
+│  │  └─ workspace/        Home · Workspace · Dashboard (.tsx), destination (.ts)
+│  └─ api/                 transport(HTTP) · response(성공 봉투) · registration(작업 1–3) · session(작업 4–15) · runtime(주소 · 보안 저장소)
+├─ biome.json · eslint.config.mjs   서식 · 순환 · 훅 규칙과 층 경계
 └─ tests/                  Jest</code></pre>
         <ul>
-          <li>제품 화면은 <code>ui.tsx</code>·<code>hooks.ts</code>·<code>model.ts</code>·<code>api/</code>·<code>runtime.ts</code>를 쓴다. <code>src/</code>는 모두 TypeScript이고 스타일은 React Native <code>StyleSheet</code>만 쓴다. 카탈로그용 <code>lib/</code>·<code>docs/</code>·<code>common/</code>은 V2-034 U1에서 지웠다.</li>
+          <li><code>features/</code>의 <code>.ts</code>에는 입력 검증·타입·표시 규칙·초안을, <code>.tsx</code>에는 화면을 둔다. <code>src/</code>는 모두 TypeScript이고 스타일은 React Native <code>StyleSheet</code>만 쓴다. 지금의 <code>lib/</code>는 V2-034 U1에서 지운 카탈로그 폴더와 관계없다.</li>
           <li>HTTP는 <code>api/transport.ts</code>만 맡는다. <code>api/</code>는 화면을 import하지 않는다.</li>
           <li><code>@myweb/ui</code>와 Web 코드를 가져오지 않는다. 공유하는 것은 <code>project.json</code>뿐이다.</li>
         </ul>
@@ -265,24 +266,15 @@
               <tr><td>API 경로</td><td><code>/api/bff</code> → 공개 API</td><td>공개 API <code>/api/v1</code> 직접</td></tr>
               <tr><td>인증</td><td><code>__Host-sid</code> 쿠키</td><td>Bearer(access)는 메모리만, refresh는 네이티브+로그인 유지일 때만 기기 보안 저장소</td></tr>
               <tr><td>렌더링</td><td>SSR + hydration</td><td>네이티브·웹은 미리보기</td></tr>
-              <tr><td>도구</td><td>TypeScript 7, Biome·ESLint, Vitest</td><td>TypeScript 6, oxlint, Jest</td></tr>
+              <tr><td>도구</td><td>TypeScript 7, Biome·ESLint, Vitest</td><td>TypeScript 6, Biome·ESLint, Jest</td></tr>
               <tr><td>설치</td><td>pnpm 워크스페이스</td><td>별도 <code>pnpm-lock.yaml</code></td></tr>
               <tr><td>규칙</td><td><code>tanstack-start-rule-preset</code></td><td>Web 프리셋 미적용</td></tr>
             </tbody>
           </table>
         </div>
 
-        <h3 id="app-target">V2-034 목표 구조 (U0 동결 · U4 미구현)</h3>
-        <div class="callout warn">
-          <strong>U4가 끝나야 사실이 된다.</strong> 카탈로그 폴더 제거(U1)는 마쳤고, U4가 남은 파일을 아래 층으로 옮긴다. <a href="../1-plan/v2-034.html#architecture">현행 파일의 목표 위치</a>
-        </div>
-        <pre><code>frontend-app/src/
-├─ App.tsx              세션 · 초안 · 게이트를 소유하고 화면을 잇는다
-├─ lib/                 업무를 모르는 공용: Failure · 훅 · UI · 화면 모드 · 오류 경계
-├─ features/            auth/ · tasks/ · settings/ · workspace/
-│  ├─ **/*.ts           입력 검증 · 타입 · 표시 규칙 · 초안
-│  └─ **/*.tsx          화면
-└─ api/                 transport · session · registration · runtime</code></pre>
+        <h3 id="app-target">의존 방향과 규칙 (V2-034 U4 완료)</h3>
+        <p>의존 방향은 <code>lib → features/**/*.ts → api → features/**/*.tsx → App</code>이며 타입만 가져오는 import도 같다. <a href="../1-plan/v2-034.html#architecture">이전 파일의 현재 위치</a></p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -304,11 +296,12 @@
             </thead>
             <tbody>
               <tr><td>모듈 순환 0, 타입만 가져오는 import 포함</td><td>Biome <code>suspicious/noImportCycles</code>에 <code>ignoreTypes: false</code></td></tr>
-              <tr><td>위 표의 의존 방향</td><td>ESLint <code>no-restricted-imports</code>를 층별로 지정한다. 타입 import도 막는다</td></tr>
+              <tr><td>위 표의 의존 방향</td><td>ESLint <code>no-restricted-imports</code>를 층별로 지정한다. 타입 import와 re-export도 막는다</td></tr>
+              <tr><td><code>src/</code>에서는 정적 import만 쓰고, 새 파일은 세 폴더 안에 둔다</td><td>ESLint <code>no-restricted-syntax</code></td></tr>
               <tr><td>훅 사용 규칙</td><td>ESLint <code>eslint-plugin-react-hooks</code></td></tr>
               <tr><td><code>src/</code>의 <code>.js</code>·<code>.jsx</code> 0개, 엄격한 타입</td><td><code>check_manual_api.py</code>의 파일 검사. <code>tsc --noEmit</code>에 <code>strict</code>, <code>noUncheckedIndexedAccess</code>, <code>noUnusedLocals</code>, <code>noUnusedParameters</code></td></tr>
               <tr><td>상대 import의 확장자, 서식</td><td>Biome <code>useImportExtensions</code>, <code>biome check . --error-on-warnings</code>. 버전과 서식 값은 Web과 같다</td></tr>
-              <tr><td>파일 헤더(파일명·작성자·갱신일·설명), 내보내는 함수의 계약 JSDoc, 화살표 함수, 객체 계약 <code>interface</code>, 화면 컴포넌트의 7개 섹션 마커</td><td>독립 리뷰. 유니온·함수 타입의 <code>type</code>과 클래스(<code>Session</code>, <code>Failure</code>, <code>ErrorBoundary</code> 등)는 허용한다</td></tr>
+              <tr><td>파일 헤더(파일명·작성자·갱신일·설명), 내보내는 함수의 계약 JSDoc, 화살표 함수, 객체 계약 <code>interface</code>, 화면 컴포넌트의 7개 섹션 마커</td><td>독립 리뷰. 유니온·함수·추론 타입의 <code>type</code>과 클래스(<code>Session</code>, <code>Failure</code>, <code>ErrorBoundary</code> 등)는 허용한다. 마커는 <code>App.tsx</code>와 <code>features/**/*.tsx</code>에 두고 <code>lib/ui.tsx</code>의 기본 부품에는 두지 않는다</td></tr>
             </tbody>
           </table>
         </div>

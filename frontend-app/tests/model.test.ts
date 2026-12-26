@@ -39,7 +39,7 @@ test('only fragment tokens of the paired reset link, no credential in browser ha
 });
 test('trimmed profile and signup boundaries; preferences never include identity or drop false', () => {
   for (const invalid of [' ', ' 글 ', '가'.repeat(81)]) assert.equal(checkName(invalid).success, false);
-  for (const n of [2, 80]) assert.equal(checkName(' ' + '가'.repeat(n) + ' ').data?.length, n);
+  for (const n of [2, 80]) assert.equal(checkName(` ${'가'.repeat(n)} `).data?.length, n);
   assert.equal(checkEmail('abc@').success, false);
   assert.equal(checkEmail(' \tname@example.invalid ').data, 'name@example.invalid');
   // Passwords count characters, so an emoji is one of 8 to 256 although it is two UTF-16 units.

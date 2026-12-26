@@ -1,30 +1,47 @@
-import { useRef, useState } from 'react';
-import { TextInput, View } from 'react-native';
-import { randomUUID } from 'expo-crypto';
+/**
+ * 파일명: src/features/auth/Auth.tsx
+ * 작성자: LSH
+ * 갱신일: 2026-12-26
+ * 설명: SCR-19–22 로그인·회원가입·비밀번호 찾기·재설정
+ */
+
 import { usePreventRemove } from '@react-navigation/native';
+import { randomUUID } from 'expo-crypto';
+import { type ComponentRef, useRef, useState } from 'react';
+import { type TextInput, View } from 'react-native';
 import { core, registration, vault } from '../../api/runtime.ts';
 import type { Credentials } from '../../api/session.ts';
 import { Attempt } from '../../lib/attempt.ts';
 import { useAction, useValidation } from '../../lib/hooks.ts';
-import { Button, Copy, Feedback, Field, Notice, Page, Panel, Toggle, styles } from '../../lib/ui.tsx';
+import { Button, Copy, Feedback, Field, Notice, Page, Panel, styles, Toggle } from '../../lib/ui.tsx';
 import { checkEmail, checkName, checkPassword } from './accountInput.ts';
-import { authTitles, type AuthRoute } from './authRoutes.ts';
+import { type AuthRoute, authTitles } from './authRoutes.ts';
 import { checkResetLink } from './resetLink.ts';
 
-export function Auth({
-  route,
-  open,
-  login,
-  back,
-}: {
+/** 인증 화면 계약 */
+interface AuthProps {
+  /** 보여 줄 화면 */
   route: AuthRoute;
+  /** 다른 인증 화면으로 이동 */
   open: (name: AuthRoute) => void;
+  /** 로그인. 성공하면 이 화면은 사라진다. */
   login: (body: Credentials) => Promise<void>;
+  /** 뒤로 가기 */
   back: () => void;
-}) {
-  const action = useAction();
-  const validate = useValidation();
-  usePreventRemove(action.busy, () => {});
+}
+
+/**
+ * @description 네 인증 화면이 함께 쓰는 폼. 첫 입력 오류만 알리고 제출하는 동안 나갈 수 없다.
+ * @param props - 화면 종류와 이동 동작
+ * @returns 인증 화면
+ * @throws 없음
+ */
+const Auth = ({ route, open, login, back }: AuthProps) => {
+  /* 1. 상수 ======================================================================================================================= */
+
+  /* 2. 서버 데이터 ================================================================================================================ */
+
+  /* 3. UI·폼 ====================================================================================================================== */
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [secret, setSecret] = useState('');
@@ -32,10 +49,23 @@ export function Auth({
   const [remember, setRemember] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [attempt] = useState(() => new Attempt());
-  const nameRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const addressRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const linkRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const addressRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const linkRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  /* 4. 커스텀 훅 ================================================================================================================== */
+  const action = useAction();
+  const validate = useValidation();
+  usePreventRemove(action.busy, () => {});
+
+  /* 5. 함수 ======================================================================================================================= */
+  /**
+   * @description 입력 변경. 새 멱등 키를 쓰게 하고, 계정이나 링크가 바뀌면 429 대기도 지운다.
+   * @param update - 바꿀 입력의 상태 설정 함수
+   * @returns 입력칸의 변경 처리 함수
+   * @throws 없음
+   */
   const change = (update: (value: string) => void) => (text: string) => {
     attempt.edit();
     const accountChanged =
@@ -44,9 +74,20 @@ export function Auth({
     action.clear(accountChanged);
     update(text);
   };
-  const readPassword = () =>
-    validate(checkPassword(secret), '비밀번호를 8~256자로 입력해 주세요.', passwordRef);
-  function submit() {
+
+  /**
+   * @description 비밀번호 검사
+   * @returns 통과한 비밀번호. 실패하면 undefined
+   * @throws 없음
+   */
+  const readPassword = () => validate(checkPassword(secret), '비밀번호를 8~256자로 입력해 주세요.', passwordRef);
+
+  /**
+   * @description 화면 순서대로 검사한 입력의 제출. 성공하면 비밀번호와 링크를 비운다.
+   * @returns 없음
+   * @throws 없음
+   */
+  const submit = () => {
     void action.submit(async () => {
       if (route === 'reset') {
         const token = validate(
@@ -67,15 +108,13 @@ export function Auth({
         if (route === 'login') {
           const password = readPassword();
           if (password === undefined) return;
-          return login({ username: email, password, rememberMe: remember });
+          await login({ username: email, password, rememberMe: remember });
+          return;
         }
         if (route === 'signup') {
           const password = readPassword();
           if (password === undefined) return;
-          await registration.signup(
-            { userNm: signupName, emailTxt: email, password },
-            attempt.id(randomUUID),
-          );
+          await registration.signup({ userNm: signupName, emailTxt: email, password }, attempt.id(randomUUID));
         } else {
           await registration.request(email);
         }
@@ -84,7 +123,11 @@ export function Auth({
       setLink('');
       setCompleted(true);
     });
-  }
+  };
+
+  /* 6. useEffect ================================================================================================================== */
+
+  /* 7. 렌더링 ===================================================================================================================== */
   const editable = !action.busy;
   return (
     <Page>
@@ -181,11 +224,11 @@ export function Auth({
           {route === 'forgot' && (
             <Button label="이미 메일을 받았어요" onPress={() => open('reset')} disabled={!editable} />
           )}
-          {route === 'reset' && (
-            <Button label="새 링크 요청" onPress={() => open('forgot')} disabled={!editable} />
-          )}
+          {route === 'reset' && <Button label="새 링크 요청" onPress={() => open('forgot')} disabled={!editable} />}
         </Panel>
       )}
     </Page>
   );
-}
+};
+
+export { Auth };

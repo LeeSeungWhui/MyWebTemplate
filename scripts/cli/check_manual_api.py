@@ -57,10 +57,12 @@ APP = (
     'find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/expo.sha256"',
     'sha256sum "$RUNNER_TEMP/expo.sha256"',
 )
+UNTYPED_APP = re.compile(r"^frontend-app/src/.*\.(?:[cm]?jsx?|[cm]ts)$", re.IGNORECASE)
 # The hosted commands below only count while these scripts really run their tools.
 PACKAGE_SCRIPTS = {
     "frontend-app/package.json": {
-        "lint": "oxlint --deny-warnings .", "typecheck": "tsc --noEmit", "test": "jest --runInBand"},
+        "lint": "biome check . --error-on-warnings && eslint src tests --max-warnings 0",
+        "typecheck": "tsc --noEmit", "test": "jest --runInBand"},
     "frontend-web/apps/web/package.json": {
         "build:prod": "vite build", "compiler:check": "node tools/compiler-check.mjs",
         "artifact:test": "node tools/artifact-test.mjs"},
@@ -111,6 +113,10 @@ def source_issues(root: Path):
         if (name in RETIRED_FILES or (name + "/").startswith(RETIRED_DIRS)
                 or (name.startswith("docs/contracts/") and "openapi" in name.lower())):
             yield f"{name}: retired generator or output"
+            continue
+        # tsc and the App layer rules read only TypeScript, so a script here would go unchecked.
+        if UNTYPED_APP.match(name):
+            yield f"{name}: App source must be TypeScript"
             continue
         javascript = re.search(r"\.[cm]?[jt]sx?$", name)
         if javascript and SDK.search(name) and name not in (

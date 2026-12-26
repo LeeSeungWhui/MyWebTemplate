@@ -31,12 +31,9 @@ test('native validation stops at the first invalid input and only focuses after 
   await act(() => result.current.save(' ', ' '));
   await act(() => result.current.save('업무', '0'));
   expect(alert).toHaveBeenCalledTimes(1);
-  expect(alert).toHaveBeenCalledWith(
-    '',
-    '제목을 확인하세요.',
-    [{ text: '확인', onPress: expect.any(Function) }],
-    { cancelable: false },
-  );
+  expect(alert).toHaveBeenCalledWith('', '제목을 확인하세요.', [{ text: '확인', onPress: expect.any(Function) }], {
+    cancelable: false,
+  });
   expect(result.current.action.error).toBeUndefined();
   expect(result.current.action.notice).toBe('');
   expect(submit).not.toHaveBeenCalled();

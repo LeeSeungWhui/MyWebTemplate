@@ -1,14 +1,14 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Alert, Linking } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Registration } from '../src/api/registration.ts';
 import { Session } from '../src/api/session.ts';
 import { Transport } from '../src/api/transport.ts';
 import { Auth } from '../src/features/auth/Auth.tsx';
 import { Settings } from '../src/features/settings/Settings.tsx';
 import type { Drafts, Selection } from '../src/features/tasks/drafts.ts';
-import { defaults } from '../src/features/tasks/taskFilters.ts';
 import { Tasks } from '../src/features/tasks/Tasks.tsx';
+import { defaults } from '../src/features/tasks/taskFilters.ts';
 
 let mockRegistration: Registration;
 let mockKey = 0;
@@ -103,7 +103,12 @@ test('task search and editor keep the failed draft and retry key; zero is submit
   const writes: { key: string | null; body: unknown }[] = [];
   const reads: string[] = [];
   const body = { taskNm: '새 업무', taskDesc: '', taskAmt: '0', taskSt: 'ready', tagJson: [] };
-  const saved = { ...body, taskId: 1, insertDt: '2026-12-24T15:30:00.123+00:00', updateDt: '2026-12-24T15:30:00.123+00:00' };
+  const saved = {
+    ...body,
+    taskId: 1,
+    insertDt: '2026-12-24T15:30:00.123+00:00',
+    updateDt: '2026-12-24T15:30:00.123+00:00',
+  };
   const session = await member((path, init) => {
     if (path === 'task') {
       writes.push({
@@ -353,7 +358,10 @@ test('only TASK_404_NOT_FOUND shows a deleted task and drops its draft; any othe
   await waitFor(() => expect(screen.getByRole('button', { name: '수정' })).toBeEnabled());
   await press('수정');
   await change('제목', '고친 제목');
-  for (const [write, text] of [[proxy, proxyText], [route, routeText]] as const) {
+  for (const [write, text] of [
+    [proxy, proxyText],
+    [route, routeText],
+  ] as const) {
     answers.write = write;
     await press('수정 저장');
     await waitFor(async () => expect(await alertText()).toBe(text));
@@ -361,7 +369,10 @@ test('only TASK_404_NOT_FOUND shows a deleted task and drops its draft; any othe
     expect(screen.queryByText(deleted)).toBeNull();
   }
   await press('목록');
-  for (const [detail, text] of [[proxy, proxyText], [route, routeText]] as const) {
+  for (const [detail, text] of [
+    [proxy, proxyText],
+    [route, routeText],
+  ] as const) {
     answers.detail = detail;
     await press('남은 업무 상세 보기');
     expect(await alertText()).toBe(text);
@@ -384,7 +395,10 @@ test('only TASK_404_NOT_FOUND shows a deleted task and drops its draft; any othe
   await screen.findByText('업무 상세');
   await waitFor(() => expect(screen.getByRole('button', { name: '삭제' })).toBeEnabled());
   await press('삭제');
-  for (const [write, text] of [[proxy, proxyText], [route, routeText]] as const) {
+  for (const [write, text] of [
+    [proxy, proxyText],
+    [route, routeText],
+  ] as const) {
     answers.write = write;
     await press('삭제 확인');
     await waitFor(() => expect(screen.getAllByRole('alert')[0]?.props.children).toBe(text));

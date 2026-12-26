@@ -7,8 +7,7 @@ import { defaults, type Filters } from '../src/features/tasks/taskFilters.ts';
 import { badResponse, Failure, interrupted } from '../src/lib/failure.ts';
 
 const origin = 'https://api.example.invalid';
-const success = (result: object, status = 200) =>
-  Response.json({ status: true, result, message: 'ok' }, { status });
+const success = (result: object, status = 200) => Response.json({ status: true, result, message: 'ok' }, { status });
 const tokenValues = (n = 1) => ({
   accessToken: `access-${n}`,
   refreshToken: `refresh-${n}`,
@@ -18,10 +17,7 @@ const tokenValues = (n = 1) => ({
 });
 const tokens = (n = 1) => success(tokenValues(n));
 const denied = () =>
-  Response.json(
-    { status: false, code: 'AUTH_401_INVALID', message: '로그인이 필요합니다.' },
-    { status: 401 },
-  );
+  Response.json({ status: false, code: 'AUTH_401_INVALID', message: '로그인이 필요합니다.' }, { status: 401 });
 const requestId = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
 const me = () => success({ username: 'test@example.invalid' });
 const input = { username: 'test@example.invalid', password: 'test-only', rememberMe: true };
@@ -101,10 +97,7 @@ test('guest waits follow normalized account and action; failed login cleanup kee
     status: 429,
   });
   assert.equal(attempts, 1);
-  await new Registration(t.http).signup(
-    { userNm: '회원', emailTxt: input.username, password: input.password },
-    'new',
-  );
+  await new Registration(t.http).signup({ userNm: '회원', emailTxt: input.username, password: input.password }, 'new');
   await next.login({ ...input, username: 'another@example.invalid' });
   await next.close();
   await new Session(t.http, () => {}).login(input);
@@ -304,7 +297,8 @@ test('bodyless delete; keyed signup and create; no automatic replay on server fa
   });
   await assert.rejects(t.session.list(defaults, signal), { message: badResponse });
   assert.equal(calls.filter((c) => c.path === 'task').length, 1);
-  const deletion = calls.find((c) => c.path === 'task/2/delete')!.init;
+  const deletion = calls.find((c) => c.path === 'task/2/delete')?.init;
+  assert.ok(deletion);
   assert.equal(deletion.method, 'POST');
   assert.equal(deletion.body, undefined);
   assert.equal(new Headers(deletion.headers).has('Content-Type'), false);
@@ -352,7 +346,12 @@ test('summary and recent list honor size, sorting and empty states', async () =>
 });
 
 const fields = { taskNm: '업무', taskDesc: '', taskSt: 'done', taskAmt: '1.25', tagJson: ['가'] };
-const item = { ...fields, taskId: 1, insertDt: '2026-12-24T15:30:00.123+00:00', updateDt: '2026-12-24T15:30:00.123+00:00' };
+const item = {
+  ...fields,
+  taskId: 1,
+  insertDt: '2026-12-24T15:30:00.123+00:00',
+  updateDt: '2026-12-24T15:30:00.123+00:00',
+};
 const profile = {
   userId: 'member',
   userNm: '회원',
@@ -386,12 +385,7 @@ test('all 15 public operations: exact method, target, payload, keys, authenticat
   const t = setup((path, init) => {
     const headers = new Headers(init.headers);
     const body = init.body === undefined ? undefined : JSON.parse(String(init.body));
-    calls.push([
-      `${init.method} ${path}`,
-      body,
-      headers.get('Idempotency-Key'),
-      headers.get('Authorization'),
-    ]);
+    calls.push([`${init.method} ${path}`, body, headers.get('Idempotency-Key'), headers.get('Authorization')]);
     assert.equal(headers.get('Content-Type'), body ? 'application/json' : null);
     assert.equal(init.credentials, 'omit');
     if (path === 'auth/signup') return success({ ...registrationResult, ...extra }, 201);
@@ -420,8 +414,7 @@ test('all 15 public operations: exact method, target, payload, keys, authenticat
       refresh = false;
       return denied();
     }
-    if (path === 'profile/me' || path === 'profile/me/update')
-      return success({ ...profile, ...body, ...extra });
+    if (path === 'profile/me' || path === 'profile/me/update') return success({ ...profile, ...body, ...extra });
     throw new Error('unexpected request');
   });
   const registration = new Registration(t.http);
@@ -458,12 +451,7 @@ test('all 15 public operations: exact method, target, payload, keys, authenticat
     ['POST profile/me/update', notifications, null, auth],
     ['GET task/stats', undefined, null, auth],
     ['GET task?page=1&size=5&sort=insert_dt_desc', undefined, null, auth],
-    [
-      'GET task?page=2&size=5&sort=task_amt_desc&q=%EC%97%85%EB%AC%B4+%26+%2B&taskSt=done',
-      undefined,
-      null,
-      auth,
-    ],
+    ['GET task?page=2&size=5&sort=task_amt_desc&q=%EC%97%85%EB%AC%B4+%26+%2B&taskSt=done', undefined, null, auth],
     ['GET task/1', undefined, null, auth],
     ['POST task', fields, 'create-key', auth],
     ['POST task/1/update', { taskNm: '제목만' }, null, auth],
@@ -482,7 +470,14 @@ test('all six sorts reach the API and match metadata; unknown filters never disp
     return Response.json(list(filters, [item]));
   });
   await t.session.login(input);
-  for (const sort of ['task_nm_asc', 'task_nm_desc', 'task_amt_asc', 'task_amt_desc', 'insert_dt_asc', 'insert_dt_desc'] as const) {
+  for (const sort of [
+    'task_nm_asc',
+    'task_nm_desc',
+    'task_amt_asc',
+    'task_amt_desc',
+    'insert_dt_asc',
+    'insert_dt_desc',
+  ] as const) {
     filters = { ...defaults, sort, taskSt: 'done' };
     const rows = await t.session.list(filters, signal);
     assert.deepEqual(rows.listMetaObj, { ...filters, totalCount: 1 });
@@ -515,7 +510,10 @@ test('offline creation reuses the attempt key, and mixed targets or unknown fiel
   assert.deepEqual(calls, []);
   await assert.rejects(t.session.save(fields, target), /네트워크/);
   assert.deepEqual(await t.session.save(fields, target), item);
-  assert.deepEqual(calls, [['task', 'retry', fields], ['task', 'retry', fields]]);
+  assert.deepEqual(calls, [
+    ['task', 'retry', fields],
+    ['task', 'retry', fields],
+  ]);
 });
 
 test('malformed login and refresh never publish or persist credentials; retry stops after the second 401', async () => {
@@ -592,8 +590,7 @@ test('list metadata, row fields, matching IDs, stats and nullable profile keys a
   const t = setup((path) => {
     if (path === 'auth/app/login') return tokens();
     if (path === 'auth/me') return me();
-    if (path === 'task?page=1&size=5&sort=insert_dt_desc')
-      return Response.json(list({ ...defaults, size: 5 }, []));
+    if (path === 'task?page=1&size=5&sort=insert_dt_desc') return Response.json(list({ ...defaults, size: 5 }, []));
     return answer;
   });
   const invalid = { message: badResponse };
@@ -687,10 +684,7 @@ test('cancelled reads, invalid targets and failed mutations do not replay or lea
       started.resolve();
       return pending.promise;
     }
-    return Response.json(
-      { status: false, code: 'TASK_FAIL', message: '내부 secret sample' },
-      { status: code },
-    );
+    return Response.json({ status: false, code: 'TASK_FAIL', message: '내부 secret sample' }, { status: code });
   });
   await t.session.login(input);
   for (const taskId of [0, -1, 1.5, 2 ** 53]) {
@@ -729,11 +723,17 @@ test('an accepted server error keeps its text, code and request ID for every sta
   for (const status of [400, 401, 403, 404, 409, 422, 429, 500, 503])
     for (const type of ['application/json', 'Application/JSON; charset=utf-8', 'application/problem+json']) {
       const { message, code, ...error } = await refused(JSON.stringify(envelope), status, { 'Content-Type': type });
-      assert.deepEqual([message, code, error.requestId, error.status], [envelope.message, envelope.code, requestId, status]);
+      assert.deepEqual(
+        [message, code, error.requestId, error.status],
+        [envelope.message, envelope.code, requestId, status],
+      );
     }
   // The text is not filtered by language, by code prefix or by words that merely sound sensitive.
   for (const message of ['Password token is required.', '“이름”은 필수입니다; 다시 입력하세요.', '😀'.repeat(200)]) {
-    const error = await refused(JSON.stringify({ ...envelope, code: 'DB_503_NOT_READY', message: ` ${message}\n` }), 503);
+    const error = await refused(
+      JSON.stringify({ ...envelope, code: 'DB_503_NOT_READY', message: ` ${message}\n` }),
+      503,
+    );
     assert.deepEqual([error.message, error.code], [message, 'DB_503_NOT_READY']);
   }
 });

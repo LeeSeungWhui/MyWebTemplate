@@ -4,8 +4,7 @@ import project from '../frontend-web/project.json';
 export default ({ config }: ConfigContext): ExpoConfig => {
   const target: string = process.env.MYWEB_APP_TARGET ?? 'local';
   if (!config.slug) throw new Error('앱 슬러그가 필요합니다.');
-  if (target !== 'local' && target !== 'live')
-    throw new Error('MYWEB_APP_TARGET: local 또는 live를 선택하세요.');
+  if (target !== 'local' && target !== 'live') throw new Error('MYWEB_APP_TARGET: local 또는 live를 선택하세요.');
   const { api, core } = project[target];
   for (const address of [api, core]) {
     const url = new URL(address);
