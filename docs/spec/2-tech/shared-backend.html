@@ -127,9 +127,9 @@
               </tr>
               <tr id="mod-refresh-grace-store">
                 <td><code>RefreshGraceStore</code> <span class="tag shared">shared</span><br/>class <code>RefreshReplay</code> :20, <code>RefreshGraceStore</code> :39 <code>read/save/discard</code> :44/:49/:62</td>
-                <td>App refresh 10초 유예(하드 상한 30초, 최대 5,000행)의 재생 설명자 인터페이스. 영속 저장은 <code>RuntimeState</code>/<code>t_refresh_grace</code>를 사용한다.</td>
+                <td>App refresh 30초 유예(하드 상한도 30초, 최대 5,000행)의 재생 설명자 인터페이스. 영속 저장은 <code>RuntimeState</code>/<code>t_refresh_grace</code>를 사용한다.</td>
                 <td><code>AuthService</code>, <code>BffSessionService</code></td>
-                <td>유예 내 같은 refresh 재사용은 같은 쌍 반환. 유예 후 재사용은 401. Web-family 토큰은 <code>rejectBffRefresh</code>로 차단.</td>
+                <td>유예 내 같은 refresh 재사용은 같은 쌍 반환. 유예 후 재사용은 401. <code>discard</code>는 <code>TOKEN_JTI_ID</code>나 <code>REFRESH_JTI_ID</code>가 그 토큰인 행을 지운다. Web-family 토큰은 <code>rejectBffRefresh</code>로 차단.</td>
               </tr>
               <tr id="mod-request-context">
                 <td><code>RequestContext</code> <span class="tag shared">shared</span><br/><code>setRequestId</code> :15, <code>getRequestId</code> :20, <code>resetRequestId</code> :25</td>

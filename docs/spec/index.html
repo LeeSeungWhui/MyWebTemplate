@@ -15,7 +15,7 @@
       <div class="page-head">
         <div>
           <h1>MyWebTemplate 전체 개요</h1>
-          <p class="page-sub">TanStack Start + FastAPI + PostgreSQL 17 기반 3계층 템플릿(Backend · Core Web/Showcase · Expo App) 정본 기획·설계 포털 (V2-032 U0–U11 완료·라이브 적용 · V2-033 프론트엔드 전면 정상화 U0–U9 완료·U10 로컬 수용·호스팅 CI PASS·라이브 반영 완료 · <strong>V2-034 Expo 앱 전면 정상화 Stage 1 승인·U0 Stage 2 동결·U1 완료(2026-12-26), U2–U6 미착수</strong> · V2-024~028 구현 검증·리뷰 PASS, 전체 QA NOT_RUN)</p>
+          <p class="page-sub">TanStack Start + FastAPI + PostgreSQL 17 기반 3계층 템플릿(Backend · Core Web/Showcase · Expo App) 정본 기획·설계 포털 (V2-032 U0–U11 완료·라이브 적용 · V2-033 프론트엔드 전면 정상화 U0–U9 완료·U10 로컬 수용·호스팅 CI PASS·라이브 반영 완료 · <strong>V2-034 Expo 앱 전면 정상화 Stage 1 승인·U0 Stage 2 동결·U1·U2 완료(2026-12-26), U3–U6 미착수</strong> · V2-024~028 구현 검증·리뷰 PASS, 전체 QA NOT_RUN)</p>
         </div>
         <span class="status-badge" data-status="approved">승인 완료 · 50페이지</span>
       </div>
@@ -46,7 +46,7 @@
             <ul>
               <li>V2-016에서 <strong>구현 완료</strong>된 CI 차단 대상(린트·타입체크·테스트·3플랫폼 번들). Expo Web 미리보기는 네이티브 증거가 아니다.</li>
               <li><code>SCR-18~26</code>, <code>SCR-28</code>: 홈, 로그인, 회원가입, 비밀번호 찾기, 비밀번호 재설정, 요약, 내 업무 목록, 업무 등록·상세·수정, 설정, 로그인 상태 확인 overlay. 컴포넌트 카탈로그(<code>SCR-27</code>)는 V2-034 U1에서 폐기했다.</li>
-              <li>Bearer 세션(메모리 access + 네이티브 SecureStore refresh), 15개 API 작업, 15초 타임아웃, 401 시 1회만 리프레시 재시도. 쿠키·BFF·내부 리스너 사용 안 함.</li>
+              <li>Bearer 세션(메모리 access + 네이티브 SecureStore refresh), 15개 API 작업, 15초 타임아웃(리프레시만 10초), 401 시 1회만 리프레시 재시도. 쿠키·BFF·내부 리스너 사용 안 함.</li>
               <li>전체 QA: <code>APP-PROVE-01</code> PASS / <code>APP-PROVE-02~09</code> BLOCKED(Android·iOS 실기기 없음).</li>
             </ul>
           </div>
@@ -173,13 +173,13 @@
                 <td><span class="status-badge" data-status="review">U0–U9 완료 · U10 로컬 수용(c75bb3b; 자동 게이트 PASS · 호스팅 CI PASS(0c392bf) · 라이브 반영 완료(0c392bf) · 네이티브 <code>:0</code> QA 부분 실행 16장) · 포털 발행 HTTP/2 200 · App 실기기 BLOCKED · V2-024~028 NOT_RUN</span></td>
               </tr>
               <tr>
-                <td><strong>V2-034 (승인 · U0·U1 완료 · U2–U6 미착수)</strong></td>
+                <td><strong>V2-034 (승인 · U0–U2 완료 · U3–U6 미착수)</strong></td>
                 <td><a href="./1-plan/v2-034.html">V2-034 Expo 앱 전면 정상화</a></td>
                 <td><a href="./2-tech/decisions.html#v2-034">결정 D1–D9</a> · <a href="./2-tech/structure.html#app-target">목표 구조</a> · <a href="./2-tech/dev-guide.html#app-gates-target">App 게이트</a></td>
-                <td><a href="./3-api-impl/app-client.html#v2-034-contracts">App 목표 계약</a> · <a href="./3-api-impl/auth.html#v2-034-refresh">갱신 유예</a></td>
+                <td><a href="./3-api-impl/app-client.html#v2-034-contracts">App 계약 변경</a> · <a href="./3-api-impl/auth.html#v2-034-refresh">갱신 유예</a></td>
                 <td><a href="./4-screen/app.html#scr-18">SCR-18~29</a></td>
                 <td><a href="./5-screen-impl/app.html#v2-034-targets">App 구현 목표</a></td>
-                <td><span class="status-badge" data-status="review">U0·U1 완료 · U2–U6 미착수 · APP-OVERHAUL-PROVE-01~06 NOT_RUN · 07 실기기 BLOCKED</span></td>
+                <td><span class="status-badge" data-status="review">U0–U2 완료 · U3–U6 미착수 · APP-OVERHAUL-PROVE-01~06 NOT_RUN · 07 실기기 BLOCKED</span></td>
               </tr>
             </tbody>
           </table>
@@ -189,7 +189,7 @@
       <section class="spec-section">
         <h2><span class="sec-num">3</span> 정본 체계 및 운영 원칙</h2>
         <div class="callout info">
-          <strong>V2-034 U0·U1 &amp; 상시 동기화:</strong> 현재 포털은 총 50페이지(1. 기획설계 14 · 2. 기술설계 8 · 3. API구현설계 7 · 4. 화면설계 8 · 5. 화면구현설계 12 · 루트 1)이다. V2-034 Expo 앱 전면 정상화는 2026-12-26 <strong>Stage 1 승인 뒤 U0에서 2·3·5탭과 프로필의 목표 계약을 동결</strong>했고, <a href="./1-plan/v2-034.html#u1-evidence">U1</a>에서 앱 카탈로그와 전용 의존성을 제거했다. U2–U6 코드는 아직 없으며, 각 페이지는 현행과 목표를 구분해 적는다. V2-033 프론트엔드 전면 정상화는 U0–U9 구현과 U10 로컬 수용 검증(자동 게이트 PASS · 호스팅 CI PASS · 라이브 반영 완료 · 네이티브 <code>:0</code> QA 부분 실행 16장, <code>FRONT-PROVE-01–06</code>은 <code>PARTIAL</code>)을 2026-12-26 로컬 수용 커밋 <code>c75bb3b</code>·CI/라이브 <code>0c392bf</code>에서 마쳤다(포털 발행 HTTP/2 200, App 실기기 BLOCKED, V2-024~028 전체 QA NOT_RUN).
+          <strong>V2-034 U0–U2 &amp; 상시 동기화:</strong> 현재 포털은 총 50페이지(1. 기획설계 14 · 2. 기술설계 8 · 3. API구현설계 7 · 4. 화면설계 8 · 5. 화면구현설계 12 · 루트 1)이다. V2-034 Expo 앱 전면 정상화는 2026-12-26 <strong>Stage 1 승인 뒤 U0에서 2·3·5탭과 프로필의 목표 계약을 동결</strong>했고, <a href="./1-plan/v2-034.html#u1-evidence">U1</a>에서 앱 카탈로그와 전용 의존성을 제거했으며, <a href="./1-plan/v2-034.html#u2-evidence">U2</a>에서 오류·404·갱신·입력 계약을 바꿨다. U3–U6 코드는 아직 없으며, 각 페이지는 현행과 목표를 구분해 적는다. V2-033 프론트엔드 전면 정상화는 U0–U9 구현과 U10 로컬 수용 검증(자동 게이트 PASS · 호스팅 CI PASS · 라이브 반영 완료 · 네이티브 <code>:0</code> QA 부분 실행 16장, <code>FRONT-PROVE-01–06</code>은 <code>PARTIAL</code>)을 2026-12-26 로컬 수용 커밋 <code>c75bb3b</code>·CI/라이브 <code>0c392bf</code>에서 마쳤다(포털 발행 HTTP/2 200, App 실기기 BLOCKED, V2-024~028 전체 QA NOT_RUN).
         </div>
         <div class="table-wrap">
           <table>

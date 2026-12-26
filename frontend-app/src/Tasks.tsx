@@ -247,7 +247,8 @@ function Editor({
   usePreventRemove(action.busy, () => {});
   const fields = draft?.fields ?? taskDraft(item ?? undefined);
   const saved = draft?.saved ?? fields;
-  const missing = detail.error?.status === 404 || action.error?.status === 404;
+  // A proxy's 404 says nothing about the task, so only the API's own code may discard the draft.
+  const missing = [detail.error, action.error].some((error) => error?.code === 'TASK_404_NOT_FOUND');
   const blocked = action.disabled || detail.pending || !!detail.error || missing;
   function change(patch: Partial<Draft>) {
     const next = { saved, fields: { ...fields, ...patch }, sent: draft?.sent, attempt: new Attempt() };

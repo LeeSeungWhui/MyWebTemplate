@@ -20,6 +20,7 @@ const denied = () =>
     { status: false, code: 'AUTH_401_INVALID', message: '로그인이 필요합니다.' },
     { status: 401 },
   );
+const requestId = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
 const me = () => success({ username: 'test@example.invalid' });
 const input = { username: 'test@example.invalid', password: 'test-only', rememberMe: true };
 const signal = new AbortController().signal;
@@ -279,7 +280,7 @@ test('bodyless delete; keyed signup and create; no automatic replay on server fa
     if (path === 'task/2/delete') return success({ taskId: 2 });
     if (path === 'task/2')
       return Response.json(
-        { status: false, code: 'TASK_404_NOT_FOUND', message: '존재하지 않는 업무입니다.' },
+        { status: false, code: 'TASK_404_NOT_FOUND', message: '존재하지 않는 업무입니다.', requestId },
         { status: 404 },
       );
     if (path === 'task') return new Response('internal-only', { status: 503 });
@@ -293,7 +294,12 @@ test('bodyless delete; keyed signup and create; no automatic replay on server fa
     t.session.save({ taskNm: '생성', taskSt: 'ready', taskAmt: '0' }, { key: 'create-key' }),
     /일시적으로/,
   );
-  await assert.rejects(t.session.detail(2, signal), { message: '존재하지 않는 업무입니다.', status: 404 });
+  await assert.rejects(t.session.detail(2, signal), {
+    message: '존재하지 않는 업무입니다.',
+    status: 404,
+    code: 'TASK_404_NOT_FOUND',
+    requestId,
+  });
   await assert.rejects(t.session.list(defaults, signal), { message: badResponse });
   assert.equal(calls.filter((c) => c.path === 'task').length, 1);
   const deletion = calls.find((c) => c.path === 'task/2/delete')!.init;
@@ -484,7 +490,7 @@ test('all six sorts reach the API and match metadata; unknown filters never disp
     { ...defaults, taskSt: undefined },
     { ...defaults, sort: 'other' },
   ])
-    await assert.rejects(t.session.list(unknown as Filters, signal), /검색 조건/);
+    await assert.rejects(t.session.list(unknown as Filters, signal), TypeError);
   assert.deepEqual(calls, []);
 });
 
@@ -703,4 +709,300 @@ test('cancelled reads, invalid targets and failed mutations do not replay or lea
       (error) => error instanceof Failure && error.status === code && !error.message.includes('sample'),
     );
   assert.deepEqual(calls, ['task/1', ...Array(4).fill('profile/me/update')]);
+});
+
+const json = { 'Content-Type': 'application/json' };
+const envelope = { status: false, code: 'TASK_409_SAMPLE', message: '서버 문구입니다.', requestId };
+async function refused(body: BodyInit, status: number, headers: Record<string, string> = json) {
+  const http = new Transport(origin, async () => new Response(body, { status, headers }));
+  const error = await http.request('GET', 'auth/me', 200).then(
+    () => assert.fail('expected a failure'),
+    (reason: unknown) => reason,
+  );
+  assert.ok(error instanceof Failure);
+  return error;
+}
+
+test('an accepted server error keeps its text, code and request ID for every status', async () => {
+  for (const status of [400, 401, 403, 404, 409, 422, 429, 500, 503])
+    for (const type of ['application/json', 'Application/JSON; charset=utf-8', 'application/problem+json']) {
+      const { message, code, ...error } = await refused(JSON.stringify(envelope), status, { 'Content-Type': type });
+      assert.deepEqual([message, code, error.requestId, error.status], [envelope.message, envelope.code, requestId, status]);
+    }
+  // The text is not filtered by language, by code prefix or by words that merely sound sensitive.
+  for (const message of ['Password token is required.', '“이름”은 필수입니다; 다시 입력하세요.', '😀'.repeat(200)]) {
+    const error = await refused(JSON.stringify({ ...envelope, code: 'DB_503_NOT_READY', message: ` ${message}\n` }), 503);
+    assert.deepEqual([error.message, error.code], [message, 'DB_503_NOT_READY']);
+  }
+});
+
+test('an unusable error body leaves the default text without a code or request ID', async () => {
+  const fallback = '요청을 처리하지 못했습니다. 입력 내용을 확인해 주세요.';
+  const rejected = async (body: string, headers?: Record<string, string>) => {
+    const { message, code, requestId: id } = await refused(body, 409, headers);
+    assert.deepEqual([message, code, id], [fallback, undefined, undefined], body);
+  };
+  for (const patch of [
+    { status: true },
+    { status: 'false' },
+    { status: undefined },
+    ...[undefined, 409, '', 'AB', 'task_409_sample', '4_TASK', 'TASK-409', 'A'.repeat(65)].map((code) => ({ code })),
+    ...[
+      undefined,
+      null,
+      requestId.toUpperCase(),
+      requestId.replace('-4e6f-', '-1e6f-'),
+      requestId.replace('-8b7a-', '-7b7a-'),
+      `${requestId}0`,
+    ].map((id) => ({ requestId: id })),
+    ...[
+      undefined,
+      42,
+      '',
+      '  ',
+      '😀'.repeat(201),
+      '제어\u0000문자',
+      '두\n줄',
+      '제어\u0085문자',
+      '깨진 \ud83d 글자',
+      '깨진 \ude00 글자',
+      '<b>오류</b>',
+      '1 > 0',
+      'Traceback (most recent call last)',
+      'NullPointerException',
+    ].map((message) => ({ message })),
+  ])
+    await rejected(JSON.stringify({ ...envelope, ...patch }));
+  for (const body of ['', 'null', '[]', '"text"', '{bad json', JSON.stringify([envelope])]) await rejected(body);
+  for (const type of ['text/html', 'text/plain', 'text/json', 'application/jsonp', 'application/json-seq'])
+    await rejected(JSON.stringify(envelope), { 'Content-Type': type });
+  const page = '<html><body>502 Bad Gateway</body></html>';
+  for (const [status, message] of [
+    [401, '인증 정보를 확인해 주세요.'],
+    [404, '해당 항목을 찾을 수 없습니다.'],
+    [429, '요청이 많습니다. 잠시 기다려 주세요.'],
+    [502, '서비스가 일시적으로 불안정합니다. 잠시 후 다시 시도해 주세요.'],
+  ] as const) {
+    const error = await refused(page, status, { 'Content-Type': 'text/html' });
+    assert.deepEqual([error.message, error.status, error.code], [message, status, undefined]);
+  }
+});
+
+test('an accepted 429 keeps its text with the wait; a reset 400 keeps the server text only when accepted', async () => {
+  let answer = Response.json(
+    { ...envelope, code: 'AUTH_429_RATE_LIMIT', message: '로그인 시도가 많습니다.' },
+    { status: 429, headers: { 'Retry-After': '30' } },
+  );
+  const t = setup(() => answer);
+  const registration = new Registration(t.http);
+  await assert.rejects(
+    registration.request(input.username),
+    (error) =>
+      error instanceof Failure &&
+      error.message === '로그인 시도가 많습니다.' &&
+      error.code === 'AUTH_429_RATE_LIMIT' &&
+      error.retryAt > Date.now() + 29000,
+  );
+  // The local wait is the App's own text; no request reached the server.
+  await assert.rejects(registration.request(input.username), {
+    message: '잠시 기다린 뒤 다시 시도해 주세요.',
+    status: 429,
+    code: undefined,
+  });
+  const reset = () => registration.reset({ token: 'sample-link', newPassword: input.password });
+  answer = Response.json(
+    { ...envelope, code: 'AUTH_400_RESET_INVALID_OR_EXPIRED', message: '서버가 정한 재설정 안내입니다.' },
+    { status: 400 },
+  );
+  await assert.rejects(reset(), {
+    message: '서버가 정한 재설정 안내입니다.',
+    code: 'AUTH_400_RESET_INVALID_OR_EXPIRED',
+    status: 400,
+  });
+  answer = new Response('<html></html>', { status: 400, headers: { 'Content-Type': 'text/html' } });
+  await assert.rejects(reset(), {
+    message: '링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.',
+    code: undefined,
+    status: 400,
+  });
+});
+
+const expiredSession = { message: '로그인이 만료되었습니다. 다시 로그인해 주세요.', status: 401, code: undefined };
+const refusal = (status: number) =>
+  Response.json({ ...envelope, code: `AUTH_${status}_SAMPLE` }, { status, headers: { 'Retry-After': '30' } });
+const cutOff = (status: number) =>
+  new Response(
+    new ReadableStream({
+      start: (body) => body.enqueue(new TextEncoder().encode('{"status":')),
+      pull: (body) => body.error(new TypeError('terminated')),
+    }),
+    { status, headers: json },
+  );
+function hang({ signal: stop }: RequestInit) {
+  const { promise, reject } = Promise.withResolvers<Response>();
+  stop?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+  return promise;
+}
+// A stored token whose refresh is answered by `answers` in turn; anything else is a signed-in API.
+function stored(...answers: ((init: RequestInit) => Response | Promise<Response>)[]) {
+  const sent: unknown[] = [];
+  const t = setup((path, init) => {
+    if (path === 'auth/app/logout') return new Response(null, { status: 204 });
+    if (path !== 'auth/app/refresh') return me();
+    sent.push(JSON.parse(String(init.body)));
+    const answer = answers.shift();
+    assert.ok(answer, 'unexpected refresh');
+    return answer(init);
+  });
+  return { ...t, sent, start: () => t.vault.write('existing').then(() => t.session.restore()) };
+}
+const offline = () => {
+  throw new TypeError('Failed to fetch');
+};
+
+test.each([
+  ['a network error', offline],
+  ['a response body that is cut off', () => cutOff(200)],
+])('refresh replays the same token once after %s', async (_name, lost) => {
+  const saved = stored(lost, () => tokens(2));
+  assert.equal(await saved.start(), input.username);
+  assert.deepEqual(saved.sent, [{ refreshToken: 'existing' }, { refreshToken: 'existing' }]);
+  assert.equal(saved.saved(), 'refresh-2');
+
+  const twice = stored(lost, lost, () => tokens(2));
+  await assert.rejects(twice.start(), { message: /네트워크 연결/, status: 0 });
+  assert.equal(twice.sent.length, 2);
+  assert.equal(twice.saved(), 'existing');
+  assert.equal(twice.expired(), 0);
+  assert.equal(await twice.session.restore(), input.username);
+  assert.deepEqual(twice.sent[2], { refreshToken: 'existing' });
+});
+
+test('refresh stops waiting after 10 seconds and replays once; other operations wait 15 seconds', async () => {
+  jest.useFakeTimers();
+  try {
+    const once = stored(hang, () => tokens(2));
+    const restored = once.start();
+    await jest.advanceTimersByTimeAsync(9999);
+    assert.equal(once.sent.length, 1);
+    await jest.advanceTimersByTimeAsync(1);
+    assert.equal(await restored, input.username);
+    assert.deepEqual(once.sent, [{ refreshToken: 'existing' }, { refreshToken: 'existing' }]);
+
+    const twice = stored(hang, hang);
+    const failed = assert.rejects(twice.start(), { message: /응답 시간이 초과/, status: 0 });
+    await jest.advanceTimersByTimeAsync(20000);
+    await failed;
+    assert.equal(twice.sent.length, 2);
+    assert.equal(twice.saved(), 'existing');
+    assert.equal(twice.expired(), 0);
+
+    let reads = 0;
+    let settled = false;
+    const slow = setup((path, init) => {
+      if (path === 'auth/app/login') return tokens();
+      if (path === 'auth/me') return me();
+      reads++;
+      return hang(init);
+    });
+    await slow.session.login(input);
+    const reading = assert
+      .rejects(slow.session.profile(signal), { message: /응답 시간이 초과/ })
+      .finally(() => (settled = true));
+    await jest.advanceTimersByTimeAsync(14999);
+    assert.equal(settled, false);
+    await jest.advanceTimersByTimeAsync(1);
+    await reading;
+    assert.equal(reads, 1);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('refresh is never replayed after an HTTP answer, a complete bad body or a failed device write', async () => {
+  for (const status of [400, 403, 429, 500, 503]) {
+    const t = stored(() => refusal(status));
+    await assert.rejects(t.start(), { status, code: `AUTH_${status}_SAMPLE` });
+    assert.equal(t.sent.length, 1);
+    assert.equal(t.saved(), 'existing');
+  }
+  for (const answer of [() => refusal(401), () => cutOff(401)]) {
+    const t = stored(answer);
+    await assert.rejects(t.start(), expiredSession);
+    assert.deepEqual([t.sent.length, t.expired()], [1, 1]);
+  }
+  const unread = stored(() => cutOff(503));
+  await assert.rejects(unread.start(), { message: /일시적으로 불안정/, status: 503 });
+  assert.equal(unread.sent.length, 1);
+  for (const body of ['{"status":', '', '[]']) {
+    const t = stored(() => new Response(body, { headers: json }));
+    await assert.rejects(t.start(), { message: badResponse });
+    assert.deepEqual([t.sent.length, t.saved(), t.expired()], [1, 'existing', 0]);
+  }
+  const locked = stored(() => tokens(2));
+  await locked.vault.write('existing');
+  let writes = 0;
+  locked.vault.write = async () => {
+    writes++;
+    throw new Error('locked');
+  };
+  assert.equal(await locked.session.restore(), input.username);
+  assert.deepEqual([locked.sent.length, writes], [1, 1]);
+  assert.match(locked.session.warning, /이번 실행/);
+});
+
+test('logout during either refresh attempt sends nothing more and publishes nothing', async () => {
+  const first = stored(hang);
+  const waiting = assert.rejects(first.start(), { message: interrupted });
+  await new Promise(setImmediate);
+  await first.session.close();
+  await waiting;
+  assert.deepEqual([first.sent.length, first.saved(), first.expired()], [1, null, 0]);
+
+  const second = stored(offline, hang);
+  const replaying = assert.rejects(second.start(), { message: interrupted });
+  await new Promise(setImmediate);
+  assert.equal(second.sent.length, 2);
+  await second.session.close();
+  await replaying;
+  assert.deepEqual([second.sent.length, second.saved(), second.expired()], [2, null, 0]);
+});
+
+test('concurrent 401s share one refresh including its replay; a second 401 ends the session', async () => {
+  const sent: string[] = [];
+  let current = 'Bearer access-2';
+  const t = setup((path, init) => {
+    if (path === 'auth/app/login') return tokens();
+    if (path === 'auth/me') return me();
+    if (path === 'auth/app/refresh') {
+      sent.push(String(init.body));
+      return sent.length === 1 ? offline() : tokens(2);
+    }
+    return new Headers(init.headers).get('Authorization') === current ? success({ taskId: 7 }) : refusal(401);
+  });
+  await t.session.login(input);
+  await Promise.all([t.session.remove(7), t.session.remove(7)]);
+  assert.deepEqual(sent, Array(2).fill(JSON.stringify({ refreshToken: 'refresh-1' })));
+  assert.equal(t.expired(), 0);
+  current = 'revoked';
+  await assert.rejects(t.session.remove(7), expiredSession);
+  assert.equal(sent.length, 3);
+  assert.equal(t.expired(), 1);
+});
+
+test('save and update accept omission but not null', () => {
+  type Task = Parameters<Session['save']>[0];
+  type Profile = Parameters<Session['update']>[0];
+  const omitted: [Task, Profile] = [{ taskAmt: undefined }, { userNm: undefined }];
+  // @ts-expect-error an amount is a decimal string
+  const amount: Task = { taskAmt: null };
+  // @ts-expect-error a description is cleared with an empty string
+  const description: Task = { taskDesc: null };
+  // @ts-expect-error tags are a list
+  const tags: Task = { tagJson: null };
+  // @ts-expect-error a name is a string
+  const name: Profile = { userNm: null };
+  // @ts-expect-error a preference is a boolean
+  const preference: Profile = { emailNotifyYn: null };
+  assert.equal([omitted, amount, description, tags, name, preference].length, 6);
 });

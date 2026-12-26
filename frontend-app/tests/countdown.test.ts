@@ -35,7 +35,7 @@ test('editing a password preserves the wait; switching accounts releases the sub
   jest.useFakeTimers();
   const { result } = await renderHook(useAction);
   const send = async () => {
-    throw new Failure('요청이 많습니다.', 429, Date.now() + 30000);
+    throw new Failure('요청이 많습니다.', { status: 429, retryAt: Date.now() + 30000 });
   };
   await act(() => result.current.submit(send));
   await act(() => result.current.clear());

@@ -309,6 +309,116 @@ test('an edit sends only what changed, survives a reload, and closes silently wh
   expect(writes).toEqual([{ taskAmt: '200' }, { taskAmt: '7' }]);
 });
 
+test('only TASK_404_NOT_FOUND shows a deleted task and drops its draft; any other 404 keeps the form', async () => {
+  const item = {
+    taskId: 4,
+    taskNm: '남은 업무',
+    taskDesc: '설명',
+    taskAmt: '10',
+    taskSt: 'ready',
+    tagJson: [],
+    insertDt: '2026-12-24T15:30:00.123+00:00',
+    updateDt: '2026-12-24T15:30:00.123+00:00',
+  };
+  const requestId = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
+  const refusal = (code: string, message: string) =>
+    Response.json({ status: false, code, message, requestId }, { status: 404 });
+  const proxy = () => new Response('<html>404</html>', { status: 404, headers: { 'Content-Type': 'text/html' } });
+  const route = () => refusal('HTTP_404_NOT_FOUND', '경로가 없습니다.');
+  const gone = () => refusal('TASK_404_NOT_FOUND', '업무가 없습니다.');
+  const answers: { detail?: () => Response; write?: () => Response } = {};
+  const session = await member((path) => {
+    if (path === 'task/4') return answers.detail?.() ?? ok(item);
+    if (path.startsWith('task/4/')) return answers.write?.() ?? ok(item);
+    return ok({ listMetaObj: { ...defaults, totalCount: 1 }, taskList: [item] });
+  });
+  const alertText = async () => (await screen.findByRole('alert')).props.children;
+  const deleted = '업무가 삭제되었거나 더 이상 볼 수 없습니다.';
+  const proxyText = '해당 항목을 찾을 수 없습니다.';
+  const routeText = `경로가 없습니다.\n오류 코드 HTTP_404_NOT_FOUND · 요청 ID ${requestId}`;
+  await render(<TaskWorkspace session={session} />);
+  await screen.findByText('남은 업무');
+  await press('남은 업무 상세 보기');
+
+  // Update: the form and the draft stay, also across the list and a failed reload of the detail.
+  await screen.findByText('업무 상세');
+  await waitFor(() => expect(screen.getByRole('button', { name: '수정' })).toBeEnabled());
+  await press('수정');
+  await change('제목', '고친 제목');
+  for (const [write, text] of [[proxy, proxyText], [route, routeText]] as const) {
+    answers.write = write;
+    await press('수정 저장');
+    await waitFor(async () => expect(await alertText()).toBe(text));
+    expect(screen.getByLabelText('제목').props.value).toBe('고친 제목');
+    expect(screen.queryByText(deleted)).toBeNull();
+  }
+  await press('목록');
+  for (const [detail, text] of [[proxy, proxyText], [route, routeText]] as const) {
+    answers.detail = detail;
+    await press('남은 업무 상세 보기');
+    expect(await alertText()).toBe(text);
+    expect(screen.getByLabelText('제목').props.value).toBe('고친 제목');
+    expect(screen.getByRole('button', { name: '수정 저장' })).toBeDisabled();
+    await press('목록');
+  }
+  answers.detail = undefined;
+  await press('남은 업무 상세 보기');
+  await waitFor(() => expect(screen.getByRole('button', { name: '수정 저장' })).toBeEnabled());
+  answers.write = gone;
+  await press('수정 저장');
+  await screen.findByText(deleted);
+  expect(screen.queryByLabelText('제목')).toBeNull();
+  await press('목록 다시 불러오기');
+  await screen.findByText('목록을 갱신했습니다.');
+
+  // Delete: the confirmation stays usable. The dropped draft no longer opens the editor.
+  await press('남은 업무 상세 보기');
+  await screen.findByText('업무 상세');
+  await waitFor(() => expect(screen.getByRole('button', { name: '삭제' })).toBeEnabled());
+  await press('삭제');
+  for (const [write, text] of [[proxy, proxyText], [route, routeText]] as const) {
+    answers.write = write;
+    await press('삭제 확인');
+    await waitFor(() => expect(screen.getAllByRole('alert')[0]?.props.children).toBe(text));
+    expect(screen.getByRole('button', { name: '삭제 확인' })).toBeEnabled();
+    expect(screen.queryByText(deleted)).toBeNull();
+  }
+  answers.write = gone;
+  await press('삭제 확인');
+  await screen.findByText(deleted);
+  await press('목록 다시 불러오기');
+
+  // Detail
+  answers.detail = proxy;
+  await press('남은 업무 상세 보기');
+  expect(await alertText()).toBe(proxyText);
+  answers.detail = gone;
+  await press('다시 시도');
+  await screen.findByText(deleted);
+});
+
+test('a title of 150 emoji is saved; 201 characters stop at the form', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const writes: { taskNm: string }[] = [];
+  const session = await member((path, init) => {
+    if (path !== 'task') return ok({ listMetaObj: { ...defaults, totalCount: 0 }, taskList: [] });
+    writes.push(JSON.parse(String(init.body)));
+    return new Response(null, { status: 503 });
+  });
+  await render(<TaskWorkspace session={session} />);
+  await screen.findByText('아직 등록한 업무가 없습니다.');
+  await press('업무 등록');
+  await change('제목', '😀'.repeat(201));
+  await press('등록 저장');
+  expect(alert.mock.calls[0]?.[1]).toBe('제목은 1~200자로 입력해 주세요.');
+  expect(writes).toEqual([]);
+  await act(() => alert.mock.calls[0]?.[2]?.[0]?.onPress?.());
+  await change('제목', '😀'.repeat(150));
+  await press('등록 저장');
+  await screen.findByText(/서비스가 일시적으로 불안정합니다/);
+  expect(writes.map(({ taskNm }) => taskNm)).toEqual(['😀'.repeat(150)]);
+});
+
 test('login accepts the same 8 to 256 characters as signup, counting an emoji once', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const login = jest.fn(async () => {});

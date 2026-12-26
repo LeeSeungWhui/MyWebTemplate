@@ -74,9 +74,9 @@
 
         <h3>2.3 App 직접 Bearer</h3>
         <ol class="flow-steps">
-          <li>공개 API vhost(nginx)가 <code>127.0.0.1:4001</code>로 전달하고 Expo 앱이 <code>{API}/api/v1/**</code>로 직접 요청한다. <code>credentials: omit</code>, <code>cache: no-store</code>, <code>redirect: error</code>, 15초 타임아웃.</li>
+          <li>공개 API vhost(nginx)가 <code>127.0.0.1:4001</code>로 전달하고 Expo 앱이 <code>{API}/api/v1/**</code>로 직접 요청한다. <code>credentials: omit</code>, <code>cache: no-store</code>, <code>redirect: error</code>, 15초 타임아웃(리프레시만 10초).</li>
           <li>access token은 메모리, refresh token은 네이티브에서만 <code>Expo SecureStore</code>(<code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>)에 저장한다. 쿠키·<code>/api/bff</code>·4002를 사용하지 않는다.</li>
-          <li>확정 401에서만 single-flight refresh 1회 후 1회 재시도한다. 그 밖의 자동 재시도는 없다. 429는 <code>method+path+guest email</code> 키로 대기한다.</li>
+          <li>확정 401에서만 single-flight refresh 1회 후 1회 재시도하며, 리프레시 응답을 끝까지 받지 못했을 때만 같은 토큰으로 1회 재전송한다. 그 밖의 자동 재시도는 없다. 429는 <code>method+path+guest email</code> 키로 대기한다.</li>
           <li>비밀번호 변경은 App에서 직접 하지 않고 Core Web의 <code>/dashboard/settings?tab=security</code>를 연다. 자격증명·쿠키 인계 없음.</li>
         </ol>
 

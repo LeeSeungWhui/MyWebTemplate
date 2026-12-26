@@ -3,10 +3,13 @@ import { z as zod } from 'zod';
 export const checkEmail = zod.string().trim().max(254).pipe(zod.email()).safeParse;
 export const checkName = zod.string().trim().min(2).max(80).safeParse;
 // Count characters like the API does: one emoji is one character, not two UTF-16 units.
-export const checkPassword = zod.string().refine((value) => {
-  const { length } = Array.from(value);
-  return length >= 8 && length <= 256;
-}).safeParse;
+function hasLength(min: number, max: number) {
+  return (value: string) => {
+    const { length } = Array.from(value);
+    return length >= min && length <= max;
+  };
+}
+export const checkPassword = zod.string().refine(hasLength(8, 256)).safeParse;
 
 const resetLink = zod
   .object({
@@ -75,7 +78,7 @@ export function formatAmount(amount: string) {
   );
 }
 
-// Search and task titles retain the original UTF-16 code-unit limits.
+// The search limit is the App's own and stays in UTF-16 units.
 const searchTerm = zod
   .string()
   .transform((value) => {
@@ -118,17 +121,14 @@ export function listPath(filters: Filters) {
     typeof taskSt !== 'string' ||
     (taskSt !== '' && !Object.hasOwn(statuses, taskSt))
   )
-    throw new Error('검색 조건을 다시 선택해 주세요.');
+    throw new TypeError('unknown task filter');
   const search = new URLSearchParams({ page: String(page), size: String(size), sort });
   if (q) search.set('q', q);
   if (taskSt) search.set('taskSt', taskSt);
   return `task?${search.toString()}`;
 }
 
-export const checkTitle = zod
-  .string()
-  .trim()
-  .refine((value) => value.length >= 1 && value.length <= 200).safeParse;
+export const checkTitle = zod.string().trim().refine(hasLength(1, 200)).safeParse;
 export const checkAmount = zod
   .string()
   .trim()

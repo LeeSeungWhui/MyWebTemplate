@@ -22,7 +22,7 @@
 
       <section class="spec-section" id="app-files-gate">
         <h2><span class="sec-num">1</span> 화면 파일 · 네비게이션 · 게이트 (SCR-28)</h2>
-        <p class="muted">1–5절은 V2-034 U1까지 반영한 현행 구현이다. U2–U4에서 바뀔 구현은 <a href="#v2-034-targets">6절</a>에만 적는다.</p>
+        <p class="muted">1–5절은 V2-034 U2까지 반영한 현행 구현이다. U3–U4에서 바뀔 구현은 <a href="#v2-034-targets">6절</a>에만 적는다.</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th class="col-s">파일</th><th class="col-l">역할 · wiring</th></tr></thead>
@@ -69,7 +69,7 @@
 
       <section class="spec-section" id="app-shared-assets">
         <h2><span class="sec-num">3</span> 공유 App 자산 연결 <span class="tag shared">shared</span></h2>
-        <p><a href="./app-assets.html#app-session"><code>Session</code></a>, <a href="./app-assets.html#app-registration"><code>Registration</code></a>, <a href="./app-assets.html#app-transport"><code>transport.ts</code></a>, <a href="./app-assets.html#app-model"><code>model.ts</code></a>, <a href="./app-assets.html#app-hooks">4개 훅 + 타입 1(ActionFeedback)</a>, <a href="./app-assets.html#app-ui-kit"><code>ui.tsx</code> 키트</a>, <a href="./app-assets.html#app-tokens">라이트/다크 토큰</a>, <a href="./app-assets.html#app-storage">저장소 키</a>. 전송 15초 타임아웃, 429 대기, 401 single-flight refresh, 오류 문구·검증 규칙은 <a href="../3-api-impl/app-client.html#app-error-copy">오류 문구 표</a>·<a href="../3-api-impl/app-client.html#app-model">model.ts 표</a>에 있다.</p>
+        <p><a href="./app-assets.html#app-session"><code>Session</code></a>, <a href="./app-assets.html#app-registration"><code>Registration</code></a>, <a href="./app-assets.html#app-transport"><code>transport.ts</code></a>, <a href="./app-assets.html#app-model"><code>model.ts</code></a>, <a href="./app-assets.html#app-hooks">4개 훅 + 타입 1(ActionFeedback)</a>, <a href="./app-assets.html#app-ui-kit"><code>ui.tsx</code> 키트</a>, <a href="./app-assets.html#app-tokens">라이트/다크 토큰</a>, <a href="./app-assets.html#app-storage">저장소 키</a>. 전송 15초 타임아웃(refresh만 10초), 429 대기, 401 single-flight refresh와 응답 유실 시 1회 재전송, 오류 문구·검증 규칙은 <a href="../3-api-impl/app-client.html#app-error-copy">오류 문구 표</a>·<a href="../3-api-impl/app-client.html#app-model">model.ts 표</a>에 있다.</p>
       </section>
 
       <section class="spec-section" id="app-screens">
@@ -121,7 +121,7 @@
           <ul>
             <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-reset-complete">3 Registration.reset</a> → <a href="../3-api-impl/auth.html#ep-auth-reset-complete">ep-auth-reset-complete</a>. 대응 Web SCR-05.</li>
             <li><strong>필드/검증:</strong> <code>재설정 링크</code>(마스킹 입력·붙여넣기) / <code>checkResetLink</code>(Core origin + <code>/reset-password</code> + <code>#token=</code> 토큰 정확히 1개); <code>새 비밀번호</code> / <code>checkPassword</code>(8~256). 안내 “메일의 링크를 복사해 붙여넣으세요. 링크는 저장하지 않습니다.” 문구 “메일에 있는 올바른 재설정 링크 전체를 입력해 주세요.”</li>
-            <li><strong>성공/오류:</strong> 성공 “비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.” + <code>로그인으로 돌아가기</code>. 400 <code>AUTH_400_RESET_INVALID_OR_EXPIRED</code> → “링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.” 429 대기 키는 <code>account:null</code>로 저장하지 않는다. 링크/토큰은 저장소·로그·라우트에 남기지 않는다(컴포넌트 상태에는 성공 전까지 유지하며 400 이후에도 남는다).</li>
+            <li><strong>성공/오류:</strong> 성공 “비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.” + <code>로그인으로 돌아가기</code>. 400 <code>AUTH_400_RESET_INVALID_OR_EXPIRED</code>는 서버 문구와 코드·요청 ID를 그대로 보이고, 안전 봉투가 아니면 “링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.”를 쓴다. 429 대기 키는 <code>account:null</code>로 저장하지 않는다. 링크/토큰은 저장소·로그·라우트에 남기지 않는다(컴포넌트 상태에는 성공 전까지 유지하며 400 이후에도 남는다).</li>
             <li><strong>포커스/오류:</strong> 첫 실패 Alert 후 링크/비밀번호 입력으로 포커스. <code>새 링크 요청</code> 링크는 SCR-21로.</li>
           </ul>
         </article>
@@ -149,9 +149,9 @@
           <h3>SCR-25 · 업무 등록·상세·수정 (Workspace 에디터) — <a href="../4-screen/app.html#scr-25">4-screen</a></h3>
           <ul>
             <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-detail">10 Session.detail</a> → <a href="../3-api-impl/task.html#ep-task-detail">ep-task-detail</a>; <a href="../3-api-impl/app-client.html#op-app-create">11 Session.save(create)</a> → <a href="../3-api-impl/task.html#ep-task-create">ep-task-create</a>; <a href="../3-api-impl/app-client.html#op-app-update">12 Session.save(update)</a> → <a href="../3-api-impl/task.html#ep-task-update">ep-task-update</a>; <a href="../3-api-impl/app-client.html#op-app-delete">13 Session.remove</a> → <a href="../3-api-impl/task.html#ep-task-delete">ep-task-delete</a>. 대응 Web SCR-07.</li>
-            <li><strong>필드/검증:</strong> 제목(“업무 제목 · 최대 200자”, <code>checkTitle</code> 1~200), 설명, 금액(원)(<code>checkAmount</code>: 초기 초안 <code>'0'</code>, 정수부 30자리·소수부 20자리까지의 10진수 문자열, 빈 값·오타 차단 — Web과 같은 규칙과 문구), 상태(5값). 문구 “제목은 1~200자로 입력해 주세요.”, “유효한 금액을 입력해 주세요.”. 수정에서 손대지 않은 제목·금액은 검증하지 않는다. 첫 실패 Alert 후 해당 필드 포커스. <code>목록으로 돌아가면 이 업무의 초안이 유지됩니다.</code></li>
+            <li><strong>필드/검증:</strong> 제목(“업무 제목 · 최대 200자”, <code>checkTitle</code>: 유니코드 문자 1~200), 설명, 금액(원)(<code>checkAmount</code>: 초기 초안 <code>'0'</code>, 정수부 30자리·소수부 20자리까지의 10진수 문자열, 빈 값·오타 차단 — Web과 같은 규칙과 문구), 상태(5값). 문구 “제목은 1~200자로 입력해 주세요.”, “유효한 금액을 입력해 주세요.”. 수정에서 손대지 않은 제목·금액은 검증하지 않는다. 첫 실패 Alert 후 해당 필드 포커스. <code>목록으로 돌아가면 이 업무의 초안이 유지됩니다.</code></li>
             <li><strong>상태/동작:</strong> <code>Draft</code> 기본 status ready·<code>taskAmt</code> <code>'0'</code>·tags []; 초안 map은 <code>Tasks</code> 메모리(작업 공간을 벗어나면 소멸). 등록/수정 중복 잠금(<code>useAction</code>), 등록 실패 재시도 키 유지·필드 변경 시 새 키, 수정 요청은 <code>taskChanges</code>가 고른 바뀐 항목만 전송하고 <code>tagJson</code>은 미전송(기존 태그 보존). 초안은 첫 편집 시점의 값(<code>saved</code>)을 함께 보관하며, 바뀐 항목이 없으면 요청 없이 초안을 닫는다. 금액 표시는 <code>formatAmount</code>+“원”. 상세: 설명 없음 “설명이 없습니다.”, “태그 · …/없음”, 등록일은 <code>taskDate</code>가 UTC 시각을 기기 시간대 날짜로 바꾼 값, <code>수정</code>/<code>삭제</code>. 삭제는 인라인 확인 “이 업무를 삭제할까요? 삭제하면 되돌릴 수 없습니다.”, <code>삭제 확인</code>/<code>삭제 취소</code>.</li>
-            <li><strong>성공/오류:</strong> 성공 “업무를 등록했습니다.”/“변경 사항을 저장했습니다.”/“업무를 삭제했습니다.” 후 목록·요약 재조회, 조회·저장·삭제의 모든 HTTP 404에서 오류 코드와 상관없이 “업무가 삭제되었거나 더 이상 볼 수 없습니다.” + <code>목록 다시 불러오기</code>(누르면 초안 삭제). 등록 성공 문구는 이어지는 상세가 아니라 목록으로 돌아갔을 때 보인다. 저장/재조회 실패는 초안 유지. 브라우저/백그라운드 복귀 시 <code>Session</code> 재검증 및 최신 요청만 반영.</li>
+            <li><strong>성공/오류:</strong> 성공 “업무를 등록했습니다.”/“변경 사항을 저장했습니다.”/“업무를 삭제했습니다.” 후 목록·요약 재조회, 조회·저장·삭제에서 <code>error.code === 'TASK_404_NOT_FOUND'</code>일 때만 “업무가 삭제되었거나 더 이상 볼 수 없습니다.” + <code>목록 다시 불러오기</code>(누르면 초안 삭제). 다른 404는 <code>LoadState</code>·<code>Feedback</code>에 일반 오류로 보이고 폼과 초안이 남는다. 등록 성공 문구는 이어지는 상세가 아니라 목록으로 돌아갔을 때 보인다. 저장/재조회 실패는 초안 유지. 브라우저/백그라운드 복귀 시 <code>Session</code> 재검증 및 최신 요청만 반영.</li>
           </ul>
         </article>
 
@@ -170,7 +170,7 @@
           <ul>
             <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-validate">6 Session.validate</a> → <a href="../3-api-impl/auth.html#ep-auth-me">ep-auth-me</a>; <a href="../3-api-impl/app-client.html#op-app-refresh">5 Session.rotate(private)</a> → <a href="../3-api-impl/auth.html#ep-auth-app-refresh">ep-auth-app-refresh</a>; <a href="../3-api-impl/app-client.html#op-app-logout">7 Session.close</a> → <a href="../3-api-impl/auth.html#ep-auth-app-logout">ep-auth-app-logout</a>.</li>
             <li><strong>상태/문구:</strong> restoring “로그인 상태 확인” + “잠시 기다려 주세요.”; restore 실패/retry 오류 + <code>다시 확인</code>/<code>로그아웃</code>; clearing “로그아웃 중…”; clear 실패 “저장 정보 삭제 필요”+<code>다시 삭제</code>. 메시지 “로그인이 만료되었습니다. 다시 로그인해 주세요.”, “기기에서 로그아웃했지만 서버 종료는 확인하지 못했습니다.”, “기기 로그인 정보를 지우지 못했습니다. 잠금을 확인한 뒤 다시 시도하세요.”, “로그아웃했습니다.”.</li>
-            <li><strong>트리거/오류:</strong> 앱 시작 restore, 네이티브 AppState non-active 즉시 checking, active 복귀·웹 focus 재검증; 회원 존재 시 non-open 게이트를 전체 화면 Modal로 표시. 401은 single-flight refresh 1회 후 재시도, 실패 시 만료. 오프라인/5xx는 토큰을 보존하고 재확인 가능. SecureStore 쓰기 실패 시 메모리 세션 유지 안내, 삭제 실패 시 clear 실패 게이트.</li>
+            <li><strong>트리거/오류:</strong> 앱 시작 restore, 네이티브 AppState non-active 즉시 checking, active 복귀·웹 focus 재검증; 회원 존재 시 non-open 게이트를 전체 화면 Modal로 표시. 401은 single-flight refresh 1회 후 재시도, 실패 시 만료. refresh 응답을 끝까지 받지 못하면 같은 토큰으로 1회 재전송한다. 오프라인/5xx는 토큰을 보존하고 재확인 가능. <code>App</code>은 실패한 <code>Failure</code>를 상태로 두고 <code>explanation</code>으로 문구·남은 시간·코드 줄을 만든다. SecureStore 쓰기 실패 시 메모리 세션 유지 안내, 삭제 실패 시 clear 실패 게이트.</li>
           </ul>
         </article>
       </section>
@@ -179,24 +179,22 @@
         <h2><span class="sec-num">5</span> 공통 상태 · 오류 · 캐시 규칙</h2>
         <ul>
           <li><strong>탭/내비게이션:</strong> <code>Workspace</code>는 방문한 탭을 mount 유지하되 hidden 처리; 쓰기 중 모든 탭 비활성. Android back은 위 우선순서; iOS/웹은 탭 이력 없음. <code>NavigationContainer</code> key가 member/guest라 로그인/로그아웃 시 protected history 제거.</li>
-          <li><strong>로딩·피드백:</strong> <code>LoadState</code> “불러오는 중…”·“다시 시도”(429면 “N초 후 재시도”), <code>Feedback</code> “처리 중입니다…”·오류·성공 문구(429면 “N초 후 다시 시도하세요.”). <code>ActionFeedback</code>은 <code>Feedback</code>에 넘기는 타입이다. 전역 토스트 큐 없음. 검증 실패는 Alert 하나, 서버/네트워크 Feedback과 분리. <code>useLoad</code>가 abort/revision을 관리해 늦은 응답 폐기.</li>
-          <li><strong>전송·인증:</strong> 모든 요청 15초 타임아웃, <code>credentials: omit</code>, 응답 envelope/작업별 accept 수동 검증(응답 Zod 없음). 429 대기는 <code>method+path+guest email</code>, 로그아웃·reset 완료(<code>account:null</code>) 예외. 401만 single-flight refresh 1회 후 1회 재시도, 그 외 자동 재시도 없음. 등록·회원가입은 내용을 바꾸지 않고 다시 누르면 같은 <code>Idempotency-Key</code>를 쓴다. 수정·삭제·프로필 저장에는 키를 보내지 않는다.</li>
+          <li><strong>로딩·피드백:</strong> <code>LoadState</code> “불러오는 중…”·“다시 시도”(429면 “N초 후 재시도”), <code>Feedback</code> “처리 중입니다…”·오류·성공 문구. 두 컴포넌트와 SCR-28은 <code>explanation(failure, seconds)</code>로 문구, “N초 후 다시 시도하세요.”(429), <code>오류 코드 {code} · 요청 ID {requestId}</code>를 줄로 나눠 보인다. <code>ActionFeedback</code>은 <code>Feedback</code>에 넘기는 타입이다. 전역 토스트 큐 없음. 검증 실패는 Alert 하나, 서버/네트워크 Feedback과 분리. <code>useLoad</code>가 abort/revision을 관리해 늦은 응답 폐기.</li>
+          <li><strong>전송·인증:</strong> 15초 타임아웃(refresh만 10초), <code>credentials: omit</code>, 응답 envelope/작업별 accept 수동 검증(응답 Zod 없음). 429 대기는 <code>method+path+guest email</code>, 로그아웃·reset 완료(<code>account:null</code>) 예외. 401만 single-flight refresh 1회 후 1회 재시도, refresh는 응답 유실(<code>LostResponse</code>)에만 같은 토큰으로 1회 재전송, 그 외 자동 재시도 없음. 등록·회원가입은 내용을 바꾸지 않고 다시 누르면 같은 <code>Idempotency-Key</code>를 쓴다. 수정·삭제·프로필 저장에는 키를 보내지 않는다.</li>
           <li><strong>저장·격리:</strong> access·초안·필터는 메모리, refresh는 네이티브+remember일 때만 <code>app.refresh.{target}.{api}</code> SecureStore, 테마는 <code>app.theme</code>(네이티브 SecureStore/웹 localStorage). 쿠키/BFF/4002/웹 세션 저장소를 쓰지 않는다. </li>
           <li><strong>전체 QA 상태:</strong> <code>APP-PROVE-01</code> PASS(의존성 재설치·3플랫폼 export 번들, 네이티브 실기기 실행 증거 아님), <code>APP-PROVE-02~09</code> BLOCKED(Android/iOS·테스트 메일 미확보). 실기기 판정 전에는 네이티브 동작을 PASS로 보고하지 않는다. <a href="../1-plan/app.html">Expo 앱</a>·<a href="../1-plan/qa-prove.html">QA 기준</a>.</li>
         </ul>
       </section>
 
       <section class="spec-section" id="v2-034-targets">
-        <h2><span class="sec-num">6</span> V2-034 구현 목표 (U2–U4 · U0 동결 · 미구현)</h2>
+        <h2><span class="sec-num">6</span> V2-034 구현 목표 (U3–U4 · U0 동결 · 미구현)</h2>
         <div class="callout warn">
-          <strong>코드에는 아직 없다.</strong> 동작 계약은 <a href="../1-plan/v2-034.html#contracts">V2-034</a>, 화면 문구는 <a href="../4-screen/app.html">4-screen</a>이 소유하고 이 절은 연결만 정한다. U1(카탈로그·아이콘)은 마쳐서 1–5절에 반영했다. 유닛을 마치면 1–5절의 해당 항목을 같은 커밋에서 고친다.
+          <strong>코드에는 아직 없다.</strong> 동작 계약은 <a href="../1-plan/v2-034.html#contracts">V2-034</a>, 화면 문구는 <a href="../4-screen/app.html">4-screen</a>이 소유하고 이 절은 연결만 정한다. U1(카탈로그·아이콘)과 U2(오류 표시·업무 404·갱신)는 마쳐서 1–5절에 반영했다. 유닛을 마치면 1–5절의 해당 항목을 같은 커밋에서 고친다.
         </div>
         <div class="table-wrap">
           <table>
             <thead><tr><th class="col-s">대상 · 유닛</th><th class="col-l">목표 연결</th></tr></thead>
             <tbody>
-              <tr><td>오류 표시<br/>U2</td><td><code>Feedback</code>·<code>LoadState</code>·게이트가 같은 표시 함수를 쓴다. 문구 다음 줄에 <code>오류 코드 {code} · 요청 ID {requestId}</code>. <code>SCR-22</code>의 400도 서버 문구를 쓴다.</td></tr>
-              <tr><td>업무 404<br/>U2</td><td>편집기의 삭제 안내 조건을 <code>TASK_404_NOT_FOUND</code>로 바꾼다. 다른 404는 폼 아래 <code>Feedback</code>이나 <code>LoadState</code>에 보이고 초안이 남는다.</td></tr>
               <tr><td>초안 저장소<br/>U3</td><td><code>App</code>의 회원 상태가 <code>session</code>과 초안 <code>Map</code>을 함께 만들고 <code>Workspace</code> → <code>Tasks</code> → 편집기로 넘긴다. <code>Tasks</code>는 더 이상 <code>Map</code>을 만들지 않는다. 회원 상태를 바꾸면 초안도 함께 사라지므로 따로 지우는 코드를 두지 않는다.</td></tr>
               <tr><td>SCR-28<br/>U3</td><td>전체 게이트(<code>restoring</code>·<code>restore</code>·<code>clearing</code>·<code>clear</code>)와 회원의 연결 상태(정상·확인 중·확인 실패), 프라이버시 커버를 나눈다. 상단 배너와 전역 쓰기 차단은 복귀 확인(<code>validate</code>) 실패에만 뜨고 일반 요청 실패는 각 화면의 <code>LoadState</code>·<code>Feedback</code>만 보인다. 배너는 <code>NavigationContainer</code> 위에 두고 <code>key</code>를 바꾸지 않는다. 쓰기 가능 여부를 <code>Workspace</code>에서 업무·설정 화면의 저장·삭제 버튼으로 넘긴다. <code>checking</code>·<code>retry</code> 전체 화면 Modal은 없앤다.</td></tr>
               <tr><td>SCR-29<br/>U3</td><td><code>ErrorBoundary</code>를 <code>App</code> 안에서 세션·초안·테마 상태 아래, 게이트·내비게이션 위에 둔다. “다시 시도”는 로그인 직후 목적지를 비우고 내비게이션을 새로 만들어 홈에서 시작한다.</td></tr>

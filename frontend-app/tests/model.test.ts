@@ -66,14 +66,14 @@ test('trimmed profile and signup boundaries; preferences never include identity 
   };
   assert.deepEqual(preferences(profile), { emailNotifyYn: false, smsNotifyYn: true, pushNotifyYn: false });
 });
-test('normalized search and trimmed titles count UTF-16 code units, not code points', () => {
+test('normalized search counts UTF-16 units; a trimmed title counts characters like the API', () => {
   const symbol = '\u{1D11E}';
   const query = symbol.repeat(50);
   assert.equal(checkFilters({ ...defaults, q: `\u001c ${query} \u0085` }).data?.q, query);
   assert.equal(checkFilters({ ...defaults, q: symbol.repeat(51) }).success, false);
-  const title = symbol.repeat(100);
-  assert.equal(checkTitle(` ${title} `).data, title);
-  assert.equal(checkTitle(symbol.repeat(101)).success, false);
+  for (const title of [symbol.repeat(101), '😀'.repeat(150), '😀'.repeat(200)])
+    assert.equal(checkTitle(` ${title} `).data, title);
+  assert.equal(checkTitle('😀'.repeat(201)).success, false);
 });
 test('filter application, encoded Korean, API whitespace and reset', () => {
   const draft = { ...defaults, q: '\u001c 업무 & 오늘 \u0085', size: 5, page: 2, taskSt: 'ready' as const };

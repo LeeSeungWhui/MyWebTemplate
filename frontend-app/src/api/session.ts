@@ -1,4 +1,4 @@
-import { badResponse, Failure, interrupted, isObject, Transport } from './transport.ts';
+import { badResponse, Failure, interrupted, isObject, LostResponse, Transport } from './transport.ts';
 import { defaults, isAmount, listPath, statuses, type Filters } from '../model.ts';
 
 export type Credentials = { username: string; password: string; rememberMe?: boolean };
@@ -145,16 +145,26 @@ export class Session {
   private rotate(): Promise<void> {
     if (this.refreshing) return this.refreshing;
     this.check();
-    this.refreshing = this.http
-      .request('POST', 'auth/app/refresh', 200, {
-        body: { refreshToken: this.refresh },
+    const body = { refreshToken: this.refresh };
+    // Two attempts end within 20 seconds, inside the API's 30-second replay window.
+    const send = () =>
+      this.http.request('POST', 'auth/app/refresh', 200, {
+        body,
         signal: this.lifetime.signal,
+        timeout: 10000,
+      });
+    this.refreshing = send()
+      .catch((error) => {
+        // The API may have rotated the token already: the same token returns the same new pair.
+        if (error instanceof LostResponse) return send();
+        throw error;
       })
       .then((response) => this.accept(response))
       .catch((error) => {
         this.check();
-        if (error instanceof Failure && error.status === 401) this.expire();
-        throw error;
+        if (!(error instanceof Failure) || error.status !== 401) throw error;
+        this.expire();
+        throw new Failure(invalidSession, { status: 401 });
       })
       .finally(() => {
         this.refreshing = undefined;
@@ -192,7 +202,7 @@ export class Session {
           if (!(error instanceof Failure) || error.status !== 401) throw error;
           if (attempt !== 0) {
             if (token === this.access) this.expire();
-            throw new Failure(invalidSession, 401);
+            throw new Failure(invalidSession, { status: 401 });
           }
           // A delayed 401 from the old token must not rotate the replacement.
           if (token === this.access) await this.rotate();
@@ -305,10 +315,10 @@ export class Session {
   async save(
     fields: {
       taskNm?: string;
-      taskDesc?: string | null;
+      taskDesc?: string;
       taskSt?: string;
-      taskAmt?: string | null;
-      tagJson?: string[] | null;
+      taskAmt?: string;
+      tagJson?: string[];
     },
     target: { taskId: number } | { key: string },
   ) {
@@ -338,10 +348,10 @@ export class Session {
     return profile(result);
   }
   async update(fields: {
-    userNm?: string | null;
-    emailNotifyYn?: boolean | null;
-    smsNotifyYn?: boolean | null;
-    pushNotifyYn?: boolean | null;
+    userNm?: string;
+    emailNotifyYn?: boolean;
+    smsNotifyYn?: boolean;
+    pushNotifyYn?: boolean;
   }) {
     const { userNm, emailNotifyYn, smsNotifyYn, pushNotifyYn } = fields;
     const { result } = await this.authorized('POST', 'profile/me/update', 200, {
@@ -387,8 +397,10 @@ export class Registration {
       });
       if (success(response).result.completed !== true) throw new Failure(badResponse);
     } catch (error) {
-      if (error instanceof Failure && error.status === 400)
-        throw new Failure('링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.');
+      if (error instanceof Failure && error.status === 400 && !error.code)
+        throw new Failure('링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.', {
+          status: 400,
+        });
       throw error;
     }
   }

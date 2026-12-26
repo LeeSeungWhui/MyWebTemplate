@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useCountdown, type ActionFeedback } from './hooks.ts';
-import type { Failure } from './api/transport.ts';
+import { explanation, type Failure } from './api/transport.ts';
 
 export const light = {
   bg: '#f3f7f7',
@@ -269,13 +269,7 @@ export function Notice({ children, error = false }: { children: ReactNode; error
 }
 export function Feedback({ action }: { action: ActionFeedback }) {
   if (action.busy) return <Notice>처리 중입니다…</Notice>;
-  if (action.error)
-    return (
-      <Notice error>
-        {action.error.message}
-        {action.seconds ? ` ${action.seconds}초 후 다시 시도하세요.` : ''}
-      </Notice>
-    );
+  if (action.error) return <Notice error>{explanation(action.error, action.seconds)}</Notice>;
   return <Notice>{action.notice}</Notice>;
 }
 export function LoadState({ load }: { load: { pending: boolean; error?: Failure; refresh: () => void } }) {
@@ -291,7 +285,7 @@ export function LoadState({ load }: { load: { pending: boolean; error?: Failure;
   if (load.error)
     return (
       <View style={styles.stack}>
-        <Notice error>{load.error.message}</Notice>
+        <Notice error>{explanation(load.error, seconds)}</Notice>
         <Button
           disabled={!!seconds}
           label={seconds ? `${seconds}초 후 재시도` : '다시 시도'}

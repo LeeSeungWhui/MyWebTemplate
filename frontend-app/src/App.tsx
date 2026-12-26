@@ -8,7 +8,8 @@ import Feather from '@expo/vector-icons/Feather';
 import { Auth, authTitles, type AuthRoute } from './Auth.tsx';
 import { Workspace } from './Workspace.tsx';
 import { Session, type Credentials } from './api/session.ts';
-import { explanation } from './api/transport.ts';
+import { explanation, toFailure, type Failure } from './api/transport.ts';
+import { useCountdown } from './hooks.ts';
 import { afterLogin, type Destination, type Mode } from './model.ts';
 import { brand, http, readTheme, saveTheme, vault } from './runtime.ts';
 import { Button, Choices, Copy, dark, light, Notice, Page, Palette, Panel, styles } from './ui.tsx';
@@ -36,7 +37,9 @@ export default function App() {
   const colors = (mode === 'auto' ? os : mode) === 'dark' ? dark : light;
   const [member, setMember] = useState<Member>();
   const [gate, setGate] = useState<Gate>('restoring');
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<string | Failure>('');
+  const wait = useCountdown(typeof message === 'string' ? 0 : message.retryAt);
+  const notice = typeof message === 'string' ? message : explanation(message, wait);
   const [themeError, setThemeError] = useState('');
   const [savingTheme, setSavingTheme] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -83,7 +86,7 @@ export default function App() {
     } catch (error) {
       if (current.current === session) {
         setGate('restore');
-        setMessage(explanation(error));
+        setMessage(toFailure(error));
       }
     }
   }, [begin]);
@@ -132,7 +135,7 @@ export default function App() {
     } catch (error) {
       if (current.current === session) {
         setGate('retry');
-        setMessage(explanation(error));
+        setMessage(toFailure(error));
       }
     } finally {
       if (validation.current === session) validation.current = null;
@@ -186,7 +189,7 @@ export default function App() {
               ? '저장 정보 삭제 필요'
               : '로그인 상태 확인'}
         </Copy>
-        {message ? <Notice error>{message}</Notice> : <Copy>잠시 기다려 주세요.</Copy>}
+        {notice ? <Notice error>{notice}</Notice> : <Copy>잠시 기다려 주세요.</Copy>}
         {gate === 'restore' && (
           <Button
             primary
@@ -254,7 +257,7 @@ export default function App() {
                           <Copy kind="heading">오늘 할 일부터 한눈에.</Copy>
                           <Copy tone="muted">업무를 기록하고 진행 상태와 금액을 확인하세요.</Copy>
                         </View>
-                        <Notice>{message}</Notice>
+                        <Notice>{notice}</Notice>
                         <Panel>
                           {member ? (
                             <>

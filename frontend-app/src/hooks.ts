@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { Alert, Platform } from 'react-native';
 import type { z as zod } from 'zod';
-import { explanation, Failure } from './api/transport.ts';
+import { toFailure, type Failure } from './api/transport.ts';
 import { Latest } from './model.ts';
 
 export function useValidation() {
@@ -65,7 +65,7 @@ export function useAction() {
     try {
       setNotice((await work()) || '');
     } catch (e) {
-      setError(e instanceof Failure ? e : new Failure(explanation(e)));
+      setError(toFailure(e));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -106,7 +106,7 @@ export function useLoad<T>(fetchData: (signal: AbortSignal) => Promise<T>, revis
           setState((prev) => ({
             ...id,
             data: prev?.key === fetchData ? prev.data : undefined,
-            error: error instanceof Failure ? error : new Failure(explanation(error)),
+            error: toFailure(error),
           }));
       },
     );

@@ -22,15 +22,15 @@
 
       <section class="spec-section" id="app-client-boundary">
         <h2><span class="sec-num">1</span> App 클라이언트 경계</h2>
-        <p class="muted">1–5절은 현행(<code>aa12d22</code>) 동작이다. V2-034에서 바뀔 계약은 <a href="#v2-034-contracts">6절</a>에만 적는다.</p>
+        <p class="muted">1–5절은 V2-034 U2까지 반영한 현행 동작이다. U2에서 무엇이 바뀌었는지는 <a href="#v2-034-contracts">6절</a>에 있다.</p>
         <ul>
-          <li><strong>전송:</strong> base <code>{api}/api/v1/</code>. <code>credentials: omit</code>, <code>redirect: error</code>, <code>cache: no-store</code>, 헤더 <code>Accept</code>·<code>Accept-Language: ko</code>·Bearer·선택 <code>Idempotency-Key</code>. 타임아웃 <strong>15초</strong>. 응답 JSON 파싱 후 봉투 <code>success()</code>와 각 작업 accept 함수로 검증한다.</li>
+          <li><strong>전송:</strong> base <code>{api}/api/v1/</code>. <code>credentials: omit</code>, <code>redirect: error</code>, <code>cache: no-store</code>, 헤더 <code>Accept</code>·<code>Accept-Language: ko</code>·Bearer·선택 <code>Idempotency-Key</code>. 타임아웃 <strong>15초</strong>, <code>auth/app/refresh</code>만 <strong>10초</strong>. 응답 JSON 파싱 후 봉투 <code>success()</code>와 각 작업 accept 함수로 검증한다.</li>
           <li><strong>저장:</strong> access token은 메모리만. refresh token은 <strong>네이티브 + <code>로그인 유지</code></strong>일 때만 <code>Expo SecureStore</code> 키 <code>app.refresh.{target}.{api}</code>에 저장하며 <code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>를 사용한다. 웹 미리보기에서는 refresh를 저장하지 않는다. reset 링크/토큰은 절대 저장·라우팅·로그하지 않는다.</li>
-          <li><strong>갱신·재시도:</strong> 보호 요청이 401이면 <code>Session.rotate</code>(refresh)를 single-flight로 1회 실행하고 성공 시 요청을 1회 재시도한다. 진행 중 refresh가 있으면 다른 401 요청은 그 결과를 기다린다. 두 번째 401·refresh 401이면 세션 만료. 오래된 access token의 늦은 401은 새 토큰을 회전하지 않는다. 오프라인·5xx는 토큰을 보존하고 재시도 가능 상태를 유지한다. 단, 서버가 이미 회전한 뒤 응답만 잃으면 재시도가 10초 유예를 넘겨 401로 만료될 수 있다(제한 시간이 15초). <strong>그 밖의 자동 재시도는 없다.</strong></li>
+          <li><strong>갱신·재시도:</strong> 보호 요청이 401이면 <code>Session.rotate</code>(refresh)를 single-flight로 1회 실행하고 성공 시 요청을 1회 재시도한다. 진행 중 refresh가 있으면 다른 401 요청은 그 결과를 기다린다. 두 번째 401·refresh 401이면 세션 만료. 오래된 access token의 늦은 401은 새 토큰을 회전하지 않는다. 오프라인·5xx는 토큰을 보존하고 재시도 가능 상태를 유지한다. refresh 응답을 끝까지 받지 못하면(시간 초과·네트워크 오류·본문 끊김) 서버가 이미 회전했을 수 있으므로 <strong>같은 토큰으로 바로 1회</strong> 다시 보낸다. HTTP 오류 응답(본문이 끊겨도), 끝까지 받은 잘못된 JSON, 로그아웃 취소에는 다시 보내지 않는다. <strong>그 밖의 자동 재시도는 없다.</strong></li>
           <li><strong>검증 실패:</strong> 재검증 응답의 사용자 identity가 현재와 다르면 세션 만료. SecureStore 쓰기 실패 시 메모리 전용으로 전환하고 “기기에 저장하지 못했습니다. 이번 실행 중에만 로그인합니다.” 안내. 삭제 실패는 세션 만료 + 해제 오류 문구.</li>
           <li><strong>로그아웃(<code>Session.close</code>):</strong> 진행 중 요청 abort와 메모리 토큰 삭제 → 서버 refresh 폐기 요청 시작 → 진행 중이던 vault 저장을 기다린 뒤 로컬 vault 삭제 → 폐기 결과 대기. 서버 응답을 기다리지 않고 기기 정보를 먼저 지운다. 로그아웃은 서버 폐기 성공 여부를 boolean으로 반환하며, 폐기 실패 시 기기 로그아웃은 성공해도 서버 종료가 확인되지 않았다는 문구를 남긴다.</li>
           <li><strong>429 대기:</strong> <code>Retry-After</code>(초 또는 날짜)를 해석하고 기본 60초. 대기 키는 <code>method + path + guest email</code>이며, 계정이 바뀌면 이전 대기는 해제된다. 로그아웃은 대기를 저장하지 않는다. reset 완료는 <code>account: null</code>이므로 대기 키를 저장하지 않는다. 대기 중인 호출은 요청을 보내지 않는다.</li>
-          <li><strong>서버 오류 문구 필터:</strong> 서버 <code>message</code>는 코드가 <code>AUTH|TASK|PROFILE|PROF|IDEMPOTENCY</code> 패턴이고, 한국어·180자 이하·안전 문자이고 비밀 유사 문자열이 없을 때만 노출한다. 그 외는 클라이언트 기본 문구로 대체한다. 429·5xx·재설정 400은 서버 문구가 있어도 항상 고정 문구를 쓴다. <code>Failure</code>에는 <code>status</code>와 <code>retryAt</code>만 있어 오류 코드와 요청 ID는 화면에 나오지 않는다.</li>
+          <li><strong>서버 오류 문구:</strong> <a href="../1-plan/v2-034.html#failure">안전 봉투 조건</a>을 통과한 서버 <code>message</code>는 4xx·429·5xx에서 그대로 노출하고 <code>Failure</code>에 <code>code</code>와 <code>requestId</code>를 남긴다. 통과하지 못하면 둘 다 버리고 <a href="#app-error-copy">2절</a>의 기본 문구를 쓴다. 화면은 문구, 429의 남은 시간, <code>오류 코드 {code} · 요청 ID {requestId}</code>를 한 줄씩 보인다(<code>explanation</code>). 두 번째 401과 refresh 401은 “로그인이 만료되었습니다. 다시 로그인해 주세요.”다.</li>
         </ul>
         <div class="callout warn">
           <strong>보안·범위:</strong> App은 WebView가 아니며 쿠키·BFF·4002 세션 저장소를 쓰지 않는다. Web <code>Origin</code>을 보내지 않는다. 비밀번호 변경은 Core Web <code>https://.../dashboard/settings?tab=security</code>를 브라우저로 열며 자격증명 인계가 없다. 앱 Web 미리보기는 반드시 <code>http://127.0.0.1:4100</code>이며 Core dev 4100과 동시에 실행하지 않는다. 앱 번들·웹 미리보기는 네이티브 실기기 QA 증거가 아니다.
@@ -48,13 +48,14 @@
               <tr><td>잘못된 payload/status</td><td>“서버 응답을 확인하지 못했습니다. 다시 시도해 주세요.”</td></tr>
               <tr><td>요청 취소</td><td>“요청이 취소되었습니다.”</td></tr>
               <tr><td>알 수 없는 오류</td><td>“처리하지 못했습니다. 잠시 후 다시 시도해 주세요.”</td></tr>
+              <tr><td>안전 봉투를 통과한 HTTP 오류</td><td>서버 문구와 오류 코드·요청 ID. 아래 상태별 문구는 통과하지 못한 응답에만 쓴다.</td></tr>
               <tr><td>429 (서버)</td><td>“요청이 많습니다. 잠시 기다려 주세요.”</td></tr>
               <tr><td>로컬 대기</td><td>“잠시 기다린 뒤 다시 시도해 주세요.”</td></tr>
               <tr><td>401</td><td>“인증 정보를 확인해 주세요.”</td></tr>
               <tr><td>404</td><td>“해당 항목을 찾을 수 없습니다.”</td></tr>
               <tr><td>5xx</td><td>“서비스가 일시적으로 불안정합니다. 잠시 후 다시 시도해 주세요.”</td></tr>
               <tr><td>기타 4xx</td><td>“요청을 처리하지 못했습니다. 입력 내용을 확인해 주세요.”</td></tr>
-              <tr><td>15초 타임아웃</td><td>“응답 시간이 초과되었습니다. 다시 시도해 주세요.”</td></tr>
+              <tr><td>15초 타임아웃 (갱신은 10초)</td><td>“응답 시간이 초과되었습니다. 다시 시도해 주세요.”</td></tr>
               <tr><td>네트워크</td><td>“네트워크 연결을 확인한 후 다시 시도해 주세요.”</td></tr>
               <tr><td>비밀번호 재설정 400</td><td>“링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.”</td></tr>
             </tbody>
@@ -77,7 +78,7 @@
               <tr><td><code>securityPage()</code>, <code>afterLogin</code></td><td>비밀번호 변경은 <code>{core}/dashboard/settings?tab=security</code>; 로그인 후 목적지는 대시보드·업무·설정만 허용, 미상 값은 대시보드.</td></tr>
               <tr><td>상수</td><td>상태 5종 <code>준비/대기/진행 중/완료/실패</code>; 정렬 6종 <code>최신순/오래된 순/높은 금액순/낮은 금액순/제목 오름차순/제목 내림차순</code> ↔ <code>insert_dt_desc/asc, task_amt_desc/asc, task_nm_asc/desc</code>.</td></tr>
               <tr><td><code>checkFilters</code>, <code>listPath</code></td><td><code>q</code> ≤100, <code>size</code> 1~50 clamp, 필터 적용 시 page=1, 기본 최신순·pageSize 20. <code>listPath</code>는 지원하지 않는 상태·정렬을 거부.</td></tr>
-              <tr><td><code>checkTitle</code>, <code>checkAmount</code></td><td>제목 1~200(현행은 UTF-16 단위라 이모지를 2자로 센다. Backend는 유니코드 문자 단위). 금액은 앞뒤 공백을 뺀 정수부 30자리·소수부 20자리까지의 10진수를 정리한 문자열로 돌려준다(<code>05000 → 5000</code>, <code>-0 → 0</code>). 빈 값·오타는 Web과 같은 “유효한 금액을 입력해 주세요.”로 막는다. 초기 초안은 <code>'0'</code>이다.</td></tr>
+              <tr><td><code>checkTitle</code>, <code>checkAmount</code></td><td>제목은 앞뒤 공백을 뺀 유니코드 문자 1~200(Backend와 같은 단위). 금액은 앞뒤 공백을 뺀 정수부 30자리·소수부 20자리까지의 10진수를 정리한 문자열로 돌려준다(<code>05000 → 5000</code>, <code>-0 → 0</code>). 빈 값·오타는 Web과 같은 “유효한 금액을 입력해 주세요.”로 막는다. 초기 초안은 <code>'0'</code>이다.</td></tr>
               <tr><td><code>isAmount</code>, <code>formatAmount</code></td><td>응답 금액의 정리된 10진수 문자열 판정(자릿수 제한 없음, 숫자 거절)과 정수부 세 자리 쉼표 표시. <code>Number</code>·<code>Intl</code>을 거치지 않는다.</td></tr>
               <tr><td><code>taskChanges(saved, draft, sent)</code></td><td>첫 편집 시점의 값과 다른 항목만 담은 수정 본문. 실패한 저장이 보낸 항목(<code>sent</code>)은 서버에 반영됐을 수 있어 되돌려도 다시 담는다. 태그는 넣지 않는다. 빈 결과면 요청하지 않는다.</td></tr>
               <tr><td><code>Draft</code>, <code>Preferences</code>, <code>Latest</code>, <code>Attempt</code></td><td>초안 기본 status <code>ready</code>·<code>taskAmt</code> <code>'0'</code>·tags []; 알림 3개 불리언; <code>Latest</code>는 최신 요청 우선(늦은 응답 폐기); <code>Attempt</code>는 재시도용 idempotency key 보관.</td></tr>
@@ -97,7 +98,7 @@
             <tr><th>api block</th><td><a href="./auth.html#ep-auth-signup">ep-auth-signup</a>. BFF 없음. <code>Idempotency-Key</code> 전달, 같은 body 재시도에 키 유지.</td></tr>
             <tr><th>request</th><td>JSON, <code>credentials: omit</code>, 15초. 필드/키가 바뀌면 새 키 발급.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App SCR-20 회원가입 구현</a> · <a href="../4-screen/app.html#scr-20">SCR-20</a>.</td></tr>
-            <tr><th>edge</th><td>성공해도 자동 로그인하지 않고 “가입되었습니다. 새 계정으로 로그인해 주세요.” 안내 후 로그인 화면으로. 409·422·429는 오류 필터/대기 규칙 적용.</td></tr>
+            <tr><th>edge</th><td>성공해도 자동 로그인하지 않고 “가입되었습니다. 새 계정으로 로그인해 주세요.” 안내 후 로그인 화면으로. 409·422·429는 오류 문구/대기 규칙 적용.</td></tr>
           </tbody></table>
         </article>
 
@@ -119,7 +120,7 @@
             <tr><th>api block</th><td><a href="./auth.html#ep-auth-reset-complete">ep-auth-reset-complete</a>. 공개.</td></tr>
             <tr><th>request</th><td>JSON, 15초. 429 대기 키 <code>account: null</code>로 저장하지 않는다.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App SCR-22 비밀번호 재설정 구현</a> · <a href="../4-screen/app.html#scr-22">SCR-22</a>.</td></tr>
-            <tr><th>edge</th><td>400이면 “링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.”로 토큰 입력을 초기화하지 않고 새 링크 요청 안내. 성공 시 “비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.”</td></tr>
+            <tr><th>edge</th><td>400이면 안전 봉투의 서버 문구와 오류 코드를, 없으면 “링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.”를 보인다. 토큰 입력은 초기화하지 않는다. 성공 시 “비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.”</td></tr>
           </tbody></table>
         </article>
 
@@ -138,8 +139,8 @@
           <h3><code>5 · Session.rotate (private)</code> — <span class="method-badge post">POST</span> <code>auth/app/refresh</code></h3>
           <table><tbody>
             <tr><th>contract</th><td>input: <code>refreshToken</code>. success: 200 <code>accept()</code>. 공개 경로(단 refresh 토큰 필요), 401 시 세션 만료.</td></tr>
-            <tr><th>api block</th><td><a href="./auth.html#ep-auth-app-refresh">ep-auth-app-refresh</a>. refresh jti 1회 소비 + 10초 유예(≤30초), <code>t_refresh_grace</code>.</td></tr>
-            <tr><th>request</th><td>JSON, 15초. single-flight: 동시 401 요청은 진행 중 refresh 결과를 기다린다. 오프라인/5xx는 토큰 보존.</td></tr>
+            <tr><th>api block</th><td><a href="./auth.html#ep-auth-app-refresh">ep-auth-app-refresh</a>. refresh jti 1회 소비 + 30초 유예, <code>t_refresh_grace</code>.</td></tr>
+            <tr><th>request</th><td>JSON, <strong>10초</strong>. single-flight: 동시 401 요청은 진행 중 refresh 결과를 기다린다. 응답을 끝까지 받지 못하면 같은 토큰으로 1회 재전송하며 재전송까지가 한 번의 refresh다. 오프라인/5xx는 토큰 보존.</td></tr>
             <tr><th>consumer</th><td>전역(private): <a href="../5-screen-impl/app.html">App 구현</a> · <a href="../4-screen/app.html#scr-28">SCR-28</a> 및 보호 화면 <a href="../4-screen/app.html#scr-23">SCR-23</a>~<a href="../4-screen/app.html#scr-26">SCR-26</a>의 401 경로. UI 직접 호출 없음.</td></tr>
             <tr><th>edge</th><td>401 1회당 refresh 1회 + 재시도 1회. 두 번째 401이면 만료. 오래된 토큰의 늦은 401은 새 토큰 회전 금지. refresh도 401이면 expire, SecureStore 정리 실패 시 삭제 실패 알림.</td></tr>
           </tbody></table>
@@ -196,7 +197,7 @@
             <tr><th>api block</th><td><a href="./task.html#ep-task-detail">ep-task-detail</a>. 404 <code>TASK_404_NOT_FOUND</code>.</td></tr>
             <tr><th>request</th><td>GET, 15초. 경로 id는 <code>session.ts</code>의 <code>positiveInteger</code>가 검증(수정·삭제도 같음).</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 편집/상세 wiring</a> · <a href="../4-screen/app.html#scr-25">SCR-25 업무 상세·수정</a>.</td></tr>
-            <tr><th>edge</th><td>현행은 오류 코드와 상관없이 모든 HTTP 404에서 “업무가 삭제되었거나 더 이상 볼 수 없습니다.” + 목록 다시 불러오기(누르면 초안 삭제). 초안은 서버 응답으로 덮지 않는다.</td></tr>
+            <tr><th>edge</th><td><code>TASK_404_NOT_FOUND</code>일 때만 “업무가 삭제되었거나 더 이상 볼 수 없습니다.” + 목록 다시 불러오기(누르면 초안 삭제). 다른 404는 일반 오류로 보이고 “다시 시도”와 초안이 남는다. 초안은 서버 응답으로 덮지 않는다.</td></tr>
           </tbody></table>
         </article>
 
@@ -218,7 +219,7 @@
             <tr><th>api block</th><td><a href="./task.html#ep-task-update">ep-task-update</a>. 수정은 <code>tagJson</code>과 바꾸지 않은 항목을 보내지 않아 다른 기기의 변경을 보존한다.</td></tr>
             <tr><th>request</th><td>JSON, 15초. idempotency 헤더 없음. 첫 편집 시점의 값을 초안과 함께 보관해 비교하므로 편집 중 재조회된 값은 변경으로 보지 않는다. 바뀐 항목이 없으면 요청·성공 안내 없이 상세로 돌아간다. 편집 초안은 재조회/실패로 덮지 않는다.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 업무 수정 wiring</a> · <a href="../4-screen/app.html#scr-25">SCR-25 업무 수정</a>.</td></tr>
-            <tr><th>edge</th><td>성공 “변경 사항을 저장했습니다.” 404면 삭제된 업무 안내. App의 요청에는 tagJson 미포함(태그는 표시 전용).</td></tr>
+            <tr><th>edge</th><td>성공 “변경 사항을 저장했습니다.” <code>TASK_404_NOT_FOUND</code>면 삭제된 업무 안내, 다른 404는 폼과 초안을 둔 채 오류 표시. App의 요청에는 tagJson 미포함(태그는 표시 전용).</td></tr>
           </tbody></table>
         </article>
 
@@ -229,7 +230,7 @@
             <tr><th>api block</th><td><a href="./task.html#ep-task-delete">ep-task-delete</a>. 본문 있는 삭제는 415.</td></tr>
             <tr><th>request</th><td>빈 body, 15초. 인라인 확인 “이 업무를 삭제할까요? 삭제하면 되돌릴 수 없습니다.” 후 실행.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 업무 삭제 wiring</a> · <a href="../4-screen/app.html#scr-25">SCR-25 상세</a>.</td></tr>
-            <tr><th>edge</th><td>성공 “업무를 삭제했습니다.” 후 목록으로 돌아가 재조회. 404 시 삭제됨으로 간주하고 목록 안내. 실패 시 초안/확인 상태 유지 가능.</td></tr>
+            <tr><th>edge</th><td>성공 “업무를 삭제했습니다.” 후 목록으로 돌아가 재조회. <code>TASK_404_NOT_FOUND</code>면 삭제됨으로 간주하고 목록 안내. 다른 404를 포함한 실패 시 초안/확인 상태 유지 가능.</td></tr>
           </tbody></table>
         </article>
 
@@ -286,32 +287,32 @@
       </section>
 
       <section class="spec-section" id="v2-034-contracts">
-        <h2><span class="sec-num">6</span> V2-034 목표 계약 (U2 · U0 동결 · 미구현)</h2>
-        <div class="callout warn">
-          <strong>코드에는 아직 없다.</strong> U2를 마치면 1–5절의 해당 항목을 같은 커밋에서 고치고 이 절을 정리한다. 작업 15개의 메서드·경로·본문 키와 응답 검증은 바뀌지 않는다. 전체 계약은 <a href="../1-plan/v2-034.html#contracts">V2-034</a>가 소유한다.
+        <h2><span class="sec-num">6</span> V2-034 U2에서 바뀐 계약 (완료)</h2>
+        <div class="callout info">
+          <strong>1–5절에 반영했다.</strong> 이 절은 이전 동작과의 차이만 남긴다. 작업 15개의 메서드·경로·본문 키와 응답 검증은 바뀌지 않는다. 전체 계약은 <a href="../1-plan/v2-034.html#contracts">V2-034</a>가 소유한다.
         </div>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th class="col-s">항목</th><th class="col-l">목표</th><th>바뀌는 현행</th></tr>
+              <tr><th class="col-s">항목</th><th class="col-l">현행</th><th>이전 (<code>aa12d22</code>)</th></tr>
             </thead>
             <tbody>
               <tr><td><code>Failure</code></td><td><code>message</code>, <code>status</code>, <code>code?</code>, <code>requestId?</code>, <code>retryAt</code>. <a href="../1-plan/v2-034.html#failure">App 안전 봉투 승인 조건</a>(JSON Content-Type, <code>status:false</code>, 코드·UUID v4·안전 문구)을 통과한 서버 오류만 <code>code</code>·<code>requestId</code>를 갖는다.</td><td><code>status</code>·<code>retryAt</code>만 있음</td></tr>
               <tr><td>서버 문구</td><td>승인한 <code>message</code>를 4xx·429·5xx 모두 그대로 쓴다. 승인하지 못하면 <a href="#app-error-copy">2절</a>의 기본 문구를 쓴다.</td><td>코드 접두어 필터, 429·5xx·재설정 400의 고정 문구</td></tr>
               <tr><td>표시</td><td>문구 → 429 남은 시간 → <code>오류 코드 {code} · 요청 ID {requestId}</code>. 코드 줄은 승인한 서버 오류에만 붙는다.</td><td>문구와 남은 시간만</td></tr>
-              <tr><td>업무 404</td><td><code>code === 'TASK_404_NOT_FOUND'</code>일 때만 삭제 안내로 바꾸고 초안을 지울 수 있다. 다른 404는 일반 오류이며 폼과 초안이 남는다.</td><td><code>status === 404</code> 전체 (<code>Tasks.tsx:250</code>)</td></tr>
-              <tr><td>갱신 제한 시간</td><td><code>auth/app/refresh</code> 10초. 나머지 14개 작업은 15초.</td><td>모두 15초 (<code>transport.ts:92</code>)</td></tr>
+              <tr><td>업무 404</td><td><code>code === 'TASK_404_NOT_FOUND'</code>일 때만 삭제 안내로 바꾸고 초안을 지울 수 있다. 다른 404는 일반 오류이며 폼과 초안이 남는다.</td><td><code>status === 404</code> 전체</td></tr>
+              <tr><td>갱신 제한 시간</td><td><code>auth/app/refresh</code> 10초. 나머지 14개 작업은 15초.</td><td>모두 15초</td></tr>
               <tr><td>갱신 재전송</td><td>응답을 끝까지 받지 못한 실패에만 같은 토큰으로 바로 1회. 401·429·다른 HTTP 응답·끝까지 받은 잘못된 JSON·로그아웃 취소에는 하지 않는다. single-flight 하나 안에서 끝나고 SecureStore 저장은 되풀이하지 않는다.</td><td>재전송 없음</td></tr>
-              <tr><td>Backend 유예</td><td>기본 30초. <a href="./auth.html#v2-034-refresh">Backend 계약</a>. App의 두 요청은 20초 안에 끝난다.</td><td>기본 10초</td></tr>
-              <tr><td>제목 길이</td><td>앞뒤 공백을 뺀 뒤 <code>Array.from(value).length</code> 1–200. 검색어 100자 제한은 그대로다.</td><td>UTF-16 단위 (<code>model.ts:131</code>)</td></tr>
-              <tr><td>전송 타입</td><td><code>taskAmt</code>는 <code>null</code>이 아닌 10진수 문자열. <code>save</code>·<code>update</code>의 모든 필드에서 <code>| null</code>을 없앤다. 생략은 <code>undefined</code>로만 표현한다.</td><td><code>| null</code> 허용 (<code>session.ts:308-344</code>)</td></tr>
+              <tr><td>Backend 유예</td><td>기본 30초. <a href="./auth.html#v2-034-refresh">Backend 계약</a>. App의 두 요청은 20초 안에 끝난다.</td><td>30초보다 짧아 두 번째 요청이 유예를 넘길 수 있었다</td></tr>
+              <tr><td>제목 길이</td><td>앞뒤 공백을 뺀 뒤 <code>Array.from(value).length</code> 1–200. 검색어 100자 제한은 그대로다.</td><td>UTF-16 단위</td></tr>
+              <tr><td>전송 타입</td><td><code>taskAmt</code>는 <code>null</code>이 아닌 10진수 문자열. <code>save</code>·<code>update</code>의 모든 필드에 <code>| null</code>이 없다. 생략은 <code>undefined</code>로만 표현한다.</td><td><code>| null</code> 허용</td></tr>
             </tbody>
           </table>
         </div>
         <ul>
           <li><strong>유지:</strong> 그 밖의 자동 재시도는 없다. 등록·회원가입은 같은 내용의 재시도에만 <code>Idempotency-Key</code>를 재사용하고, <strong>수정에는 키가 없다.</strong></li>
           <li><strong>둘 다 실패한 갱신:</strong> 토큰을 지우지 않는다. 사용자가 “다시 확인”을 눌렀을 때 유예 안이면 복구되고, 지났으면 401로 만료된다.</li>
-          <li><strong>시험:</strong> 이름을 유지하는 <code>tests/session.test.ts</code>·<code>model.test.ts</code>·<code>submission.test.tsx</code>에 응답 유실 1회·2회, 401·5xx에서 재전송 0회, 동시 401의 갱신 1회, 재전송 중 로그아웃, 프록시 404, 코드·요청 ID 표시, 이모지 제목을 더한다.</li>
+          <li><strong>시험:</strong> <code>tests/session.test.ts</code>(봉투 승인·거절, 재전송, 동시 401, 재전송 중 로그아웃), <code>model.test.ts</code>·<code>submission.test.tsx</code>(이모지 제목, 업무 404와 초안), <code>failure.test.tsx</code>(표시 줄과 SCR-28). <a href="../1-plan/v2-034.html#u2-evidence">U2 결과</a></li>
         </ul>
       </section>
     </main>
