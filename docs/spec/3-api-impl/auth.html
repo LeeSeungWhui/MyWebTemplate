@@ -140,7 +140,7 @@
             <tr><th>contract</th><td>auth: <code>A</code> Bearer. rate/idem/input: 없음. success: <code>200 {username}</code>. errors: <code>A</code>(401 <code>AUTH_401_UNAUTHORIZED</code>), <code>G</code>, <code>503 DB_503_NOT_READY</code>, <code>503 AUTH_503_RUNTIME_CONFIG</code>, <code>500 HTTP_500_INTERNAL</code>.</td></tr>
             <tr><th>wire</th><td><code>AuthRouter.py:180</code> → <code>AuthService.py:104</code> → <code>getCurrentUser</code> dependency만 사용(서비스 쿼리 없음) → <code>Auth.readCurrentAuthVersion</code>가 <code>t_user</code> r.</td></tr>
             <tr><th>shared</th><td><a href="../2-tech/shared-backend.html#mod-auth">Auth</a>(<code>getCurrentUser</code>, <code>readCurrentAuthVersion</code>), <a href="../2-tech/shared-backend.html#mod-response">Response</a>.</td></tr>
-            <tr><th>consumer</th><td>App <a href="./app-client.html#op-app-validate">6 Session.validate</a> → <a href="../4-screen/app.html#scr-28">SCR-28 로그인 상태 확인 overlay</a>와 앱 재개 시 세션 검증. Web은 <a href="./web-bff.html#op-web-get-session">GET_SESSION</a>(BFF authorize)을 쓴다.</td></tr>
+            <tr><th>consumer</th><td>App <a href="./app-client.html#op-app-validate">6 Session.validate</a> → <a href="../4-screen/app.html#scr-28">SCR-28 로그인 상태 확인</a>과 앱 재개 시 세션 검증. Web은 <a href="./web-bff.html#op-web-get-session">GET_SESSION</a>(BFF authorize)을 쓴다.</td></tr>
             <tr><th>edge</th><td>응답에는 <code>username</code>만 포함. <code>auth_version_cnt</code> 불일치·토큰 오류는 401 <code>AUTH_401_UNAUTHORIZED</code>, <code>auth_version_cnt</code> DB 조회 실패는 503 <code>DB_503_NOT_READY</code>로 전파한다. 서버 설정 오류는 503 <code>AUTH_503_RUNTIME_CONFIG</code>.</td></tr>
           </tbody></table>
         </article>

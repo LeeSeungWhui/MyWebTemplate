@@ -31,7 +31,7 @@
 
       <section class="spec-section">
         <div class="callout warn">
-          <strong>V2-034 전면 정상화 (2026-12-26 Stage 1 승인 · U0 동결 · U1·U2 완료 · U3–U6 미구현):</strong> 아래 본문은 V2-016 구현에 U1·U2를 반영한 현행 기준이다. U1에서 <code>SCR-27</code> 카탈로그와 <code>EasyObj</code>/<code>EasyList</code>를 제거했고(D1·D2), U2에서 리프레시 30초 유예·자동 1회 재전송(D3), <code>code</code>/<code>requestId</code> 표시, <code>TASK_404_NOT_FOUND</code> 코드 분기를 넣었다. 남은 유닛에서 세션 범위 초안 보존(D4), <code>SCR-28</code> 오프라인 복귀 상단 배너(D5), <code>SCR-29</code> 전역 오류 복구 화면, Biome/ESLint·Hwi 스타일·커버리지 70%·번들 예산(D6–D8), 모든 기기 로그아웃 안내(D9)로 전환한다. 세부 계약과 유닛별 게이트는 <a href="./v2-034.html">V2-034</a>에 있고, 유닛을 마칠 때마다 이 본문을 고친다.
+          <strong>V2-034 전면 정상화 (2026-12-26 Stage 1 승인 · U0 동결 · U1–U3 완료 · U4–U6 미구현):</strong> 아래 본문은 V2-016 구현에 U1–U3을 반영한 현행 기준이다. U1에서 <code>SCR-27</code> 카탈로그와 <code>EasyObj</code>/<code>EasyList</code>를 제거했고(D1·D2), U2에서 리프레시 30초 유예·자동 1회 재전송(D3), <code>code</code>/<code>requestId</code> 표시, <code>TASK_404_NOT_FOUND</code> 코드 분기를 넣었다. U3에서 세션 범위 초안 보존(D4), <code>SCR-28</code> 오프라인 복귀 상단 배너(D5), <code>SCR-29</code> 전역 오류 복구 화면, 모든 기기 로그아웃 안내(D9)를 넣었다. 남은 유닛에서 Biome/ESLint·Hwi 스타일·커버리지 70%·번들 예산(D6–D8)을 강제한다. 세부 계약과 유닛별 게이트는 <a href="./v2-034.html">V2-034</a>에 있고, 유닛을 마칠 때마다 이 본문을 고친다.
         </div>
         <h2><span class="sec-num">1</span> 개요 · 상태 · 실행 경계</h2>
         <div class="grid-2">
@@ -107,8 +107,8 @@
       </section>
 
       <section class="spec-section">
-        <h2><span class="sec-num">3</span> 10개 화면/상태 (SCR-18~26 · SCR-28)</h2>
-        <p class="muted"><code>SCR-27</code>(컴포넌트 카탈로그)은 V2-034 U1에서 폐기했고 번호를 다시 쓰지 않는다. <code>SCR-29</code>(전역 오류 복구)는 U3에서 더한다.</p>
+        <h2><span class="sec-num">3</span> 11개 화면/상태 (SCR-18~26 · SCR-28 · SCR-29)</h2>
+        <p class="muted"><code>SCR-27</code>(컴포넌트 카탈로그)은 V2-034 U1에서 폐기했고 번호를 다시 쓰지 않는다. <code>SCR-29</code>(전역 오류 복구)는 U3에서 더했다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -124,7 +124,8 @@
               <tr><td><code>SCR-24</code></td><td>내 업무 목록</td><td><code>workspace</code> 내 업무</td><td>9</td><td><a href="../4-screen/app.html#scr-24">앱 화면설계</a></td></tr>
               <tr><td><code>SCR-25</code></td><td>업무 등록·상세·수정</td><td><code>workspace</code> 편집기</td><td>10, 11, 12, 13</td><td><a href="../4-screen/app.html#scr-25">앱 화면설계</a></td></tr>
               <tr><td><code>SCR-26</code></td><td>설정</td><td><code>workspace</code> 설정</td><td>14, 15, 7</td><td><a href="../4-screen/app.html#scr-26">앱 화면설계</a></td></tr>
-              <tr><td><code>SCR-28</code></td><td>로그인 상태 확인 overlay</td><td>게이트 Modal</td><td>5, 6, 7</td><td><a href="../4-screen/app.html#scr-28">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-28</code></td><td>로그인 상태 확인 · 오프라인 복귀</td><td>전체 게이트 · 상단 배너</td><td>5, 6, 7</td><td><a href="../4-screen/app.html#scr-28">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-29</code></td><td>전역 오류 복구</td><td><code>ErrorBoundary</code></td><td>없음</td><td><a href="../4-screen/app.html#scr-29">앱 화면설계</a></td></tr>
             </tbody>
           </table>
         </div>
@@ -178,7 +179,7 @@
           <li><input id="app-ac2" type="checkbox" checked disabled /><label for="app-ac2">15개 API 작업이 Bearer로 동작하고 쿠키·BFF·내부 리스너를 사용하지 않으며 15초 타임아웃(갱신만 10초)·401 1회 재인증·자동 쓰기 재시도 0건을 지킨다.</label></li>
           <li><input id="app-ac3" type="checkbox" checked disabled /><label for="app-ac3">Refresh 토큰은 네이티브 + ‘로그인 유지’일 때만 SecureStore에 저장되고 웹·미선택 로그인에서는 저장되지 않는다.</label></li>
           <li><input id="app-ac4" type="checkbox" checked disabled /><label for="app-ac4">비밀번호 변경은 Core 웹 보안 설정으로만 열리고 App이 자격증명을 전달하지 않으며 재설정 토큰을 저장·로그하지 않는다.</label></li>
-          <li><input id="app-ac6" type="checkbox" disabled /><label for="app-ac6">V2-034 완료 기준: <code>src/</code> JS/JSX 0개, 타입 포함 순환 0, 커버리지 네 지표 70% 이상, HBC 3.0 MB·폰트 100 KB 이하, <code>local</code>·<code>live</code> export를 CI가 차단한다 (U1·U2 완료 · U3–U6 미착수).</label></li>
+          <li><input id="app-ac6" type="checkbox" disabled /><label for="app-ac6">V2-034 완료 기준: <code>src/</code> JS/JSX 0개, 타입 포함 순환 0, 커버리지 네 지표 70% 이상, HBC 3.0 MB·폰트 100 KB 이하, <code>local</code>·<code>live</code> export를 CI가 차단한다 (U1–U3 완료 · U4–U6 미착수).</label></li>
           <li><input id="app-ac5" type="checkbox" disabled /><label for="app-ac5">APP-PROVE-02~09가 Android와 iOS 각각에서 PASS하고, 계정 복구는 테스트 메일 승인 후 검증된다 (BLOCKED).</label></li>
         </ul>
       </section>

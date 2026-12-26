@@ -31,7 +31,7 @@
               <tr>
                 <td>자격증명</td>
                 <td><code>__Host-sid</code> 쿠키만 브라우저에 존재. Bearer access token은 BFF 서버 메모리에서만 사용하고 브라우저로 내보내지 않는다.</td>
-                <td>access token은 메모리. refresh token은 네이티브 + <code>로그인 유지</code>인 경우에만 <code>Expo SecureStore</code>(<code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>)에 저장.</td>
+                <td>access token은 메모리. refresh token은 네이티브 + <code>로그인 유지</code>인 경우에만 <code>Expo SecureStore</code>(<code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>)에 저장. iOS는 앱을 다시 설치한 뒤 처음 켤 때 남아 있던 refresh token을 읽기 전에 지운다(<a href="../1-plan/v2-034.html#keychain">계약</a>). 네이티브가 비활성이면 화면을 가린다.</td>
               </tr>
               <tr>
                 <td>쿠키 속성</td>

@@ -22,10 +22,10 @@
 
       <section class="spec-section" id="app-client-boundary">
         <h2><span class="sec-num">1</span> App 클라이언트 경계</h2>
-        <p class="muted">1–5절은 V2-034 U2까지 반영한 현행 동작이다. U2에서 무엇이 바뀌었는지는 <a href="#v2-034-contracts">6절</a>에 있다.</p>
+        <p class="muted">1–5절은 V2-034 U3까지 반영한 현행 동작이다. U2에서 무엇이 바뀌었는지는 <a href="#v2-034-contracts">6절</a>에 있다.</p>
         <ul>
           <li><strong>전송:</strong> base <code>{api}/api/v1/</code>. <code>credentials: omit</code>, <code>redirect: error</code>, <code>cache: no-store</code>, 헤더 <code>Accept</code>·<code>Accept-Language: ko</code>·Bearer·선택 <code>Idempotency-Key</code>. 타임아웃 <strong>15초</strong>, <code>auth/app/refresh</code>만 <strong>10초</strong>. 응답 JSON 파싱 후 봉투 <code>success()</code>와 각 작업 accept 함수로 검증한다.</li>
-          <li><strong>저장:</strong> access token은 메모리만. refresh token은 <strong>네이티브 + <code>로그인 유지</code></strong>일 때만 <code>Expo SecureStore</code> 키 <code>app.refresh.{target}.{api}</code>에 저장하며 <code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>를 사용한다. 웹 미리보기에서는 refresh를 저장하지 않는다. reset 링크/토큰은 절대 저장·라우팅·로그하지 않는다.</li>
+          <li><strong>저장:</strong> access token은 메모리만. refresh token은 <strong>네이티브 + <code>로그인 유지</code></strong>일 때만 <code>Expo SecureStore</code> 키 <code>app.refresh.{target}.{api}</code>에 저장하며 <code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>를 사용한다. iOS에서 <a href="../1-plan/v2-034.html#keychain">설치 표시</a>가 없으면 읽기 전에 지운다. 웹 미리보기에서는 refresh를 저장하지 않는다. reset 링크/토큰은 절대 저장·라우팅·로그하지 않는다.</li>
           <li><strong>갱신·재시도:</strong> 보호 요청이 401이면 <code>Session.rotate</code>(refresh)를 single-flight로 1회 실행하고 성공 시 요청을 1회 재시도한다. 진행 중 refresh가 있으면 다른 401 요청은 그 결과를 기다린다. 두 번째 401·refresh 401이면 세션 만료. 오래된 access token의 늦은 401은 새 토큰을 회전하지 않는다. 오프라인·5xx는 토큰을 보존하고 재시도 가능 상태를 유지한다. refresh 응답을 끝까지 받지 못하면(시간 초과·네트워크 오류·본문 끊김) 서버가 이미 회전했을 수 있으므로 <strong>같은 토큰으로 바로 1회</strong> 다시 보낸다. HTTP 오류 응답(본문이 끊겨도), 끝까지 받은 잘못된 JSON, 로그아웃 취소에는 다시 보내지 않는다. <strong>그 밖의 자동 재시도는 없다.</strong></li>
           <li><strong>검증 실패:</strong> 재검증 응답의 사용자 identity가 현재와 다르면 세션 만료. SecureStore 쓰기 실패 시 메모리 전용으로 전환하고 “기기에 저장하지 못했습니다. 이번 실행 중에만 로그인합니다.” 안내. 삭제 실패는 세션 만료 + 해제 오류 문구.</li>
           <li><strong>로그아웃(<code>Session.close</code>):</strong> 진행 중 요청 abort와 메모리 토큰 삭제 → 서버 refresh 폐기 요청 시작 → 진행 중이던 vault 저장을 기다린 뒤 로컬 vault 삭제 → 폐기 결과 대기. 서버 응답을 기다리지 않고 기기 정보를 먼저 지운다. 로그아웃은 서버 폐기 성공 여부를 boolean으로 반환하며, 폐기 실패 시 기기 로그아웃은 성공해도 서버 종료가 확인되지 않았다는 문구를 남긴다.</li>
@@ -152,8 +152,8 @@
             <tr><th>contract</th><td>input: 없음. success: 200, 비어 있지 않은 <code>username</code>이며 현재 세션 identity와 같아야 한다. 보호(Bearer, 401 시 1회 refresh).</td></tr>
             <tr><th>api block</th><td><a href="./auth.html#ep-auth-me">ep-auth-me</a>. <code>auth_version_cnt</code> 비교로 전역 폐기·비밀번호 변경을 감지.</td></tr>
             <tr><th>request</th><td>GET, 15초. access token은 메모리.</td></tr>
-            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App gate/startup 구현</a> · <a href="../4-screen/app.html#scr-28">SCR-28 로그인 상태 확인 overlay</a>.</td></tr>
-            <tr><th>edge</th><td>앱 시작·foreground 복귀·재개 시. <strong>백그라운드 전환(네이티브 AppState non-active)</strong>에는 즉시 checking overlay. identity가 다르면 세션 만료. 실패 시 <code>다시 확인</code>/<code>로그아웃</code> 제공(복구 실패), 지우기 실패 시 삭제 필요 안내.</td></tr>
+            <tr><th>consumer</th><td><a href="../5-screen-impl/app.html#scr-28">App 게이트·복귀 확인 구현</a> · <a href="../4-screen/app.html#scr-28">SCR-28 로그인 상태 확인 · 오프라인 복귀</a>.</td></tr>
+            <tr><th>edge</th><td>앱 시작, 네이티브 active 복귀, 웹 focus에서 부른다. identity가 다르면 세션 만료. 시작 복원이 실패하면 전체 화면에서 <code>다시 확인</code>/<code>로그아웃</code>을 제공한다. 복귀 확인이 만료가 아닌 이유로 실패하면 상단 배너를 보이고 성공할 때까지 저장·삭제만 막는다. 지우기 실패 시 삭제 필요 안내.</td></tr>
           </tbody></table>
         </article>
 
@@ -208,7 +208,7 @@
             <tr><th>api block</th><td><a href="./task.html#ep-task-create">ep-task-create</a>. V2-027/V2-028 키.</td></tr>
             <tr><th>request</th><td>JSON, 15초. 생성 초기 태그 <code>[]</code>, 초기 초안 금액 <code>'0'</code>. 빈 금액·오타는 Web과 같은 “유효한 금액을 입력해 주세요.”로 차단하며 <code>0</code>은 문자열 <code>"0"</code>으로 전송한다. 같은 body 재시도는 키 재사용, 필드 edit 후 새 키.</td></tr>
             <tr><th>consumer</th><td><a href="../5-screen-impl/app.html">App 업무 등록 wiring</a> · <a href="../4-screen/app.html#scr-25">SCR-25 업무 등록</a> · 진입점 <a href="../4-screen/app.html#scr-24">SCR-24</a>.</td></tr>
-            <tr><th>edge</th><td>성공 “업무를 등록했습니다.” 후 목록·요약 무효화/재조회. 실패 시 초안 유지, 자동 재시도 금지(오프라인 재시도만 같은 키).</td></tr>
+            <tr><th>edge</th><td>성공하면 새 업무의 상세에 “업무를 등록했습니다.”를 보이고 목록·요약 무효화/재조회. 실패 시 초안 유지, 자동 재시도 금지(오프라인 재시도만 같은 키).</td></tr>
           </tbody></table>
         </article>
 

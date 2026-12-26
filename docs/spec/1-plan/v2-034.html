@@ -27,13 +27,13 @@
             <a href="./roadmap-ops.html">로드맵·운영</a>
           </p>
         </div>
-        <span class="status-badge" data-status="approved">Stage 1 승인 · U0 동결 · U1·U2 완료 (2026-12-26) · U3–U6 미착수</span>
+        <span class="status-badge" data-status="approved">Stage 1 승인 · U0 동결 · U1–U3 완료 (2026-12-26) · U4–U6 미착수</span>
       </div>
 
       <section class="spec-section" id="overview">
         <h2><span class="sec-num">1</span> 상태 · 감사 요약 · 범위 경계</h2>
         <div class="callout warn">
-          <strong>현행과 목표를 구분해서 읽는다.</strong> 2026-12-26 사용자가 Stage 1(D1–D9, SCR-18~29, U0–U6)을 승인했고, U0에서 이 페이지와 2·3·5탭·프로필의 목표 계약을 동결했다. <strong>U1(카탈로그·전용 의존성 제거)과 U2(오류·404·갱신·입력 계약)를 코드에 반영했고 U3–U6 코드는 아직 없다.</strong> D1–D3와 “U2 완료”로 적은 계약, <a href="#u1-evidence">U1</a>·<a href="#u2-evidence">U2 결과</a>를 뺀 이 페이지의 결정·계약·구조·예산은 목표이며, 현재 동작은 <a href="./app.html">Expo 앱 기획</a>과 4·5탭의 현행 항목에 적혀 있다. 유닛을 마칠 때마다 해당 현행 항목을 같은 커밋에서 고친다.
+          <strong>현행과 목표를 구분해서 읽는다.</strong> 2026-12-26 사용자가 Stage 1(D1–D9, SCR-18~29, U0–U6)을 승인했고, U0에서 이 페이지와 2·3·5탭·프로필의 목표 계약을 동결했다. <strong>U1(카탈로그·전용 의존성 제거), U2(오류·404·갱신·입력 계약), U3(초안·복귀 배너·오류 경계·안내·Keychain)을 코드에 반영했고 U4–U6 코드는 아직 없다.</strong> D1–D5·D9와 <a href="#contracts">4절 계약</a>, <a href="#u1-evidence">U1</a>·<a href="#u2-evidence">U2</a>·<a href="#u3-evidence">U3 결과</a>를 뺀 이 페이지의 결정·구조·예산은 목표이며, 현재 동작은 <a href="./app.html">Expo 앱 기획</a>과 4·5탭의 현행 항목에 적혀 있다. 유닛을 마칠 때마다 해당 현행 항목을 같은 커밋에서 고친다.
         </div>
         <div class="grid-2">
           <div class="info-box">
@@ -85,13 +85,13 @@
               <tr>
                 <td><code>D4</code></td>
                 <td>업무 초안 보관</td>
-                <td><strong>내비게이션 위의 세션 메모리</strong>로 옮긴다. 기기에는 저장하지 않는다. <a href="#drafts">계약</a></td>
+                <td><strong>내비게이션 위의 세션 메모리</strong>에 둔다 (U3 완료). 기기에는 저장하지 않는다. <a href="#drafts">계약</a></td>
                 <td>홈 이동·Android 뒤로가기·iOS 스와이프·오프라인 복귀에도 초안이 남는다(P1-2). 로그아웃·만료·계정 전환 때 사라진다.</td>
               </tr>
               <tr>
                 <td><code>D5</code></td>
                 <td>오프라인 복귀 (<code>SCR-28</code>)</td>
-                <td>비활성 중에는 프라이버시 커버만, 복귀 뒤 확인에 실패하면 전체 잠금 대신 <strong>상단 배너</strong>를 보이고 쓰기만 막는다. <a href="#gate">계약</a></td>
+                <td>비활성 중에는 프라이버시 커버만, 복귀 뒤 확인에 실패하면 전체 잠금 대신 <strong>상단 배너</strong>를 보이고 쓰기만 막는다 (U3 완료). <a href="#gate">계약</a></td>
                 <td>터널·일시 끊김에서도 읽던 화면과 초안에 접근한다(P1-5).</td>
               </tr>
               <tr>
@@ -115,7 +115,7 @@
               <tr>
                 <td><code>D9</code></td>
                 <td>모든 기기 로그아웃</td>
-                <td>앱 전용 API를 만들지 않는다. <code>SCR-26</code>의 “웹 보안 설정 열기”를 유지하고 안내 문구에 <strong>모든 기기 로그아웃</strong>을 적는다.</td>
+                <td>앱 전용 API를 만들지 않는다. <code>SCR-26</code>의 “웹 보안 설정 열기”를 유지하고 안내 문구에 <strong>모든 기기 로그아웃</strong>을 적는다 (U3 완료).</td>
                 <td>내부 BFF 세션 경계를 유지한다. Web에서 실행하면 App 토큰도 무효가 되어 다음 확인 때 만료된다.</td>
               </tr>
             </tbody>
@@ -125,7 +125,7 @@
 
       <section class="spec-section" id="screen-changes">
         <h2><span class="sec-num">3</span> 화면 · 흐름 변경 (Stage 1 승인)</h2>
-        <p class="muted">화면별 설명은 <a href="../4-screen/app.html">4. App 화면설계</a>의 “V2-034 목표” 항목에 있다. 코드는 U1–U3에서 바뀐다.</p>
+        <p class="muted">U1–U3에서 모두 구현했다. 현재 동작은 <a href="../4-screen/app.html">4. App 화면설계</a>의 각 카드에 있다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -148,19 +148,19 @@
                 <td><a href="../4-screen/app.html#scr-24"><code>SCR-24</code> 내 업무</a></td>
                 <td>작업 공간을 벗어나면 초안 소멸</td>
                 <td>홈·뒤로가기·오프라인 복귀 뒤에도 “등록 이어쓰기”와 수정 초안이 남는다.</td>
-                <td>U3 · D4</td>
+                <td>U3 (완료) · D4</td>
               </tr>
               <tr>
                 <td><a href="../4-screen/app.html#scr-25"><code>SCR-25</code> 업무 등록·상세·수정</a></td>
                 <td>모든 404가 삭제 안내로 바뀌고 초안이 지워짐. 등록 성공 문구가 목록에서야 보임</td>
                 <td>① <code>TASK_404_NOT_FOUND</code>일 때만 삭제 안내로 바꾼다. ② 등록 직후 상세 화면에 “업무를 등록했습니다.”를 보인다. ③ 제목은 유니코드 문자 1–200자로 센다. ④ iOS에서 결과를 소리로 알린다.</td>
-                <td>U2(①③ 완료) · U3(②④)</td>
+                <td>U2(①③) · U3(②④) 완료</td>
               </tr>
               <tr>
                 <td><a href="../4-screen/app.html#scr-26"><code>SCR-26</code> 설정</a></td>
                 <td>비밀번호 변경만 안내</td>
                 <td>보안 안내 첫 문장을 “비밀번호 변경 및 모든 기기 로그아웃은 기본 브라우저의 웹 보안 설정에서 진행합니다.”로 둔다. 별도 로그인·정보 미전달 안내는 유지한다.</td>
-                <td>U3 · D9</td>
+                <td>U3 (완료) · D9</td>
               </tr>
               <tr>
                 <td><a href="../4-screen/app.html#scr-27"><code>SCR-27</code> 컴포넌트 카탈로그</a></td>
@@ -172,13 +172,13 @@
                 <td><a href="../4-screen/app.html#scr-28"><code>SCR-28</code> 로그인 상태 확인</a></td>
                 <td>복귀 확인에 실패하면 전체 화면 Modal로 잠금</td>
                 <td>비활성 중 프라이버시 커버, 확인 실패 때 상단 배너와 쓰기 차단. 전체 게이트는 시작 복원, 만료(401·신원 불일치) 정리, 저장 정보 삭제에만 쓴다.</td>
-                <td>U3 · D5</td>
+                <td>U3 (완료) · D5</td>
               </tr>
               <tr>
                 <td><a href="../4-screen/app.html#scr-29"><code>SCR-29</code> 전역 오류 복구</a></td>
                 <td>없음</td>
                 <td>렌더링 오류를 잡아 안내와 “다시 시도”를 보인다. 세션과 초안은 남는다.</td>
-                <td>U3 · P2-2</td>
+                <td>U3 (완료) · P2-2</td>
               </tr>
             </tbody>
           </table>
@@ -186,7 +186,7 @@
       </section>
 
       <section class="spec-section" id="contracts">
-        <h2><span class="sec-num">4</span> 동작 계약 (U1–U3에서 구현)</h2>
+        <h2><span class="sec-num">4</span> 동작 계약 (U1–U3 구현 완료)</h2>
 
         <h3 id="failure">오류 · <code>Failure</code> (U2 완료)</h3>
         <pre><code>interface FailureDetail { status?: number; code?: string; requestId?: string; retryAt?: number }
@@ -225,49 +225,49 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
           <li><strong>죽은 코드:</strong> 등록된 코드가 없는 <code>PROFILE|PROF</code> 판정과 화면에 나오지 않는 “검색 조건을 다시 선택해 주세요.” 예외 문구를 지웠다. 목록 요청은 지원하지 않는 조건을 계속 거부한다.</li>
         </ul>
 
-        <h3 id="drafts">세션 초안 (U3 · D4)</h3>
+        <h3 id="drafts">세션 초안 (U3 완료 · D4)</h3>
         <ul>
           <li><strong>소유자:</strong> <code>App</code>의 회원 상태가 <code>Session</code>과 함께 초안 <code>Map</code>을 하나 가진다. <code>NavigationContainer</code>보다 위에 있으므로 화면을 벗어나거나 내비게이션이 다시 만들어져도 남는다. 키는 <code>'new'</code> 또는 <code>taskId</code>다.</li>
-          <li><strong>값:</strong> 지금의 <code>{ saved, fields, sent, attempt }</code>를 그대로 옮긴다. 실패한 저장이 보낸 항목과 등록 재시도 키도 함께 남는다.</li>
+          <li><strong>값:</strong> <code>{ saved, fields, sent, attempt }</code>다. 실패한 저장이 보낸 항목과 등록 재시도 키도 함께 남는다.</li>
           <li><strong>수명:</strong> 회원 상태가 바뀌면 함께 버린다(로그아웃, 만료, 다른 계정이나 같은 계정의 재로그인). 업무별로는 저장 성공, 삭제 성공, “취소 · 초안 지우기”, 삭제 안내 확인 때 지운다.</li>
           <li><strong>경계:</strong> SecureStore·파일·로그에 쓰지 않는다. 앱 프로세스가 끝나면 사라진다. 목록 필터와 스크롤 위치는 대상이 아니다.</li>
         </ul>
 
-        <h3 id="gate"><code>SCR-28</code> 상태 (U3 · D5)</h3>
+        <h3 id="gate"><code>SCR-28</code> 상태 (U3 완료 · D5)</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th class="col-s">상태</th><th class="col-l">표시</th><th>읽기 · 초안</th><th>쓰기</th></tr></thead>
             <tbody>
-              <tr><td>시작 복원 중 · 실패</td><td>현행 전체 화면. 회원을 확인하기 전이라 보여 줄 화면이 없다. 실패하면 “다시 확인”·“로그아웃”</td><td>–</td><td>–</td></tr>
+              <tr><td>시작 복원 중 · 실패</td><td>전체 화면. 회원을 확인하기 전이라 보여 줄 화면이 없다. 실패하면 “다시 확인”·“로그아웃”</td><td>–</td><td>–</td></tr>
               <tr><td>네이티브 비활성(<code>inactive</code>·<code>background</code>)</td><td>내용을 가리는 프라이버시 커버. 문구와 버튼은 없다. 활성으로 돌아오면 바로 걷는다</td><td>가림</td><td>이미 보낸 쓰기는 취소하지 않는다</td></tr>
               <tr><td>복귀 뒤 확인 중</td><td>쓰던 화면 그대로</td><td>가능</td><td>막음</td></tr>
-              <tr><td>확인 실패(시간 초과·네트워크·429·5xx 등 만료가 아닌 실패)</td><td><strong>상단 배너</strong> “연결을 확인하지 못했습니다. 저장·삭제는 연결 후 다시 시도하세요.”, 서버 오류면 코드와 요청 ID, “다시 확인”·“로그아웃”</td><td>가능</td><td>막음</td></tr>
+              <tr><td>확인 실패(시간 초과·네트워크·429·5xx 등 만료가 아닌 실패)</td><td><strong>상단 배너</strong> “연결을 확인하지 못했습니다. 저장·삭제는 연결 후 다시 시도하세요.”, 429면 남은 시간, 서버 오류면 코드와 요청 ID, “다시 확인”·“로그아웃”. 서버 문구는 보이지 않는다. 다시 확인하는 동안에도 배너를 두고 “다시 확인”만 막는다</td><td>가능</td><td>막음</td></tr>
               <tr><td>확인 성공</td><td>배너를 걷고 방문한 탭을 다시 조회한다</td><td>가능</td><td>가능</td></tr>
-              <tr><td>만료(갱신 401·두 번째 401·신원 불일치)</td><td>현행 전체 화면 정리 뒤 게스트 홈에서 만료 안내</td><td>초안 삭제</td><td>–</td></tr>
-              <tr><td>저장 정보 삭제 실패(<code>clear</code>)</td><td>현행 전체 화면 “저장 정보 삭제 필요”와 “다시 삭제”</td><td>–</td><td>–</td></tr>
+              <tr><td>만료(갱신 401·두 번째 401·신원 불일치)</td><td>전체 화면 정리 뒤 게스트 홈에서 만료 안내</td><td>초안 삭제</td><td>–</td></tr>
+              <tr><td>저장 정보 삭제 실패(<code>clear</code>)</td><td>전체 화면 “저장 정보 삭제 필요”와 “다시 삭제”</td><td>–</td><td>–</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="muted">쓰기는 업무 등록·수정·삭제와 프로필·알림 저장이다. 로그아웃과 화면 모드는 막지 않는다. 상단 배너와 전역 쓰기 차단은 <strong>복귀 확인(<code>validate</code>)이 만료가 아닌 이유로 실패했을 때만</strong> 나타나며, 일반 화면 요청의 실패(갱신 2회 실패 포함)는 해당 요청의 <code>LoadState</code>·<code>Feedback</code>만 보인다. 배너는 <code>NavigationContainer</code> 위에 놓이고 내비게이션을 다시 만들지 않는다. 웹 미리보기는 프라이버시 커버 없이 <code>focus</code>에서 확인한다. iOS 앱 전환 화면에 내용이 남지 않는지는 실기기에서만 확인할 수 있어 <code>BLOCKED</code>다.</p>
+        <p class="muted">쓰기는 업무 등록·수정·삭제와 프로필·알림 저장이다. 초안 작성, 로그아웃, 화면 모드, “웹 보안 설정 열기”는 막지 않는다. 프라이버시 커버는 게스트 화면에도 씌운다. 상단 배너와 전역 쓰기 차단은 <strong>복귀 확인(<code>validate</code>)이 만료가 아닌 이유로 실패했을 때만</strong> 나타나며, 일반 화면 요청의 실패(갱신 2회 실패 포함)는 해당 요청의 <code>LoadState</code>·<code>Feedback</code>만 보인다. 배너는 <code>NavigationContainer</code> 위에 놓이고 내비게이션을 다시 만들지 않는다. 웹 미리보기는 프라이버시 커버 없이 <code>focus</code>에서 확인한다. iOS 앱 전환 화면에 내용이 남지 않는지는 실기기에서만 확인할 수 있어 <code>BLOCKED</code>다.</p>
 
-        <h3 id="boundary"><code>SCR-29</code> 전역 오류 경계 (U3)</h3>
+        <h3 id="boundary"><code>SCR-29</code> 전역 오류 경계 (U3 완료)</h3>
         <ul>
           <li><code>ErrorBoundary</code>를 세션·초안 상태보다 <strong>아래</strong>, 화면 트리보다 위에 하나 둔다. “다시 시도”를 눌러도 로그인과 초안이 남는다.</li>
-          <li>제목 “문제가 발생했습니다”, 안내 “화면을 표시하는 중 문제가 발생했습니다. 다시 시도해 주세요.”, 버튼 “다시 시도”. 예외 문구·스택은 보이지 않고 외부로 보내지 않는다.</li>
+          <li>제목 “문제가 발생했습니다”, 안내 “화면을 표시하는 중 문제가 발생했습니다. 다시 시도해 주세요.”, 버튼 “다시 시도”. 예외 문구·스택은 보이지 않고 외부로 보내지 않는다. React가 기기의 개발 로그에 남기는 기본 오류 기록은 바꾸지 않는다.</li>
           <li>다시 시도하면 내비게이션을 새로 만들어 홈에서 시작한다. 오류가 난 화면으로 바로 돌아가 같은 오류가 반복되는 것을 막는다.</li>
           <li>이벤트 핸들러와 비동기 오류는 대상이 아니다. 기존 <code>Failure</code> 표시가 맡는다.</li>
         </ul>
 
-        <h3 id="notices">결과 안내 (U3)</h3>
+        <h3 id="notices">결과 안내 (U3 완료)</h3>
         <ul>
           <li><strong>등록 직후:</strong> 새 업무의 상세 화면에 “업무를 등록했습니다.”를 보이고 목록에서 되풀이하지 않는다. 수정·삭제의 문구와 자리는 바꾸지 않는다.</li>
-          <li><strong>iOS:</strong> 저장·삭제 결과, 오류, 배너 문구가 새로 나타날 때 <code>AccessibilityInfo.announceForAccessibility</code>를 한 번 부른다. Android는 지금의 <code>accessibilityLiveRegion</code>이 알리므로 부르지 않는다. “처리 중입니다…”는 알리지 않는다.</li>
+          <li><strong>iOS:</strong> 저장·삭제 결과, 오류, 배너 문구가 새로 나타날 때 <code>AccessibilityInfo.announceForAccessibility</code>를 한 번 부른다. Android는 지금의 <code>accessibilityLiveRegion</code>이 알리므로 부르지 않는다. “처리 중입니다…”는 알리지 않는다. 429의 남은 시간이 바뀌어도 다시 부르지 않고, 보이지 않는 탭이나 뒤에 놓인 화면의 문구도 알리지 않는다.</li>
         </ul>
 
-        <h3 id="keychain">iOS 재설치 뒤 남은 로그인 정보 (U3)</h3>
+        <h3 id="keychain">iOS 재설치 뒤 남은 로그인 정보 (U3 완료)</h3>
         <ul>
           <li>iOS Keychain은 앱을 지워도 남을 수 있다. 첫 실행인지는 앱과 함께 지워지는 <code>NSUserDefaults</code>로 판정한다. React Native의 <code>Settings</code>를 쓰므로 의존성을 추가하지 않는다.</li>
-          <li>iOS에서 저장된 토큰을 읽기 <strong>전에</strong> 표시 값이 없으면 <code>app.refresh.*</code>를 지우고, 지운 뒤에만 표시 값을 남긴다. 삭제에 실패하면 표시를 남기지 않고 <code>clear</code> 게이트를 보인다.</li>
+          <li>iOS에서 저장된 토큰을 읽기 <strong>전에</strong> 표시 값(<code>app.refresh.{target}.{api}.installed</code>)이 없으면 같은 빌드 대상의 <code>app.refresh.{target}.{api}</code>를 지우고, 지운 뒤에만 표시 값을 남긴다. SecureStore는 키 목록을 주지 않으므로 다른 대상 빌드가 남긴 값은 그 대상으로 처음 실행할 때 지운다. 삭제에 실패하면 표시를 남기지 않고 <code>clear</code> 게이트를 보인다. 로그아웃이나 “다시 삭제”로 지운 뒤에도 표시를 남긴다. 화면 모드(<code>app.theme</code>)는 지우지 않는다.</li>
           <li>이 버전으로 처음 바꾼 기기는 한 번 다시 로그인한다. 스토어에 배포한 앱이 없어 받아들인다.</li>
           <li>Jest에서는 호출 순서만 확인한다. 실제 재설치 동작은 iOS 실기기가 없어 <code>BLOCKED</code>다.</li>
         </ul>
@@ -284,9 +284,9 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
               <tr><td><code>api/transport.ts</code></td><td><code>Failure</code>와 표시 함수는 <code>lib/failure.ts</code>, HTTP는 <code>api/transport.ts</code></td></tr>
               <tr><td><code>api/session.ts</code></td><td><code>Session</code>은 그대로, <code>Registration</code>은 <code>api/registration.ts</code></td></tr>
               <tr><td><code>runtime.ts</code></td><td>주소·전송·보안 저장소는 <code>api/runtime.ts</code>, 화면 모드 저장은 <code>lib/</code></td></tr>
-              <tr><td><code>hooks.ts</code>, <code>ui.tsx</code></td><td><code>lib/</code></td></tr>
+              <tr><td><code>hooks.ts</code>, <code>ui.tsx</code>, <code>ErrorBoundary.tsx</code></td><td><code>lib/</code></td></tr>
               <tr><td><code>Auth.tsx</code>, <code>Settings.tsx</code></td><td><code>features/auth/</code>, <code>features/settings/</code></td></tr>
-              <tr><td><code>Tasks.tsx</code> (435줄)</td><td><code>features/tasks/</code>에서 목록·행·편집기·초안으로 나눈다</td></tr>
+              <tr><td><code>Tasks.tsx</code> (464줄)</td><td><code>features/tasks/</code>에서 목록·행·편집기·초안으로 나눈다</td></tr>
               <tr><td><code>Workspace.tsx</code></td><td><code>features/workspace/</code>. 공용 <code>ScreenProps</code> 타입을 없애고 각 화면이 자기 <code>interface</code>를 선언해 순환을 끊는다</td></tr>
               <tr><td><code>App.tsx</code></td><td>세션·초안·게이트를 소유하고 화면을 잇는다. 홈과 게이트 화면은 <code>features/</code>로 옮긴다</td></tr>
             </tbody>
@@ -301,10 +301,10 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
         <h2><span class="sec-num">6</span> 품질 · 크기 예산 (U5에서 강제)</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th class="col-s">항목</th><th>변경 전 (<code>aa12d22</code>)</th><th>U2 실측</th><th class="col-l">차단 기준</th></tr></thead>
+            <thead><tr><th class="col-s">항목</th><th>변경 전 (<code>aa12d22</code>)</th><th>U3 실측</th><th class="col-l">차단 기준</th></tr></thead>
             <tbody>
-              <tr><td>Jest 커버리지</td><td>전체(JS/JSX 포함) lines 62.5 / statements 61.4 / functions 58.4 / branches 55.7%. 목표 모수인 제품 <code>.ts</code>·<code>.tsx</code> 기준 lines 69.6 / statements 68.8 / functions 63.0 / branches 72.4%(앱 셸 0%)</td><td>lines 80.8 / statements 80.0 / functions 72.6 / branches 82.7%. <code>Workspace.tsx</code> 6%, <code>runtime.ts</code> 0%, <code>App.tsx</code> 48%(lines)라 앱 셸 시험은 U5에 남는다</td><td>네 지표 모두 70% 이상. <code>src</code>의 모든 <code>.ts</code>·<code>.tsx</code>를 대상으로 하며 제외 목록으로 수치를 맞추지 않는다</td></tr>
-              <tr><td>HBC (Android · iOS 각각)</td><td>4,536,872 · 4,524,896바이트</td><td>2,750,307 · 2,751,571바이트</td><td>3,000,000바이트 이하</td></tr>
+              <tr><td>Jest 커버리지</td><td>전체(JS/JSX 포함) lines 62.5 / statements 61.4 / functions 58.4 / branches 55.7%. 목표 모수인 제품 <code>.ts</code>·<code>.tsx</code> 기준 lines 69.6 / statements 68.8 / functions 63.0 / branches 72.4%(앱 셸 0%)</td><td>lines 92.6 / statements 91.5 / functions 86.4 / branches 91.0%. <code>Workspace.tsx</code> 91%, <code>runtime.ts</code> 75%, <code>App.tsx</code> 84%(lines). 기준 강제는 U5에서 한다</td><td>네 지표 모두 70% 이상. <code>src</code>의 모든 <code>.ts</code>·<code>.tsx</code>를 대상으로 하며 제외 목록으로 수치를 맞추지 않는다</td></tr>
+              <tr><td>HBC (Android · iOS 각각)</td><td>4,536,872 · 4,524,896바이트</td><td>2,755,308 · 2,757,126바이트</td><td>3,000,000바이트 이하</td></tr>
               <tr><td>네이티브 폰트</td><td>19종 4,076,840바이트</td><td>1종 55,596바이트</td><td>플랫폼마다 <code>Feather</code> 1종, 100,000바이트 이하</td></tr>
               <tr><td>export</td><td><code>local</code>만</td><td><code>local</code>만</td><td><code>local</code>·<code>live</code> × Android·iOS·Web. 웹 번들에 해당 대상의 API 주소가 있어야 한다</td></tr>
               <tr><td>미타입 파일</td><td>JS/JSX 66개</td><td>0개</td><td><code>frontend-app/src</code>에 <code>.js</code>·<code>.jsx</code> 0개</td></tr>
@@ -341,7 +341,7 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
               <tr id="u0"><td><strong>U0</strong><br/>동결 완료</td><td>Stage 1 승인, 2·3·5탭·프로필·<code>AGENTS.md</code>의 목표 계약, 스펙 오기 11건 정정. <code>docs/spec/**</code>, <code>docs/hwi-work-profile.md</code>, <code>AGENTS.md</code>만 바꾼다.</td><td>G-SPEC(<code>--allow-draft</code> 없이), G-RULE. 제품 코드 차이 0.</td></tr>
               <tr id="u1"><td><strong>U1</strong><br/>완료 (2026-12-26)<br/><a href="#u1-evidence">결과</a></td><td>D1·D2. 삭제: <code>src/Component.jsx</code>, <code>src/docs/**</code>, <code>src/lib/**</code>, <code>src/common/**</code>, <code>src/styles.d.ts</code>, <code>global.css</code>, <code>tailwind.config.js</code>, <code>tests/catalog.test.tsx</code>. 수정: <code>App.tsx</code>(라우트·버튼), <code>App.tsx</code>·<code>ui.tsx</code>의 <code>@expo/vector-icons/Feather</code> 직접 import, <code>babel.config.js</code>·<code>metro.config.js</code>·<code>tsconfig.json</code>의 NativeWind 설정, <code>package.json</code>·<code>pnpm-lock.yaml</code>, <code>README.md</code>.<br/>제거 의존성 10종: <code>@react-native-community/datetimepicker</code>, <code>@react-native-picker/picker</code>, <code>expo-clipboard</code>, <code>nativewind</code>, <code>react-native-css-interop</code>, <code>react-native-reanimated</code>, <code>react-native-worklets</code>, <code>tailwind-merge</code>, <code>zustand</code>, <code>tailwindcss</code>.</td><td>G-APP, G-MAN, G-COL, G-RULE, G-SPEC. <code>src/</code> JS/JSX 0, lockfile의 <code>babel-preset-expo</code> 1버전, 폰트 1종, HBC 3.0 MB 이하, 3플랫폼 export.</td></tr>
               <tr id="u2"><td><strong>U2</strong><br/>완료 (2026-12-26)<br/><a href="#u2-evidence">결과</a></td><td><a href="#failure">오류</a>·<a href="#not-found">404</a>·<a href="#refresh">갱신</a>·<a href="#inputs">입력</a> 계약.<br/>Backend: <code>lib/Auth.py</code>, <code>query/runtimeState.sql</code>, <code>config.example.ini</code>, <code>tests/test_auth.py</code>, <code>tests/test_runtime_state_pg.py</code>.<br/>App: <code>api/transport.ts</code>, <code>api/session.ts</code>, <code>model.ts</code>, <code>ui.tsx</code>, <code>Tasks.tsx</code>, <code>App.tsx</code>와 시험. Backend 커밋을 먼저 둔다.</td><td>G-APP, G-BE0, <strong>G-DB</strong>, G-RULE, G-COL, G-MAN, G-SPEC. 기본값으로 29.9초에 같은 토큰 쌍, 30초에 401, 회전 뒤 새 토큰으로 로그아웃하면 이전 토큰 재생도 유예 안에서 401. App: 첫 갱신 응답 유실 뒤 1회 재전송으로 세션 유지, 401·5xx에서는 재전송 0회, 프록시 404에서 초안 보존, 이모지 150자 통과·201자 거절.</td></tr>
-              <tr id="u3"><td><strong>U3</strong><br/>미착수</td><td><a href="#drafts">초안</a>·<a href="#gate">배너</a>·<a href="#boundary">오류 경계</a>·<a href="#notices">안내</a>·<a href="#keychain">Keychain</a> 계약과 SCR-26 문구.<br/><code>App.tsx</code>, <code>Workspace.tsx</code>, <code>Tasks.tsx</code>, <code>Settings.tsx</code>, <code>ui.tsx</code>, <code>runtime.ts</code>, 새 <code>ErrorBoundary.tsx</code>, 시험, <code>README.md</code>.</td><td>G-APP, G-COL, G-RULE, G-SPEC. 홈·뒤로가기·오프라인 복귀 뒤 초안 유지, 로그아웃·만료·계정 전환 뒤 초안 0, 확인 중·실패 중 쓰기 0건, 렌더 오류 복구 뒤 세션·초안 유지. 바뀐 화면은 <code>127.0.0.1:4100</code> 웹 미리보기로 확인하되 네이티브 증거로 쓰지 않는다.</td></tr>
+              <tr id="u3"><td><strong>U3</strong><br/>완료 (2026-12-26)<br/><a href="#u3-evidence">결과</a></td><td><a href="#drafts">초안</a>·<a href="#gate">배너</a>·<a href="#boundary">오류 경계</a>·<a href="#notices">안내</a>·<a href="#keychain">Keychain</a> 계약과 SCR-26 문구.<br/><code>App.tsx</code>, <code>Workspace.tsx</code>, <code>Tasks.tsx</code>, <code>Settings.tsx</code>, <code>ui.tsx</code>, <code>runtime.ts</code>, <code>api/session.ts</code>(<code>ClearFailure</code>), <code>api/transport.ts</code>(<code>explanation</code>의 인자 타입), 새 <code>ErrorBoundary.tsx</code>, 시험, <code>README.md</code>.</td><td>G-APP, G-COL, G-RULE, G-SPEC. 홈·뒤로가기·오프라인 복귀 뒤 초안 유지, 로그아웃·만료·계정 전환 뒤 초안 0, 확인 중·실패 중 쓰기 0건, 렌더 오류 복구 뒤 세션·초안 유지. 바뀐 화면은 <code>127.0.0.1:4100</code> 웹 미리보기로 확인하되 네이티브 증거로 쓰지 않는다.</td></tr>
               <tr id="u4"><td><strong>U4</strong><br/>미착수</td><td><a href="#architecture">목표 구조</a>와 D6·D7. <code>src/**</code> 이동·분리, <code>biome.json</code>·<code>eslint.config.mjs</code> 추가, <code>.oxlintrc.json</code>·<code>oxlint</code>·<code>prettier</code> 제거, <code>tsconfig.json</code>.<br/>함께: <code>scope.json</code>과 프로필 <code>column_identity_sha256</code>, <code>check_manual_api.py</code>의 <code>PACKAGE_SCRIPTS</code>(<code>lint</code>)·JS/JSX 금지와 그 시험. 동작은 바꾸지 않는다. 이동과 서식 변경은 커밋을 나눈다.</td><td>G-APP(새 <code>lint</code>), G-COL, <strong>G-MAN</strong>, G-RULE, G-SPEC. 타입 포함 순환 0, 역방향 import 0. 순환·역방향 import·<code>.jsx</code>를 하나씩 넣으면 각각 실패한다.</td></tr>
               <tr id="u5"><td><strong>U5</strong><br/>미착수</td><td>앱 셸·작업 공간·런타임 시험, <a href="#budgets">예산</a>과 CI. <code>frontend-app/package.json</code>, <code>frontend-app/.gitignore</code>(<code>coverage/</code> 무시 추가), <code>scripts/cli/check_app_bundle.py</code>와 <code>scripts/cli/test_check_app_bundle.py</code>, <code>.github/workflows/frontend-web.yml</code>의 <code>app</code> 작업(<code>timeout-minutes</code> 포함)과 CLI unittest 목록(<code>frontend-web.yml:211</code>), <code>backend.yml</code>의 CLI 정적 검사 목록.<br/>함께: <code>check_manual_api.py</code>의 <code>APP</code>·<code>PACKAGE_SCRIPTS</code>(<code>test</code>)와 그 시험.</td><td>G-APP(전체), <strong>G-MAN</strong>, <strong>G-CLI</strong>(<code>test_check_app_bundle.py</code> 포함), G-BE0(새 CLI의 ruff·ty), G-RULE, G-SPEC. 커버리지·HBC·폰트·대상 주소·CI 명령을 하나씩 어기면 각각 실패한다.</td></tr>
               <tr id="u6"><td><strong>U6</strong><br/>미착수</td><td>단일 커밋 기준 전체 검증, 누적 독립 리뷰, <code>output/prove/</code> 보고서, 포털 발행, 푸시와 호스팅 CI. Web 코드는 바뀌지 않으므로 Web 게이트는 여기서 한 번 회귀로 실행한다.</td><td>G-RULE, G-APP, G-BE0, G-DB, G-WEB, G-UI, G-SHOW, G-ART, G-COL, G-MAN, G-CLI, G-SPEC. P0·P1 0, 호스팅 CI 전체 성공. <a href="./qa-prove.html#v2-034-prove"><code>APP-OVERHAUL-PROVE-01~06</code></a> 판정, <code>07</code>은 <code>BLOCKED</code>.</td></tr>
@@ -389,6 +389,24 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
             </tbody>
           </table>
         </div>
+
+        <h3 id="u3-evidence">U3 결과 (2026-12-26)</h3>
+        <p class="muted"><code>57cd3ae</code> 위의 별도 사본에서 확인했다. 운영 서비스·DB에는 접속하지 않았고 <code>PROVE</code> 행의 판정이 아니다. 호스팅 CI와 Android/iOS 실기기 결과는 여기에 없다. Backend와 의존성, <code>package.json</code> 스크립트, 컬럼 검사 대상 4개 파일의 위치는 바꾸지 않았다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="col-s">항목</th><th class="col-l">변경</th><th class="col-l">확인</th></tr></thead>
+            <tbody>
+              <tr><td>초안</td><td>초안 <code>Map</code>을 <code>App</code>의 회원 상태로 옮겨 <code>Workspace</code> → <code>Tasks</code> → 편집기로 넘긴다.</td><td>홈, Android 뒤로가기, 복귀 확인 실패, 렌더 오류 복구 뒤 등록·수정 초안과 등록 재시도 키가 남는다. 로그아웃하고 같은 계정으로 다시 로그인하면 비어 있다.</td></tr>
+              <tr><td><code>SCR-28</code></td><td>전체 게이트를 <code>restoring</code>·<code>restore</code>·<code>clearing</code>·<code>clear</code>로 줄이고 Modal을 없앴다. 복귀 확인은 <code>checking</code>·<code>offline</code> 상태로 나누고 배너를 <code>NavigationContainer</code> 위에 둔다.</td><td>확인 중과 실패 중 등록·수정·삭제·프로필·알림 버튼이 막히고 보낸 쓰기는 0건이다. 503의 코드 줄, 429의 남은 시간, 성공 뒤 방문한 탭 재조회, 만료·신원 불일치의 게스트 홈 안내, 삭제 실패 게이트. 일반 요청의 실패와 갱신 2회 실패에는 배너가 없다.</td></tr>
+              <tr><td>프라이버시 커버</td><td>네이티브 <code>inactive</code>·<code>background</code>에서만 문구 없는 화면을 덮는다.</td><td>상태마다 덮고 <code>active</code>에서 바로 걷는다. 덮는 동안 보낸 등록은 취소되지 않는다. 앱 전환 화면은 실기기에서만 확인할 수 있어 <code>BLOCKED</code>다.</td></tr>
+              <tr><td><code>SCR-29</code></td><td><code>ErrorBoundary.tsx</code>를 추가했다.</td><td>화면 렌더링에서 예외를 던지면 고정 문구만 보인다. 다시 시도하면 홈에서 시작하고 회원과 초안이 남으며 로그인 직후 목적지로 돌아가지 않는다.</td></tr>
+              <tr><td>결과 안내</td><td>등록 응답으로 연 상세에만 “업무를 등록했습니다.”를 보인다. <code>Notice</code>가 iOS에서 낭독을 요청한다.</td><td>목록, 뒤로가기, 수정, 삭제 시작 뒤에는 보이지 않는다. 낭독 요청은 결과·오류·배너마다 한 번이고 진행 중 문구, 줄어드는 남은 시간, 가려진 탭과 화면에서는 0번이다. Android에서는 부르지 않는다.</td></tr>
+              <tr><td>Keychain</td><td>iOS에서 설치 표시가 없으면 읽기 전에 지운다.</td><td>삭제 → 표시 → 읽기 순서, 두 번째 실행의 세션 유지, 표시만 사라진 재설치에서 삭제, 삭제 실패 때 표시 없음과 <code>clear</code> 게이트, 화면 모드 유지. Android·Web은 표시를 쓰지 않는다. 시험은 React Native <code>Settings</code> 아래의 네이티브 모듈만 가짜로 바꾼다. 실제 재설치는 <code>BLOCKED</code>다.</td></tr>
+              <tr><td>웹 미리보기</td><td><code>window</code>의 <code>focus</code>에서 같은 확인을 한다. 커버는 없다.</td><td>export한 웹 번들과 가짜 API를 headless Chrome에서 열어 390px 폭의 초안 유지, 503·429 배너, 쓰기 차단과 복구, 등록 안내, <code>SCR-26</code> 문구, 오류 경계 복구, 로그아웃을 확인했다. 320px에서 가로 넘침이 없고, 오류를 일부러 넣기 전 스크립트 오류는 0건이다. 네이티브 증거가 아니다.</td></tr>
+              <tr><td>App 시험 · 크기</td><td>시험 18건 추가(54 → 72개). 새 파일은 <code>app.test.tsx</code>와 <code>runtime.test.ts</code>다.</td><td>Jest 72개 통과, oxlint·<code>tsc</code>·<code>expo install --check</code> 통과. HBC Android 2,755,308·iOS 2,757,126바이트, 폰트 1종 55,596바이트. 같은 코드도 export마다 모듈 번호가 달라 수백 바이트 차이가 난다. 웹 JS는 1,435,487 → 1,485,114바이트다. <code>react-native-web</code>에 <code>Settings</code>가 없어 묶음 진입점을 통째로 가져오기 때문이며, 미리보기용이라 예산은 두지 않는다.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section class="spec-section" id="cutover">
@@ -413,7 +431,7 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
             <tbody>
               <tr><td>U1 (완료)</td><td>P1-6 카탈로그 탑재 · P1-7 미타입 JS/JSX · P2-1 폰트 묶음 · P2-11~14 카탈로그 부품 결함 · P2-17 중복 <code>babel-preset-expo</code></td></tr>
               <tr><td>U2 (완료)</td><td>P1-1 갱신 응답 유실 · P1-3 404 오판 · P1-4 오류 코드 유실 · P2-5 제목 길이 단위 · P2-9 <code>null</code> 허용 타입 · P2-10 죽은 문구·코드 접두어</td></tr>
-              <tr><td>U3</td><td>P1-2 초안 소멸 · P1-5 오프라인 잠금 · P2-2 오류 경계 · P2-3 등록 성공 안내 · P2-7 iOS 낭독 · P2-8 Keychain 잔존</td></tr>
+              <tr><td>U3 (완료)</td><td>P1-2 초안 소멸 · P1-5 오프라인 잠금 · P2-2 오류 경계 · P2-3 등록 성공 안내 · P2-7 iOS 낭독 · P2-8 Keychain 잔존</td></tr>
               <tr><td>U4</td><td>P2-15 코드 스타일 · P2-16 큰 파일과 섞인 책임 · P2-18 서식·린트·순환 검사</td></tr>
               <tr><td>U5</td><td>P1-8 앱 셸 커버리지 · P2-19 CI 사각지대 · P2-20 앱 수준 흐름 시험</td></tr>
               <tr><td>변경 없음</td><td>P2-4 목록 크기 불일치 거부: 서버 상한(200)이 App 최대 요청(50)보다 커서 발생하지 않는다 · P2-6 알림 3종 동시 저장: Web과 같은 계약이라 App만 바꾸지 않는다</td></tr>
@@ -430,7 +448,8 @@ class Failure extends Error   // message + FailureDetail (읽기 전용)</code><
             <tbody>
               <tr><td>공통</td><td><code>@expo/vector-icons</code>를 묶음에서 가져오면 폰트 19종이 다시 번들에 들어간다.</td><td>아이콘은 <code>@expo/vector-icons/Feather</code>에서만 가져오고, 시험의 가짜 모듈도 같은 경로를 쓴다. U5의 폰트 예산이 막는다.</td></tr>
               <tr><td>공통</td><td>앱이 백그라운드로 가면 JS 타이머가 멈춰 재전송이 유예를 넘길 수 있다.</td><td>이때는 401 만료가 정상 결과다. 실기기 확인은 <code>BLOCKED</code>다.</td></tr>
-              <tr><td>U3</td><td>오류 경계를 <code>App</code> 바깥에 두면 다시 시도할 때 세션이 사라진다.</td><td>세션·초안 상태 아래에 둔다.</td></tr>
+              <tr><td>U3</td><td>오류 경계를 <code>App</code> 바깥에 두면 다시 시도할 때 세션이 사라진다.</td><td>세션·초안 상태 아래에 둔다. <code>app.test.tsx</code>가 복구 뒤 회원과 초안을 확인한다.</td></tr>
+              <tr><td>U4</td><td>배너와 전역 쓰기 차단을 일반 요청의 실패에 연결하면 한 화면의 오류가 앱 전체를 막는다.</td><td><code>offline</code> 상태는 복귀 확인만 바꾼다. 파일을 옮겨도 이 경계를 유지한다.</td></tr>
               <tr><td>U4</td><td>Biome <code>noImportCycles</code>는 기본으로 <code>import type</code>을 무시한다.</td><td><code>ignoreTypes: false</code>를 명시하고 타입 순환을 넣어 실패를 확인한다.</td></tr>
               <tr><td>U4</td><td>파일 이름에 <code>sdk</code>·<code>gen</code>·<code>generated</code> 조각이 있으면 G-MAN이 폐기물로 본다.</td><td>쓰지 않는다.</td></tr>
               <tr><td>U5</td><td>웹 번들에는 API 주소가 들어가므로 Metro 캐시가 남으면 <code>live</code> export에 <code>local</code> 주소가 섞일 수 있다.</td><td>두 export 모두 <code>--clear</code>를 쓰고 예산 검사에서 주소를 확인한다.</td></tr>

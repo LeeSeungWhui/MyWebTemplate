@@ -1,9 +1,9 @@
-import { AppState } from 'react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import App from '../src/App.tsx';
 import { explanation, Failure, toFailure } from '../src/api/transport.ts';
 import type * as transport from '../src/api/transport.ts';
-import { Feedback, LoadState } from '../src/ui.tsx';
+import { Feedback, LoadState, Notice, Shown } from '../src/ui.tsx';
 
 let mockReply: (path: string) => Response;
 jest.mock('../src/runtime.ts', () => {
@@ -79,12 +79,47 @@ test('forms and lists show the same lines and count the wait down', async () => 
   expect(screen.getByRole('button', { name: '다시 시도' })).toBeEnabled();
 });
 
-test('SCR-28 shows the server text with its code while restoring and after returning to the app', async () => {
-  const states: ((state: 'active' | 'background') => void)[] = [];
-  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
-    states.push(listener);
-    return { remove: jest.fn() };
-  });
+test('iOS announces each result once; progress, a countdown and hidden notices stay quiet; Android only has its live region', async () => {
+  jest.useFakeTimers();
+  const say = jest.mocked(AccessibilityInfo.announceForAccessibility).mockClear();
+  const said = () => say.mock.calls.splice(0).map(([text]) => text);
+  const limited = () => new Failure('요청이 많습니다.', { status: 429, retryAt: Date.now() + 2000 });
+  const idle = { busy: false, notice: '', seconds: 0 };
+  const first = limited();
+  await render(<Feedback action={idle} />);
+  await screen.rerender(<Feedback action={{ ...idle, busy: true }} />);
+  expect(screen.getByText('처리 중입니다…').props.accessibilityLiveRegion).toBe('polite');
+  expect(said()).toEqual([]);
+  await screen.rerender(<Feedback action={{ ...idle, error: first, seconds: 2 }} />);
+  await screen.rerender(<Feedback action={{ ...idle, error: first, seconds: 1 }} />);
+  await screen.rerender(<Feedback action={{ ...idle, error: first }} />);
+  expect(said()).toEqual(['요청이 많습니다.\n2초 후 다시 시도하세요.']);
+  // The same failure again is a new result.
+  await screen.rerender(<Feedback action={{ ...idle, error: limited() }} />);
+  await screen.rerender(<Feedback action={{ ...idle, notice: '저장했습니다.' }} />);
+  await screen.rerender(<Feedback action={{ ...idle, notice: '저장했습니다.' }} />);
+  expect(said()).toEqual(['요청이 많습니다.', '저장했습니다.']);
+
+  await screen.rerender(<LoadState load={{ pending: false, error: limited(), refresh: jest.fn() }} />);
+  await act(() => jest.advanceTimersByTime(2000));
+  expect(said()).toEqual(['요청이 많습니다.\n2초 후 다시 시도하세요.']);
+
+  const hidden = (shown: boolean) => (
+    <Shown.Provider value={shown}>
+      <Notice>가려진 안내</Notice>
+    </Shown.Provider>
+  );
+  await screen.rerender(hidden(false));
+  await screen.rerender(hidden(true));
+  expect(said()).toEqual([]);
+
+  jest.replaceProperty(Platform, 'OS', 'android');
+  await screen.rerender(<Notice error>안드로이드 안내</Notice>);
+  expect(said()).toEqual([]);
+  expect(screen.getByRole('alert').props.accessibilityLiveRegion).toBe('polite');
+});
+
+test('SCR-28 shows the server text with its code while the stored session is restored', async () => {
   const code = `오류 코드 DB_503_NOT_READY · 요청 ID ${requestId}`;
   mockReply = () => refusal(503, 'DB_503_NOT_READY', '데이터베이스를 준비하고 있습니다.');
   await render(<App />);
@@ -102,14 +137,4 @@ test('SCR-28 shows the server text with its code while restoring and after retur
   mockReply = signedIn;
   await fireEvent.press(screen.getByRole('button', { name: '다시 확인' }));
   await screen.findByText('test@example.invalid');
-
-  mockReply = () => refusal(429, 'AUTH_429_RATE_LIMIT', '요청이 많습니다.');
-  await act(async () => states.at(-1)?.('active'));
-  await waitFor(() =>
-    expect(alertText()).toMatch(
-      new RegExp(
-        `^요청이 많습니다\\.\\n(30|29)초 후 다시 시도하세요\\.\\n오류 코드 AUTH_429_RATE_LIMIT · 요청 ID ${requestId}$`,
-      ),
-    ),
-  );
 });

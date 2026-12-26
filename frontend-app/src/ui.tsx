@@ -1,5 +1,14 @@
-import { createContext, useContext, useState, type ReactNode, type Ref } from 'react';
 import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import {
+  AccessibilityInfo,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -44,6 +53,7 @@ export const Palette = createContext(light);
 export const styles = StyleSheet.create({
   flex: { flex: 1 },
   grow: { flexGrow: 1, flexShrink: 1 },
+  center: { flex: 1, justifyContent: 'center', padding: 24 },
   stack: { gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   split: {
@@ -254,8 +264,28 @@ export function Toggle({
     </View>
   );
 }
-export function Notice({ children, error = false }: { children: ReactNode; error?: boolean }) {
+// False behind another tab or screen: a notice that nobody sees is not read aloud either.
+export const Shown = createContext(true);
+export function Notice({
+  children,
+  error = false,
+  silent = false,
+  about = children,
+}: {
+  children: string;
+  error?: boolean;
+  silent?: boolean;
+  // A countdown rewrites the text of one failure; the failure itself is announced once.
+  about?: unknown;
+}) {
   const c = useContext(Palette);
+  const shown = useContext(Shown);
+  const announce = useEffectEvent(() => {
+    // Android announces its live region by itself.
+    if (Platform.OS === 'ios' && shown && children && !silent)
+      AccessibilityInfo.announceForAccessibility(children);
+  });
+  useEffect(() => announce(), [about, silent]);
   const color = error ? c.error : c.accent;
   return children ? (
     <Text
@@ -268,8 +298,14 @@ export function Notice({ children, error = false }: { children: ReactNode; error
   ) : null;
 }
 export function Feedback({ action }: { action: ActionFeedback }) {
-  if (action.busy) return <Notice>처리 중입니다…</Notice>;
-  if (action.error) return <Notice error>{explanation(action.error, action.seconds)}</Notice>;
+  const { error } = action;
+  if (action.busy) return <Notice silent>처리 중입니다…</Notice>;
+  if (error)
+    return (
+      <Notice error about={error}>
+        {explanation(error, action.seconds)}
+      </Notice>
+    );
   return <Notice>{action.notice}</Notice>;
 }
 export function LoadState({ load }: { load: { pending: boolean; error?: Failure; refresh: () => void } }) {
@@ -285,7 +321,9 @@ export function LoadState({ load }: { load: { pending: boolean; error?: Failure;
   if (load.error)
     return (
       <View style={styles.stack}>
-        <Notice error>{explanation(load.error, seconds)}</Notice>
+        <Notice error about={load.error}>
+          {explanation(load.error, seconds)}
+        </Notice>
         <Button
           disabled={!!seconds}
           label={seconds ? `${seconds}초 후 재시도` : '다시 시도'}

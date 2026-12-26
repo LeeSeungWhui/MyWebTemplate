@@ -4,8 +4,8 @@ import type { Session } from './api/session.ts';
 import { useLoad } from './hooks.ts';
 import { formatAmount, statuses, type Destination } from './model.ts';
 import { Settings } from './Settings.tsx';
-import { TaskRow, Tasks, type Selection } from './Tasks.tsx';
-import { Button, Choices, Copy, LoadState, Notice, Page, Palette, Panel, styles } from './ui.tsx';
+import { TaskRow, Tasks, type Drafts, type Selection } from './Tasks.tsx';
+import { Button, Choices, Copy, LoadState, Notice, Page, Palette, Panel, Shown, styles } from './ui.tsx';
 
 const tabs = { dashboard: '요약', tasks: '내 업무', settings: '설정' };
 const layout = StyleSheet.create({
@@ -79,13 +79,17 @@ function Dashboard({ session, revision, open }: { open: (target: Selection) => v
 
 export function Workspace({
   session,
+  drafts,
   initial,
   revision,
+  writable,
   username,
   themePicker,
   home,
   logout,
 }: ScreenProps & {
+  drafts: Drafts;
+  writable: boolean;
   initial: Destination;
   username: string;
   themePicker: ReactNode;
@@ -127,37 +131,46 @@ export function Workspace({
       </View>
       {visited.has('dashboard') && (
         <View style={tab === 'dashboard' ? styles.flex : layout.hidden}>
-          <Dashboard
-            session={session}
-            revision={revision + changes}
-            open={(target) => {
-              select(target);
-              go('tasks');
-            }}
-          />
+          <Shown.Provider value={tab === 'dashboard'}>
+            <Dashboard
+              session={session}
+              revision={revision + changes}
+              open={(target) => {
+                select(target);
+                go('tasks');
+              }}
+            />
+          </Shown.Provider>
         </View>
       )}
       {visited.has('tasks') && (
         <View style={tab === 'tasks' ? styles.flex : layout.hidden}>
-          <Tasks
-            session={session}
-            revision={revision}
-            selection={selection}
-            select={select}
-            setWriting={setWriting}
-            changed={() => setChanges((n) => n + 1)}
-          />
+          <Shown.Provider value={tab === 'tasks'}>
+            <Tasks
+              session={session}
+              drafts={drafts}
+              revision={revision}
+              writable={writable}
+              selection={selection}
+              select={select}
+              setWriting={setWriting}
+              changed={() => setChanges((n) => n + 1)}
+            />
+          </Shown.Provider>
         </View>
       )}
       {visited.has('settings') && (
         <View style={tab === 'settings' ? styles.flex : layout.hidden}>
-          <Settings
-            session={session}
-            revision={revision}
-            username={username}
-            themePicker={themePicker}
-            logout={logout}
-          />
+          <Shown.Provider value={tab === 'settings'}>
+            <Settings
+              session={session}
+              revision={revision}
+              writable={writable}
+              username={username}
+              themePicker={themePicker}
+              logout={logout}
+            />
+          </Shown.Provider>
         </View>
       )}
     </View>

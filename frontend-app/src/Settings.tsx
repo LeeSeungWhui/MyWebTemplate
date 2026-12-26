@@ -10,10 +10,11 @@ import { Button, Copy, Feedback, Field, LoadState, Page, Panel, Toggle, styles }
 export function Settings({
   session,
   revision,
+  writable,
   username,
   themePicker,
   logout,
-}: ScreenProps & { username: string; themePicker: ReactNode; logout: () => void }) {
+}: ScreenProps & { writable: boolean; username: string; themePicker: ReactNode; logout: () => void }) {
   const load = useLoad(
     useCallback((signal: AbortSignal) => session.profile(signal), [session]),
     revision,
@@ -27,6 +28,7 @@ export function Settings({
   const [name, setName] = useState<string>();
   const [draft, setDraft] = useState<Partial<Preferences>>({});
   const saving = profile.busy || notifications.busy;
+  const blocked = saving || load.pending || !writable;
   const accountName = name ?? data?.userNm ?? '';
   const values = data ? { ...preferences(data), ...draft } : undefined;
   return (
@@ -59,7 +61,7 @@ export function Settings({
             <Button
               label="프로필 저장"
               primary
-              disabled={saving || profile.disabled || load.pending}
+              disabled={blocked || profile.disabled}
               onPress={() =>
                 void profile.submit(async () => {
                   const userNm = validate(checkName(accountName), '이름은 2~80자로 입력해 주세요.', nameRef);
@@ -91,7 +93,7 @@ export function Settings({
             <Button
               label="알림 설정 저장"
               primary
-              disabled={saving || notifications.disabled || load.pending}
+              disabled={blocked || notifications.disabled}
               onPress={() =>
                 void notifications.submit(async () => {
                   const result = await session.update(preferences(values));
@@ -112,7 +114,8 @@ export function Settings({
       <Panel>
         <Copy kind="heading">비밀번호 변경</Copy>
         <Copy tone="muted">
-          기본 브라우저에서 웹에 별도로 로그인해 주세요. 앱의 로그인 정보는 전달하지 않습니다.
+          비밀번호 변경 및 모든 기기 로그아웃은 기본 브라우저의 웹 보안 설정에서 진행합니다. 기본 브라우저에서
+          웹에 별도로 로그인해 주세요. 앱의 로그인 정보는 전달하지 않습니다.
         </Copy>
         <Feedback action={security} />
         <Button

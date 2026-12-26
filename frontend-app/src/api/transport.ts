@@ -27,7 +27,10 @@ export function toFailure(error: unknown) {
   return error instanceof Failure ? error : new Failure('처리하지 못했습니다. 잠시 후 다시 시도해 주세요.');
 }
 // Every screen shows an error as: text, remaining wait, code and request ID, one per line.
-export function explanation({ message, code, requestId }: Failure, seconds = 0) {
+export function explanation(
+  { message, code, requestId }: Pick<Failure, 'message' | 'code' | 'requestId'>,
+  seconds = 0,
+) {
   return [
     message,
     seconds > 0 && `${seconds}초 후 다시 시도하세요.`,

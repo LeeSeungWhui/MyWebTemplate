@@ -5,7 +5,7 @@ import { Registration, Session } from '../src/api/session.ts';
 import { Transport } from '../src/api/transport.ts';
 import { Auth } from '../src/Auth.tsx';
 import { Settings } from '../src/Settings.tsx';
-import { Tasks, type Selection } from '../src/Tasks.tsx';
+import { Tasks, type Drafts, type Selection } from '../src/Tasks.tsx';
 import { defaults } from '../src/model.ts';
 
 let mockRegistration: Registration;
@@ -81,9 +81,12 @@ test('signup validates in screen order, has no second inline error, then sends n
 
 function TaskWorkspace({ session }: { session: Session }) {
   const [selection, select] = useState<Selection>(null);
+  const [drafts] = useState<Drafts>(() => new Map());
   return (
     <Tasks
       session={session}
+      drafts={drafts}
+      writable
       revision={0}
       selection={selection}
       select={select}
@@ -238,9 +241,12 @@ test('an edit sends only what changed, survives a reload, and closes silently wh
     if (path === 'task/3') return ok(item);
     return ok({ listMetaObj: { ...defaults, totalCount: 1 }, taskList: [item] });
   });
+  const drafts: Drafts = new Map();
   const editor = (revision: number, selection: number | null = 3) => (
     <Tasks
       session={session}
+      drafts={drafts}
+      writable
       revision={revision}
       selection={selection}
       select={jest.fn()}
@@ -467,9 +473,14 @@ test('settings retain a failed name, save name and notifications separately, ref
     return ok(profile);
   });
   await render(
-    <Settings session={session} revision={0} username="test" themePicker={null} logout={jest.fn()} />,
+    <Settings session={session} revision={0} writable username="test" themePicker={null} logout={jest.fn()} />,
   );
   await screen.findByText('프로필 저장');
+  expect(
+    screen.getByText(
+      '비밀번호 변경 및 모든 기기 로그아웃은 기본 브라우저의 웹 보안 설정에서 진행합니다. 기본 브라우저에서 웹에 별도로 로그인해 주세요. 앱의 로그인 정보는 전달하지 않습니다.',
+    ),
+  ).toBeOnTheScreen();
   await change('이름', ' ');
   await press('프로필 저장');
   expect(alert.mock.calls[0]?.[1]).toBe('이름은 2~80자로 입력해 주세요.');

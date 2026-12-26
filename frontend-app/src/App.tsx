@@ -1,18 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Modal, Platform, StyleSheet, useColorScheme, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer, useIsFocused } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import Feather from '@expo/vector-icons/Feather';
 import { Auth, authTitles, type AuthRoute } from './Auth.tsx';
+import { ErrorBoundary } from './ErrorBoundary.tsx';
+import type { Drafts } from './Tasks.tsx';
 import { Workspace } from './Workspace.tsx';
-import { Session, type Credentials } from './api/session.ts';
+import { ClearFailure, Session, type Credentials } from './api/session.ts';
 import { explanation, toFailure, type Failure } from './api/transport.ts';
 import { useCountdown } from './hooks.ts';
 import { afterLogin, type Destination, type Mode } from './model.ts';
 import { brand, http, readTheme, saveTheme, vault } from './runtime.ts';
-import { Button, Choices, Copy, dark, light, Notice, Page, Palette, Panel, styles } from './ui.tsx';
+import { Button, Choices, Copy, dark, light, Notice, Page, Palette, Panel, Shown, styles } from './ui.tsx';
 
 const Stack = createNativeStackNavigator<{
   main: undefined;
@@ -26,10 +28,18 @@ const authRoutes: AuthRoute[] = ['login', 'signup', 'forgot', 'reset'];
 const shell = StyleSheet.create({
   mark: { width: 54, height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   intro: { gap: 16, paddingVertical: 16 },
-  center: { flex: 1, justifyContent: 'center', padding: 24 },
+  banner: { padding: 14, gap: 10, borderBottomWidth: 1 },
+  cover: { ...StyleSheet.absoluteFill, zIndex: 1, elevation: 1 },
 });
-type Member = { session: Session; username: string; target?: Destination };
-type Gate = 'restore' | 'restoring' | 'clear' | 'clearing' | 'checking' | 'retry' | 'open';
+// One sign-in owns its session and its unsaved drafts; ending it drops both.
+type Member = { session: Session; drafts: Drafts; username: string; target?: Destination };
+// Only these states replace the whole screen, and none of them has a member.
+type Gate = 'restore' | 'restoring' | 'clear' | 'clearing' | 'open';
+
+// The stack keeps the screens below the top one mounted.
+function Focused({ children }: { children: ReactNode }) {
+  return <Shown.Provider value={useIsFocused()}>{children}</Shown.Provider>;
+}
 
 export default function App() {
   const [mode, setMode] = useState<Mode>('auto');
@@ -40,6 +50,11 @@ export default function App() {
   const [message, setMessage] = useState<string | Failure>('');
   const wait = useCountdown(typeof message === 'string' ? 0 : message.retryAt);
   const notice = typeof message === 'string' ? message : explanation(message, wait);
+  // The check after returning to the app. Until it succeeds nothing is written, but all else works.
+  const [checking, setChecking] = useState(false);
+  const [offline, setOffline] = useState<Failure>();
+  const offlineWait = useCountdown(offline?.retryAt ?? 0);
+  const [covered, setCovered] = useState(false);
   const [themeError, setThemeError] = useState('');
   const [savingTheme, setSavingTheme] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -53,6 +68,8 @@ export default function App() {
     validation.current = null;
     destination.current = 'dashboard';
     setMember(undefined);
+    setChecking(false);
+    setOffline(undefined);
     setGate('clearing');
     setMessage('');
     try {
@@ -61,7 +78,7 @@ export default function App() {
       setGate('open');
     } catch {
       setGate('clear');
-      setMessage('기기 로그인 정보를 지우지 못했습니다. 잠금을 확인한 뒤 다시 시도하세요.');
+      setMessage(new ClearFailure());
     }
   }, []);
   const begin = useCallback(() => {
@@ -80,12 +97,12 @@ export default function App() {
     try {
       const username = await session.restore();
       if (current.current !== session) return;
-      if (username) setMember({ session, username });
+      if (username) setMember({ session, drafts: new Map(), username });
       else current.current = null;
       setGate('open');
     } catch (error) {
       if (current.current === session) {
-        setGate('restore');
+        setGate(error instanceof ClearFailure ? 'clear' : 'restore');
         setMessage(toFailure(error));
       }
     }
@@ -105,7 +122,7 @@ export default function App() {
       const username = await session.login(body);
       if (current.current !== session) return;
       setMessage('');
-      setMember({ session, username, target: afterLogin(destination.current) });
+      setMember({ session, drafts: new Map(), username, target: afterLogin(destination.current) });
       destination.current = 'dashboard';
     } catch (error) {
       if (current.current === session) {
@@ -114,7 +131,7 @@ export default function App() {
           await session.close();
         } catch {
           setGate('clear');
-          setMessage('기기 로그인 정보를 지우지 못했습니다.');
+          setMessage(new ClearFailure());
         }
       }
       throw error;
@@ -124,36 +141,34 @@ export default function App() {
     if (!member || member.session !== current.current || validation.current) return;
     const session = member.session;
     validation.current = session;
-    setGate('checking');
-    setMessage('');
+    setChecking(true);
     try {
       await session.validate();
       if (current.current === session) {
         setRevision((n) => n + 1);
-        setGate('open');
+        setOffline(undefined);
       }
     } catch (error) {
-      if (current.current === session) {
-        setGate('retry');
-        setMessage(toFailure(error));
-      }
+      if (current.current === session) setOffline(toFailure(error));
     } finally {
-      if (validation.current === session) validation.current = null;
+      if (validation.current === session) {
+        validation.current = null;
+        setChecking(false);
+      }
     }
   }, [member]);
   useEffect(() => {
-    if (!member) return;
-    const resume = () => void revalidate();
     if (Platform.OS === 'web') {
+      const resume = () => void revalidate();
       window.addEventListener('focus', resume);
       return () => window.removeEventListener('focus', resume);
     }
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') resume();
-      else if (current.current === member.session) setGate('checking');
+      setCovered(state !== 'active');
+      if (state === 'active') void revalidate();
     });
     return () => sub.remove();
-  }, [member, revalidate]);
+  }, [revalidate]);
   async function theme(next: Mode) {
     themeTouched.current = true;
     setMode(next);
@@ -178,9 +193,8 @@ export default function App() {
       <Notice error>{themeError}</Notice>
     </View>
   );
-  const startup = gate !== 'open' && !member;
   const overlay = (
-    <View style={[shell.center, { backgroundColor: colors.bg }]}>
+    <View style={styles.center}>
       <Panel>
         <Copy kind="heading">
           {gate === 'clearing'
@@ -189,154 +203,193 @@ export default function App() {
               ? '저장 정보 삭제 필요'
               : '로그인 상태 확인'}
         </Copy>
-        {notice ? <Notice error>{notice}</Notice> : <Copy>잠시 기다려 주세요.</Copy>}
-        {gate === 'restore' && (
-          <Button
-            primary
-            label="다시 확인"
-            onPress={() => {
-              setGate('restoring');
-              setMessage('');
-              void restore();
-            }}
-          />
+        {notice ? (
+          <Notice error about={message}>
+            {notice}
+          </Notice>
+        ) : (
+          <Copy>잠시 기다려 주세요.</Copy>
         )}
-        {gate === 'retry' && <Button primary label="다시 확인" onPress={revalidate} />}
+        {gate === 'restore' && (
+          <>
+            <Button
+              primary
+              label="다시 확인"
+              onPress={() => {
+                setGate('restoring');
+                setMessage('');
+                void restore();
+              }}
+            />
+            <Button label="로그아웃" onPress={() => void end('로그아웃했습니다.')} />
+          </>
+        )}
         {gate === 'clear' && (
           <Button primary label="다시 삭제" onPress={() => void end('로그아웃했습니다.')} />
-        )}
-        {(gate === 'retry' || gate === 'restore') && (
-          <Button label="로그아웃" onPress={() => void end('로그아웃했습니다.')} />
         )}
       </Panel>
     </View>
   );
+  const banner = offline && (
+    <View style={[shell.banner, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+      <Notice error about={offline}>
+        {explanation(
+          {
+            message: '연결을 확인하지 못했습니다. 저장·삭제는 연결 후 다시 시도하세요.',
+            code: offline.code,
+            requestId: offline.requestId,
+          },
+          offlineWait,
+        )}
+      </Notice>
+      <View style={styles.row}>
+        <Button
+          compact
+          label="다시 확인"
+          disabled={checking || offlineWait > 0}
+          onPress={() => void revalidate()}
+        />
+        <Button compact label="로그아웃" onPress={() => void end('로그아웃했습니다.')} />
+      </View>
+    </View>
+  );
+  // After a rendering error the navigation starts over at home; the member keeps session and drafts.
+  function restart() {
+    destination.current = 'dashboard';
+    setMember((prev) => prev && { ...prev, target: undefined });
+  }
   return (
     <SafeAreaProvider>
       <Palette.Provider value={colors}>
         <SafeAreaView style={[styles.flex, { backgroundColor: colors.bg }]}>
           <StatusBar style={colors === dark ? 'light' : 'dark'} />
-          {startup ? (
-            overlay
-          ) : (
-            <NavigationContainer
-              key={member ? 'member' : 'guest'}
-              documentTitle={{
-                formatter: (options) => (options?.title ? `${options.title} · ${brand}` : brand),
-              }}
-              theme={colors === dark ? DarkTheme : DefaultTheme}
-              initialState={
-                member?.target
-                  ? {
-                      index: 1,
-                      routes: [{ name: 'main' }, { name: 'workspace', params: { target: member.target } }],
-                    }
-                  : undefined
-              }
-            >
-              <Stack.Navigator screenOptions={{ headerShown: false }}>
-                <Stack.Screen name="main" options={{ title: '홈' }}>
-                  {({ navigation }) => {
-                    function open(target: Destination) {
-                      if (member) navigation.navigate('workspace', { target });
-                      else {
-                        destination.current = target;
-                        navigation.navigate('login');
-                      }
-                    }
-                    return (
-                      <Page>
-                        <View style={styles.split}>
-                          <View style={[shell.mark, { backgroundColor: colors.accent }]}>
-                            <Feather name="check-square" color={colors.onAccent} size={29} />
-                          </View>
-                          {themePicker}
-                        </View>
-                        <View style={shell.intro}>
-                          <Copy kind="hero">{brand}</Copy>
-                          <Copy kind="heading">오늘 할 일부터 한눈에.</Copy>
-                          <Copy tone="muted">업무를 기록하고 진행 상태와 금액을 확인하세요.</Copy>
-                        </View>
-                        <Notice>{notice}</Notice>
-                        <Panel>
-                          {member ? (
-                            <>
-                              <Copy kind="heading">{member.username}</Copy>
-                              <Notice>{member.session.warning}</Notice>
-                            </>
-                          ) : (
-                            <Copy kind="heading">내 업무 공간</Copy>
-                          )}
-                          <Button label="대시보드" primary icon="grid" onPress={() => open('dashboard')} />
-                          {member ? (
-                            <View style={styles.row}>
-                              <Button label="내 업무" icon="list" onPress={() => open('tasks')} />
-                              <Button label="설정" icon="settings" onPress={() => open('settings')} />
-                              <Button label="로그아웃" onPress={() => void end('로그아웃했습니다.')} />
-                            </View>
-                          ) : (
-                            <>
-                              <Button label="로그인" onPress={() => open('dashboard')} />
-                              <Button
-                                label="회원가입"
-                                onPress={() => {
-                                  destination.current = 'dashboard';
-                                  navigation.navigate('signup');
-                                }}
-                              />
-                            </>
-                          )}
-                        </Panel>
-                      </Page>
-                    );
+          <ErrorBoundary retry={restart}>
+            {gate !== 'open' ? (
+              overlay
+            ) : (
+              <>
+                {banner}
+                <NavigationContainer
+                  key={member ? 'member' : 'guest'}
+                  documentTitle={{
+                    formatter: (options) => (options?.title ? `${options.title} · ${brand}` : brand),
                   }}
-                </Stack.Screen>
-                {member ? (
-                  <Stack.Screen name="workspace" options={{ title: '내 업무 공간' }}>
-                    {({ route, navigation }) => (
-                      <Workspace
-                        {...member}
-                        revision={revision}
-                        initial={route.params.target}
-                        themePicker={themePicker}
-                        home={() => navigation.popToTop()}
-                        logout={() => void end('로그아웃했습니다.')}
-                      />
-                    )}
-                  </Stack.Screen>
-                ) : (
-                  authRoutes.map((name) => (
-                    <Stack.Screen key={name} name={name} options={{ title: authTitles[name] }}>
-                      {({ navigation }) => (
-                        <Auth
-                          route={name}
-                          login={login}
-                          back={() => navigation.goBack()}
-                          open={(next) => {
-                            if (next === 'login') {
-                              navigation.popToTop();
-                              navigation.navigate('login');
-                            } else navigation.navigate(next);
-                          }}
-                        />
-                      )}
+                  theme={colors === dark ? DarkTheme : DefaultTheme}
+                  initialState={
+                    member?.target
+                      ? {
+                          index: 1,
+                          routes: [
+                            { name: 'main' },
+                            { name: 'workspace', params: { target: member.target } },
+                          ],
+                        }
+                      : undefined
+                  }
+                >
+                  <Stack.Navigator screenOptions={{ headerShown: false }}>
+                    <Stack.Screen name="main" options={{ title: '홈' }}>
+                      {({ navigation }) => {
+                        function open(target: Destination) {
+                          if (member) navigation.navigate('workspace', { target });
+                          else {
+                            destination.current = target;
+                            navigation.navigate('login');
+                          }
+                        }
+                        return (
+                          <Focused>
+                            <Page>
+                              <View style={styles.split}>
+                                <View style={[shell.mark, { backgroundColor: colors.accent }]}>
+                                  <Feather name="check-square" color={colors.onAccent} size={29} />
+                                </View>
+                                {themePicker}
+                              </View>
+                              <View style={shell.intro}>
+                                <Copy kind="hero">{brand}</Copy>
+                                <Copy kind="heading">오늘 할 일부터 한눈에.</Copy>
+                                <Copy tone="muted">업무를 기록하고 진행 상태와 금액을 확인하세요.</Copy>
+                              </View>
+                              <Notice>{notice}</Notice>
+                              <Panel>
+                                {member ? (
+                                  <>
+                                    <Copy kind="heading">{member.username}</Copy>
+                                    <Notice>{member.session.warning}</Notice>
+                                  </>
+                                ) : (
+                                  <Copy kind="heading">내 업무 공간</Copy>
+                                )}
+                                <Button
+                                  label="대시보드"
+                                  primary
+                                  icon="grid"
+                                  onPress={() => open('dashboard')}
+                                />
+                                {member ? (
+                                  <View style={styles.row}>
+                                    <Button label="내 업무" icon="list" onPress={() => open('tasks')} />
+                                    <Button label="설정" icon="settings" onPress={() => open('settings')} />
+                                    <Button label="로그아웃" onPress={() => void end('로그아웃했습니다.')} />
+                                  </View>
+                                ) : (
+                                  <>
+                                    <Button label="로그인" onPress={() => open('dashboard')} />
+                                    <Button
+                                      label="회원가입"
+                                      onPress={() => {
+                                        destination.current = 'dashboard';
+                                        navigation.navigate('signup');
+                                      }}
+                                    />
+                                  </>
+                                )}
+                              </Panel>
+                            </Page>
+                          </Focused>
+                        );
+                      }}
                     </Stack.Screen>
-                  ))
-                )}
-              </Stack.Navigator>
-            </NavigationContainer>
-          )}
-          {member && gate !== 'open' && (
-            <Modal
-              visible
-              animationType="none"
-              onRequestClose={() => {
-                if (gate === 'retry') void revalidate();
-              }}
-            >
-              {overlay}
-            </Modal>
-          )}
+                    {member ? (
+                      <Stack.Screen name="workspace" options={{ title: '내 업무 공간' }}>
+                        {({ route, navigation }) => (
+                          <Workspace
+                            {...member}
+                            revision={revision}
+                            writable={!checking && !offline}
+                            initial={route.params.target}
+                            themePicker={themePicker}
+                            home={() => navigation.popToTop()}
+                            logout={() => void end('로그아웃했습니다.')}
+                          />
+                        )}
+                      </Stack.Screen>
+                    ) : (
+                      authRoutes.map((name) => (
+                        <Stack.Screen key={name} name={name} options={{ title: authTitles[name] }}>
+                          {({ navigation }) => (
+                            <Auth
+                              route={name}
+                              login={login}
+                              back={() => navigation.goBack()}
+                              open={(next) => {
+                                if (next === 'login') {
+                                  navigation.popToTop();
+                                  navigation.navigate('login');
+                                } else navigation.navigate(next);
+                              }}
+                            />
+                          )}
+                        </Stack.Screen>
+                      ))
+                    )}
+                  </Stack.Navigator>
+                </NavigationContainer>
+              </>
+            )}
+          </ErrorBoundary>
+          {covered && <View testID="privacy-cover" style={[shell.cover, { backgroundColor: colors.bg }]} />}
         </SafeAreaView>
       </Palette.Provider>
     </SafeAreaProvider>

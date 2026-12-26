@@ -8,6 +8,12 @@ export type Vault = {
   write(token: string): Promise<void>;
   clear(): Promise<void>;
 };
+// Sign-in stays closed until what the device stored is gone.
+export class ClearFailure extends Failure {
+  constructor() {
+    super('기기 로그인 정보를 지우지 못했습니다. 잠금을 확인한 뒤 다시 시도하세요.');
+  }
+}
 const invalidSession = '로그인이 만료되었습니다. 다시 로그인해 주세요.';
 
 function success(payload: unknown) {

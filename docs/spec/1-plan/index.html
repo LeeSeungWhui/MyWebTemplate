@@ -42,7 +42,7 @@
             <ul>
               <li><strong>Core Web 8화면</strong>(<code>SCR-01~08</code>): TanStack Start + Vite 8 + React 19.3 + Tailwind v4 + TypeScript 7(<code>tsgo</code>), Nitro 3.0.261103-rc.</li>
               <li><strong>Showcase 9화면</strong>(<code>SCR-09~17</code>): 별도 호스트·별도 빌드, 정적 픽스처만 사용.</li>
-              <li><strong>Expo App 10화면/상태</strong>(<code>SCR-18~26</code>, <code>SCR-28</code>): Expo SDK 58, V2-016에서 구현되어 CI 차단 대상.</li>
+              <li><strong>Expo App 11화면/상태</strong>(<code>SCR-18~26</code>, <code>SCR-28</code>, <code>SCR-29</code>): Expo SDK 58, V2-016에서 구현되어 CI 차단 대상.</li>
               <li><strong>Backend</strong>: FastAPI + SQLAlchemy 2.1 async + PostgreSQL 17 단일 저장소. 공개 HTTP는 <code>GET</code>/<code>POST</code>만 사용.</li>
               <li>DB 물리 컬럼명과 API·Web·App 키의 1:1 일치(<code>taskId</code>, <code>taskNm</code>, <code>taskDesc</code>, <code>taskSt</code>, <code>taskAmt</code>, <code>tagJson</code>, <code>insertDt</code>, <code>updateDt</code>) 및 자동 차단 게이트.</li>
               <li>코드 생성기 없이 수기 API 퍼사드(<code>Api.loadData</code> / <code>useGet</code> / <code>usePost</code>)로 신규 화면·필드를 최소 변경으로 추가.</li>
@@ -59,7 +59,7 @@
           </div>
         </div>
         <div class="callout info">
-          <strong>App 상태 정정 및 V2-034 진행:</strong> <code>frontend-app/</code>(Expo SDK 58)은 V2-016에서 <strong>구현 완료</strong>되었고 린트·타입체크·테스트·3플랫폼 번들 검사가 CI에서 차단한다. 다만 <code>APP-PROVE-01</code>만 PASS이고 <code>APP-PROVE-02~09</code>는 Android/iOS 실기기 환경 부재로 <strong>BLOCKED</strong>다. 2026-12-26 감사(<code>aa12d22</code>)에 따른 전면 정상화(<a href="./v2-034.html">V2-034</a>, D1–D9)는 <strong>Stage 1 승인, U0 Stage 2 동결, U1(카탈로그·전용 의존성 제거), U2(오류·404·갱신·입력 계약)</strong>를 마쳤고 U3–U6 코드는 아직 착수하지 않았다. 아래 표는 현행 화면이다.
+          <strong>App 상태 정정 및 V2-034 진행:</strong> <code>frontend-app/</code>(Expo SDK 58)은 V2-016에서 <strong>구현 완료</strong>되었고 린트·타입체크·테스트·3플랫폼 번들 검사가 CI에서 차단한다. 다만 <code>APP-PROVE-01</code>만 PASS이고 <code>APP-PROVE-02~09</code>는 Android/iOS 실기기 환경 부재로 <strong>BLOCKED</strong>다. 2026-12-26 감사(<code>aa12d22</code>)에 따른 전면 정상화(<a href="./v2-034.html">V2-034</a>, D1–D9)는 <strong>Stage 1 승인, U0 Stage 2 동결, U1(카탈로그·전용 의존성 제거), U2(오류·404·갱신·입력 계약), U3(초안·복귀 배너·오류 경계·안내)</strong>을 마쳤고 U4–U6 코드는 아직 착수하지 않았다. 아래 표는 현행 화면이다.
         </div>
       </section>
 
@@ -99,7 +99,7 @@
           </table>
         </div>
 
-        <h3>Expo App (네이티브 앱 · 10화면/상태)</h3>
+        <h3>Expo App (네이티브 앱 · 11화면/상태)</h3>
         <div class="table-wrap">
           <table>
             <thead>
@@ -115,7 +115,8 @@
               <tr><td><code>SCR-24</code></td><td>내 업무 목록</td><td><code>workspace</code> · <code>내 업무</code></td><td>회원</td><td><a href="../4-screen/app.html#scr-24">앱 화면설계</a></td></tr>
               <tr><td><code>SCR-25</code></td><td>업무 등록·상세·수정</td><td><code>workspace</code> 내 편집기/상세</td><td>회원</td><td><a href="../4-screen/app.html#scr-25">앱 화면설계</a></td></tr>
               <tr><td><code>SCR-26</code></td><td>설정</td><td><code>workspace</code> · <code>설정</code></td><td>회원</td><td><a href="../4-screen/app.html#scr-26">앱 화면설계</a></td></tr>
-              <tr><td><code>SCR-28</code></td><td>로그인 상태 확인 overlay</td><td>게이트 Modal</td><td>전체</td><td><a href="../4-screen/app.html#scr-28">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-28</code></td><td>로그인 상태 확인 · 오프라인 복귀</td><td>전체 게이트 · 상단 배너</td><td>전체</td><td><a href="../4-screen/app.html#scr-28">앱 화면설계</a></td></tr>
+              <tr><td><code>SCR-29</code></td><td>전역 오류 복구</td><td><code>ErrorBoundary</code></td><td>전체</td><td><a href="../4-screen/app.html#scr-29">앱 화면설계</a></td></tr>
             </tbody>
           </table>
         </div>

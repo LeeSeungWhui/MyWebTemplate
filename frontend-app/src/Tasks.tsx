@@ -36,6 +36,8 @@ import type { ScreenProps } from './Workspace.tsx';
 export type Selection = number | 'new' | null;
 type Open = NonNullable<Selection>;
 type TaskProps = ScreenProps & {
+  drafts: Drafts;
+  writable: boolean;
   selection: Selection;
   select: (selection: Selection) => void;
   changed: () => void;
@@ -43,6 +45,8 @@ type TaskProps = ScreenProps & {
 };
 // `saved` is the task as it was when this draft began; later reloads must not look like edits.
 type LocalDraft = { saved: Draft; fields: Draft; sent?: Partial<Draft>; attempt: Attempt };
+// Owned by the signed-in member above the navigation, in memory only.
+export type Drafts = Map<Open, LocalDraft>;
 
 export function TaskRow({
   item,
@@ -67,12 +71,14 @@ export function TaskRow({
 }
 
 export function Tasks(props: TaskProps) {
-  const { session, revision, selection, select, changed } = props;
+  const { session, revision, selection, select, changed, drafts } = props;
   const [filters, setFilters] = useState(defaults);
   const [draft, setDraft] = useState(defaults);
   const validate = useValidation();
   const [notice, setNotice] = useState('');
-  const [drafts] = useState(() => new Map<Open, LocalDraft>());
+  // The task registered just now, until its detail is left in any way or an edit or deletion starts.
+  const [created, setCreated] = useState<number>();
+  if (created !== undefined && created !== selection) setCreated(undefined);
   const search = useRef<React.ComponentRef<typeof TextInput>>(null);
   const load = useLoad(
     useCallback(
@@ -113,7 +119,8 @@ export function Tasks(props: TaskProps) {
         key={selection}
         {...props}
         selection={selection}
-        drafts={drafts}
+        created={created === selection}
+        setCreated={setCreated}
         committed={(message) => {
           setNotice(message);
           refresh();
@@ -225,9 +232,17 @@ function Editor({
   select,
   revision,
   setWriting,
+  writable,
   drafts,
+  created,
+  setCreated,
   committed,
-}: TaskProps & { selection: Open; drafts: Map<Open, LocalDraft>; committed: (message: string) => void }) {
+}: TaskProps & {
+  selection: Open;
+  created: boolean;
+  setCreated: (taskId?: number) => void;
+  committed: (message: string) => void;
+}) {
   const taskId = selection === 'new' ? undefined : selection;
   const detail = useLoad(
     useCallback(
@@ -305,9 +320,12 @@ function Editor({
         drafts.delete(selection);
         setDraft(undefined);
         setEditing(false);
-        committed(taskId ? '변경 사항을 저장했습니다.' : '업무를 등록했습니다.');
+        committed(taskId ? '변경 사항을 저장했습니다.' : '');
         if (taskId) refresh();
-        else select(stored.taskId);
+        else {
+          setCreated(stored.taskId);
+          select(stored.taskId);
+        }
         return '저장했습니다.';
       } finally {
         setWriting(false);
@@ -334,6 +352,7 @@ function Editor({
         </Panel>
       ) : (
         <>
+          <Notice>{created ? '업무를 등록했습니다.' : ''}</Notice>
           <LoadState load={detail} />
           {editing && (!taskId || item || draft) ? (
             <Panel>
@@ -371,7 +390,7 @@ function Editor({
               <Button
                 label={taskId ? '수정 저장' : '등록 저장'}
                 primary
-                disabled={blocked}
+                disabled={blocked || !writable}
                 onPress={() => write(false)}
               />
               <Button label="취소 · 초안 지우기" disabled={action.busy} onPress={cancel} />
@@ -395,7 +414,12 @@ function Editor({
                 {confirm ? (
                   <>
                     <Notice error>이 업무를 삭제할까요? 삭제하면 되돌릴 수 없습니다.</Notice>
-                    <Button danger label="삭제 확인" disabled={blocked} onPress={() => write(true)} />
+                    <Button
+                      danger
+                      label="삭제 확인"
+                      disabled={blocked || !writable}
+                      onPress={() => write(true)}
+                    />
                     <Button
                       label="삭제 취소"
                       disabled={action.busy}
@@ -414,6 +438,7 @@ function Editor({
                       disabled={blocked}
                       onPress={() => {
                         action.clear();
+                        setCreated();
                         setEditing(true);
                       }}
                     />
@@ -421,8 +446,11 @@ function Editor({
                       danger
                       icon="trash-2"
                       label="삭제"
-                      disabled={blocked}
-                      onPress={() => setConfirm(true)}
+                      disabled={blocked || !writable}
+                      onPress={() => {
+                        setCreated();
+                        setConfirm(true);
+                      }}
                     />
                   </View>
                 )}
