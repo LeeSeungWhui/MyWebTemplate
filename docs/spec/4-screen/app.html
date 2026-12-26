@@ -29,7 +29,7 @@
       <section class="spec-section">
         <h2><span class="sec-num">1</span> 공통 원칙 · 증거 한계</h2>
         <div class="callout warn">
-          <strong>V2-034 변경 (2026-12-26 Stage 1 승인 · U1–U5 완료 · U6 미착수):</strong> 승인한 화면 변경은 U3까지 모두 구현했으며 각 카드는 현행 동작(<code>as-is</code>)이다. 그 뒤의 유닛은 화면을 바꾸지 않는다. U2부터 <code>SCR-19~26·28</code>의 모든 API 오류는 서버 원문 <code>message</code>와 <code>오류 코드 {code} · 요청 ID {requestId}</code> 줄을 함께 보인다(복귀 배너는 고정 문구, Web V2-033 F8과 같은 형식). 상세: <a href="../1-plan/v2-034.html#screen-changes">V2-034 화면 변경</a>.
+          <strong>V2-034 변경 (2026-12-26 Stage 1 승인 · U1–U5 완료 · U6 로컬 수용 PASS · 호스팅 CI/포털 발행 대기):</strong> 승인한 화면 변경은 U3까지 모두 구현했으며 각 카드는 현행 동작(<code>as-is</code>)이다. 그 뒤의 유닛은 화면을 바꾸지 않는다. U2부터 <code>SCR-19~26·28</code>의 모든 API 오류는 서버 원문 <code>message</code>와 <code>오류 코드 {code} · 요청 ID {requestId}</code> 줄을 함께 보인다(복귀 배너는 고정 문구, Web V2-033 F8과 같은 형식). 상세: <a href="../1-plan/v2-034.html#screen-changes">V2-034 화면 변경</a>.
         </div>
         <div class="callout info">
           <strong>보존 기준:</strong> Expo SDK 58 + React Native 0.88 + React 19.3 네이티브 앱(<code>frontend-app/</code>, V2-016 구현). 커스텀 React Navigation native-stack이며 딥링크 설정이 없다. Bearer 세션만 사용하고 쿠키·BFF·내부 세션 리스너를 쓰지 않는다. Access는 메모리, Refresh는 네이티브 + ‘로그인 유지’일 때만 SecureStore에 저장한다. 15개 API 작업, 15초 타임아웃(리프레시만 10초), 확정 401 시 단일 리프레시로 1회만 재시도하며 그 밖의 자동 쓰기 재시도는 없다. 리프레시 응답을 끝까지 받지 못했을 때만 같은 토큰으로 한 번 다시 보낸다.
