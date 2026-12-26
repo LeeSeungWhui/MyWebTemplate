@@ -1,12 +1,12 @@
 import { AccessibilityInfo, Platform } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import App from '../src/App.tsx';
-import { explanation, Failure, toFailure } from '../src/api/transport.ts';
 import type * as transport from '../src/api/transport.ts';
-import { Feedback, LoadState, Notice, Shown } from '../src/ui.tsx';
+import { explanation, Failure, toFailure } from '../src/lib/failure.ts';
+import { Feedback, LoadState, Notice, Shown } from '../src/lib/ui.tsx';
 
 let mockReply: (path: string) => Response;
-jest.mock('../src/runtime.ts', () => {
+jest.mock('../src/api/runtime.ts', () => {
   const { Transport } = jest.requireActual<typeof transport>('../src/api/transport.ts');
   const base = 'https://api.example.invalid';
   return {
@@ -14,10 +14,9 @@ jest.mock('../src/runtime.ts', () => {
     core: 'https://web.example.invalid',
     http: new Transport(base, async (url) => mockReply(String(url).slice(`${base}/api/v1/`.length))),
     vault: { read: async () => 'stored', write: async () => {}, clear: async () => {} },
-    readTheme: async () => 'light',
-    saveTheme: async () => {},
   };
 });
+jest.mock('../src/lib/themeStorage.ts', () => ({ readTheme: async () => 'light', saveTheme: async () => {} }));
 jest.mock('@expo/vector-icons/Feather', () => ({ __esModule: true, default: () => null }));
 // The real provider renders nothing until a native inset event arrives.
 jest.mock(

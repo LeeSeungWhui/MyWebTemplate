@@ -1,10 +1,10 @@
 import { AccessibilityInfo, AppState, BackHandler, type AppStateStatus } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import App from '../src/App.tsx';
-import type * as settings from '../src/Settings.tsx';
 import type * as transport from '../src/api/transport.ts';
 import { ClearFailure } from '../src/api/session.ts';
-import { defaults } from '../src/model.ts';
+import type * as settings from '../src/features/settings/Settings.tsx';
+import { defaults } from '../src/features/tasks/taskFilters.ts';
 
 type Reply = (path: string, init: RequestInit) => Response | Promise<Response>;
 let mockReply: Reply;
@@ -17,7 +17,7 @@ let mockVault: {
 let mockCrash = false;
 let mockThemeLocked = false;
 let mockKey = 0;
-jest.mock('../src/runtime.ts', () => {
+jest.mock('../src/api/runtime.ts', () => {
   const { Transport } = jest.requireActual<typeof transport>('../src/api/transport.ts');
   const base = 'https://api.example.invalid';
   return {
@@ -31,14 +31,16 @@ jest.mock('../src/runtime.ts', () => {
       write: (token: string) => mockVault.write(token),
       clear: () => mockVault.clear(),
     },
-    readTheme: async () => 'light',
-    saveTheme: async () => {
-      if (mockThemeLocked) throw new Error('locked');
-    },
   };
 });
-jest.mock('../src/Settings.tsx', () => {
-  const { Settings } = jest.requireActual<typeof settings>('../src/Settings.tsx');
+jest.mock('../src/lib/themeStorage.ts', () => ({
+  readTheme: async () => 'light',
+  saveTheme: async () => {
+    if (mockThemeLocked) throw new Error('locked');
+  },
+}));
+jest.mock('../src/features/settings/Settings.tsx', () => {
+  const { Settings } = jest.requireActual<typeof settings>('../src/features/settings/Settings.tsx');
   return {
     Settings: (props: Parameters<typeof Settings>[0]) => {
       if (mockCrash) throw new Error('private diagnostic');

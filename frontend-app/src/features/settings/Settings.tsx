@@ -1,20 +1,23 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Linking, TextInput, View } from 'react-native';
-import type { ScreenProps } from './Workspace.tsx';
-import { useAction, useLoad, useValidation } from './hooks.ts';
-import { Failure } from './api/transport.ts';
-import { checkName, preferences, securityPage, type Preferences } from './model.ts';
-import { core } from './runtime.ts';
-import { Button, Copy, Feedback, Field, LoadState, Page, Panel, Toggle, styles } from './ui.tsx';
+import { core } from '../../api/runtime.ts';
+import type { Session } from '../../api/session.ts';
+import { Failure } from '../../lib/failure.ts';
+import { useAction, useLoad, useValidation } from '../../lib/hooks.ts';
+import { Button, Copy, Feedback, Field, LoadState, Page, Panel, Toggle, styles } from '../../lib/ui.tsx';
+import { checkName } from '../auth/accountInput.ts';
+import { preferences, type Preferences } from './preferences.ts';
+import { securityPage } from './securityPage.ts';
 
-export function Settings({
-  session,
-  revision,
-  writable,
-  username,
-  themePicker,
-  logout,
-}: ScreenProps & { writable: boolean; username: string; themePicker: ReactNode; logout: () => void }) {
+interface SettingsProps {
+  session: Session;
+  revision: number;
+  writable: boolean;
+  username: string;
+  themePicker: ReactNode;
+  logout: () => void;
+}
+export function Settings({ session, revision, writable, username, themePicker, logout }: SettingsProps) {
   const load = useLoad(
     useCallback((signal: AbortSignal) => session.profile(signal), [session]),
     revision,

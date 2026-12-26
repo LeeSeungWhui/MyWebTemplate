@@ -1,29 +1,19 @@
 /** @jest-environment node */
 import assert from 'node:assert/strict';
-import {
-  afterLogin,
-  Attempt,
-  checkAmount,
-  checkEmail,
-  checkFilters,
-  checkName,
-  checkPassword,
-  checkResetLink,
-  checkTitle,
-  defaults,
-  formatAmount,
-  isAmount,
-  Latest,
-  listPath,
-  preferences,
-  securityPage,
-  sorts,
-  statuses,
-  taskChanges,
-  taskDate,
-  taskDraft,
-  themeMode,
-} from '../src/model.ts';
+import { checkEmail, checkName, checkPassword } from '../src/features/auth/accountInput.ts';
+import { checkResetLink } from '../src/features/auth/resetLink.ts';
+import { preferences } from '../src/features/settings/preferences.ts';
+import { securityPage } from '../src/features/settings/securityPage.ts';
+import { taskChanges, taskDraft } from '../src/features/tasks/drafts.ts';
+import { formatAmount, isAmount } from '../src/features/tasks/taskAmount.ts';
+import { taskDate } from '../src/features/tasks/taskDate.ts';
+import { checkFilters, defaults, listPath, sorts } from '../src/features/tasks/taskFilters.ts';
+import { checkAmount, checkTitle } from '../src/features/tasks/taskInput.ts';
+import { statuses } from '../src/features/tasks/taskStatus.ts';
+import { afterLogin } from '../src/features/workspace/destination.ts';
+import { Attempt } from '../src/lib/attempt.ts';
+import { Latest } from '../src/lib/latest.ts';
+import { themeMode } from '../src/lib/themeMode.ts';
 
 const core = 'https://web.localhost:4443';
 test('only fragment tokens of the paired reset link, no credential in browser handoff', () => {

@@ -2,25 +2,15 @@ import { useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { usePreventRemove } from '@react-navigation/native';
-import type { Credentials } from './api/session.ts';
-import {
-  Attempt,
-  checkEmail,
-  checkName,
-  checkPassword,
-  checkResetLink,
-} from './model.ts';
-import { core, registration, vault } from './runtime.ts';
-import { useAction, useValidation } from './hooks.ts';
-import { Button, Copy, Feedback, Field, Notice, Page, Panel, Toggle, styles } from './ui.tsx';
+import { core, registration, vault } from '../../api/runtime.ts';
+import type { Credentials } from '../../api/session.ts';
+import { Attempt } from '../../lib/attempt.ts';
+import { useAction, useValidation } from '../../lib/hooks.ts';
+import { Button, Copy, Feedback, Field, Notice, Page, Panel, Toggle, styles } from '../../lib/ui.tsx';
+import { checkEmail, checkName, checkPassword } from './accountInput.ts';
+import { authTitles, type AuthRoute } from './authRoutes.ts';
+import { checkResetLink } from './resetLink.ts';
 
-export const authTitles = {
-  login: '로그인',
-  signup: '회원가입',
-  forgot: '비밀번호 찾기',
-  reset: '비밀번호 재설정',
-};
-export type AuthRoute = keyof typeof authTitles;
 export function Auth({
   route,
   open,

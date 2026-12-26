@@ -1,7 +1,8 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { Alert, Platform } from 'react-native';
-import { useAction, useValidation } from '../src/hooks.ts';
-import { checkAmount, checkName, checkTitle } from '../src/model.ts';
+import { checkName } from '../src/features/auth/accountInput.ts';
+import { checkAmount, checkTitle } from '../src/features/tasks/taskInput.ts';
+import { useAction, useValidation } from '../src/lib/hooks.ts';
 
 afterEach(() => {
   jest.restoreAllMocks();

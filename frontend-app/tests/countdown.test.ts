@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { Failure } from '../src/api/transport.ts';
-import { useAction, useCountdown } from '../src/hooks.ts';
+import { Failure } from '../src/lib/failure.ts';
+import { useAction, useCountdown } from '../src/lib/hooks.ts';
 
 afterEach(() => {
   jest.useRealTimers();

@@ -1,8 +1,10 @@
 /** @jest-environment node */
 import { strict as assert } from 'node:assert';
-import { Session, Registration, type Vault } from '../src/api/session.ts';
-import { badResponse, Failure, interrupted, Transport } from '../src/api/transport.ts';
-import { defaults, type Filters } from '../src/model.ts';
+import { Registration } from '../src/api/registration.ts';
+import { Session, type Vault } from '../src/api/session.ts';
+import { Transport } from '../src/api/transport.ts';
+import { defaults, type Filters } from '../src/features/tasks/taskFilters.ts';
+import { badResponse, Failure, interrupted } from '../src/lib/failure.ts';
 
 const origin = 'https://api.example.invalid';
 const success = (result: object, status = 200) =>

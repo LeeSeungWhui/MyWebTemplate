@@ -23,9 +23,8 @@
         ],
         "rn": [
           "frontend-app/src/api/session.ts",
-          "frontend-app/src/model.ts",
-          "frontend-app/src/Tasks.tsx",
-          "frontend-app/src/Workspace.tsx"
+          "frontend-app/src/features/tasks",
+          "frontend-app/src/features/workspace"
         ]
       },
       "authority": {

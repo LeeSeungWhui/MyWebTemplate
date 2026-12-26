@@ -1,6 +1,7 @@
 import type * as native from 'react-native';
-import type * as runtime from '../src/runtime.ts';
+import type * as runtime from '../src/api/runtime.ts';
 import type * as api from '../src/api/session.ts';
+import type * as theme from '../src/lib/themeStorage.ts';
 
 const mockEvents: string[] = [];
 const mockKeychain = new Map<string, string>();
@@ -44,11 +45,15 @@ jest.mock('react-native/Libraries/Settings/NativeSettingsManager', () => ({
 }));
 
 const session = 'app.refresh.local.https___api.example.invalid';
-function launch(os: typeof native.Platform.OS): typeof runtime & typeof api {
+function launch(os: typeof native.Platform.OS): typeof runtime & typeof api & typeof theme {
   jest.resetModules();
   const { Platform }: typeof native = require('react-native');
   jest.replaceProperty(Platform, 'OS', os);
-  return { ...require('../src/api/session.ts'), ...require('../src/runtime.ts') };
+  return {
+    ...require('../src/api/session.ts'),
+    ...require('../src/api/runtime.ts'),
+    ...require('../src/lib/themeStorage.ts'),
+  };
 }
 const events = () => mockEvents.splice(0);
 beforeEach(() => {

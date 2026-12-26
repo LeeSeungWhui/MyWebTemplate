@@ -12,7 +12,7 @@ vcs_adapter: git
 db_naming_sql_dialect: postgresql
 column_identity_mode: diagnostic
 column_identity_scope: scripts/cli/column_identity/scope.json
-column_identity_sha256: bdef437d3047b1d040aa27763681049aa8934541b49f86343c8e2267e1f6c864
+column_identity_sha256: e870eebf59d4330860fbae9b2e1dfa7b1df77faf376d666eccbaf519a0ed5805
 source_roots:
   - frontend-web
   - backend

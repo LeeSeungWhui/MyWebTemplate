@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { Alert, Platform } from 'react-native';
 import type { z as zod } from 'zod';
-import { toFailure, type Failure } from './api/transport.ts';
-import { Latest } from './model.ts';
+import { toFailure, type Failure } from './failure.ts';
+import { Latest } from './latest.ts';
 
 export function useValidation() {
   const showing = useRef(false);

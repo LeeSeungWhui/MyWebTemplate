@@ -4,17 +4,22 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { DarkTheme, DefaultTheme, NavigationContainer, useIsFocused } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import Feather from '@expo/vector-icons/Feather';
-import { Auth, authTitles, type AuthRoute } from './Auth.tsx';
-import { ErrorBoundary } from './ErrorBoundary.tsx';
-import type { Drafts } from './Tasks.tsx';
-import { Workspace } from './Workspace.tsx';
+import { brand, http, vault } from './api/runtime.ts';
 import { ClearFailure, Session, type Credentials } from './api/session.ts';
-import { explanation, toFailure, type Failure } from './api/transport.ts';
-import { useCountdown } from './hooks.ts';
-import { afterLogin, type Destination, type Mode } from './model.ts';
-import { brand, http, readTheme, saveTheme, vault } from './runtime.ts';
-import { Button, Choices, Copy, dark, light, Notice, Page, Palette, Panel, Shown, styles } from './ui.tsx';
+import { Auth } from './features/auth/Auth.tsx';
+import { authRoutes, authTitles } from './features/auth/authRoutes.ts';
+import { Gate, type GateState } from './features/auth/Gate.tsx';
+import { OfflineBanner } from './features/auth/OfflineBanner.tsx';
+import { ThemePicker } from './features/settings/ThemePicker.tsx';
+import type { Drafts } from './features/tasks/drafts.ts';
+import { afterLogin, type Destination } from './features/workspace/destination.ts';
+import { Home } from './features/workspace/Home.tsx';
+import { Workspace } from './features/workspace/Workspace.tsx';
+import { ErrorBoundary } from './lib/ErrorBoundary.tsx';
+import { toFailure, type Failure } from './lib/failure.ts';
+import type { Mode } from './lib/themeMode.ts';
+import { readTheme, saveTheme } from './lib/themeStorage.ts';
+import { dark, light, Palette, Shown, styles } from './lib/ui.tsx';
 
 const Stack = createNativeStackNavigator<{
   main: undefined;
@@ -24,17 +29,11 @@ const Stack = createNativeStackNavigator<{
   reset: undefined;
   workspace: { target: Destination };
 }>();
-const authRoutes: AuthRoute[] = ['login', 'signup', 'forgot', 'reset'];
 const shell = StyleSheet.create({
-  mark: { width: 54, height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  intro: { gap: 16, paddingVertical: 16 },
-  banner: { padding: 14, gap: 10, borderBottomWidth: 1 },
   cover: { ...StyleSheet.absoluteFill, zIndex: 1, elevation: 1 },
 });
 // One sign-in owns its session and its unsaved drafts; ending it drops both.
 type Member = { session: Session; drafts: Drafts; username: string; target?: Destination };
-// Only these states replace the whole screen, and none of them has a member.
-type Gate = 'restore' | 'restoring' | 'clear' | 'clearing' | 'open';
 
 // The stack keeps the screens below the top one mounted.
 function Focused({ children }: { children: ReactNode }) {
@@ -46,14 +45,11 @@ export default function App() {
   const os = useColorScheme();
   const colors = (mode === 'auto' ? os : mode) === 'dark' ? dark : light;
   const [member, setMember] = useState<Member>();
-  const [gate, setGate] = useState<Gate>('restoring');
+  const [gate, setGate] = useState<GateState | 'open'>('restoring');
   const [message, setMessage] = useState<string | Failure>('');
-  const wait = useCountdown(typeof message === 'string' ? 0 : message.retryAt);
-  const notice = typeof message === 'string' ? message : explanation(message, wait);
   // The check after returning to the app. Until it succeeds nothing is written, but all else works.
   const [checking, setChecking] = useState(false);
   const [offline, setOffline] = useState<Failure>();
-  const offlineWait = useCountdown(offline?.retryAt ?? 0);
   const [covered, setCovered] = useState(false);
   const [themeError, setThemeError] = useState('');
   const [savingTheme, setSavingTheme] = useState(false);
@@ -182,77 +178,8 @@ export default function App() {
       setSavingTheme(false);
     }
   }
-  const themePicker = (
-    <View style={styles.stack}>
-      <Choices
-        options={{ auto: '자동', light: '라이트', dark: '다크' }}
-        value={mode}
-        choose={theme}
-        disabled={savingTheme}
-      />
-      <Notice error>{themeError}</Notice>
-    </View>
-  );
-  const overlay = (
-    <View style={styles.center}>
-      <Panel>
-        <Copy kind="heading">
-          {gate === 'clearing'
-            ? '로그아웃 중…'
-            : gate === 'clear'
-              ? '저장 정보 삭제 필요'
-              : '로그인 상태 확인'}
-        </Copy>
-        {notice ? (
-          <Notice error about={message}>
-            {notice}
-          </Notice>
-        ) : (
-          <Copy>잠시 기다려 주세요.</Copy>
-        )}
-        {gate === 'restore' && (
-          <>
-            <Button
-              primary
-              label="다시 확인"
-              onPress={() => {
-                setGate('restoring');
-                setMessage('');
-                void restore();
-              }}
-            />
-            <Button label="로그아웃" onPress={() => void end('로그아웃했습니다.')} />
-          </>
-        )}
-        {gate === 'clear' && (
-          <Button primary label="다시 삭제" onPress={() => void end('로그아웃했습니다.')} />
-        )}
-      </Panel>
-    </View>
-  );
-  const banner = offline && (
-    <View style={[shell.banner, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-      <Notice error about={offline}>
-        {explanation(
-          {
-            message: '연결을 확인하지 못했습니다. 저장·삭제는 연결 후 다시 시도하세요.',
-            code: offline.code,
-            requestId: offline.requestId,
-          },
-          offlineWait,
-        )}
-      </Notice>
-      <View style={styles.row}>
-        <Button
-          compact
-          label="다시 확인"
-          disabled={checking || offlineWait > 0}
-          onPress={() => void revalidate()}
-        />
-        <Button compact label="로그아웃" onPress={() => void end('로그아웃했습니다.')} />
-      </View>
-    </View>
-  );
+  const themePicker = <ThemePicker mode={mode} choose={theme} saving={savingTheme} error={themeError} />;
+  const logout = () => void end('로그아웃했습니다.');
   // After a rendering error the navigation starts over at home; the member keeps session and drafts.
   function restart() {
     destination.current = 'dashboard';
@@ -265,10 +192,26 @@ export default function App() {
           <StatusBar style={colors === dark ? 'light' : 'dark'} />
           <ErrorBoundary retry={restart}>
             {gate !== 'open' ? (
-              overlay
+              <Gate
+                gate={gate}
+                message={message}
+                retry={() => {
+                  setGate('restoring');
+                  setMessage('');
+                  void restore();
+                }}
+                logout={logout}
+              />
             ) : (
               <>
-                {banner}
+                {offline && (
+                  <OfflineBanner
+                    failure={offline}
+                    checking={checking}
+                    retry={() => void revalidate()}
+                    logout={logout}
+                  />
+                )}
                 <NavigationContainer
                   key={member ? 'member' : 'guest'}
                   documentTitle={{
@@ -299,54 +242,17 @@ export default function App() {
                         }
                         return (
                           <Focused>
-                            <Page>
-                              <View style={styles.split}>
-                                <View style={[shell.mark, { backgroundColor: colors.accent }]}>
-                                  <Feather name="check-square" color={colors.onAccent} size={29} />
-                                </View>
-                                {themePicker}
-                              </View>
-                              <View style={shell.intro}>
-                                <Copy kind="hero">{brand}</Copy>
-                                <Copy kind="heading">오늘 할 일부터 한눈에.</Copy>
-                                <Copy tone="muted">업무를 기록하고 진행 상태와 금액을 확인하세요.</Copy>
-                              </View>
-                              <Notice>{notice}</Notice>
-                              <Panel>
-                                {member ? (
-                                  <>
-                                    <Copy kind="heading">{member.username}</Copy>
-                                    <Notice>{member.session.warning}</Notice>
-                                  </>
-                                ) : (
-                                  <Copy kind="heading">내 업무 공간</Copy>
-                                )}
-                                <Button
-                                  label="대시보드"
-                                  primary
-                                  icon="grid"
-                                  onPress={() => open('dashboard')}
-                                />
-                                {member ? (
-                                  <View style={styles.row}>
-                                    <Button label="내 업무" icon="list" onPress={() => open('tasks')} />
-                                    <Button label="설정" icon="settings" onPress={() => open('settings')} />
-                                    <Button label="로그아웃" onPress={() => void end('로그아웃했습니다.')} />
-                                  </View>
-                                ) : (
-                                  <>
-                                    <Button label="로그인" onPress={() => open('dashboard')} />
-                                    <Button
-                                      label="회원가입"
-                                      onPress={() => {
-                                        destination.current = 'dashboard';
-                                        navigation.navigate('signup');
-                                      }}
-                                    />
-                                  </>
-                                )}
-                              </Panel>
-                            </Page>
+                            <Home
+                              member={member}
+                              notice={typeof message === 'string' ? message : ''}
+                              themePicker={themePicker}
+                              open={open}
+                              signup={() => {
+                                destination.current = 'dashboard';
+                                navigation.navigate('signup');
+                              }}
+                              logout={logout}
+                            />
                           </Focused>
                         );
                       }}
@@ -361,7 +267,7 @@ export default function App() {
                             initial={route.params.target}
                             themePicker={themePicker}
                             home={() => navigation.popToTop()}
-                            logout={() => void end('로그아웃했습니다.')}
+                            logout={logout}
                           />
                         )}
                       </Stack.Screen>

@@ -23,7 +23,7 @@ import {
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useCountdown, type ActionFeedback } from './hooks.ts';
-import { explanation, type Failure } from './api/transport.ts';
+import { explanation, type Failure } from './failure.ts';
 
 export const light = {
   bg: '#f3f7f7',

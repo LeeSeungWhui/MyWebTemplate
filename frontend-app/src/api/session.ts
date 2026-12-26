@@ -1,5 +1,9 @@
-import { badResponse, Failure, interrupted, isObject, LostResponse, Transport } from './transport.ts';
-import { defaults, isAmount, listPath, statuses, type Filters } from '../model.ts';
+import { isAmount } from '../features/tasks/taskAmount.ts';
+import { defaults, listPath, type Filters } from '../features/tasks/taskFilters.ts';
+import { statuses } from '../features/tasks/taskStatus.ts';
+import { badResponse, Failure, interrupted, LostResponse } from '../lib/failure.ts';
+import { isObject, success } from './response.ts';
+import type { Transport } from './transport.ts';
 
 export type Credentials = { username: string; password: string; rememberMe?: boolean };
 
@@ -15,18 +19,6 @@ export class ClearFailure extends Failure {
   }
 }
 const invalidSession = '로그인이 만료되었습니다. 다시 로그인해 주세요.';
-
-function success(payload: unknown) {
-  if (
-    !isObject(payload) ||
-    payload.status !== true ||
-    typeof payload.message !== 'string' ||
-    (payload.requestId != null && typeof payload.requestId !== 'string') ||
-    !isObject(payload.result)
-  )
-    throw new Failure(badResponse);
-  return { result: payload.result };
-}
 
 function positiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
@@ -364,50 +356,5 @@ export class Session {
       body: { userNm, emailNotifyYn, smsNotifyYn, pushNotifyYn },
     });
     return profile(result);
-  }
-}
-
-export class Registration {
-  private readonly http: Transport;
-  constructor(http: Transport) {
-    this.http = http;
-  }
-  async signup(
-    { userNm, emailTxt, password }: { userNm: string; emailTxt: string; password: string },
-    key: string,
-  ) {
-    const response = await this.http.request('POST', 'auth/signup', 201, {
-      body: { userNm, emailTxt, password },
-      key,
-      account: emailTxt,
-    });
-    const { result } = success(response);
-    if (typeof result.userId !== 'string' || typeof result.userNm !== 'string')
-      throw new Failure(badResponse);
-    return { result: { userId: result.userId, userNm: result.userNm } };
-  }
-  async request(email: string) {
-    const response = await this.http.request('POST', 'auth/password-reset/request', 200, {
-      body: { email },
-      account: email,
-    });
-    const { accepted } = success(response).result;
-    if (accepted !== true) throw new Failure(badResponse);
-    return { result: { accepted } };
-  }
-  async reset({ token, newPassword }: { token: string; newPassword: string }) {
-    try {
-      const response = await this.http.request('POST', 'auth/password-reset/complete', 200, {
-        body: { token, newPassword },
-        account: null,
-      });
-      if (success(response).result.completed !== true) throw new Failure(badResponse);
-    } catch (error) {
-      if (error instanceof Failure && error.status === 400 && !error.code)
-        throw new Failure('링크가 만료되었거나 이미 사용되었습니다. 새 링크를 요청해 주세요.', {
-          status: 400,
-        });
-      throw error;
-    }
   }
 }

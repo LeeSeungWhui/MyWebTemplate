@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Registration, Session } from '../src/api/session.ts';
+import { Registration } from '../src/api/registration.ts';
+import { Session } from '../src/api/session.ts';
 import { Transport } from '../src/api/transport.ts';
-import { Auth } from '../src/Auth.tsx';
-import { Settings } from '../src/Settings.tsx';
-import { Tasks, type Drafts, type Selection } from '../src/Tasks.tsx';
-import { defaults } from '../src/model.ts';
+import { Auth } from '../src/features/auth/Auth.tsx';
+import { Settings } from '../src/features/settings/Settings.tsx';
+import type { Drafts, Selection } from '../src/features/tasks/drafts.ts';
+import { defaults } from '../src/features/tasks/taskFilters.ts';
+import { Tasks } from '../src/features/tasks/Tasks.tsx';
 
 let mockRegistration: Registration;
 let mockKey = 0;
-jest.mock('../src/runtime.ts', () => ({
+jest.mock('../src/api/runtime.ts', () => ({
   core: 'https://web.example.invalid',
   get registration() {
     return mockRegistration;
