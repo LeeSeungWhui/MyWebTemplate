@@ -121,7 +121,7 @@
         </div>
         <p class="muted">근거: <code>BE-DASHBOARD-002</code> / <a href="../1-plan/roadmap-ops.html">로드맵 · 운영 전환</a>, <a href="../1-plan/qa-prove.html">QA 기준</a>의 CUTOVER-PROVE-01~08.</p>
         <div class="callout warn">
-          <strong>V2-033 U2 (구현 완료 · 라이브 미적용):</strong> 금액이 숫자에서 문자열로 바뀌었으므로 24시간 안의 멱등 원장에 숫자로 저장된 이전 응답은 재생할 수 없고 재시도가 500이 된다. 라이브 반영에는 위 쓰기 중지·원장 소진 조건을 그대로 적용하고 Web·API·App을 함께 교체한다. 설치된 구 App은 새 응답을 읽지 못한다. <a href="../1-plan/v2-033.html#traps">구현 함정</a>
+          <strong>V2-033 U2 (라이브 적용 2026-12-26, <code>0c392bf</code>):</strong> 금액이 숫자에서 문자열로 바뀌어 24시간 안의 멱등 원장에 숫자로 저장된 이전 응답은 재생할 수 없다. 라이브 반영 시 별도 24시간 쓰기 중지는 실행하지 않고 사전 <code>t_request_idempotency = 0건</code> 확인으로 구 원장 부재를 검증한 뒤, 사용자 명시 승인 아래 Web·API를 함께 교체했다. 설치된 구 App은 새 응답을 읽지 못한다. <a href="../1-plan/v2-033.html#traps">구현 함정</a>
         </div>
       </section>
 

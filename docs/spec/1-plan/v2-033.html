@@ -16,7 +16,7 @@
         <div>
           <h1>V2-033 · 프론트엔드 전면 정상화</h1>
           <p class="page-sub">
-            Stage 1 기획·화면설계 승인 · U0 계약 동결 · <strong>U0–U9 완료 · U10 로컬 수용(자동 게이트 PASS · 네이티브 <code>:0</code> QA 부분 실행 16장 · 호스팅 CI 대기 · 라이브 미반영)(2026-12-26, 기준 HEAD <code>c75bb3b</code>)</strong><br/>
+            Stage 1 기획·화면설계 승인 · U0 계약 동결 · <strong>U0–U9 완료 · U10 로컬 수용(자동 게이트 PASS · 호스팅 CI PASS · 라이브 반영 완료 · 네이티브 <code>:0</code> QA 부분 실행 16장)(2026-12-26, 로컬 수용 <code>c75bb3b</code> · CI/라이브 <code>0c392bf</code>)</strong><br/>
             연결: <a href="../2-tech/decisions.html#v2-033">결정 F1–F12</a> ·
             <a href="../4-screen/scr-02-auth.html">SCR-02~05 인증</a> ·
             <a href="../4-screen/scr-03-dashboard.html">SCR-06 대시보드</a> ·
@@ -28,7 +28,7 @@
             <a href="./roadmap-ops.html">로드맵</a>
           </p>
         </div>
-        <span class="status-badge" data-status="review">U0–U9 완료 · U10 로컬 수용(부분 실행)</span>
+        <span class="status-badge" data-status="review">U0–U9 완료 · U10 로컬 수용(네이티브 부분 실행) · CI PASS · 라이브 반영</span>
       </div>
 
       <section class="spec-section" id="goal">
@@ -37,7 +37,7 @@
           <strong>목표:</strong> 2026-12-25 프론트엔드 감사에서 확인한 <code>P0 2건 · P1 20건 · P2 19그룹</code>을 U0–U10으로 해소한다. 금액이 조용히 0으로 저장되는 문제, 고치지 않은 항목까지 덮어쓰는 수정, 화면마다 갈라진 오류 표시, <code>lib</code>와 <code>features</code>의 상호 참조, 실행되지 않던 산출물 검사(<code>G-ART</code>)가 핵심이다.
         </div>
         <div class="callout warn">
-          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약과 유닛별 수용 결과 기록</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. 현재 U0–U9를 반영했고 U10은 로컬 수용(자동 게이트 PASS · 네이티브 <code>:0</code> QA 부분 실행 16장 · 호스팅 CI 대기 · 라이브 미반영)을 마쳤다(기준 HEAD <code>c75bb3b</code>, 2026-12-26). 결과는 <a href="#u1-evidence">13절(U1)</a>, <a href="#u2-evidence">14절(U2)</a>, <a href="#u3-evidence">15절(U3)</a>, <a href="#u4-evidence">16절(U4)</a>, <a href="#u5-evidence">17절(U5)</a>, <a href="#u6-evidence">18절(U6)</a>, <a href="#u7-evidence">19절(U7)</a>, <a href="#u8-evidence">20절(U8)</a>, <a href="#u9-evidence">21절(U9)</a>, <a href="#u10-evidence">22절(U10)</a>에 있다.
+          <strong>읽는 법:</strong> 이 페이지는 <strong>목표 계약과 유닛별 수용 결과 기록</strong>이다. 현행 동작은 2·3·5탭과 코드가 설명하며, 각 유닛이 구현·게이트·독립 리뷰를 통과한 커밋에서만 해당 페이지와 프로필을 목표대로 바꾼다. 현재 U0–U9를 반영했고 U10은 로컬 수용(자동 게이트 PASS · 호스팅 CI PASS · 라이브 반영 완료 · 네이티브 <code>:0</code> QA 부분 실행 16장)을 마쳤다(로컬 수용 <code>c75bb3b</code> · CI/라이브 <code>0c392bf</code>, 2026-12-26). 결과는 <a href="#u1-evidence">13절(U1)</a>, <a href="#u2-evidence">14절(U2)</a>, <a href="#u3-evidence">15절(U3)</a>, <a href="#u4-evidence">16절(U4)</a>, <a href="#u5-evidence">17절(U5)</a>, <a href="#u6-evidence">18절(U6)</a>, <a href="#u7-evidence">19절(U7)</a>, <a href="#u8-evidence">20절(U8)</a>, <a href="#u9-evidence">21절(U9)</a>, <a href="#u10-evidence">22절(U10)</a>에 있다.
         </div>
         <div class="table-wrap">
           <table>
@@ -456,7 +456,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr id="u7"><td><strong>U7</strong> (완료)</td><td>공용 UI 순환 해제·중복 제거·시험 이동(F10 UI).</td><td>G-RULE, G-UI(시험 포함), G-WEB, G-SHOW, G-SPEC. 순환 0, 두 앱 Compiler 신원 유지. <a href="#u7-evidence">결과</a></td></tr>
               <tr id="u8"><td><strong>U8</strong> (완료)</td><td>P2 일괄 정리(F11 나머지, <code>type</code> 별칭 적용).</td><td>G-RULE, G-WEB, G-UI, G-SHOW, G-APP, G-MAN, G-CLI, G-SPEC. functions·branches 70 이상. <a href="#u8-evidence">결과</a></td></tr>
               <tr id="u9"><td><strong>U9</strong> (완료)</td><td>호스트 차단 검출기 5종과 프로필 선택 키.</td><td>G-HOST, G-RULE, G-SPEC. <code>3be92f2</code>에서 각각 실패, U8 결과에서 0건. <a href="#u9-evidence">결과</a></td></tr>
-              <tr id="u10"><td><strong>U10</strong><br/><strong>로컬 수용</strong>(자동 게이트 PASS · 네이티브 부분 실행 · 호스팅 CI·발행 대기)</td><td>로컬 수용 검증: 모든 자동 게이트, 네이티브 <code>:0</code> Chrome 일부 실행(<a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-01–06 PARTIAL; 07/08/09/10은 API/mixed/command 행</a>), 누적 차이 독립 리뷰, 포털 문서 동기화, 호스팅 CI. 라이브 반영과 포털 발행은 별도 승인·메인 후속.</td><td><strong>로컬 수용</strong>(<code>c75bb3b</code>, 2026-12-26). 자동 게이트 PASS(격리 PG17 <code>1,013 passed·0 skipped</code>·<code>alembic check</code> 0, G-ART 8모드, Web 477·Showcase 224·UI 67·App 40 tests), 네이티브 <code>:0</code> QA 부분 실행 16장(FRONT-PROVE-01–06 PARTIAL; 07/08/09/10은 API/mixed/command 행). 누적 독립 리뷰는 조건부 <code>READY_FOR_U10_ACCEPTANCE: YES</code>(P0 0 / P1 0, 문서 전용 P2 2건 종료; 조건: 전체 자동 게이트 PASS·네이티브 FRONT-PROVE 실행·Lighthouse 기준 충족·관측 사실만 기록). 호스팅 CI·포털 발행 대기. 상세는 <a href="#u10-evidence">22절</a></td></tr>
+              <tr id="u10"><td><strong>U10</strong><br/><strong>로컬 수용</strong>(자동 게이트 PASS · 호스팅 CI PASS · 라이브 반영 완료 · 네이티브 부분 실행 16장)</td><td>로컬 수용 검증: 모든 자동 게이트, 네이티브 <code>:0</code> Chrome 일부 실행(<a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-01–06 PARTIAL; 07/08/09/10은 API/mixed/command 행</a>), 누적 차이 독립 리뷰, 포털 문서 동기화, 호스팅 CI PASS, 라이브 반영·포털 발행 완료.</td><td><strong>로컬 수용</strong>(<code>c75bb3b</code>, 2026-12-26), <strong>호스팅 CI PASS·라이브 반영 완료</strong>(<code>0c392bf</code>, 2026-12-26). 자동 게이트 PASS(격리 PG17 <code>1,013 passed·0 skipped</code>·<code>alembic check</code> 0, G-ART 8모드, Web 477·Showcase 224·UI 67·App 40 tests), 네이티브 <code>:0</code> QA 부분 실행 16장(FRONT-PROVE-01–06 PARTIAL; 07/08/09/10은 API/mixed/command 행). 누적 독립 리뷰는 조건부 <code>READY_FOR_U10_ACCEPTANCE: YES</code>(P0 0 / P1 0, 문서 전용 P2 2건 종료; 조건: 전체 자동 게이트 PASS·네이티브 FRONT-PROVE 실행·Lighthouse 기준 충족·관측 사실만 기록). 호스팅 CI PASS(<code>backend</code> Run <code>51845818982</code>, <code>frontend-web</code> Run <code>51845819049</code>, <code>artifact</code> 포함), 라이브 반영 완료, 포털 발행 완료(HTTP/2 200). 상세는 <a href="#u10-evidence">22절</a></td></tr>
             </tbody>
           </table>
         </div>
@@ -541,7 +541,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>G-ART</td><td><a href="#proof-tools">8절</a>의 원인을 고치고 모드 <code>a11y</code>와 CI 작업 <code>artifact</code>를 추가했다.</td><td>운영 서비스가 켜진 채 8개 모드 통과. CSP 위반 0, 남은 계정·세션 0</td></tr>
               <tr><td>예산</td><td>커버리지 하한, WCAG 2.2 A·AA 자동 규칙, 화면별 JS 200,000바이트를 CI에서 막는다.</td><td>측정값은 <a href="#budgets">8절 예산 표</a>. Core 337·Showcase 105 시험 통과</td></tr>
               <tr><td>Showcase 접근성</td><td>카드 링크의 이름을 제목으로 맞추고, 내용이 넘친 표·PDF 영역을 키보드로 스크롤할 수 있게 했다.</td><td><code>G-ART a11y</code>(headless Playwright <code>axe-core</code>)가 Showcase 9개 화면·라이트/다크·320/1280px 조합의 <strong>36개 상태(전체 106개 중)</strong>에서 위반 0임을 확인했다. 네이티브 <code>DISPLAY=:0</code> Chrome 캡처는 <code>/component#forms</code> <strong>1화면</strong>만 확인했으며, 자동 검증은 네이티브 전체 QA를 대체하지 않는다.</td></tr>
-              <tr><td>호스팅 CI</td><td><code>frontend-web</code>의 새 <code>artifact</code> 작업과 커버리지·예산 단계, <code>backend</code>의 역할 준비 스크립트</td><td>대기 (푸시 후 확인)</td></tr>
+              <tr><td>호스팅 CI</td><td><code>frontend-web</code>의 새 <code>artifact</code> 작업과 커버리지·예산 단계, <code>backend</code>의 역할 준비 스크립트</td><td>PASS (<code>0c392bf</code>; <code>backend</code> <code>51845818982</code>, <code>frontend-web</code> <code>51845819049</code>, <code>artifact</code> 포함)</td></tr>
             </tbody>
           </table>
         </div>
@@ -549,7 +549,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
 
       <section class="spec-section" id="u2-evidence">
         <h2><span class="sec-num">14</span> U2 결과 (2026-12-25)</h2>
-        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 운영 서비스·DB에는 접속하지 않았고 라이브에는 아직 적용하지 않았다.</p>
+        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 운영 서비스·DB에는 접속하지 않았고 검증 당시 라이브 반영 전이었다(이후 2026-12-26 <code>0c392bf</code>에서 라이브 반영 완료).</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -562,7 +562,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>Backend</td><td>SQL·메타데이터·마이그레이션·컬럼 검사기·프로필 sha는 바꾸지 않았다.</td><td>DB 없이 916 통과·97 건너뜀, 격리 PG17에서 1,013 통과·0 건너뜀, <code>alembic check</code> 차이 없음</td></tr>
               <tr><td>Web · Showcase · App</td><td>Showcase 제품 코드는 바꾸지 않았다. 공용 <code>Input</code> 어댑터에 <code>inputMode</code>만 추가했다.</td><td>시험 Core 367·Showcase 105·App 40 통과, Compiler 8·9 뷰, App 3플랫폼 번들. Core 커버리지 lines 87.5 / statements 84.5 / functions 84.1 / branches 79.4</td></tr>
               <tr><td>산출물 · 예산</td><td><code>dashboard</code> 모드가 실제 산출물에서 문자열 금액과 부분 수정 본문을 확인한다.</td><td>G-ART 8개 모드 통과, 접근성 화면 상태 102개 위반 0. 최대 라우트 JS Core <code>/dashboard/tasks</code> 190,402, Showcase <code>/component</code> 194,595바이트</td></tr>
-              <tr><td>남은 확인</td><td>호스팅 CI는 대기(푸시 후 확인), 라이브 반영은 별도 승인과 <a href="../2-tech/ops-deploy.html#rollout-027">쓰기 중지와 24시간 원장 소진</a> 뒤(미반영), U10 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-01·02·03</a> PARTIAL·10 command PASS(실기기 BLOCKED), App 실기기 BLOCKED</td><td>대기 · <code>PARTIAL</code> · <code>BLOCKED</code></td></tr>
+              <tr><td>남은 확인</td><td>호스팅 CI PASS(<code>0c392bf</code>), 라이브 반영 완료(<a href="../2-tech/ops-deploy.html#rollout-027">별도 24시간 쓰기 중지 대신 사전 <code>t_request_idempotency</code> 0건 확인</a> 및 사용자 승인 후), U10 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-01·02·03</a> PARTIAL·10 command PASS(실기기 BLOCKED), App 실기기 BLOCKED</td><td>완료 · <code>PARTIAL</code> · <code>BLOCKED</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -570,7 +570,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
 
       <section class="spec-section" id="u3-evidence">
         <h2><span class="sec-num">15</span> U3 결과 (2026-12-25)</h2>
-        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 운영 서비스·DB에는 접속하지 않았고 라이브에는 아직 적용하지 않았다. Backend·App·Showcase·공용 UI의 코드는 바꾸지 않았다.</p>
+        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 검증 당시 운영 서비스·DB에는 접속하지 않았고 라이브 반영 전이었다. Backend·App·Showcase·공용 UI의 코드는 바꾸지 않았다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -585,7 +585,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>호스트 규칙</td><td><code>RC-20</code>이 <code>inlineError</code>를 받는다. 저장소 밖에 있어 이 커밋에는 들어 있지 않으며 제품 코드보다 먼저 반영한다.</td><td>G-HOST: unittest 299, 픽스처, Node 393 통과. 허용 전 호스트에서는 <code>RC-20</code> 1건으로 실패한다.</td></tr>
               <tr><td>Web 시험 · 예산</td><td>알림 자리 시험 <code>tests/errorDisplay.test.tsx</code>를 추가했다.</td><td>Core 439·Showcase 105 통과, Compiler 8·9 뷰. Core 커버리지 lines 92.6 / statements 90.0 / functions 91.5 / branches 84.7. G-ART 8개 모드 통과. 최대 라우트 JS Core <code>/dashboard/tasks</code> 190,755, Showcase <code>/component</code> 194,595바이트</td></tr>
               <tr><td>알려진 한계</td><td>알람의 닫기 버튼에 초점이 있을 때 같은 알람의 요청 ID가 바뀌면 초점이 알람을 띄운 요소로 돌아간다. 원인은 공용 <code>Toast</code>이며 U3은 공용 UI를 바꾸지 않는다.</td><td>U7(공용 UI) 검토 대상</td></tr>
-              <tr><td>남은 확인</td><td>호스팅 CI는 대기(푸시 후 확인), 라이브 반영은 미반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 함께), U10 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-05</a> PARTIAL(네이티브 부분 실행), App 실기기 BLOCKED</td><td>대기 · <code>PARTIAL</code> · <code>BLOCKED</code></td></tr>
+              <tr><td>남은 확인</td><td>호스팅 CI PASS(<code>0c392bf</code>), 라이브 반영 완료(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a> 충족 후), U10 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-05</a> PARTIAL(네이티브 부분 실행), App 실기기 BLOCKED</td><td>완료 · <code>PARTIAL</code> · <code>BLOCKED</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -593,7 +593,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
 
       <section class="spec-section" id="u4-evidence">
         <h2><span class="sec-num">16</span> U4 결과 (2026-12-25)</h2>
-        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 운영 서비스·DB에는 접속하지 않았고 라이브에는 아직 적용하지 않았다. Backend·App·Showcase·공용 UI의 코드와 컬럼 검사기 엔진·authority는 바꾸지 않았다.</p>
+        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 검증 당시 운영 서비스·DB에는 접속하지 않았고 라이브 반영 전이었다. Backend·App·Showcase·공용 UI의 코드와 컬럼 검사기 엔진·authority는 바꾸지 않았다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -607,7 +607,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>전송</td><td>브라우저 전송이 <code>GET</code>/<code>POST</code> 밖의 방식을 받으면 405 응답을 만드는 대신 요청 없이 예외를 던진다. 등록된 작업에는 이런 방식이 없어 화면에서 도달하지 않는다.</td><td>경로 변수가 남은 요청과 잘못된 업무 번호는 이전처럼 전송 전에 거절</td></tr>
               <tr><td>컬럼 검사</td><td><code>scope.json</code>의 <code>web</code> 목록과 프로필 <code>column_identity_sha256</code>을 함께 바꿨다.</td><td>검출 0·차단 0. 경로 토큰·값, <code>readTaskQuery</code> 검색 조건, 응답 키를 일부러 틀리게 하면 실패한다(작업 상수의 <code>query</code> 이름은 <code>bffBoundary</code> 고정 표가 맡는다). <code>taskQueries.removeTask</code>의 행 제거 콜백은 검사기가 따라가지 않아 타입과 화면 시험이 맡는다.</td></tr>
               <tr><td>Web 시험 · 예산</td><td>고정 표와 레이어 시험을 추가했다. 화면이 <code>react-query</code>를 직접 가져오는 것도 막는다.</td><td>Core 467·Showcase 105 통과, Compiler 8·9 뷰. Core 시험의 커버리지(공용 UI 포함) lines 93.0 / statements 90.3 / functions 91.7 / branches 85.1. G-ART 8개 모드 통과, 접근성 화면 상태 102개 위반 0. 최대 라우트 JS Core <code>/dashboard/tasks</code> 190,961, Showcase <code>/component</code> 194,595바이트</td></tr>
-              <tr><td>남은 확인</td><td>호스팅 CI는 대기(푸시 후 확인), 라이브 반영은 미반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 함께), U10 로컬 수용(자동 게이트 PASS·네이티브 부분 실행 16장; FRONT-PROVE-01~06 PARTIAL, 07/08/09/10 API/mixed/command), App 실기기 BLOCKED</td><td>대기 · <code>로컬 수용</code> · <code>BLOCKED</code></td></tr>
+              <tr><td>남은 확인</td><td>호스팅 CI PASS(<code>0c392bf</code>), 라이브 반영 완료(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a> 충족 후), U10 로컬 수용(자동 게이트 PASS·호스팅 CI PASS·라이브 반영 완료·네이티브 부분 실행 16장; FRONT-PROVE-01~06 PARTIAL, 07/08/09/10 API/mixed/command), App 실기기 BLOCKED</td><td>완료 · <code>로컬 수용</code> · <code>BLOCKED</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -615,7 +615,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
 
       <section class="spec-section" id="u5-evidence">
         <h2><span class="sec-num">17</span> U5 결과 (2026-12-26)</h2>
-        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 운영 서비스·DB에는 접속하지 않았고 라이브에는 아직 적용하지 않았다. Backend·Showcase·공용 UI의 코드와 컬럼 검사기 엔진·authority는 바꾸지 않았다.</p>
+        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 검증 당시 운영 서비스·DB에는 접속하지 않았고 라이브 반영 전이었다. Backend·Showcase·공용 UI의 코드와 컬럼 검사기 엔진·authority는 바꾸지 않았다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -628,7 +628,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>옛 호환 제거</td><td>재설정 링크는 <code>#token=</code>, 로그인 복귀는 <code>returnTo</code>만 읽는다. 비밀번호 찾기의 거짓 문구를 지웠다.</td><td>G-ART: 유효한 토큰이라도 <code>?token=</code>이면 폼을 열지 않고, <code>#token=</code>은 주소에서 바로 사라진다. App <code>checkResetLink</code>도 <code>?token=</code>을 거절한다.</td></tr>
               <tr><td>남는 한계</td><td>504를 받은 쓰기는 저장 여부를 알 수 없다. SSR 로더가 504를 받으면 502와 같이 문서는 500이고 라우트 오류 화면이 뜬다. 또한 전체 로그아웃·비밀번호 변경 요청 중 다른 설정 탭으로 이동해 화면이 언마운트되면 인라인 오류는 보이지 않는다.</td><td>자동 재시도 0건. <code>/</code>를 제외한 문서는 BFF가 503을 돌려준 경우에만 503이 된다.</td></tr>
               <tr><td>시험 · 예산</td><td>실제 연결 시험 <code>bffTimeout.test.ts</code>를 추가하고 작업별 오류 표시 표에 <code>REVOKE_ALL</code>을 넣었다.</td><td>Core 496·Showcase 105·App 40 통과, Compiler 8·9 뷰, App 3플랫폼 export. Core 시험의 커버리지(공용 UI 포함) lines 93.2 / statements 90.7 / functions 91.9 / branches 85.3. G-ART 8개 모드 통과, 접근성 화면 상태 106개(확인창 4개 추가) 위반 0. 최대 라우트 JS Core <code>/dashboard/tasks</code> 191,339, Showcase <code>/component</code> 194,595바이트</td></tr>
-              <tr><td>남은 확인</td><td>호스팅 CI는 대기(푸시 후 확인), 라이브 반영은 미반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 함께), U10 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-04</a> PARTIAL·07 API PASS·08 mixed PASS, App 실기기 BLOCKED</td><td>대기 · <code>PARTIAL</code> · <code>BLOCKED</code></td></tr>
+              <tr><td>남은 확인</td><td>호스팅 CI PASS(<code>0c392bf</code>), 라이브 반영 완료(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a> 충족 후), U10 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-04</a> PARTIAL·07 API PASS·08 mixed PASS, App 실기기 BLOCKED</td><td>완료 · <code>PARTIAL</code> · <code>BLOCKED</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -636,7 +636,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
 
       <section class="spec-section" id="u6-evidence">
         <h2><span class="sec-num">18</span> U6 결과 (2026-12-26)</h2>
-        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 운영 서비스·DB에는 접속하지 않았고 라이브에는 아직 적용하지 않았다. Backend·App·Showcase·공용 UI와 컬럼 검사기는 바꾸지 않았다.</p>
+        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 검증 당시 운영 서비스·DB에는 접속하지 않았고 라이브 반영 전이었다. Backend·App·Showcase·공용 UI와 컬럼 검사기는 바꾸지 않았다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -650,7 +650,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>재설정 링크</td><td><code>createResetLinkStore.ts</code>가 <code>#token=</code>을 한 번 꺼내 주소에서 지운다. 토큰은 폼 값에서 빠졌고 제출 본문에만 들어간다.</td><td>서버 렌더는 확인 전 상태다. StrictMode에서도 한 번만 꺼낸다. 토큰이 문서에 남지 않으며, 만료 링크는 서버 문구만 표시한다.</td></tr>
               <tr><td>effect</td><td>쪽 이동, 404 통지 두 곳, 재설정 토큰 읽기에 쓰던 effect 4개와 <code>queueMicrotask</code> 우회를 없앴다.</td><td>Core Web에 남은 effect 3개는 다른 탭의 신원 변경 구독, 열린 모바일 메뉴의 화면 크기·이동 구독, 삭제 후 초점 복구다.</td></tr>
               <tr><td>시험 · 예산</td><td>실제 라우터 시험 <code>tasksNavigation.test.tsx</code>와 <code>useFilterForm.test.tsx</code>를 추가하고 G-ART 업무 흐름을 넓혔다.</td><td>Core 525·Showcase 105 통과, Compiler 8·9 뷰. Core 시험의 커버리지(공용 UI 포함) lines 93.5 / statements 91.0 / functions 92.3 / branches 85.3. G-ART 8개 모드 통과, 접근성 화면 상태 106개 위반 0. 최대 라우트 JS Core <code>/dashboard/tasks</code> 192,614, Showcase <code>/component</code> 194,595바이트</td></tr>
-              <tr><td>남은 확인</td><td>호스팅 CI는 대기(푸시 후 확인), 라이브 반영은 미반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 함께), U10 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a> 부분 실행(01–06 PARTIAL, 07–10 API/mixed/command), App 실기기 BLOCKED</td><td>대기 · <code>PARTIAL</code> · <code>BLOCKED</code></td></tr>
+              <tr><td>남은 확인</td><td>호스팅 CI PASS(<code>0c392bf</code>), 라이브 반영 완료(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a> 충족 후), U10 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a> 부분 실행(01–06 PARTIAL, 07–10 API/mixed/command), App 실기기 BLOCKED</td><td>완료 · <code>PARTIAL</code> · <code>BLOCKED</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -658,7 +658,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
 
       <section class="spec-section" id="u7-evidence">
         <h2><span class="sec-num">19</span> U7 결과 (2026-12-26)</h2>
-        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 운영 서비스·DB에는 접속하지 않았고 라이브에는 아직 적용하지 않았다. Backend·App과 컬럼 검사기는 바꾸지 않았다.</p>
+        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 검증 당시 운영 서비스·DB에는 접속하지 않았고 라이브 반영 전이었다. Backend·App과 컬럼 검사기는 바꾸지 않았다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -672,7 +672,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>시험 이동</td><td>공용 UI 시험을 <code>packages/ui/tests/</code>의 <code>components.test.tsx</code>와 <code>form.test.tsx</code>로 옮겼다. 함께 있던 업무 상세의 금액 시험만 Core <code>tests/tasks/taskDetails.test.tsx</code>에 남겼고, 대시보드로 옮길 시험은 없었다. 타입 경계 시험 <code>formTypes.test.ts</code>는 앱에서 가져다 쓰는 계약이므로 Core에 둔다.</td><td>옮기기 전후의 시험 수가 같다(525 = Core 469 + 공용 UI 56). 그 뒤 공용 UI 10개, Core 6개, Showcase 2개를 추가했다. <code>className</code>·<code>adornment</code>·초점 유지·알림 두 개 시험은 이전 코드에서 실패한다. 나머지는 바뀌지 않은 동작을 지키며, 확인하는 코드를 망가뜨리면 실패한다.</td></tr>
               <tr><td>CI</td><td><code>test</code> 작업이 <code>@myweb/ui</code>의 <code>quality</code>와 <code>test</code>를 실행한다. <code>check_manual_api.py</code>가 두 명령과 스크립트 정의를 고정한다. 추가한 개발 의존성은 두 앱이 쓰던 버전이라 새로 내려받는 패키지가 없다.</td><td>명령을 빼거나 <code>|| true</code>·앞선 명령으로 무력화하거나 스크립트를 바꾸면 G-MAN이 실패한다.</td></tr>
               <tr><td>커버리지 · 예산</td><td>Core와 공용 UI의 하한을 각자의 시험으로 판정한다. Core 수치에는 더 이상 공용 UI가 들어가지 않는다.</td><td>시험 공용 UI 66·Core 475·Showcase 107 통과. lines / statements / functions / branches: 공용 UI 97.3 / 94.0 / 97.0 / 88.1, Core 93.3 / 91.2 / 91.6 / 87.1, Showcase 78.8 / 76.3 / 69.3 / 64.9. 라우트 JS 최대 Core <code>/dashboard/tasks</code> 192,580, Showcase <code>/component</code> 194,639바이트. Compiler 8·9 뷰, G-ART 8개 모드 통과, 접근성 화면 상태 106개 위반 0</td></tr>
-              <tr><td>남은 확인</td><td>호스팅 CI는 대기(푸시 후 확인), 라이브 반영은 미반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 함께), U10 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a> 부분 실행(01–06 PARTIAL, 07–10 API/mixed/command), App 실기기 BLOCKED</td><td>대기 · <code>PARTIAL</code> · <code>BLOCKED</code></td></tr>
+              <tr><td>남은 확인</td><td>호스팅 CI PASS(<code>0c392bf</code>), 라이브 반영 완료(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a> 충족 후), U10 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a> 부분 실행(01–06 PARTIAL, 07–10 API/mixed/command), App 실기기 BLOCKED</td><td>완료 · <code>PARTIAL</code> · <code>BLOCKED</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -680,7 +680,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
 
       <section class="spec-section" id="u8-evidence">
         <h2><span class="sec-num">20</span> U8 결과 (2026-12-26)</h2>
-        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 운영 서비스·DB에는 접속하지 않았고 라이브에는 아직 적용하지 않았다. Backend와 컬럼 검사기는 바꾸지 않았다.</p>
+        <p class="muted">별도 사본과 격리 PG17에서 확인했다. 검증 당시 운영 서비스·DB에는 접속하지 않았고 라이브 반영 전이었다. Backend와 컬럼 검사기는 바꾸지 않았다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -698,7 +698,7 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>아이콘</td><td>Core가 CSS 테두리로 그리던 꺾쇠 3곳, 체크, 메뉴 표시를 공용 <code>Icon</code>으로 바꿨다. 메뉴 항목의 도형과 진행 상태 원은 대응하는 기호가 없어 그대로 둔다.</td><td>접근 가능한 이름이 같다. 첫 화면을 1280·390px에서 이전과 비교했다(일회성 비교). U10 네이티브 <code>:0</code> Chrome에서 가벼워진 <code>Icon</code> 꺾쇠·체크 표시를 눈으로 확인해 배치·정렬·높이가 유지됨을 확인하고 그대로 수용했다.</td></tr>
               <tr><td>App</td><td><code>ReactNativeTODO.txt</code>를 지웠다. 앱 코드는 바꾸지 않았다.</td><td>lint·typecheck·시험 40개·3플랫폼 export 통과</td></tr>
               <tr><td>커버리지 · 예산</td><td>Showcase의 하한을 네 지표 모두 70으로 올렸다. 카탈로그 예시, PDF·편집기·차트, 테마, 서버 경계의 시험을 추가했다.</td><td>시험 공용 UI 67·Core 477·Showcase 224 통과. lines / statements / functions / branches: 공용 UI 97.3 / 94.0 / 97.0 / 88.1, Core 93.5 / 91.5 / 91.6 / 87.6, Showcase 98.2 / 95.9 / 98.1 / 88.3. 라우트 JS 최대 Core <code>/dashboard/tasks</code> 192,795, Showcase <code>/component</code> 195,407바이트. G-ART 8개 모드 통과, 접근성 화면 상태 106개 위반 0</td></tr>
-              <tr><td>남은 확인</td><td>호스팅 CI는 대기(푸시 후 확인), 라이브 반영은 미반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 함께), U10 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a> 부분 실행(01–06 PARTIAL, 07–10 API/mixed/command), App 실기기 BLOCKED</td><td>대기 · <code>PARTIAL</code> · <code>BLOCKED</code></td></tr>
+              <tr><td>남은 확인</td><td>호스팅 CI PASS(<code>0c392bf</code>), 라이브 반영 완료(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a> 충족 후), U10 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE</a> 부분 실행(01–06 PARTIAL, 07–10 API/mixed/command), App 실기기 BLOCKED</td><td>완료 · <code>PARTIAL</code> · <code>BLOCKED</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -733,15 +733,15 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>판정 기준</td><td>부모 콜백은 결과를 버리는 호출만 막는다. <code>PdfViewer</code>의 <code>onLoadBytes()</code>처럼 반환값을 동기화에 쓰는 공급 함수는 허용한다. <code>@throws</code>의 조건은 본문에 <code>throw</code>도 호출·생성·<code>await</code>도 없을 때만 거짓으로 본다. 호출한 함수의 예외는 추론하지 않으므로 리뷰에서 확인한다.</td></tr>
               <tr><td>검출기 시험</td><td>검출기마다 정상·위반 픽스처를 두었다. G-HOST: unittest 303, 픽스처 전체, Node 402 통과. 규칙 ID는 늘리지 않아 40개 그대로다. 두 선택 키가 없는 프로젝트에는 순환·<code>queryClient</code> 접근·effect·<code>@throws</code> 검사만 새로 적용되며, 이 프리셋을 쓰는 프로젝트는 현재 MyWebTemplate 하나다.</td></tr>
               <tr><td>저장소 게이트</td><td>G-RULE <code>--changed</code>와 <code>--all</code> 오류·경고 0, FastAPI·DB 프리셋과 컬럼 정체성 0, G-COL, G-SPEC 통과. 제품 코드가 같으므로 G-WEB·G-UI·G-SHOW·G-ART는 다시 실행하지 않았다.</td></tr>
-              <tr><td>남은 확인</td><td>U10은 로컬 수용(자동 게이트 PASS · 네이티브 <code>:0</code> QA 부분 실행 16장, <code>c75bb3b</code>, 2026-12-26)이고 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-01~06</a>은 <code>PARTIAL</code>, 07·08은 API/mixed PASS, 09는 command PASS(호스팅 CI 대기), 10은 command PASS(실기기 <code>BLOCKED</code>)다. 호스팅 GitHub Actions CI는 아직 미푸시로 대기(푸시 후 확인), 라이브 반영은 미반영(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a>과 별도 승인), App Android/iOS 실기기 QA는 <code>BLOCKED</code>, V2-024~028 전체 QA는 <code>NOT_RUN</code>이다. 호스팅 CI에는 호스트 규칙 게이트가 없으므로 이 검출기 5종은 로컬 게이트에서만 막는다.</td></tr>
+              <tr><td>남은 확인</td><td>U10은 로컬 수용(자동 게이트 PASS · 호스팅 CI PASS · 라이브 반영 완료 · 네이티브 <code>:0</code> QA 부분 실행 16장, 로컬 수용 <code>c75bb3b</code>, CI/라이브 <code>0c392bf</code>, 2026-12-26)이고 <a href="./qa-prove.html#v2-033-prove">FRONT-PROVE-01~06</a>은 <code>PARTIAL</code>, 07·08은 API/mixed PASS, 09는 command PASS(호스팅 CI PASS), 10은 command PASS(실기기 <code>BLOCKED</code>)다. 호스팅 GitHub Actions CI는 <code>0c392bf</code>에서 PASS, 라이브 반영은 <code>0c392bf</code>에서 완료(<a href="../2-tech/ops-deploy.html#rollout-027">U2의 원장 소진 조건</a> 충족·별도 승인 후), App Android/iOS 실기기 QA는 <code>BLOCKED</code>, V2-024~028 전체 QA는 <code>NOT_RUN</code>이다. 호스팅 CI에는 호스트 규칙 게이트가 없으므로 이 검출기 5종은 로컬 게이트에서만 막는다.</td></tr>
             </tbody>
           </table>
         </div>
       </section>
 
       <section class="spec-section" id="u10-evidence">
-        <h2><span class="sec-num">22</span> U10 로컬 수용 검증 결과 (2026-12-26, c75bb3b)</h2>
-        <p class="muted">단일 커밋 <code>c75bb3b</code>에서 격리 PG17과 네이티브 <code>DISPLAY=:0</code> Chrome로 검증했다. 종합 상태는 <strong>자동 게이트 PASS · 네이티브 <code>:0</code> QA 부분 실행(16장) · 호스팅 CI 대기 · 라이브 미반영</strong>이다. 라이브 서비스(<code>/opt/mywebtemplate-runtime</code>, 포트 4000·4001·4002·4010)와 라이브 PG17(5432)은 바꾸지 않았다. 증거는 <code>output/prove/20261226-v2-033/prove-report.md</code>, <code>output/prove/20261226-v2-033/verify.log</code>, 상세 수치·테스트·커버리지·Compiler·rule-gate·column-identity 출력의 <code>output/prove/20261226-v2-033/verify-details.log</code>, <code>output/prove/20261226-v2-033/core-off-sbom.log</code>, <code>output/prove/20261226-v2-033/api-probes.log</code>와 16장 캡처(<code>screens/01-landing.png</code>–<code>16-showcase-component-forms.png</code>)다. <code>FRONT-PROVE-01–06</code>은 네이티브 일부 핵심 경로만 실행한 <code>PARTIAL</code>이며, 07은 <code>api</code>, 08은 <code>mixed</code>, 09·10은 <code>command</code> 행으로 네이티브 <code>:0</code> QA에 묶지 않는다.</p>
+        <h2><span class="sec-num">22</span> U10 로컬 수용 · 호스팅 CI · 라이브 컷오버 결과 (2026-12-26, c75bb3b → 0c392bf)</h2>
+        <p class="muted">단일 커밋 <code>c75bb3b</code>에서 격리 PG17과 네이티브 <code>DISPLAY=:0</code> Chrome로 로컬 수용을 검증했고, 호스팅 CI와 라이브 반영은 <code>0c392bf</code>(2026-12-26)에서 완료했다. 종합 상태는 <strong>자동 게이트 PASS · 호스팅 CI PASS · 라이브 반영 완료 · 네이티브 <code>:0</code> QA 부분 실행(16장) · 포털 발행 완료</strong>다. 라이브 반영 전 라이브 PG17 <code>alembic_version = 0007_task_axis</code>과 <code>t_request_idempotency = 0건</code>을 확인했고(V2-027 24시간 멱등 원장 소진 충족), <code>/var/backups/mywebtemplate/20261226-pre-v2-033/</code>에 <code>mywebtemplate-pre-v2-033.dump</code>(<code>pg_restore --list</code> 139개 항목)·<code>etc-mywebtemplate.tar.gz</code>·<code>opt-app-pre-v2-033.tar.gz</code>를 <code>0600 root:root</code>로 백업했다. <code>0c392bf</code>의 라이브 <code>/opt/mywebtemplate-runtime</code>는 4개 systemd 서비스(<code>session</code>/<code>api</code>/<code>web</code>/<code>showcase</code>)가 <code>active (running)</code>이고 루프백 <code>4001/4002</code> <code>/healthz</code>·<code>/readyz</code> HTTP 200, 공개 HTTPS 11개 엔드포인트·<code>showcase</code> <code>/component</code> <code>#forms</code> 존재·<code>#dataclass</code> 0·<code>/forgot-password</code> 거짓 문구 0이며 라이브 DB는 무손실(<code>t_user=1</code>, <code>t_task=0</code>, <code>t_request_idempotency=0</code>), <code>nginx -t</code> OK, <code>journalctl -u 'mywebtemplate*' -p err</code> 0건이다. 포털은 <code>https://showcase.hwiserver.duckdns.org/hwi-specs/mywebtemplate/</code>에 발행했고 HTTP/2 200을 확인했다. 증거는 <code>output/prove/20261226-v2-033/prove-report.md</code>, <code>output/prove/20261226-v2-033/verify.log</code>, 상세 수치·테스트·커버리지·Compiler·rule-gate·column-identity 출력의 <code>output/prove/20261226-v2-033/verify-details.log</code>, <code>output/prove/20261226-v2-033/core-off-sbom.log</code>, <code>output/prove/20261226-v2-033/api-probes.log</code>와 16장 캡처(<code>screens/01-landing.png</code>–<code>16-showcase-component-forms.png</code>)다. <code>FRONT-PROVE-01–06</code>은 네이티브 일부 핵심 경로만 실행한 <code>PARTIAL</code>이며, 07은 <code>api</code>, 08은 <code>mixed</code>, 09·10은 <code>command</code> 행으로 네이티브 <code>:0</code> QA에 묶지 않는다.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -762,8 +762,10 @@ const DELETE_TASK = Object.freeze({ method: 'POST', path: '/api/v1/task/{taskId}
               <tr><td>Lighthouse (Desktop, <strong>headless Chrome</strong>)</td><td><strong>headless Chrome</strong> 측정(네이티브 <code>:0</code> QA 아님): Core <code>/</code>: Performance 100 / Accessibility 100 / LCP 322ms / CLS 0; Showcase <code>/component</code>: Performance 100 / Accessibility 100 / LCP 478ms / CLS 0(기준 Perf ≥ 80, A11y ≥ 90, LCP ≤ 2500ms, CLS ≤ 0.1; <code>lighthouse-summary.txt</code>).</td></tr>
               <tr><td>네이티브 <code>:0</code> Chrome QA</td><td><code>FRONT-PROVE-01–06</code>은 <strong><code>PARTIAL</code></strong>(네이티브 일부 핵심 경로만 실행, 16장 캡처; 자동 Vitest/<code>G-ART</code>는 미실행 네이티브 화면 단계를 대체하지 않음). <code>FRONT-PROVE-08</code>은 <code>mixed</code> PASS(네이티브 <code>02</code>·<code>03</code>·<code>04</code>·<code>06</code>·<code>16</code>). Showcase 접근성 36상태(전체 106상태 중)·0 위반은 <code>G-ART a11y</code>(headless Playwright <code>axe-core</code>) 결과이며 네이티브 캡처는 <code>/component#forms</code> 1화면이다.</td></tr>
               <tr><td>API/grep(<code>07</code>·<code>08</code>)</td><td><code>FRONT-PROVE-07</code> <code>api</code> PASS: 격리 스택 404/400 확인(<code>api-probes.log</code>) 및 자동 시험 <code>bffBoundary</code>·<code>bffTimeout</code>·<code>G-ART headers/trust</code>. <code>api-probes.log</code> 제거 대상 7종 소스 검색 0건. <code>07</code>은 API 행이며 네이티브 <code>:0</code> 화면 행이 아니다.</td></tr>
-              <tr><td>command(<code>09</code>·<code>10</code>)</td><td><code>FRONT-PROVE-09</code> <code>command</code> PASS(호스팅 CI 푸시 후 확인): 로컬 G-ART 8모드·headless <code>axe</code> 106/0·예산·G-HOST(303/402)·U9 검출기 <code>3be92f2</code> 60건 vs <code>c75bb3b</code> 0건·라이브 리스너 4개 불변. <code>FRONT-PROVE-10</code> <code>command</code> PASS(App Android/iOS 실기기 <code>BLOCKED</code>). 두 행은 <code>command</code>이며 네이티브 <code>:0</code> 화면 행이 아니다.</td></tr>
-              <tr><td>열린 항목 · 배포 경계</td><td>호스팅 GitHub Actions CI는 아직 미푸시로 <code>대기</code>(푸시 후 확인). 라이브 반영은 미반영이며 별도 사용자 승인과 V2-027 24시간 멱등 원장 소진 뒤 진행한다. V2-024~028 전체 QA는 계속 <code>NOT_RUN</code>, App Android/iOS 실기기 QA는 <code>BLOCKED</code>다.</td></tr>
+              <tr><td>command(<code>09</code>·<code>10</code>)</td><td><code>FRONT-PROVE-09</code> <code>command</code> PASS(호스팅 CI PASS: <code>backend</code> <code>51845818982</code>, <code>frontend-web</code> <code>51845819049</code>): 로컬 G-ART 8모드·headless <code>axe</code> 106/0·예산·G-HOST(303/402)·U9 검출기 <code>3be92f2</code> 60건 vs <code>c75bb3b</code> 0건·라이브 리스너 4개 불변. <code>FRONT-PROVE-10</code> <code>command</code> PASS(App Android/iOS 실기기 <code>BLOCKED</code>). 두 행은 <code>command</code>이며 네이티브 <code>:0</code> 화면 행이 아니다.</td></tr>
+              <tr><td>호스팅 CI (<code>0c392bf</code>)</td><td><code>backend</code> Run <code>51845818982</code> <code>success</code>, <code>frontend-web</code> Run <code>51845819049</code> <code>success</code>(PG17+TLS+Chrome 8모드 <code>artifact</code> 잡 포함).</td></tr>
+              <tr><td>라이브 반영 (<code>0c392bf</code>, 2026-12-26)</td><td>사전 확인: 라이브 PG17 <code>alembic_version = 0007_task_axis</code>, <code>t_request_idempotency = 0건</code>(V2-027 구 숫자 형식 원장 잔존 0건). 백업: <code>/var/backups/mywebtemplate/20261226-pre-v2-033/</code>(<code>mywebtemplate-pre-v2-033.dump</code> <code>pg_restore --list</code> 139개 항목, <code>etc-mywebtemplate.tar.gz</code>, <code>opt-app-pre-v2-033.tar.gz</code>, <code>0600 root:root</code>). 4개 systemd 서비스(<code>session</code>/<code>api</code>/<code>web</code>/<code>showcase</code>) <code>active (running)</code>, 루프백 <code>4001/4002</code> <code>/healthz</code>·<code>/readyz</code> HTTP 200, 공개 HTTPS 11개 엔드포인트·<code>showcase</code> <code>/component</code> <code>#forms</code> 존재·<code>#dataclass</code> 0·거짓 메일 문구 0, 라이브 DB <code>t_user=1</code>·<code>t_task=0</code>·<code>t_request_idempotency=0</code>, <code>nginx -t</code> OK, <code>journalctl -u 'mywebtemplate*' -p err</code> 0건. 스펙 포털 발행 <code>https://showcase.hwiserver.duckdns.org/hwi-specs/mywebtemplate/</code> HTTP/2 200.</td></tr>
+              <tr><td>열린 항목 · 경계</td><td>호스팅 GitHub Actions CI는 <code>0c392bf</code>에서 PASS, 라이브 반영과 포털 발행도 <code>0c392bf</code>에서 완료했다. 남은 항목은 네이티브 <code>:0</code> <code>FRONT-PROVE-01–06</code> <code>PARTIAL</code>(16장 캡처; 07·08 <code>api</code>/<code>mixed</code>, 09·10 <code>command</code> 행), V2-024~028 전체 QA <code>NOT_RUN</code>, App Android/iOS 실기기 QA <code>BLOCKED</code>다.</td></tr>
             </tbody>
           </table>
         </div>
