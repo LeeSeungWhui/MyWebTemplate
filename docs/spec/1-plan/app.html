@@ -31,7 +31,7 @@
 
       <section class="spec-section">
         <div class="callout warn">
-          <strong>V2-034 전면 정상화 (2026-12-26 Stage 1 승인 · U0–U6 완료 · 호스팅 CI PASS · D3 라이브 반영 별도 승인 대기):</strong> 아래 본문은 V2-016 구현에 U1–U5를 반영한 현행 기준이다. U1에서 <code>SCR-27</code> 카탈로그와 <code>EasyObj</code>/<code>EasyList</code>를 제거했고(D1·D2), U2에서 리프레시 30초 유예·자동 1회 재전송(D3), <code>code</code>/<code>requestId</code> 표시, <code>TASK_404_NOT_FOUND</code> 코드 분기를 넣었다. U3에서 세션 범위 초안 보존(D4), <code>SCR-28</code> 오프라인 복귀 상단 배너(D5), <code>SCR-29</code> 전역 오류 복구 화면, 모든 기기 로그아웃 안내(D9)를 넣었다. U4에서 단방향 구조와 Biome/ESLint·Hwi 스타일(D6·D7)을 적용했다. U5에서 커버리지 70%·번들 예산(D8)을 CI에 넣었다. U6 단일 커밋(<code>32ddc75</code>) 로컬 전체 검증과 누적 독립 리뷰를 마쳤고, 호스팅 CI는 <code>1ded585</code>에서 PASS했다. 스펙 포털은 이 문서 커밋으로 발행한다. 세부 계약과 결과는 <a href="./v2-034.html">V2-034</a>에 있다.
+          <strong>V2-034 전면 정상화 (2026-12-26 Stage 1 승인 · U0–U6 완료 · 호스팅 CI PASS · D3 라이브 반영 완료):</strong> 아래 본문은 V2-016 구현에 U1–U5를 반영한 현행 기준이다. U1에서 <code>SCR-27</code> 카탈로그와 <code>EasyObj</code>/<code>EasyList</code>를 제거했고(D1·D2), U2에서 리프레시 30초 유예·자동 1회 재전송(D3), <code>code</code>/<code>requestId</code> 표시, <code>TASK_404_NOT_FOUND</code> 코드 분기를 넣었다. U3에서 세션 범위 초안 보존(D4), <code>SCR-28</code> 오프라인 복귀 상단 배너(D5), <code>SCR-29</code> 전역 오류 복구 화면, 모든 기기 로그아웃 안내(D9)를 넣었다. U4에서 단방향 구조와 Biome/ESLint·Hwi 스타일(D6·D7)을 적용했다. U5에서 커버리지 70%·번들 예산(D8)을 CI에 넣었다. U6 단일 커밋(<code>32ddc75</code>) 로컬 전체 검증과 누적 독립 리뷰를 마쳤고, 호스팅 CI는 <code>1ded585</code>·<code>69f8872</code>에서 PASS했다. 2026-12-26 19:20 KST 사용자 명시 승인 아래 D3 라이브 반영을 완료했고(<code>69f8872</code> 스펙 포털 발행 HTTP/2 200), 스펙 포털은 이 문서 커밋으로 재발행한다. 세부 계약과 결과는 <a href="./v2-034.html">V2-034</a>에 있다.
         </div>
         <h2><span class="sec-num">1</span> 개요 · 상태 · 실행 경계</h2>
         <div class="grid-2">
@@ -140,7 +140,7 @@
             <li><strong>디바이스 팜·실기기 자동화</strong>: 호스트에 adb·Android SDK·KVM·Apple 도구가 없다.</li>
             <li><strong>Showcase 전체 이식</strong>: 33섹션 카탈로그·데모 전체를 App으로 옮기는 것은 범위 밖.</li>
             <li><strong>Web/Backend 제품·계약 변경</strong>: App을 위한 API·세션 확장, App 전용 생산 로그, 전역 싱크 엔진, 전역 토스트 큐 금지.</li>
-            <li><strong>승인된 예외 (V2-034)</strong>: Backend는 D3(재생 유예 기본값 30초와 로그아웃 때의 이전 회전 유예 정리) 하나만 바꿨다. 공개 API·스키마·Web은 그대로이고, 라이브 반영은 U6 뒤 별도 승인을 받는다.</li>
+            <li><strong>승인된 예외 (V2-034)</strong>: Backend는 D3(재생 유예 기본값 30초와 로그아웃 때의 이전 회전 유예 정리) 하나만 바꿨다. 공개 API·스키마·Web은 그대로이며, 라이브 반영은 2026-12-26 19:20 KST 사용자 명시 승인 아래 완료했다.</li>
             <li><strong>V2-022</strong>: 재계획 없이 실행하지 않는다. <code>frontend-app/**</code> 확장은 사용자 명시 승인이 필요하다.</li>
           </ul>
         </div>
@@ -179,7 +179,7 @@
           <li><input id="app-ac2" type="checkbox" checked disabled /><label for="app-ac2">15개 API 작업이 Bearer로 동작하고 쿠키·BFF·내부 리스너를 사용하지 않으며 15초 타임아웃(갱신만 10초)·401 1회 재인증·자동 쓰기 재시도 0건을 지킨다.</label></li>
           <li><input id="app-ac3" type="checkbox" checked disabled /><label for="app-ac3">Refresh 토큰은 네이티브 + ‘로그인 유지’일 때만 SecureStore에 저장되고 웹·미선택 로그인에서는 저장되지 않는다.</label></li>
           <li><input id="app-ac4" type="checkbox" checked disabled /><label for="app-ac4">비밀번호 변경은 Core 웹 보안 설정으로만 열리고 App이 자격증명을 전달하지 않으며 재설정 토큰을 저장·로그하지 않는다.</label></li>
-          <li><input id="app-ac6" type="checkbox" checked disabled /><label for="app-ac6">V2-034 완료 기준: <code>src/</code> JS/JSX 0개, 타입 포함 순환 0, 커버리지 네 지표 70% 이상, HBC 3.0 MB·폰트 100 KB 이하, <code>local</code>·<code>live</code> export를 CI가 차단한다 (U0–U6 완료 · 호스팅 CI PASS <code>1ded585</code>; D3 라이브 반영은 별도 승인 대기).</label></li>
+          <li><input id="app-ac6" type="checkbox" checked disabled /><label for="app-ac6">V2-034 완료 기준: <code>src/</code> JS/JSX 0개, 타입 포함 순환 0, 커버리지 네 지표 70% 이상, HBC 3.0 MB·폰트 100 KB 이하, <code>local</code>·<code>live</code> export를 CI가 차단한다 (U0–U6 완료 · 호스팅 CI PASS <code>1ded585</code>·<code>69f8872</code> · D3 라이브 반영 2026-12-26 완료).</label></li>
           <li><input id="app-ac5" type="checkbox" disabled /><label for="app-ac5">APP-PROVE-02~09가 Android와 iOS 각각에서 PASS하고, 계정 복구는 테스트 메일 승인 후 검증된다 (BLOCKED).</label></li>
         </ul>
       </section>

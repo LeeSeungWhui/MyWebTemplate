@@ -35,14 +35,14 @@
 
       <section class="spec-section" id="v2-034-refresh">
         <div class="callout info">
-          <strong>App 갱신 유예 (V2-034 U2 완료 · 라이브 반영 전):</strong> 재생 유예 기본값은 30초이고, 로그아웃은 새 토큰을 발급한 이전 회전의 유예 기록도 함께 지운다. 요청·응답·오류 코드·DB 스키마는 이전과 같다.
+          <strong>App 갱신 유예 (V2-034 U2 완료 · 2026-12-26 라이브 반영 완료):</strong> 재생 유예 기본값은 30초이고, 로그아웃은 새 토큰을 발급한 이전 회전의 유예 기록도 함께 지운다. 요청·응답·오류 코드·DB 스키마는 이전과 같다.
           <ul>
             <li><code>backend/lib/Auth.py</code>의 기본값 세 곳(<code>AuthConfig.refreshGraceMs</code> <code>:91</code>, <code>initConfig</code> <code>:102</code>, <code>configureAuth</code>의 <code>refresh_grace_ms</code> 기본값 <code>:238</code>)은 <code>30_000</code>이다.</li>
             <li><code>backend/lib/RefreshGraceStore.py:15</code>의 상한은 <code>30_000</code>, 행 상한은 5,000이다. INI로 30초보다 길게 적어도 30초다.</li>
             <li><code>backend/config.example.ini</code> <code>[AUTH]</code>에 <code>refresh_grace_ms = 30000</code>이 있다. INI 값이 코드 기본값보다 우선하고 <code>0</code>이면 유예를 끈다.</li>
             <li><code>backend/query/runtimeState.sql</code>의 <code>deleteRefreshGrace</code> 조건은 <code>TOKEN_JTI_ID = :tokenJtiId OR REFRESH_JTI_ID = :tokenJtiId</code>다. 회전 뒤 새 토큰으로 로그아웃해도 이전 토큰의 유예 기록이 남지 않는다.</li>
             <li>격리 PG17 시험: 기본 설정에서 회전 29.9초 뒤 같은 토큰을 보내면 200과 같은 토큰 쌍, 30초부터 <code>401 AUTH_401_REFRESH_INVALID</code>. 이전 토큰으로 로그아웃하거나 회전 뒤 새 토큰으로 로그아웃한 경우 모두 이전 토큰 재생은 유예 안이라도 401.</li>
-            <li>Web 세션의 <code>authorize</code>에는 재생 유예가 없다. App 쪽 계약은 <a href="./app-client.html#v2-034-contracts">App 클라이언트 계약</a>, 라이브 반영은 <a href="../1-plan/v2-034.html#cutover">U6 뒤 별도 승인</a>을 따른다.</li>
+            <li>Web 세션의 <code>authorize</code>에는 재생 유예가 없다. App 쪽 계약은 <a href="./app-client.html#v2-034-contracts">App 클라이언트 계약</a>, 라이브 반영은 2026-12-26 19:20 KST 사용자 명시 승인 아래 <a href="../1-plan/v2-034.html#cutover">완료</a>했다.</li>
           </ul>
         </div>
       </section>
