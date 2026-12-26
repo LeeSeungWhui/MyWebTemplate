@@ -15,7 +15,7 @@
       <div class="page-head">
         <div>
           <h1>버전 · 어댑터 결정</h1>
-          <p class="page-sub">고정 버전, Nitro vs srvx 어댑터 ADR(G1~G7), 폐기·대체 목록, 레거시 PST 문서 이관·폐기 예외 결정.</p>
+          <p class="page-sub">고정 버전, Nitro vs srvx 어댑터 ADR(G1~G7), 폐기·대체 목록, 레거시 PST 문서 이관·폐기 예외, V2-032·V2-033·<a href="#v2-034">V2-034</a> 결정.</p>
         </div>
         <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
@@ -166,7 +166,8 @@
             </thead>
             <tbody>
               <tr><td>Redis / Valkey</td><td>PostgreSQL 17 단일 스토어(레이트리밋·Hop 논스·멱등성·리프레시 유예·BFF 세션)</td><td>2026-12-08 제거. 별도 캐시 서비스 없음.</td></tr>
-              <tr><td>Valtio (<code>useEasyObjRef</code>/<code>useEasyListRef</code>/<code>bind</code>)</td><td><code>useState</code>·<code>useImmer</code>·SSR 격리 Zustand <code>createStore</code>+Provider</td><td>2026-12-12 제거. EasyObj/EasyList는 App 카탈로그 데모의 로컬 라이브러리로만 남고 제품 상태 관리에는 쓰지 않는다.</td></tr>
+              <tr><td>Valtio (<code>useEasyObjRef</code>/<code>useEasyListRef</code>/<code>bind</code>)</td><td><code>useState</code>·<code>useImmer</code>·SSR 격리 Zustand <code>createStore</code>+Provider</td><td>Web은 2026-12-12 제거. App의 <code>EasyObj</code>/<code>EasyList</code>는 카탈로그 데모에만 남아 있으며(<code>aa12d22</code>), <a href="#v2-034">V2-034 D2</a>에 따라 U1에서 카탈로그와 함께 제거한다(미구현).</td></tr>
+              <tr><td>App 컴포넌트 카탈로그(<code>SCR-27</code>)·<code>SharedStore</code>·NativeWind</td><td>별도 호스트 Showcase, App 제품 화면의 React Native <code>StyleSheet</code></td><td>2026-12-26 <a href="#v2-034">V2-034 D1·D2</a> 결정. U1에서 제거한다(미구현).</td></tr>
               <tr><td>px 전용 스타일링</td><td>rem 전용(1~2px hairline, shadow, DPR canvas 예외)</td><td>CSS·Tailwind 공통 규칙. <code>@theme</code> 브레이크포인트 768/1280/1468px.</td></tr>
               <tr><td>PUT / DELETE 공개 비즈니스 HTTP</td><td><code>POST /{id}/update</code>, 본문 없는 <code>POST /{id}/delete</code></td><td>공개 계약은 GET/POST만. 삭제 본문은 415.</td></tr>
               <tr><td>SDK·OpenAPI 자동 생성기·코드 생성 파이프라인</td><td>네이티브 FastAPI OpenAPI + 수기 프론트 API 퍼사드/상수</td><td>사용자가 모든 생성기(선택적 포함)를 거부. <code>packages/api-codegen</code> 없음. 라우트 트리/Compiler/Nitro/Expo 빌드는 생성기가 아니다.</td></tr>
@@ -283,6 +284,38 @@
           <li><strong>BFF 허용 표를 서버에 따로 유지:</strong> 등록이 두 벌로 남아 작업 상수에 공개 범위를 적는 방식을 택했다. 호스트 <code>TS-03</code>의 상수 형식 허용이 먼저 필요하다.</li>
           <li><strong>확장자 규칙을 Node 직접 실행 파일에만 적용:</strong> 대상이 import 그래프에 따라 바뀌어 누락되기 쉬워 전체 상대 import에 적용한다.</li>
           <li><strong>알람을 대화상자 위에 띄우기:</strong> 모달 밖 요소는 조작과 낭독이 막히므로 모달 안에서 직접 표시한다.</li>
+        </ul>
+      </section>
+
+      <section class="spec-section" id="v2-034">
+        <h2><span class="sec-num">9</span> V2-034 Expo 앱 전면 정상화 결정 D1–D9 (승인 · U0 동결 · U1–U6 미착수)</h2>
+        <div class="callout warn">
+          <strong>목표 결정이며 코드에는 아직 없다.</strong> 2026-12-26 사용자가 승인했고 기준 커밋은 <code>aa12d22</code>다. 상세 계약과 게이트는 <a href="../1-plan/v2-034.html">V2-034</a>가 소유한다. Web·Backend 규칙 프리셋은 계속 App을 판정하지 않는다.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th class="col-s">결정</th><th class="col-l">목표</th><th>현행 (<code>aa12d22</code>) · 유닛</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>D1</code></td><td>인앱 카탈로그(<code>SCR-27</code>)와 전용 의존성 10종을 제거한다. 컴포넌트 참고 화면은 Showcase가 맡는다.</td><td>운영 번들에 포함(80개 중 69파일). U1</td></tr>
+              <tr><td><code>D2</code></td><td><code>EasyObj</code>·<code>EasyList</code>·<code>SharedStore</code>를 제거한다. App 상태는 React 상태와 회원 세션에 묶인 메모리만 쓴다.</td><td>카탈로그 데모에만 사용. U1</td></tr>
+              <tr><td><code>D3</code></td><td>App 갱신 재생 유예 기본값을 30초로 올리고, App은 갱신을 10초에 끊어 같은 토큰으로 한 번 다시 보낸다. <a href="../1-plan/v2-034.html#refresh">계약</a></td><td>유예 10초, 제한 15초, 재전송 없음. U2, 라이브 반영은 U6 뒤 별도 승인</td></tr>
+              <tr><td><code>D4</code></td><td>업무 초안을 내비게이션 위의 세션 메모리에 둔다. 기기에 저장하지 않는다. <a href="../1-plan/v2-034.html#drafts">계약</a></td><td><code>Tasks</code> 화면 상태라 작업 공간을 벗어나면 사라짐. U3</td></tr>
+              <tr><td><code>D5</code></td><td>비활성 중에는 프라이버시 커버, 복귀 확인 실패에는 상단 배너와 쓰기 차단. 전체 게이트는 시작 복원·만료 정리·저장 정보 삭제에만 쓴다. <a href="../1-plan/v2-034.html#gate">상태표</a></td><td>확인 실패 때 전체 화면 잠금. U3</td></tr>
+              <tr><td><code>D6</code></td><td>Biome + 최소 ESLint + 타입 포함 순환 검사, <code>src/</code> 100% 엄격한 TypeScript, <code>babel-preset-expo</code> 단일 버전.</td><td>oxlint, JS/JSX 66파일, <code>58.0.30</code>·<code>58.0.32</code> 공존. U1(버전·JS 제거)·U4</td></tr>
+              <tr><td><code>D7</code></td><td>한국어 파일 헤더, 계약 JSDoc, 화살표 함수, 객체 계약 <code>interface</code>, 화면 컴포넌트의 7개 섹션 마커. App 자체 기준이다.</td><td>적용 전. U4</td></tr>
+              <tr><td><code>D8</code></td><td>커버리지 네 지표 70% 이상, HBC 3.0 MB·네이티브 폰트 100 KB 이하, <code>local</code>·<code>live</code> 3플랫폼 export, CI 시간 제한. <a href="../1-plan/v2-034.html#budgets">예산</a></td><td>하한·예산 없음, <code>local</code> export만. U1(크기)·U5(강제)</td></tr>
+              <tr><td><code>D9</code></td><td>앱 전용 전체 로그아웃 API를 만들지 않는다. 설정 화면에서 Web 보안 설정의 해당 기능을 안내한다.</td><td>비밀번호 변경만 안내. U3</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="v2-034-rejected">채택하지 않은 대안</h3>
+        <ul>
+          <li><strong>카탈로그를 개발 빌드에만 남기거나 TypeScript로 옮기기:</strong> Showcase와 두 벌을 관리하게 되고 제품 화면에서 쓰는 곳이 없다.</li>
+          <li><strong>첫 사용을 확인한 뒤 회전을 확정하기:</strong> 오프라인 시간에 상관없이 복구되지만 Backend 계약과 스키마를 바꿔야 한다.</li>
+          <li><strong>초안을 기기에 저장하기:</strong> 앱을 다시 켜도 남지만 업무 내용이 기기에 평문으로 남는다.</li>
+          <li><strong>App 전용 <code>revoke-all</code>:</strong> 내부 세션 경계를 공개 API로 넓혀야 한다.</li>
         </ul>
       </section>
     </main>

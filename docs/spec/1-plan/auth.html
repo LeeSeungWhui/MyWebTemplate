@@ -94,7 +94,7 @@
               <tr>
                 <td>App Bearer 세션</td>
                 <td>App access JWT는 메모리 전용(기본 60분, 최대 24시간), refresh는 네이티브 + ‘로그인 유지’일 때만 SecureStore(<code>WHEN_UNLOCKED_THIS_DEVICE_ONLY</code>)에 저장한다(기본 7일). 리프레시 회전은 단일 <code>jti</code> 1회 클레임 및 10초(최대 30초, 5,000행) 재생 유예를 갖는다. 로그아웃은 refresh <code>jti</code>를 폐기하며 access는 만료까지 유효하고, 전역 폐기는 <code>auth_version_cnt</code>으로 비교한다.</td>
-                <td>유예 이후 재사용은 <code>401</code>만 반환하고 패밀리 폐기는 없다. Web 리프레시 토큰을 App 경로에서 사용하면 거부한다. App은 쿠키·BFF·내부 리스너를 사용하지 않는다.</td>
+                <td><a href="./v2-034.html#refresh">V2-034 D3</a>에서 기본 유예를 30초로 올린다(U2 목표, 미구현). 유예 이후 재사용은 <code>401</code>만 반환하고 패밀리 폐기는 없다. Web 리프레시 토큰을 App 경로에서 사용하면 거부한다. App은 쿠키·BFF·내부 리스너를 사용하지 않는다.</td>
               </tr>
               <tr>
                 <td>비밀번호 재설정 화면 토큰 처리</td>

@@ -15,13 +15,14 @@
       <div class="page-head">
         <div>
           <h1>SCR-18~28 · App 구현설계</h1>
-          <p class="page-sub">Expo SDK 58 앱의 게이트·화면 11개/상태(SCR-18~28), 15개 App API 작업, SecureStore·전송·검증·포커스·캐시 wiring. 원본 화면: <a href="../4-screen/app.html">4-screen App</a>.</p>
+          <p class="page-sub">Expo SDK 58 앱의 게이트·화면 11개/상태(SCR-18~28), 15개 App API 작업, SecureStore·전송·검증·포커스·캐시 wiring. 원본 화면: <a href="../4-screen/app.html">4-screen App</a>. V2-034 목표는 <a href="#v2-034-targets">6절</a>.</p>
         </div>
         <span class="status-badge" data-status="approved">승인 완료</span>
       </div>
 
       <section class="spec-section" id="app-files-gate">
         <h2><span class="sec-num">1</span> 화면 파일 · 네비게이션 · 게이트 (SCR-28)</h2>
+        <p class="muted">1–5절은 현행(<code>aa12d22</code>) 구현이다. V2-034에서 바뀔 구현은 <a href="#v2-034-targets">6절</a>에만 적는다.</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th class="col-s">파일</th><th class="col-l">역할 · wiring</th></tr></thead>
@@ -79,7 +80,7 @@
           <ul>
             <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-logout">7 Session.close</a> → <a href="../3-api-impl/auth.html#ep-auth-app-logout">ep-auth-app-logout</a>. 대응 Web <a href="../3-api-impl/web-bff.html#op-web-logout">LOGOUT</a>. 읽기 API는 없음.</li>
             <li><strong>화면 상태/동작:</strong> 테마 선택기(자동/라이트/다크)와 “오늘 할 일부터 한눈에.” / “업무를 기록하고 진행 상태와 금액을 확인하세요.” 게스트 패널 “내 업무 공간”: <code>대시보드</code>(로그인으로 유도), <code>로그인</code>, <code>회원가입</code>. 회원 패널은 username + <code>대시보드</code>, <code>내 업무</code>, <code>설정</code>, <code>로그아웃</code>. 양쪽에 <code>컴포넌트 카탈로그</code>.</li>
-            <li><strong>검증/오류/포커스:</strong> 폼 없음. 테마 읽기 실패 “기기 테마 설정을 읽지 못했습니다.”, 저장 실패 “화면 모드는 이 실행에서만 변경됩니다.” (App 전용 문구; 특정 OS 언급 없음). 로그아웃 실패 시 오류 Alert, 성공 시 게이트/스택 remount.</li>
+            <li><strong>검증/오류/포커스:</strong> 폼 없음. 테마 읽기 실패 “기기 테마 설정을 읽지 못했습니다.”, 저장 실패 “화면 모드는 이 실행에서만 변경됩니다.” (App 전용 문구; 특정 OS 언급 없음). 로그아웃은 Alert를 쓰지 않는다. 서버 폐기를 확인하지 못하면 게스트 홈의 안내 문구(<code>Notice</code>), 기기 정보 삭제에 실패하면 SCR-28 <code>clear</code> 게이트로 알린다. 성공 시 게이트/스택 remount.</li>
             <li><strong>캐시/상태:</strong> 화면 로컬 상태뿐. 로그아웃 시 refresh 폐기·메모리 토큰 제거, Workspace 캐시 폐기.</li>
           </ul>
         </article>
@@ -109,7 +110,7 @@
           <ul>
             <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-reset-request">2 Registration.request</a> → <a href="../3-api-impl/auth.html#ep-auth-reset-request">ep-auth-reset-request</a>. 대응 Web SCR-04.</li>
             <li><strong>필드/검증:</strong> 이메일 / <code>checkEmail</code>. 제출 버튼 <code>재설정 메일 요청</code>. 오류 문구는 SCR-19 이메일과 동일.</li>
-            <li><strong>성공/상태:</strong> “가입된 주소라면 재설정 메일을 보냈습니다. 스팸함도 확인해 주세요.” 표시. 링크 <code>이미 메일을 받았어요</code>는 <code>open('reset')</code>로 <strong>SCR-22 비밀번호 재설정</strong>으로 이동한다(로그인 아님). <code>로그인으로 돌아가기</code> 링크도 유지. 계정 존재 여부 비노출.</li>
+            <li><strong>성공/상태:</strong> “가입된 주소라면 재설정 메일을 보냈습니다. 스팸함도 확인해 주세요.” 표시와 <code>메일 링크로 재설정</code>·<code>로그인으로 돌아가기</code> 버튼. 요청 전에는 <code>이미 메일을 받았어요</code>가 보인다. 두 재설정 버튼은 <code>open('reset')</code>로 <strong>SCR-22 비밀번호 재설정</strong>으로 이동한다(로그인 아님). 계정 존재 여부 비노출.</li>
             <li><strong>포커스/오류:</strong> 첫 오류 Alert·포커스, 네트워크/429 Feedback. 메일 링크·토큰 저장 없음.</li>
           </ul>
         </article>
@@ -139,7 +140,7 @@
             <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-list">9 Session.list</a> → <a href="../3-api-impl/task.html#ep-task-list">ep-task-list</a>; 진입 <code>업무 등록</code>은 <a href="../3-api-impl/app-client.html#op-app-create">11 Session.save(create)</a> → <a href="../3-api-impl/task.html#ep-task-create">ep-task-create</a>. 대응 Web SCR-07.</li>
             <li><strong>검색/필터:</strong> <code>업무 검색</code>(placeholder “검색어 입력 · 최대 100자”, <code>q</code> ≤100), <code>상태</code>(전체+5값), <code>정렬</code>(6종), <code>5개씩/20개씩</code>, <code>초기화</code>, <code>검색 적용</code>. 필터 draft와 적용 필터는 별도 — 적용 시 page=1, <code>checkFilters</code>, <code>listPath</code>가 지원하지 않는 상태·정렬 거부, page 범위 초과는 마지막 유효 페이지로 보정. 상단 <code>초안 있음</code>이면 <code>등록 이어쓰기</code>.</li>
             <li><strong>목록 상태/오류:</strong> “총 N건”/“검색 결과”, <code>새로고침</code>, 적용 조건 요약, 행별 <code>상세 보기</code>. 빈 결과 “조건에 맞는 업무가 없습니다.”+<code>필터 초기화</code>, 초기 빈 목록 “아직 등록한 업무가 없습니다.”+<code>첫 업무 등록</code>. Pagination <code>이전</code>/<code>N / M쪽</code>/<code>다음</code>. 오류 시 이전 데이터 보존+재시도.</li>
-            <li><strong>검증/포커스:</strong> 검색어 100자 초과 시 “검색어를 100자 이하로 입력해 주세요.” 첫 오류 Alert 후 필터 필드 포커스. 초안은 메모리에 보존.</li>
+            <li><strong>검증/포커스:</strong> 검색어 100자 초과 시 “검색어를 100자 이하로 입력해 주세요.” 첫 오류 Alert 후 필터 필드 포커스. 초안은 <code>Tasks</code> 컴포넌트의 <code>Map</code>에 있어 탭을 옮겨도 남지만, 홈이나 Android 뒤로가기로 작업 공간을 벗어나면 사라진다.</li>
           </ul>
         </article>
 
@@ -148,8 +149,8 @@
           <ul>
             <li><strong>API:</strong> <a href="../3-api-impl/app-client.html#op-app-detail">10 Session.detail</a> → <a href="../3-api-impl/task.html#ep-task-detail">ep-task-detail</a>; <a href="../3-api-impl/app-client.html#op-app-create">11 Session.save(create)</a> → <a href="../3-api-impl/task.html#ep-task-create">ep-task-create</a>; <a href="../3-api-impl/app-client.html#op-app-update">12 Session.save(update)</a> → <a href="../3-api-impl/task.html#ep-task-update">ep-task-update</a>; <a href="../3-api-impl/app-client.html#op-app-delete">13 Session.remove</a> → <a href="../3-api-impl/task.html#ep-task-delete">ep-task-delete</a>. 대응 Web SCR-07.</li>
             <li><strong>필드/검증:</strong> 제목(“업무 제목 · 최대 200자”, <code>checkTitle</code> 1~200), 설명, 금액(원)(<code>checkAmount</code>: 초기 초안 <code>'0'</code>, 정수부 30자리·소수부 20자리까지의 10진수 문자열, 빈 값·오타 차단 — Web과 같은 규칙과 문구), 상태(5값). 문구 “제목은 1~200자로 입력해 주세요.”, “유효한 금액을 입력해 주세요.”. 수정에서 손대지 않은 제목·금액은 검증하지 않는다. 첫 실패 Alert 후 해당 필드 포커스. <code>목록으로 돌아가면 이 업무의 초안이 유지됩니다.</code></li>
-            <li><strong>상태/동작:</strong> <code>Draft</code> 기본 status ready·<code>taskAmt</code> <code>'0'</code>·tags []; 초안 map은 메모리. 등록/수정 중복 잠금(<code>useAction</code>), 등록 실패 재시도 키 유지·필드 변경 시 새 키, 수정 요청은 <code>taskChanges</code>가 고른 바뀐 항목만 전송하고 <code>tagJson</code>은 미전송(기존 태그 보존). 초안은 첫 편집 시점의 값(<code>saved</code>)을 함께 보관하며, 바뀐 항목이 없으면 요청 없이 초안을 닫는다. 금액 표시는 <code>formatAmount</code>+“원”. 상세: 설명 없음 “설명이 없습니다.”, “태그 · …/없음”, 등록일은 <code>taskDate</code>가 UTC 시각을 기기 시간대 날짜로 바꾼 값, <code>수정</code>/<code>삭제</code>. 삭제는 인라인 확인 “이 업무를 삭제할까요? 삭제하면 되돌릴 수 없습니다.”, <code>삭제 확인</code>/<code>삭제 취소</code>.</li>
-            <li><strong>성공/오류:</strong> 성공 “업무를 등록했습니다.”/“변경 사항을 저장했습니다.”/“업무를 삭제했습니다.” 후 목록·요약 재조회, 상세 404 “업무가 삭제되었거나 더 이상 볼 수 없습니다.” + <code>목록 다시 불러오기</code>. 저장/재조회 실패는 초안 유지. 브라우저/백그라운드 복귀 시 <code>Session</code> 재검증 및 최신 요청만 반영.</li>
+            <li><strong>상태/동작:</strong> <code>Draft</code> 기본 status ready·<code>taskAmt</code> <code>'0'</code>·tags []; 초안 map은 <code>Tasks</code> 메모리(작업 공간을 벗어나면 소멸). 등록/수정 중복 잠금(<code>useAction</code>), 등록 실패 재시도 키 유지·필드 변경 시 새 키, 수정 요청은 <code>taskChanges</code>가 고른 바뀐 항목만 전송하고 <code>tagJson</code>은 미전송(기존 태그 보존). 초안은 첫 편집 시점의 값(<code>saved</code>)을 함께 보관하며, 바뀐 항목이 없으면 요청 없이 초안을 닫는다. 금액 표시는 <code>formatAmount</code>+“원”. 상세: 설명 없음 “설명이 없습니다.”, “태그 · …/없음”, 등록일은 <code>taskDate</code>가 UTC 시각을 기기 시간대 날짜로 바꾼 값, <code>수정</code>/<code>삭제</code>. 삭제는 인라인 확인 “이 업무를 삭제할까요? 삭제하면 되돌릴 수 없습니다.”, <code>삭제 확인</code>/<code>삭제 취소</code>.</li>
+            <li><strong>성공/오류:</strong> 성공 “업무를 등록했습니다.”/“변경 사항을 저장했습니다.”/“업무를 삭제했습니다.” 후 목록·요약 재조회, 조회·저장·삭제의 모든 HTTP 404에서 오류 코드와 상관없이 “업무가 삭제되었거나 더 이상 볼 수 없습니다.” + <code>목록 다시 불러오기</code>(누르면 초안 삭제). 등록 성공 문구는 이어지는 상세가 아니라 목록으로 돌아갔을 때 보인다. 저장/재조회 실패는 초안 유지. 브라우저/백그라운드 복귀 시 <code>Session</code> 재검증 및 최신 요청만 반영.</li>
           </ul>
         </article>
 
@@ -167,7 +168,7 @@
           <h3>SCR-27 · 컴포넌트 카탈로그 (<code>component</code>) — <a href="../4-screen/app.html#scr-27">4-screen</a></h3>
           <ul>
             <li><strong>API:</strong> 없음. 정적 20섹션(<a href="./app-assets.html#app-catalog"><code>app-catalog-01</code>~<code>20</code></a>), <code>Component.jsx</code> + <code>docs/examples</code>(21파일, Date/Time 분리) + <code>CodeBlock.jsx</code>.</li>
-            <li><strong>동작:</strong> 상단 header <code>홈</code> 뒤로, 앵커·카테고리·TOC 없음. 전역 <code>UiOverlay</code>(<code>Store/SharedStore.jsx:241</code>)만 마운트. 배경은 고정 라이트 <code>bg-gray-100</code>이며 다크 모드를 따르지 않는다(카탈로그 배경 한정). 코드 복사 피드백 “복사했습니다.”/“클립보드 쓰기가 허용되지 않았습니다.”/“복사하지 못했습니다. 클립보드 권한을 확인하세요.”</li>
+            <li><strong>동작:</strong> 상단 header <code>홈</code> 뒤로, 앵커·카테고리·TOC 없음. 전역 <code>UiOverlay</code>(<code>common/store/SharedStore.jsx:241</code>)만 마운트. 배경은 고정 라이트 <code>bg-gray-100</code>이며 다크 모드를 따르지 않는다(카탈로그 배경 한정). 코드 복사 피드백 “복사했습니다.”/“클립보드 쓰기가 허용되지 않았습니다.”/“복사하지 못했습니다. 클립보드 권한을 확인하세요.”</li>
             <li><strong>상태/포커스:</strong> 카탈로그 자체는 API·검증·포커스 이동이 없고, 데모 내부 Alert/Confirm/Toast/Loading은 <code>SharedStore</code> 오버레이와 로컬 컴포넌트로 처리.</li>
           </ul>
         </article>
@@ -186,11 +187,38 @@
         <h2><span class="sec-num">5</span> 공통 상태 · 오류 · 캐시 규칙</h2>
         <ul>
           <li><strong>탭/내비게이션:</strong> <code>Workspace</code>는 방문한 탭을 mount 유지하되 hidden 처리; 쓰기 중 모든 탭 비활성. Android back은 위 우선순서; iOS/웹은 탭 이력 없음. <code>NavigationContainer</code> key가 member/guest라 로그인/로그아웃 시 protected history 제거.</li>
-          <li><strong>로딩·피드백:</strong> <code>Loading</code> “불러오는 중…”, <code>ActionFeedback</code> “처리 중입니다…”, 재시도 “N초 후 시도/재시도”. 전역 토스트 큐 없음. 검증 실패는 Alert 하나, 서버/네트워크 Feedback과 분리. <code>useLoad</code>가 abort/revision을 관리해 늦은 응답 폐기.</li>
-          <li><strong>전송·인증:</strong> 모든 요청 15초 타임아웃, <code>credentials: omit</code>, 응답 envelope/작업별 accept 수동 검증(응답 Zod 없음). 429 대기는 <code>method+path+guest email</code>, 로그아웃·reset 완료(<code>account:null</code>) 예외. 401만 single-flight refresh 1회 후 1회 재시도, 그 외 자동 재시도 없음. 오프라인 생성/수정 재시도는 같은 Idempotency 키.</li>
+          <li><strong>로딩·피드백:</strong> <code>LoadState</code> “불러오는 중…”·“다시 시도”(429면 “N초 후 재시도”), <code>Feedback</code> “처리 중입니다…”·오류·성공 문구(429면 “N초 후 다시 시도하세요.”). <code>ActionFeedback</code>은 <code>Feedback</code>에 넘기는 타입이다. 전역 토스트 큐 없음. 검증 실패는 Alert 하나, 서버/네트워크 Feedback과 분리. <code>useLoad</code>가 abort/revision을 관리해 늦은 응답 폐기.</li>
+          <li><strong>전송·인증:</strong> 모든 요청 15초 타임아웃, <code>credentials: omit</code>, 응답 envelope/작업별 accept 수동 검증(응답 Zod 없음). 429 대기는 <code>method+path+guest email</code>, 로그아웃·reset 완료(<code>account:null</code>) 예외. 401만 single-flight refresh 1회 후 1회 재시도, 그 외 자동 재시도 없음. 등록·회원가입은 내용을 바꾸지 않고 다시 누르면 같은 <code>Idempotency-Key</code>를 쓴다. 수정·삭제·프로필 저장에는 키를 보내지 않는다.</li>
           <li><strong>저장·격리:</strong> access·초안·필터는 메모리, refresh는 네이티브+remember일 때만 <code>app.refresh.{target}.{api}</code> SecureStore, 테마는 <code>app.theme</code>(네이티브 SecureStore/웹 localStorage). 쿠키/BFF/4002/웹 세션 저장소를 쓰지 않는다. </li>
           <li><strong>전체 QA 상태:</strong> <code>APP-PROVE-01</code> PASS(의존성 재설치·3플랫폼 export 번들, 네이티브 실기기 실행 증거 아님), <code>APP-PROVE-02~09</code> BLOCKED(Android/iOS·테스트 메일 미확보). 실기기 판정 전에는 네이티브 동작을 PASS로 보고하지 않는다. <a href="../1-plan/app.html">Expo 앱</a>·<a href="../1-plan/qa-prove.html">QA 기준</a>.</li>
         </ul>
+      </section>
+
+      <section class="spec-section" id="v2-034-targets">
+        <h2><span class="sec-num">6</span> V2-034 구현 목표 (U1–U4 · U0 동결 · 미구현)</h2>
+        <div class="callout warn">
+          <strong>코드에는 아직 없다.</strong> 동작 계약은 <a href="../1-plan/v2-034.html#contracts">V2-034</a>, 화면 문구는 <a href="../4-screen/app.html">4-screen</a>이 소유하고 이 절은 연결만 정한다. 유닛을 마치면 1–5절의 해당 항목을 같은 커밋에서 고친다.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="col-s">대상 · 유닛</th><th class="col-l">목표 연결</th></tr></thead>
+            <tbody>
+              <tr><td>SCR-27 · SCR-18 버튼<br/>U1</td><td><code>component</code> 라우트, <code>Catalog</code>·<code>UiOverlay</code> import, 홈의 “컴포넌트 카탈로그” 버튼, <code>global.css</code> import를 지운다. 앱에 남는 라우트는 <code>main</code>·게스트 4개·<code>workspace</code>다.</td></tr>
+              <tr><td>아이콘<br/>U1</td><td><code>App.tsx</code>·<code>ui.tsx</code>가 <code>@expo/vector-icons/Feather</code>를 직접 가져온다. 폰트는 <code>Feather</code> 하나만 번들에 들어간다.</td></tr>
+              <tr><td>오류 표시<br/>U2</td><td><code>Feedback</code>·<code>LoadState</code>·게이트가 같은 표시 함수를 쓴다. 문구 다음 줄에 <code>오류 코드 {code} · 요청 ID {requestId}</code>. <code>SCR-22</code>의 400도 서버 문구를 쓴다.</td></tr>
+              <tr><td>업무 404<br/>U2</td><td>편집기의 삭제 안내 조건을 <code>TASK_404_NOT_FOUND</code>로 바꾼다. 다른 404는 폼 아래 <code>Feedback</code>이나 <code>LoadState</code>에 보이고 초안이 남는다.</td></tr>
+              <tr><td>초안 저장소<br/>U3</td><td><code>App</code>의 회원 상태가 <code>session</code>과 초안 <code>Map</code>을 함께 만들고 <code>Workspace</code> → <code>Tasks</code> → 편집기로 넘긴다. <code>Tasks</code>는 더 이상 <code>Map</code>을 만들지 않는다. 회원 상태를 바꾸면 초안도 함께 사라지므로 따로 지우는 코드를 두지 않는다.</td></tr>
+              <tr><td>SCR-28<br/>U3</td><td>전체 게이트(<code>restoring</code>·<code>restore</code>·<code>clearing</code>·<code>clear</code>)와 회원의 연결 상태(정상·확인 중·확인 실패), 프라이버시 커버를 나눈다. 상단 배너와 전역 쓰기 차단은 복귀 확인(<code>validate</code>) 실패에만 뜨고 일반 요청 실패는 각 화면의 <code>LoadState</code>·<code>Feedback</code>만 보인다. 배너는 <code>NavigationContainer</code> 위에 두고 <code>key</code>를 바꾸지 않는다. 쓰기 가능 여부를 <code>Workspace</code>에서 업무·설정 화면의 저장·삭제 버튼으로 넘긴다. <code>checking</code>·<code>retry</code> 전체 화면 Modal은 없앤다.</td></tr>
+              <tr><td>SCR-29<br/>U3</td><td><code>ErrorBoundary</code>를 <code>App</code> 안에서 세션·초안·테마 상태 아래, 게이트·내비게이션 위에 둔다. “다시 시도”는 로그인 직후 목적지를 비우고 내비게이션을 새로 만들어 홈에서 시작한다.</td></tr>
+              <tr><td>등록 성공 안내<br/>U3</td><td>등록 응답으로 상세를 열 때 “업무를 등록했습니다.”를 상세 위에 보인다. 목록으로 돌아가거나 수정·삭제를 시작하면 지우고 되풀이하지 않는다.</td></tr>
+              <tr><td>낭독<br/>U3</td><td>공용 <code>Notice</code>가 iOS에서만 새 문구를 <code>AccessibilityInfo.announceForAccessibility</code>로 한 번 알린다. 진행 중 문구는 제외하고 Android의 <code>accessibilityLiveRegion</code>은 유지한다.</td></tr>
+              <tr><td>Keychain<br/>U3</td><td><code>runtime.ts</code>의 저장소가 iOS에서 처음 읽기 전에 React Native <code>Settings</code>의 설치 표시를 확인하고, 없으면 <code>app.refresh.*</code>를 지운 뒤 표시를 남긴다. 삭제 실패는 <code>clear</code> 게이트로 간다. 화면 모드 값은 지우지 않는다.</td></tr>
+              <tr><td>SCR-26 문구<br/>U3</td><td>비밀번호 변경 구획의 첫 문장을 “비밀번호 변경 및 모든 기기 로그아웃은 기본 브라우저의 웹 보안 설정에서 진행합니다.”로 바꾸고, 현재의 별도 로그인 안내를 다음 문장으로 둔다. 버튼과 주소는 그대로다.</td></tr>
+              <tr><td>파일 위치<br/>U4</td><td><a href="../2-tech/structure.html#app-target">목표 구조</a>로 옮기고 <code>Tasks.tsx</code>를 목록·행·편집기·초안으로 나눈다. 동작과 문구는 바꾸지 않는다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">Android/iOS 실기기에서만 확인할 수 있는 항목(앱 전환 화면의 가림, VoiceOver 낭독, 재설치 뒤 Keychain, 뒤로가기·스와이프)은 자동 시험이 통과해도 <code>BLOCKED</code>로 둔다.</p>
       </section>
     </main>
   </div>

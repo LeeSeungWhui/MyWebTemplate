@@ -46,7 +46,7 @@
               <tr>
                 <td>갱신·회전</td>
                 <td>요청마다 BFF가 <code>authorize</code>(내부 4002) 호출. 남은 수명 ≤30초일 때 세션 행 잠금 + generation 조건으로 1회 회전. <strong>재생 유예 없음.</strong> 이미 회전된 refresh 재사용은 같은 패밀리 세션 전체 삭제 + <code>FAMILY</code> 폐기 원장 7일.</td>
-                <td>클라이언트가 401 시 single-flight refresh 1회, 그 뒤 1회 재시도. 서버는 rotate jti를 <code>t_token_revocation</code>에서 1회 소비하고 10초 유예(하드 상한 30초, 행 상한 5,000) 동안 같은 refresh에 같은 응답을 반환. 유예 후 재사용은 401뿐(패밀리 소거 없음).</td>
+                <td>클라이언트가 401 시 single-flight refresh 1회, 그 뒤 1회 재시도. 서버는 rotate jti를 <code>t_token_revocation</code>에서 1회 소비하고 10초 유예(하드 상한 30초, 행 상한 5,000) 동안 같은 refresh에 같은 응답을 반환. 유예 후 재사용은 401뿐(패밀리 소거 없음). <a href="../1-plan/v2-034.html#refresh">V2-034 D3</a>에 따라 U2에서 기본 유예를 30초로 올리고 App이 응답을 잃으면 한 번 다시 보낸다(미구현).</td>
               </tr>
               <tr>
                 <td>경로·요청 정책</td>
@@ -130,7 +130,7 @@
               </tr>
               <tr>
                 <td>App refresh grace</td>
-                <td><code>t_refresh_grace</code>와 <code>RefreshGraceStore</code>. 기본 10초, 최대 30초, 5,000행 상한. 동시 refresh single-flight와 재생 응답 보존. <code>runtimeState.lockRefreshGraceCapacity</code> advisory lock + trim.</td>
+                <td><code>t_refresh_grace</code>와 <code>RefreshGraceStore</code>. 기본 10초(V2-034 U2 목표 30초, 미구현), 최대 30초, 5,000행 상한. 동시 refresh single-flight와 재생 응답 보존. <code>runtimeState.lockRefreshGraceCapacity</code> advisory lock + trim.</td>
                 <td>상태 저장소 사용 불가 503 <code>DB_503_NOT_READY</code>; 만료 재사용 401 <code>AUTH_401_REFRESH_INVALID</code>.</td>
               </tr>
               <tr>

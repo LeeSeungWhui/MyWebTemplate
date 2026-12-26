@@ -24,6 +24,16 @@
         <strong>Web 규칙 프리셋은 App을 판정하지 않음.</strong> <code>tanstack-start-rule-preset</code>·<code>fastapi-backend-rule-preset</code>·<code>db-naming-rule-preset</code>은 Web/Backend용이다. Expo 앱에는 React Native 전용 자동 preset이 없고, 브라우저 CSS·SSR 규칙을 이식하지 않는다. App은 자체 oxlint/tsc/Jest/3플랫폼 Expo export와 별도 리뷰, 승인된 실기기 QA로 판정한다.
       </div>
 
+      <div class="callout warn" id="v2-034-assets">
+        <strong>V2-034 목표 (U0 동결 · 미구현):</strong> 아래 표는 현행(<code>aa12d22</code>)이다. 유닛을 마칠 때 같은 커밋에서 고친다.
+        <ul>
+          <li><strong>U1에서 제거:</strong> <a href="#app-lib"><code>src/lib/**</code></a>와 <code>src/common/**</code>, <a href="#app-catalog">카탈로그 20섹션</a>, NativeWind 설정, 전용 의존성 10종. 아이콘은 <code>Feather</code>만 직접 가져온다.</li>
+          <li><strong>U2에서 변경:</strong> <a href="#app-transport"><code>transport.ts</code></a>의 <code>Failure</code>(<code>code</code>·<code>requestId</code>)와 갱신 10초 제한·재전송 1회, <a href="#app-model"><code>model.ts</code></a>의 제목 길이. <a href="../3-api-impl/app-client.html#v2-034-contracts">계약</a></li>
+          <li><strong>U3에서 추가:</strong> 세션 초안 <code>Map</code>, <code>ErrorBoundary</code>, SCR-28 배너와 프라이버시 커버, <code>Notice</code>의 iOS 낭독, <a href="#app-storage">저장소</a>의 iOS 설치 표시. <a href="./app.html#v2-034-targets">연결</a></li>
+          <li><strong>U4에서 이동:</strong> <code>lib</code>·<code>features</code>·<code>api</code> 층과 새 검사 도구. 이때부터 <code>src/lib/</code>는 카탈로그가 아니라 공용 코드 폴더다. <a href="../2-tech/structure.html#app-target">구조</a></li>
+        </ul>
+      </div>
+
       <section class="spec-section" id="app-architecture-assets">
         <h2><span class="sec-num">1</span> 앱 구조 자산 <span class="tag shared">shared</span></h2>
         <div class="table-wrap">
@@ -59,7 +69,7 @@
             </tbody>
           </table>
         </div>
-        <p class="muted">테마 선택은 <code>자동/라이트/다크</code>. 네이티브 SecureStore 저장 실패 시 “기기 테마 설정을 읽지 못했습니다.”, 저장 실패 시 “화면 모드는 이 실행에서만 변경됩니다.”.</p>
+        <p class="muted">테마 선택은 <code>자동/라이트/다크</code>. 읽기 실패 시 “기기 테마 설정을 읽지 못했습니다.”, 저장 실패 시 “화면 모드는 이 실행에서만 변경됩니다.”.</p>
       </section>
 
       <section class="spec-section" id="app-ops-assets">
@@ -96,7 +106,7 @@
           <table>
             <thead><tr><th class="col-s"># · ID</th><th>섹션 제목</th><th>Docs 파일</th></tr></thead>
             <tbody>
-              <tr id="app-catalog-01" class="catalog-entry"><td>1 · <code>app-catalog-01</code><br/><span class="tag shared">shared</span></td><td>데이터 클래스 (Data Class)</td><td><code>DataClassDocs.jsx</code> :11</td></tr>
+              <tr id="app-catalog-01" class="catalog-entry"><td>1 · <code>app-catalog-01</code><br/><span class="tag shared">shared</span></td><td>데이터 클래스</td><td><code>DataClassDocs.jsx</code> :11</td></tr>
               <tr id="app-catalog-02" class="catalog-entry"><td>2 · <code>app-catalog-02</code><br/><span class="tag shared">shared</span></td><td>버튼 (Button)</td><td><code>ButtonDocs.jsx</code> :14</td></tr>
               <tr id="app-catalog-03" class="catalog-entry"><td>3 · <code>app-catalog-03</code><br/><span class="tag shared">shared</span></td><td>아이콘 (Icon)</td><td><code>IconDocs.jsx</code> :11</td></tr>
               <tr id="app-catalog-04" class="catalog-entry"><td>4 · <code>app-catalog-04</code><br/><span class="tag shared">shared</span></td><td>입력 필드 (Input)</td><td><code>InputDocs.jsx</code> :11</td></tr>
@@ -119,7 +129,7 @@
             </tbody>
           </table>
         </div>
-        <p class="muted">복사 피드백: “복사했습니다.”, “클립보드 쓰기가 허용되지 않았습니다.”, “복사하지 못했습니다. 클립보드 권한을 확인하세요.” 공용 오류는 <code>Alert.alert</code>(네이티브)·<code>window.alert</code>(웹) 후 첫 실패 필드 포커스. 로딩 “불러오는 중…”, 액션 진행 “처리 중입니다…”, 재시도 “N초 후 시도/재시도”. App 문서·기기 QA 상태는 <a href="../1-plan/app.html">Expo 앱</a>·<a href="../1-plan/qa-prove.html">QA 기준</a>.</p>
+        <p class="muted">복사 피드백: “복사했습니다.”, “클립보드 쓰기가 허용되지 않았습니다.”, “복사하지 못했습니다. 클립보드 권한을 확인하세요.” 공용 오류는 <code>Alert.alert</code>(네이티브)·<code>window.alert</code>(웹) 후 첫 실패 필드 포커스. 로딩 “불러오는 중…”, 액션 진행 “처리 중입니다…”, 429 대기 “N초 후 재시도”(조회)·“N초 후 다시 시도하세요.”(제출). App 문서·기기 QA 상태는 <a href="../1-plan/app.html">Expo 앱</a>·<a href="../1-plan/qa-prove.html">QA 기준</a>.</p>
       </section>
     </main>
   </div>

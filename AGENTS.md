@@ -20,7 +20,7 @@ This file is a thin execution adapter for MyWebTemplate. It inherits the global 
 ## Active Scope
 
 - Default active code scope is `frontend-web/**`, `backend/**`, `frontend-app/**`, and their `docs/spec/` pages.
-- `frontend-app/**` is implemented under V2-016 and CI-blocking (quality, lint, typecheck, tests, 3-platform Expo bundle); Android/iOS real-device QA remains BLOCKED. Expanding App feature scope requires explicit user request.
+- `frontend-app/**` is implemented under V2-016 and CI-blocking (quality, lint, typecheck, tests, 3-platform Expo bundle); Android/iOS real-device QA remains BLOCKED. Expanding App feature scope requires explicit user request. The approved scope is V2-034 (`docs/spec/1-plan/v2-034.html`): Stage 1 approved and U0 docs frozen on 2026-12-26, U1–U6 code not started.
 - Keep Web/Backend rule-gate and evidence separate from App; Web rule presets do not judge App.
 
 ## Execution Routing
@@ -81,6 +81,7 @@ If docs and code disagree, report the drift. Do not silently merge the two state
   - Route JS budget (200,000 gzip bytes per screen): `python3 -B scripts/cli/check_ui_artifact.py budget NITRO_DIR --app web|showcase`
   - G-ART, only in a separate copy with an isolated PG17 on a port other than 5432: `pnpm -C frontend-web --filter @myweb/web run artifact:test -- headers isolation trust dashboard ime adapters a11y showcase`
   - `python3 -B scripts/cli/check_manual_api.py .`
+  - App (current until V2-034 U4/U5): `pnpm -C frontend-app exec expo install --check && pnpm -C frontend-app run lint && pnpm -C frontend-app run typecheck && pnpm -C frontend-app test && pnpm -C frontend-app exec expo export --platform all`
   - `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=0 uv run pytest` (safe default)
   - `cd backend && BACKEND_CONFIG=config.test.ini APP_ENV=test MYWEB_TEST_DB_MUTATION_APPROVED=1 uv run pytest` (explicit DB-mutation approval required)
 
@@ -92,6 +93,7 @@ If docs and code disagree, report the drift. Do not silently merge the two state
 - Active v2 Backend target: `uv`, Python 3.15 default (CI 3.14 compatibility matrix), FastAPI/Starlette latest security patch with `lifespan`, SQLAlchemy 2.1 async + `asyncpg` + Alembic (PostgreSQL 17 single store for rate-limit, hop nonce, idempotency, refresh grace, and AEAD BFF sessions; Redis/Valkey removed per 2026-12-08 decision), `pwdlib` Argon2id, PyJWT.
 - Legacy Next.js v1 is preserved at git tag `archive/v1-next`; no Next v1 coexistence or rollback path is maintained in v2.
 - V2-016 App is implemented and CI-blocking; Android/iOS real-device QA remains BLOCKED, and expanding App scope still requires explicit user request.
+- V2-034 App target (approved, not implemented): catalog and NativeWind removed, 100% strict TypeScript in `src/`, one-way layers `lib → features/**/*.ts → api → features/**/*.tsx → App` with no import cycles (type-only included), Biome plus minimal ESLint, Jest coverage ≥ 70% on all four metrics, HBC ≤ 3.0 MB, fonts ≤ 100 KB, `local` and `live` exports. Change App scripts or CI steps only together with `scripts/cli/check_manual_api.py`; move App files listed in `scripts/cli/column_identity/scope.json` only together with that file and the profile's `column_identity_sha256`.
 
 ## TanStack Start & Build Policy
 

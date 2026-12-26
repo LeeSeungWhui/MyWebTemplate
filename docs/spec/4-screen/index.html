@@ -120,7 +120,10 @@
       </section>
 
       <section class="spec-section">
-        <h2><span class="sec-num">3</span> Expo App 화면/상태 (별도 코드베이스 · 11 화면/상태)</h2>
+        <h2><span class="sec-num">3</span> Expo App 화면/상태 (별도 코드베이스 · 현행 11 / V2-034 목표 11: SCR-27 폐기·SCR-29 신설)</h2>
+        <div class="callout warn">
+          <strong>V2-034 Stage 1 승인 (2026-12-26 · U1–U3에서 구현 예정):</strong> <code>SCR-27</code>(컴포넌트 카탈로그) 폐기 및 <code>SCR-18</code> 버튼 제거(D1), <code>SCR-28</code> 오프라인 복귀 상단 배너 전환(D5), <code>SCR-19~26·28</code> 오류 코드·요청 ID 표시, <code>SCR-25</code> 404 코드 분기·등록 직후 성공 문구, <code>SCR-26</code> 모든 기기 로그아웃 안내(D9), <code>SCR-29</code> 전역 오류 복구 화면 신설을 승인했다. 아래 표와 화면 카드의 기본 항목은 코드가 바뀔 때까지 현행이다. 상세: <a href="../1-plan/v2-034.html#screen-changes">V2-034 화면 변경</a>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -136,8 +139,9 @@
               <tr><td><code>SCR-24</code></td><td><a href="./app.html#scr-24"><strong>내 업무 목록</strong></a></td><td><code>workspace</code> 내 업무</td><td>현행 기준 (<code>as-is</code>)</td><td>목록(9)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
               <tr><td><code>SCR-25</code></td><td><a href="./app.html#scr-25"><strong>업무 등록·상세·수정</strong></a></td><td><code>workspace</code> 편집기</td><td>현행 기준 (<code>as-is</code>)</td><td>상세(10), 등록(11), 수정(12), 삭제(13)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
               <tr><td><code>SCR-26</code></td><td><a href="./app.html#scr-26"><strong>설정</strong></a></td><td><code>workspace</code> 설정</td><td>현행 기준 (<code>as-is</code>)</td><td>프로필(14), 수정(15)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
-              <tr><td><code>SCR-27</code></td><td><a href="./app.html#scr-27"><strong>컴포넌트 카탈로그</strong></a></td><td><code>component</code></td><td>현행 기준 (<code>as-is</code>)</td><td>없음(정적)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
-              <tr><td><code>SCR-28</code></td><td><a href="./app.html#scr-28"><strong>로그인 상태 확인 overlay</strong></a></td><td>게이트 Modal</td><td>현행 기준 (<code>as-is</code>)</td><td>리프레시(5), me(6), 로그아웃(7)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+              <tr><td><code>SCR-27</code></td><td><a href="./app.html#scr-27"><strong>컴포넌트 카탈로그</strong></a> (V2-034 U1 폐기 예정)</td><td><code>component</code></td><td>현행 기준 (<code>as-is</code>)</td><td>없음(정적)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+              <tr><td><code>SCR-28</code></td><td><a href="./app.html#scr-28"><strong>로그인 상태 확인 / 오프라인 복귀</strong></a></td><td>게이트 / 배너</td><td>현행 기준 (<code>as-is</code>)</td><td>리프레시(5), me(6), 로그아웃(7)</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
+              <tr><td><code>SCR-29</code></td><td><a href="./app.html#scr-29"><strong>전역 렌더 오류 복구</strong></a> (V2-034 U3 신규 예정)</td><td>ErrorBoundary</td><td>목표 (승인 · 미구현)</td><td>없음</td><td><a href="../5-screen-impl/app.html">5. App 구현설계</a></td></tr>
             </tbody>
           </table>
         </div>
